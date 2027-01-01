@@ -431,6 +431,7 @@ test.describe('One debit pays several bills (AUT-4617, 375)', () => {
             openAmount: n === '3' ? '300.00' : '250.00',
             discount: '0.00',
             preselected: true,
+            hold: null,
           })),
           credits: [{ creditNoteId: 'c1', number: 'GS-77', remainingAmount: '52.06', preselected: true }],
         }),

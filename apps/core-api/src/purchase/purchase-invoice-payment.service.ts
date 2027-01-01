@@ -25,6 +25,11 @@ import {
   assertSkontoOverride,
   auditSkontoOverride,
 } from './purchase-invoice-skonto-override.js';
+import {
+  assertHoldConfirmed,
+  paymentTouchesHold,
+  UNRELEASED_HOLD,
+} from './purchase-invoice-hold.js';
 import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
 import { assertBillPeriodOpen } from './purchase-invoice-period.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
@@ -70,7 +75,7 @@ export class PurchaseInvoicePaymentService {
 
       const invoice = await tx.purchaseInvoice.findFirstOrThrow({
         where: { id: invoiceId, tenant_id: tenantId, ...legalEntityScope },
-        include: { payments: true },
+        include: { payments: true, holds: UNRELEASED_HOLD },
       });
       const open = openAmount(invoice.total_amount, invoice.payments);
       const { amount, discount, paidAt } = resolvePaymentInput(
@@ -91,6 +96,13 @@ export class PurchaseInvoicePaymentService {
         paidAt,
       );
       if (deviates) assertSkontoOverride(canOverrideSkonto, note);
+      const despiteHold = paymentTouchesHold(
+        invoice.holds,
+        open,
+        amount.plus(discount),
+        now,
+      );
+      if (despiteHold) assertHoldConfirmed(dto.confirmHold === true, note);
 
       await tx.purchaseInvoicePayment.create({
         data: {
@@ -100,6 +112,7 @@ export class PurchaseInvoicePaymentService {
           amount,
           discount_amount: discount,
           note,
+          despite_hold: despiteHold,
           recorded_by_user_id: userId ?? null,
         },
       });

@@ -76,7 +76,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     };
   };
   const call = (
-    method: 'get' | 'post' | 'patch' | 'delete',
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     url: string,
     auth: string,
     payload?: Record<string, unknown>,
@@ -163,7 +163,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     else process.env.INVOICE_PDF_BUCKET = previousBucket;
   });
 
-  type Method = 'get' | 'post' | 'patch' | 'delete';
+  type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
   /** Every route under /purchase-invoices plus what a bill line of a supplier can be linked to. */
   const endpoints: Array<[string, Method, () => string, boolean]> = [
     ['offset list', 'get', () => `${BILLS}?status=DRAFT&page=1`, false],
@@ -196,6 +196,8 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       () => `${BILLS}/${invoiceId}/payments/none/cancel`,
       false,
     ],
+    ['hold', 'put', () => `${BILLS}/${invoiceId}/hold`, false],
+    ['release hold', 'post', () => `${BILLS}/${invoiceId}/hold/release`, false],
     ['cancel', 'patch', () => `${BILLS}/${invoiceId}/cancel`, true],
     [
       'counter entry',
@@ -259,12 +261,11 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   });
 
   describe('role SALES (AUT-3257)', () => {
-    it.each(endpoints.filter(([name]) => ['pay', 'cancel payment'].includes(name)))(
-      'refuses %s with 403',
-      async (_name, method, url) => {
-        await call(method, url(), bearers.SALES).expect(403);
-      },
-    );
+    it.each(
+      endpoints.filter(([name]) => ['pay', 'cancel payment'].includes(name)),
+    )('refuses %s with 403', async (_name, method, url) => {
+      await call(method, url(), bearers.SALES).expect(403);
+    });
   });
 
   describe('role ACCOUNTING (AUT-3257)', () => {
@@ -374,12 +375,9 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
         amount: Number(posted.body.total_amount),
       }).expect(200);
       const paymentId = (paid.body.payments as Array<{ id: string }>)[0].id;
-      await call(
-        'patch',
-        `${BILLS}/${id}/payments/${paymentId}/cancel`,
-        auth,
-        { reason: 'Fehlbuchung' },
-      ).expect(200);
+      await call('patch', `${BILLS}/${id}/payments/${paymentId}/cancel`, auth, {
+        reason: 'Fehlbuchung',
+      }).expect(200);
       const cancelled = await call('patch', `${BILLS}/${id}/cancel`, auth, {
         reason: 'Zahlendreher',
       }).expect(200);

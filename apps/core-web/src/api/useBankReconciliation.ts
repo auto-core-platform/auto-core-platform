@@ -481,6 +481,8 @@ export async function postBankConfirm(input: {
   acknowledgeRecordedTransfer?: boolean
   /** Write off the rest of one of these invoices in the same step (AUT-2915). */
   writeOff?: ConfirmWriteOff
+  /** Why a bill marked "do not pay" is booked as paid (AUT-4911). */
+  holdNote?: string
   /** `RULES` marks a bulk booking of unambiguous matches in the audit log. */
   source?: 'MANUAL' | 'RULES'
 }) {
@@ -491,6 +493,7 @@ export async function postBankConfirm(input: {
       expectedVersion: input.expectedVersion,
       ...confirmSelection(input),
       ...(input.acknowledgeRecordedTransfer ? { acknowledgeRecordedTransfer: true } : {}),
+      ...(input.holdNote ? { holdNote: input.holdNote } : {}),
       source: input.source ?? 'MANUAL',
     }),
   })

@@ -180,6 +180,7 @@ model Tenant {
   workshopEstimateOverruns         WorkshopEstimateOverrun[]
   purchaseInvoices                 PurchaseInvoice[]
   purchaseInvoicePayments          PurchaseInvoicePayment[]
+  purchase_invoice_holds           PurchaseInvoiceHold[]
   vehiclePurchasePayments VehiclePurchasePayment[]
   vehicle_nova_entries                  VehicleNovaEntry[]
   purchaseInvoiceLines             PurchaseInvoiceLine[]
@@ -582,6 +583,8 @@ model User {
   vehicle_nova_entries            VehicleNovaEntry[]            @relation("VehicleNovaEntryCreatedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
   purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
+  purchase_holds_created            PurchaseInvoiceHold[]        @relation("PurchaseInvoiceHoldCreatedBy")
+  purchase_holds_released           PurchaseInvoiceHold[]        @relation("PurchaseInvoiceHoldReleasedBy")
   purchaseInvoicesCreated           PurchaseInvoice[]            @relation("PurchaseInvoiceCreatedBy")
   purchaseInvoicesPosted            PurchaseInvoice[]            @relation("PurchaseInvoicePostedBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
@@ -7522,6 +7525,7 @@ model PurchaseInvoice {
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
+  holds    PurchaseInvoiceHold[]
   inventoryRevaluations InventoryRevaluation[]
   vehicle_ledger_entries VehicleLedgerEntry[]
 
@@ -7555,6 +7559,8 @@ model PurchaseInvoicePayment {
   /// Skonto: part of the open amount settled without money.
   discount_amount      Decimal          @default(0) @db.Decimal(10, 2)
   note                 String?
+  /// AUT-4911: recorded although (part of) the bill was marked "do not pay"; the note says why.
+  despite_hold         Boolean          @default(false)
   recorded_by_user_id  String?
   recorded_by_user     User?            @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   cancelled_at         DateTime?
@@ -7578,6 +7584,43 @@ model PurchaseInvoicePayment {
   @@index([tenant_id, bank_transaction_id])
   @@index([tenant_id, vendor_credit_note_id])
   @@map("purchase_invoice_payments")
+}
+
+enum PurchaseInvoiceHoldReason {
+  GOODS_DAMAGED
+  WRONG_QUANTITY
+  WRONG_PRICE
+  CREDIT_NOTE_EXPECTED
+  OTHER
+}
+
+/// AUT-4911 "do not pay" mark of an incoming bill, next to its status. At most one row per bill is not released (bill
+/// row lock). Released and replaced marks stay as history. A mark past `hold_until` no longer counts.
+model PurchaseInvoiceHold {
+  id                  String                    @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                    @relation(fields: [tenant_id], references: [id])
+  purchase_invoice_id String
+  purchase_invoice    PurchaseInvoice           @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Cascade)
+  reason              PurchaseInvoiceHoldReason
+  note                String?                   @db.VarChar(500)
+  /// Held part of the bill; null = the whole bill.
+  amount              Decimal?                  @db.Decimal(10, 2)
+  /// Last day the mark holds; null = until it is removed.
+  hold_until          DateTime?                 @db.Date
+  created_at          DateTime                  @default(now())
+  created_by_user_id  String?
+  created_by_user     User?                     @relation("PurchaseInvoiceHoldCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  released_at         DateTime?
+  released_by_user_id String?
+  released_by_user    User?                     @relation("PurchaseInvoiceHoldReleasedBy", fields: [released_by_user_id], references: [id], onDelete: SetNull)
+  release_note        String?                   @db.VarChar(500)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_invoice_id, released_at])
+  @@index([created_by_user_id])
+  @@index([released_by_user_id])
+  @@map("purchase_invoice_holds")
 }
 
 /// AUT-2779 credit note of a supplier (return, bonus). Offset against bills through payment rows.

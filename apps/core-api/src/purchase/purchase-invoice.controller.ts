@@ -199,6 +199,7 @@ export class PurchaseInvoiceController {
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'due', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'document', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'hold', required: false, schema: { type: 'string' } })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
@@ -212,6 +213,7 @@ export class PurchaseInvoiceController {
         search: query.search,
         due: query.due,
         document: query.document,
+        hold: query.hold,
       },
       scopeContext,
     );
@@ -249,6 +251,7 @@ export class PurchaseInvoiceController {
   @ApiQuery({ name: 'status', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'due', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'document', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'hold', required: false, schema: { type: 'string' } })
   @ApiQuery({
     name: 'search',
     required: false,
@@ -292,6 +295,7 @@ export class PurchaseInvoiceController {
           search: query.search,
           due: query.due,
           document: query.document,
+          hold: query.hold,
           sortField: query.sortField,
           sortDirection: parsePurchaseInvoiceSortDirection(query.sortDirection),
           limit: query.limit,
@@ -314,6 +318,7 @@ export class PurchaseInvoiceController {
       query.search,
       query.due,
       query.document,
+      query.hold,
     );
   }
 

@@ -7,6 +7,7 @@ import { formatLocalDateInZone } from '../src/lib/format/timezone'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 
@@ -282,6 +283,35 @@ for (const width of [390, 1280]) {
       await expect(tile(page, 'due_soon')).toContainText('80,00')
       await attach(testInfo, `payables-sums-vendor-matches-de-${width}`, page)
     })
+
+    if (width === 375) {
+      test('held bills show the reason on the card and have their own sum and filter (AUT-4911)', async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        const HELD = {
+          ...SKONTO,
+          open_amount: '1000.00',
+          hold: { reason: 'WRONG_PRICE', note: null, until: null, held_amount: '200.00', payable_amount: '800.00' },
+        }
+        await mockCursorList(page, {
+          path: '/api/purchase-invoices',
+          rows: [OVERDUE, HELD],
+          filterRows: (rows, params) => rows.filter((row) => params.get('hold') !== 'active' || row.id === HELD.id),
+        })
+        await mockPurchaseInvoiceSummary(page, { ...serverSummary([OVERDUE, HELD], new URLSearchParams()), held: { count: 1, amount: '200.00' } })
+        await open(page)
+
+        await page.getByTestId('payables-held').click()
+        const rows = rowLocator(page, width)
+        await expect(rows).toHaveCount(1)
+        await expect(rows.getByTestId('purchase-bill-hold-mark')).toContainText(deFinance.purchaseBills.hold.reasons.WRONG_PRICE)
+        await expect(rows.getByTestId('purchase-bill-payable-rest')).toContainText('800,00')
+        await expect(page.getByTestId('payables-held')).toContainText('200,00')
+        await expectNoPageScroll(page)
+        expect(errors).toEqual([])
+        await rows.scrollIntoViewIfNeeded()
+        await attach(testInfo, 'payables-held-filter-de-375', page)
+      })
+    }
 
     test('failing sums give way to a short message and keep the list', async ({ page }, testInfo) => {
       await mockPage(page, SUM_ROWS, 500)

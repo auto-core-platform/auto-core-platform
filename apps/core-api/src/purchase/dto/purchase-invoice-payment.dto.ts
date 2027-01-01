@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -35,6 +36,14 @@ export class RecordPurchaseInvoicePaymentDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4911: confirms a payment on a bill marked "do not pay"; `note` is then required.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmHold?: boolean;
 }
 
 export class CancelPurchaseInvoicePaymentDto {

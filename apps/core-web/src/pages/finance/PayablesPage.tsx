@@ -7,6 +7,7 @@ import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import { purchaseInvoiceDetailQueryOptions } from '@/api/usePurchaseInvoices'
 import {
   purchaseInvoiceDueFilter,
+  purchaseInvoiceHoldFilter,
   purchaseInvoiceVendorFilter,
   type PurchaseInvoiceDueFilter,
 } from '@/api/purchase-invoice-filters'
@@ -117,7 +118,12 @@ function BillPayables() {
 
   return (
     <>
-      <PayablesSummary query={queryParams} onSelectDue={setDueFilter} />
+      <PayablesSummary
+        query={queryParams}
+        onSelectDue={setDueFilter}
+        heldOnly={purchaseInvoiceHoldFilter(queryParams) === 'active'}
+        onHeldOnlyChange={(heldOnly) => setFilter('hold', heldOnly ? 'active' : undefined)}
+      />
       <DataTable
         columns={columns}
         data={list.bills}

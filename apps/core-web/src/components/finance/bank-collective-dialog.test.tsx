@@ -18,7 +18,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: toastError } }))
 const t = deFinance.bankReconciliation.collective
 
 const bill = (id: string, openAmount: string, discount = '0.00', preselected = true) => ({
-  invoiceId: id, number: `ER-${id}`, dueDate: '2026-11-10', openAmount, discount, preselected,
+  invoiceId: id, number: `ER-${id}`, dueDate: '2026-11-10', openAmount, discount, preselected, hold: null,
 })
 
 const OPTIONS: BankCollectiveOptions = {
@@ -124,6 +124,22 @@ describe('BankCollectiveDialog (AUT-4617)', () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalled())
     expect(sentBody().skontoNote).toBe('Vereinbart')
+  })
+
+  it('marks a held bill and books it only with a note (AUT-4911)', async () => {
+    const hold = { reason: 'WRONG_PRICE' as const, note: null, until: null, held_amount: '50.00', payable_amount: '150.00' }
+    renderDialog('300.00', { ...OPTIONS, credits: [], bills: [bill('1', '100.00'), { ...bill('2', '200.00', '0.00', false), hold }] })
+    await bookButton()
+    expect(screen.getByTestId('purchase-bill-hold-mark').textContent).toContain(deFinance.purchaseBills.hold.reasons.WRONG_PRICE)
+    expect(screen.getByRole('checkbox', { name: /ER-2/ }).getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /ER-2/ }))
+    expect(screen.getByTestId('disabled-reason').textContent).toBe(t.problem.holdNote)
+    type(deFinance.purchaseBills.hold.bankNote, 'Lief schon')
+    fireEvent.click(await bookButton())
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalled())
+    expect(sentBody().holdNote).toBe('Lief schon')
   })
 
   it('names the bill somebody else paid and stays open', async () => {

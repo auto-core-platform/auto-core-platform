@@ -48,6 +48,19 @@ If a supplier bills all deliveries of a period at once, enter the last delivery 
 
 **Take all** adds all shown deliveries at once. A filter by order number or delivery note applies here too. Lines that are already on the bill stay unchanged. Select goods that are only ordered and goods with **Delivery date unknown** (booked without a goods receipt document) one by one. If the order is already on the bill, there is a separate checkbox for them below the order. A line delivered partly with and partly without a delivery date has no checkbox of its own. Total, document total and difference stay visible below the list.
 
+## Hold a payment
+
+If goods are damaged, quantity or price is wrong, or you expect a credit note, choose **Hold payment** on the draft or posted bill: **Reason**, **Note** (required for **Other**) and, if you like, **Only this amount** and **Valid until**. You can hold €200 of €1,000 this way; €800 stays payable. Status, posting, stock, open amount and accounting export do not change, and due date and cash discount date stay visible.
+
+All four roles can hold a payment. Only **OWNER**, **ADMIN** and **ACCOUNTING** can change the hold or **Release payment**. The **History** shows who held and released it, when and why.
+
+- **Payables** shows the reason in the row and the sum of the amounts held back. Click the sum to list only these bills.
+- **Record payment** still works: tick **Record as paid anyway** and write a note. The payable rest does not need this.
+- After the day in **Valid until** the hold no longer counts. The bill is then listed in **My tasks** of accounting until someone releases it, holds it again or pays it.
+- When the supplier credit for this bill arrives, the bill offers to release the payment.
+
+Paid, cancelled and reversed bills cannot be held.
+
 ## History
 
 The detail of a posted or cancelled bill shows under **History** who created, posted, paid and cancelled it, each with the time. If it was posted despite a difference to the document, the document total and the difference are listed. Bills posted before this was recorded have no **Posted** step.

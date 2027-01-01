@@ -98,5 +98,9 @@
     "title": "Cash register",
     "SECOND_PERSON": "{{register}}, closing no. {{number}}: confirm difference {{amount}}",
     "TERMINAL_DIFFERENCE": "{{register}}, closing no. {{number}}: explain terminal difference {{amount}}"
+  },
+  "billHold": {
+    "title": "Held bills",
+    "line": "Hold until {{date}} ran out: {{vendor}}, {{number}}, open {{amount}}"
   }
 }

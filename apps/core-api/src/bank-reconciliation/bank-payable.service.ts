@@ -6,6 +6,11 @@ import {
 } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { NOT_REVERSED_WHERE } from '../purchase/purchase-invoice-payment.helpers.js';
+import {
+  assertHoldConfirmed,
+  toHoldView,
+  UNRELEASED_HOLD,
+} from '../purchase/purchase-invoice-hold.js';
 import { releaseSettledGoods } from '../purchase/purchase-billed-goods.release.js';
 import { assertBillPeriodOpen } from '../purchase/purchase-invoice-period.js';
 import { purchaseLegalEntityWhere } from '../purchase/purchase-legal-entity-scope.js';
@@ -25,10 +30,12 @@ import {
   readIbanHmacSecret,
 } from './bank-iban-fingerprint.js';
 import {
+  isProposable,
   LINK_WINDOW_DAYS,
   matchPayable,
   payableOpen,
   planPayable,
+  planTouchesHold,
   type PayableDebit,
   type PayableInvoice,
   type PayableMatch,
@@ -70,6 +77,8 @@ const CANCEL_REASON = 'Bank reconciliation undone';
 
 const PAYABLE_SELECT = {
   id: true,
+  status: true,
+  holds: UNRELEASED_HOLD,
   legal_entity_id: true,
   invoice_number: true,
   vendor_invoice_number: true,
@@ -132,6 +141,7 @@ function toPayableInvoice(
     total: row.total_amount,
     skontoPercent: row.skonto_percent,
     skontoDeadline: row.skonto_deadline,
+    holds: row.holds,
     payments: row.payments.map((p) => ({
       id: p.id,
       amount: p.amount,
@@ -265,7 +275,7 @@ export class BankPayableService {
         for (const row of rows) {
           const invoice = toPayableInvoice(row, transfer.tenant_id, secret);
           const match = matchPayable(debit, invoice);
-          if (!match) continue;
+          if (!match || !isProposable(invoice, match.plan)) continue;
           const open = payableOpen(invoice);
           const discount =
             match.plan.kind === 'create' ? match.plan.discount : null;
@@ -322,7 +332,9 @@ export class BankPayableService {
               row.legal_entity_id === null ||
               row.legal_entity_id === legalEntityId;
             const match = bookable ? matchPayable(debit, invoice) : null;
-            if (match) found[index].push({ invoice, match });
+            if (match && isProposable(invoice, match.plan)) {
+              found[index].push({ invoice, match });
+            }
           });
         }
       },
@@ -364,6 +376,8 @@ export class BankPayableService {
             ...invoiceDays(row.invoice_date, row.due_date),
             outstandingAmount: payableOpen(invoice).toFixed(2),
             suggestedAmount: plan.amount.toFixed(2),
+            hold: toHoldView(row, payableOpen(invoice)),
+            holdNoteRequired: planTouchesHold(invoice, plan),
           });
         }
         return data.length < CANDIDATE_LIMIT;
@@ -374,7 +388,8 @@ export class BankPayableService {
 
   /**
    * Indexes of the debits that have a suggestion right now. Only those enter the open list on import; debits
-   * without a hit (fees, rent) stay skipped.
+   * without a hit (fees, rent) stay skipped. A held bill (AUT-4911) counts here: its debit must be in the list, so
+   * the user can choose the bill by hand.
    */
   async debitsWithSuggestion(
     db: Database,
@@ -438,17 +453,21 @@ export class BankPayableService {
   }
 
   /** Books the debit on the bill (with Skonto when the amount fits), or links the payment recorded by hand. */
-  async confirm(context: DebitContext, invoiceId: string) {
+  async confirm(context: DebitContext, invoiceId: string, holdNote?: string) {
     const { transfer } = context;
     this.assertConfirmable(transfer);
     const { invoice, plan, evidence } = await this.resolvePlan(
       context,
       invoiceId,
     );
+    const note = planTouchesHold(invoice, plan)
+      ? holdNote?.trim() || null
+      : undefined;
+    if (note !== undefined) assertHoldConfirmed(true, note);
     const paymentId =
       plan.kind === 'link'
         ? await this.linkPayment(context, plan.paymentId)
-        : await this.createPayment(context, invoice, plan);
+        : await this.createPayment(context, invoice, plan, note);
     return {
       allocations: [
         { id: paymentId, invoiceId, amount: plan.amount.toFixed(2) },
@@ -456,6 +475,7 @@ export class BankPayableService {
       audit: {
         invoiceId,
         linkedExisting: plan.kind === 'link',
+        despiteHold: note !== undefined,
         evidence,
       },
     };
@@ -634,6 +654,8 @@ export class BankPayableService {
     context: DebitContext,
     invoice: PayableInvoice,
     plan: { amount: Prisma.Decimal; discount: Prisma.Decimal },
+    /** Set when the payment was confirmed although the bill is held. */
+    holdNote?: string | null,
   ): Promise<string> {
     const { tx, transfer, access } = context;
     // AUT-4614: the lock date of the bill's company, like a payment recorded by hand.
@@ -650,6 +672,8 @@ export class BankPayableService {
         paid_at: transfer.booking_date,
         amount: plan.amount,
         discount_amount: plan.discount,
+        note: holdNote ?? null,
+        despite_hold: holdNote !== undefined,
         recorded_by_user_id: access.userId,
         bank_transaction_id: transfer.id,
       },

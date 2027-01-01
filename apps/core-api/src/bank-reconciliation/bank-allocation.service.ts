@@ -135,6 +135,8 @@ type ConfirmCommand = {
   source: NonNullable<ConfirmBankTransactionDto['source']>;
   /** Not part of the hash: a retry with the decision made is still the same request. */
   acknowledgeRecordedTransfer: boolean;
+  /** Not part of the hash either. */
+  holdNote?: string;
   allocations: Allocation[];
   hash: string;
 };
@@ -219,6 +221,7 @@ function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
     version: bankVersionOf(dto),
     source,
     acknowledgeRecordedTransfer: dto.acknowledgeRecordedTransfer === true,
+    holdNote: dto.holdNote,
     allocations,
     hash: fingerprint({ allocations, source }),
   };
@@ -1110,6 +1113,7 @@ export class BankAllocationService {
     const { allocations, audit } = await this.payables.confirm(
       context,
       line.invoiceId,
+      command.holdNote,
     );
     return this.commitAction(
       { ...context, debitAllocations: allocations },

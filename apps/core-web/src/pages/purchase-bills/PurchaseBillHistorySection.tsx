@@ -12,6 +12,8 @@ const STEP_TEXT = {
     paymentCancelled: 'purchaseBills.history.paymentCancelled',
     cancelled: 'purchaseBills.cancel.cancelledBy',
     returned: 'purchaseBills.differences.returnedBy',
+    held: 'purchaseBills.hold.history.held',
+    released: 'purchaseBills.hold.history.released',
 } as const satisfies Record<PurchaseBillHistoryStep['kind'], string>
 
 function HistoryStep({ step }: { step: PurchaseBillHistoryStep }) {
@@ -33,6 +35,13 @@ function HistoryStep({ step }: { step: PurchaseBillHistoryStep }) {
                     })}
                 </p>
             )}
+            {step.holdReason && (
+                <p className="text-muted-foreground">
+                    {t(`purchaseBills.hold.reasons.${step.holdReason}`)}
+                    {step.amount == null ? null : ` · ${formatCurrency(step.amount)}`}
+                </p>
+            )}
+            {step.despiteHold && <p className="text-muted-foreground">{t('purchaseBills.hold.history.paidDespite')}</p>}
             {step.reason && <p className="text-muted-foreground">{step.reason}</p>}
         </li>
     )

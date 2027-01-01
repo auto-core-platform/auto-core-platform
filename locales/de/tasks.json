@@ -98,5 +98,9 @@
     "title": "Kasse",
     "SECOND_PERSON": "{{register}}, Abschluss Nr. {{number}}: Differenz {{amount}} bestätigen",
     "TERMINAL_DIFFERENCE": "{{register}}, Abschluss Nr. {{number}}: Terminal-Differenz {{amount}} klären"
+  },
+  "billHold": {
+    "title": "Zurückgehaltene Rechnungen",
+    "line": "Zurückhaltung bis {{date}} abgelaufen: {{vendor}}, {{number}}, offen {{amount}}"
   }
 }

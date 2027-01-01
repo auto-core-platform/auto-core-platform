@@ -315,5 +315,23 @@ describe('open points of closed register days (AUT-4491)', () => {
     expect(lines.map((link) => link.getAttribute('href'))).toEqual(['/finance/cash-book', '/finance/cash-book'])
     expect(screen.queryByText(deTasks.empty)).not.toBeInTheDocument()
   })
+
+  it('lists a supplier bill whose mark ran out as one line that opens the bill (AUT-4911)', async () => {
+    mocks.role = 'ACCOUNTING'
+    mocks.mine = query({
+      tasks: [],
+      follow_ups: [],
+      for_reassignment: [],
+      cash_items: [],
+      bill_holds: [{ id: 'b-1', bill_number: 'ER-7', vendor_name: 'Teile GmbH', open_amount: '300.00', held_until: '2026-12-30' }],
+    })
+    renderAt('/', <MyTasksCard />)
+
+    const list = await screen.findByRole('list', { name: deTasks.billHold.title })
+    const line = within(list).getByRole('link')
+    expect(line).toHaveAttribute('href', '/purchase-bills/b-1')
+    for (const text of ['30.12.2026', 'Teile GmbH', 'ER-7', '300,00']) expect(line).toHaveTextContent(text)
+    expect(screen.queryByText(deTasks.empty)).not.toBeInTheDocument()
+  })
 })
 

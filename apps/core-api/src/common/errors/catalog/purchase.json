@@ -872,5 +872,40 @@
     "en": "This file contains no e-invoice XML.",
     "de": "Diese Datei enthält kein E-Rechnungs-XML.",
     "public": true
+  },
+  "PURCHASE_HOLD_AMOUNT_INVALID": {
+    "en": "The held amount must be above 0 and at most the open amount.",
+    "de": "Der zurückgehaltene Betrag muss über 0 und höchstens der offene Betrag sein.",
+    "public": true
+  },
+  "PURCHASE_HOLD_CHANGE_NOT_ALLOWED": {
+    "en": "Only accounting can change or remove this mark.",
+    "de": "Nur die Buchhaltung kann diese Markierung ändern oder aufheben.",
+    "public": true
+  },
+  "PURCHASE_HOLD_NOTE_REQUIRED": {
+    "en": "Please add a note for the reason \"other\".",
+    "de": "Bitte beim Grund „Sonstiges“ eine Notiz eingeben.",
+    "public": true
+  },
+  "PURCHASE_HOLD_NOT_HELD": {
+    "en": "The payment of this bill is not held back.",
+    "de": "Die Zahlung dieser Rechnung ist nicht zurückgehalten.",
+    "public": true
+  },
+  "PURCHASE_HOLD_NOT_HOLDABLE": {
+    "en": "Only a draft or an open posted bill can be held back.",
+    "de": "Nur ein Entwurf oder eine offene gebuchte Rechnung kann zurückgehalten werden.",
+    "public": true
+  },
+  "PURCHASE_HOLD_UNTIL_PAST": {
+    "en": "The end date must not be in the past.",
+    "de": "Das Enddatum darf nicht in der Vergangenheit liegen.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_BILL_HELD": {
+    "en": "This bill is held back. Confirm the payment with a note.",
+    "de": "Diese Rechnung ist zurückgehalten. Bitte die Zahlung mit einer Notiz bestätigen.",
+    "public": true
   }
 }

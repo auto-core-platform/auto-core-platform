@@ -497,6 +497,8 @@ export const ENTITY_ACTION_IDS = {
   vendorCreditNoteRecord: 'vendorCreditNote.record',
   vendorCreditNoteOffset: 'vendorCreditNote.offset',
   vendorCreditNoteCostType: 'vendorCreditNote.costType',
+  purchaseInvoiceHold: 'purchaseInvoice.hold',
+  purchaseInvoiceReleaseHold: 'purchaseInvoice.releaseHold',
   purchaseInvoiceCancel: 'purchaseInvoice.cancel',
   purchaseInvoiceUploadDocument: 'purchaseInvoice.uploadDocument',
   purchaseInvoicePostDraft: 'purchaseInvoice.postDraft',

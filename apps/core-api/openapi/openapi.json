@@ -3209,6 +3209,14 @@
             }
           },
           {
+            "name": "hold",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -3531,6 +3539,14 @@
           },
           {
             "name": "due",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hold",
             "required": false,
             "in": "query",
             "schema": {
@@ -4170,6 +4186,74 @@
         },
         "tags": [
           "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/{id}/hold": {
+      "put": {
+        "operationId": "PurchaseInvoiceHoldController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPurchaseInvoiceHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a draft or open bill \"do not pay\" (AUT-4911)",
+        "tags": [
+          "PurchaseInvoiceHold"
+        ]
+      }
+    },
+    "/api/purchase-invoices/{id}/hold/release": {
+      "post": {
+        "operationId": "PurchaseInvoiceHoldController_release",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleasePurchaseInvoiceHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Remove the \"do not pay\" mark of a bill",
+        "tags": [
+          "PurchaseInvoiceHold"
         ]
       }
     },
@@ -62937,6 +63021,148 @@
           "bank_mismatch"
         ]
       },
+      "PurchaseInvoiceHoldReason": {
+        "type": "string",
+        "enum": [
+          "GOODS_DAMAGED",
+          "WRONG_QUANTITY",
+          "WRONG_PRICE",
+          "CREDIT_NOTE_EXPECTED",
+          "OTHER"
+        ]
+      },
+      "PurchaseInvoiceHoldDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceHoldReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "until": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last day the mark holds (YYYY-MM-DD)."
+          },
+          "held_amount": {
+            "type": "string",
+            "example": "200.00"
+          },
+          "payable_amount": {
+            "type": "string",
+            "example": "800.00",
+            "description": "Open amount less the held part."
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "until",
+          "held_amount",
+          "payable_amount"
+        ]
+      },
+      "PurchaseInvoicePaymentUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email"
+        ]
+      },
+      "PurchaseInvoiceHoldHistoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceHoldReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "200.00"
+          },
+          "hold_until": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "released_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "released_by_user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "release_note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "note",
+          "amount",
+          "hold_until",
+          "created_at",
+          "created_by_user",
+          "released_at",
+          "released_by_user",
+          "release_note"
+        ]
+      },
       "PurchaseInvoiceLinePurchaseOrderDto": {
         "type": "object",
         "properties": {
@@ -63122,31 +63348,6 @@
           "line_total"
         ]
       },
-      "PurchaseInvoicePaymentUserDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "email": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "firstName",
-          "lastName",
-          "email"
-        ]
-      },
       "PurchaseInvoicePaymentCreditNoteDto": {
         "type": "object",
         "properties": {
@@ -63179,6 +63380,10 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "despite_hold": {
+            "type": "boolean",
+            "description": "Recorded although the bill was marked \"do not pay\"."
           },
           "recorded_by_user": {
             "nullable": true,
@@ -63430,6 +63635,31 @@
             "type": "string",
             "example": "100.00"
           },
+          "hold": {
+            "nullable": true,
+            "description": "Active \"do not pay\" mark (AUT-4911).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceHoldDto"
+              }
+            ]
+          },
+          "hold_expired": {
+            "type": "boolean",
+            "description": "The mark ran past its last day and is undecided (detail)."
+          },
+          "hold_credit_received": {
+            "type": "boolean",
+            "description": "A supplier credit arrived after the mark (detail)."
+          },
+          "holds": {
+            "description": "All marks of the bill, oldest first (detail).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceHoldHistoryDto"
+            }
+          },
           "net_amount": {
             "type": "string",
             "example": "83.33",
@@ -63647,6 +63877,14 @@
           },
           "pay_week": {
             "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "held": {
+            "description": "Part of `open` marked \"do not pay\" (AUT-4911).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+              }
+            ]
           }
         },
         "required": [
@@ -63654,7 +63892,8 @@
           "overdue",
           "due_soon",
           "skonto",
-          "pay_week"
+          "pay_week",
+          "held"
         ]
       },
       "PurchaseInvoicePaginatedResponseDto": {
@@ -63888,6 +64127,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "confirmHold": {
+            "type": "boolean",
+            "description": "AUT-4911: confirms a payment on a bill marked \"do not pay\"; `note` is then required."
           }
         }
       },
@@ -63907,6 +64150,49 @@
         "required": [
           "reason"
         ]
+      },
+      "SetPurchaseInvoiceHoldDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceHoldReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Required for the reason OTHER."
+          },
+          "amount": {
+            "type": "number",
+            "nullable": true,
+            "example": 200,
+            "description": "Held part of the open amount. Omitted: the whole bill."
+          },
+          "until": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-31",
+            "description": "Last day the mark holds (YYYY-MM-DD)."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReleasePurchaseInvoiceHoldDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        }
       },
       "UnbilledReceiptDeliveryDto": {
         "type": "object",
@@ -81889,6 +82175,20 @@
           },
           "writeOffLimits": {
             "$ref": "#/components/schemas/BankWriteOffLimitsDto"
+          },
+          "hold": {
+            "nullable": true,
+            "description": "Active \"do not pay\" mark of an incoming bill (AUT-4911).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceHoldDto"
+              }
+            ]
+          },
+          "holdNoteRequired": {
+            "type": "boolean",
+            "description": "Booking this debit pays the held part: `holdNote` is needed."
           }
         },
         "required": [
@@ -81989,6 +82289,11 @@
           "acknowledgeRecordedTransfer": {
             "type": "boolean",
             "description": "AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement."
+          },
+          "holdNote": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4911: why a bill marked \"do not pay\" is booked as paid; required for one."
           }
         },
         "required": [
@@ -82034,6 +82339,16 @@
           },
           "preselected": {
             "type": "boolean"
+          },
+          "hold": {
+            "nullable": true,
+            "description": "Active \"do not pay\" mark (AUT-4911).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceHoldDto"
+              }
+            ]
           }
         },
         "required": [
@@ -82042,7 +82357,8 @@
           "dueDate",
           "openAmount",
           "discount",
-          "preselected"
+          "preselected",
+          "hold"
         ]
       },
       "BankCollectiveCreditDto": {
@@ -82189,6 +82505,11 @@
           "skontoNote": {
             "type": "string",
             "description": "Required when a discount deviates from the terms of a bill."
+          },
+          "holdNote": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4911: why a bill marked \"do not pay\" is booked as paid; required for one."
           }
         },
         "required": [
@@ -119130,6 +119451,37 @@
           "amount"
         ]
       },
+      "StaffTaskBillHoldDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The supplier bill."
+          },
+          "bill_number": {
+            "type": "string"
+          },
+          "vendor_name": {
+            "type": "string"
+          },
+          "open_amount": {
+            "type": "string",
+            "example": "800.00"
+          },
+          "held_until": {
+            "type": "string",
+            "example": "2027-01-31",
+            "description": "Last day of the mark."
+          }
+        },
+        "required": [
+          "id",
+          "bill_number",
+          "vendor_name",
+          "open_amount",
+          "held_until"
+        ]
+      },
       "MyStaffTasksResponseDto": {
         "type": "object",
         "properties": {
@@ -119158,13 +119510,21 @@
             "items": {
               "$ref": "#/components/schemas/StaffTaskCashItemDto"
             }
+          },
+          "bill_holds": {
+            "description": "Supplier bills whose \"do not pay\" mark ran out (AUT-4911).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskBillHoldDto"
+            }
           }
         },
         "required": [
           "tasks",
           "follow_ups",
           "for_reassignment",
-          "cash_items"
+          "cash_items",
+          "bill_holds"
         ]
       },
       "StaffTaskAssigneeDto": {

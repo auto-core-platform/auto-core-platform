@@ -31,6 +31,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import {
   buildPurchaseInvoiceListWhere,
   type PurchaseInvoiceDocumentFilter,
+  type PurchaseInvoiceHoldFilter,
 } from './purchase-invoice-list-cursor.js';
 import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
 import { SKONTO_DEADLINE_SORT } from './purchase-invoice-skonto-sort.js';
@@ -49,9 +50,14 @@ import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
-  toListRowWithPaymentSummary,
+  openAmount,
   withPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
+import {
+  holdDetail,
+  toPurchaseInvoiceListRow,
+  UNRELEASED_HOLD,
+} from './purchase-invoice-hold.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import {
   aggregatePoItemTotals,
@@ -1321,6 +1327,7 @@ export class PurchaseInvoiceService {
           where: { cancelled_at: null },
           select: { amount: true, discount_amount: true },
         },
+        holds: UNRELEASED_HOLD,
       },
     });
     return summarizePurchaseInvoices(rows, new Date());
@@ -1336,6 +1343,7 @@ export class PurchaseInvoiceService {
     search?: string,
     due?: PurchaseInvoiceDueFilter,
     document?: PurchaseInvoiceDocumentFilter,
+    hold?: PurchaseInvoiceHoldFilter,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorized = await this.authorizedLegalEntityIds(tenantId);
@@ -1355,6 +1363,7 @@ export class PurchaseInvoiceService {
           search,
           due,
           document,
+          hold,
         }),
         purchaseLegalEntityWhere(authorized),
       ],
@@ -1373,7 +1382,7 @@ export class PurchaseInvoiceService {
     const pageCount = Math.ceil(total / pageSize);
 
     return {
-      data: data.map(toListRowWithPaymentSummary),
+      data: data.map((row) => toPurchaseInvoiceListRow(row)),
       meta: {
         total,
         page,
@@ -1434,7 +1443,14 @@ export class PurchaseInvoiceService {
         supplier_e_invoice_receipt: {
           select: { grand_total: true, content: true },
         },
-        vendorCreditNotes: { select: { total_amount: true } },
+        vendorCreditNotes: { select: { total_amount: true, createdAt: true } },
+        holds: {
+          include: {
+            created_by_user: { select: HISTORY_USER_SELECT },
+            released_by_user: { select: HISTORY_USER_SELECT },
+          },
+          orderBy: { created_at: 'asc' },
+        },
         payments: {
           include: {
             vendor_credit_note: {
@@ -1462,7 +1478,11 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return withLateDocumentActor(
+    const reversed = invoice.reverses_invoice_id || invoice.reversals.length;
+    const open = reversed
+      ? new Decimal(0)
+      : openAmount(invoice.total_amount, invoice.payments);
+    const detail = await withLateDocumentActor(
       this.prisma,
       tenantId,
       toDetailWithDocument(
@@ -1472,5 +1492,6 @@ export class PurchaseInvoiceService {
         ),
       ),
     );
+    return { ...detail, ...holdDetail(invoice, open) };
   }
 }

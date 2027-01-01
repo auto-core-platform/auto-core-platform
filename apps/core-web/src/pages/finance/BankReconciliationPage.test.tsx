@@ -763,6 +763,34 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       })
     })
 
+    it('WHEN a held bill is picked by hand THEN it shows the mark and is confirmed only with a note (AUT-4911)', async () => {
+      const held = {
+        ...CANDIDATE,
+        holdNoteRequired: true,
+        hold: { reason: 'GOODS_DAMAGED', note: null, until: null, held_amount: '300.00', payable_amount: '0.00' },
+      }
+      const base = mockFetchWithAuth.getMockImplementation()!
+      mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) =>
+        url.includes('/candidates?') ? jsonResponse({ data: [held] }) : base(url, init),
+      )
+      renderPage()
+      fireEvent.change(await screen.findByRole('searchbox', { name: manual.searchLabel }), { target: { value: '0009' } })
+      const row = await screen.findByRole('button', { name: /RE-2026-0009/ })
+      expect(row).toHaveTextContent(deFinance.purchaseBills.hold.reasons.GOODS_DAMAGED)
+      fireEvent.click(row)
+
+      const confirm = screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })
+      expect(confirm).toBeDisabled()
+      expect(screen.getByText(deFinance.purchaseBills.payment.errors.holdNoteRequired)).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText(deFinance.purchaseBills.hold.bankNote), { target: { value: 'Lief schon' } })
+      fireEvent.click(confirm)
+
+      await waitFor(() => {
+        const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/confirm'))
+        expect(JSON.parse((call?.[1] as RequestInit).body as string)).toMatchObject({ holdNote: 'Lief schon' })
+      })
+    })
+
     it('returns to the selected suggestion when a suggestion is picked after a manual pick', async () => {
       mockCandidates()
       renderPage()

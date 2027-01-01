@@ -5,6 +5,9 @@ import type { BankCandidate } from '@/api/useBankReconciliation'
 import { BankInvoiceFacts, BankInvoiceLink } from './bank-invoice-facts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { PurchaseBillHoldMark } from '@/features/purchase-bills/hold/PurchaseBillHoldMark'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -45,6 +48,7 @@ function CandidateRow({
         className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-left after:absolute after:inset-0 max-sm:min-h-11 max-sm:basis-full focus-visible:outline-none"
       >
         <BankInvoiceFacts invoice={candidate} />
+        <PurchaseBillHoldMark hold={candidate.hold} />
         <span className="tabular-nums text-muted-foreground">
           {t('bankReconciliation.outstandingLabel', {
             amount: formatCurrency(Number(candidate.outstandingAmount)),
@@ -150,6 +154,23 @@ function ManualAmountField({
               })
             : t('bankReconciliation.manual.amountInvalid')}
         </p>
+      ) : null}
+      {pick.holdNoteRequired ? (
+        <div className="space-y-1.5">
+          <PurchaseBillHoldMark hold={pick.hold} />
+          <Label htmlFor="bank-manual-hold-note" className={cn('block', REQUIRED_LABEL_CLASS)}>
+            {t('purchaseBills.hold.bankNote')}
+          </Label>
+          <Input
+            id="bank-manual-hold-note"
+            className="max-sm:min-h-11"
+            maxLength={500}
+            aria-required="true"
+            value={manual.holdNote}
+            disabled={disabled}
+            onChange={(event) => manual.setHoldNote(event.target.value)}
+          />
+        </div>
       ) : null}
     </div>
   )

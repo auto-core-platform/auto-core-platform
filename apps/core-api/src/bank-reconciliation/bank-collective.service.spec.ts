@@ -14,7 +14,9 @@ const bill = (index: number, vendorId: string, vendorName: string) => ({
   total_amount: new Prisma.Decimal(100),
   skonto_percent: null,
   skonto_deadline: null,
+  status: 'POSTED',
   payments: [],
+  holds: [] as object[],
 });
 
 type Query = {
@@ -74,5 +76,29 @@ describe('BankCollectiveService.options with many open bills (AUT-4617)', () => 
       'v-late',
     ]);
     expect(found.bills.map((row) => row.invoiceId)).toEqual(['bill-01200']);
+  });
+
+  it('shows the mark of a held bill and leaves it unticked (AUT-4911)', async () => {
+    const hold = {
+      reason: 'WRONG_PRICE',
+      note: null,
+      amount: null,
+      hold_until: null,
+    };
+    const held = { ...bill(1, 'v-late', 'Sammel GmbH'), holds: [hold] };
+    const free = bill(2, 'v-late', 'Sammel GmbH');
+
+    const found = await service.options(
+      database([held, free]),
+      transfer,
+      'v-late',
+    );
+
+    expect(
+      found.bills.map((row) => [row.preselected, row.hold?.reason ?? null]),
+    ).toEqual([
+      [false, 'WRONG_PRICE'],
+      [true, null],
+    ]);
   });
 });

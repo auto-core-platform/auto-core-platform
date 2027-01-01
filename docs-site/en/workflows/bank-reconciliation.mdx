@@ -39,6 +39,8 @@ If a supplier collects several bills in one debit, open **Several bills** on the
 
 Filters above the list: **Open**, **Matched**, **Ignored**. **Load more transactions** fetches the next page. Empty lists read **No open bank transactions**, **No matched bank transactions**, or **No ignored bank transactions**.
 
+**Held bills:** ACP does not propose a supplier bill with [Hold payment](/en/workflows/purchase-bills) and does not tick it under **Several bills**. You find it with the search, with the reason next to it. If the payment reaches into the held amount, a note is required.
+
 **Money without an invoice:** On an open incoming payment, choose **Customer money**. Without an order, **Keep as customer credit** holds the amount for the customer without VAT; offset it later on the invoice or pay it back under [Open items](/en/workflows/receivables) (after 30 days it shows **Assign or pay back**; change the number of days in the finance settings). With an order or vehicle, **Book down payment** creates a down payment invoice and the tax is due at once. **Supplier bonus** needs the supplier's document and the split by tax rate as printed on it. When you **Ignore**, **Always handle like this** remembers the reason for that IBAN; edit or delete it under **Rules**. Customer money and bonuses are never filed automatically.
 
 <Warning>

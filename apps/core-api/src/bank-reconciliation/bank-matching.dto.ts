@@ -29,6 +29,7 @@ import {
 } from 'class-validator';
 import { BANK_MATCH_QUALITIES } from './bank-match-overview.js';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
+import { PurchaseInvoiceHoldDto } from '../purchase/dto/purchase-invoice-hold.dto.js';
 import { VENDOR_CREDIT_NOTE_MAX_AMOUNT } from '../purchase/vendor-credit-note.helpers.js';
 
 export const MAX_ALLOCATIONS = 50;
@@ -162,6 +163,16 @@ export class ConfirmBankTransactionDto extends BankTransactionVersionDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeRecordedTransfer?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'AUT-4911: why a bill marked "do not pay" is booked as paid; required for one.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  holdNote?: string;
 }
 
 export class LinkBankPaymentDto extends BankTransactionVersionDto {
@@ -609,6 +620,18 @@ class BankCandidateDto extends BankInvoiceHitDto {
 
   @ApiPropertyOptional({ type: BankWriteOffLimitsDto })
   writeOffLimits?: BankWriteOffLimitsDto;
+
+  @ApiPropertyOptional({
+    type: () => PurchaseInvoiceHoldDto,
+    nullable: true,
+    description: 'Active "do not pay" mark of an incoming bill (AUT-4911).',
+  })
+  hold?: PurchaseInvoiceHoldDto | null;
+
+  @ApiPropertyOptional({
+    description: 'Booking this debit pays the held part: `holdNote` is needed.',
+  })
+  holdNoteRequired?: boolean;
 }
 
 export class BankCandidatesDto {

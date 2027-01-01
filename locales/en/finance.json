@@ -1487,7 +1487,9 @@
         "noteRequired": "A deviating Skonto needs a note.",
         "reasonRequired": "Enter a reason.",
         "periodLocked": "{{month}} is locked (up to {{date}}). Pick an open day; note the real payment day.",
-        "cancelPeriodLocked": "{{month}} is locked (up to {{date}}). Pick an open day."
+        "cancelPeriodLocked": "{{month}} is locked (up to {{date}}). Pick an open day.",
+        "holdUnconfirmed": "Confirm the payment despite the hold.",
+        "holdNoteRequired": "Held bill: note why it is paid."
       },
       "skonto": {
         "offer": "Discount {{percent}} until {{deadline}}: {{discount}} off",
@@ -1811,6 +1813,51 @@
         "clarify": "Posting is only possible once this is clarified",
         "reasonLabel": "Reason for the difference",
         "reasonFirst": "Enter the reason for the difference"
+      }
+    },
+    "hold": {
+      "action": "Hold payment",
+      "edit": "Edit",
+      "title": "Hold payment",
+      "release": "Release payment",
+      "releaseEffect": "Bill {{number}} can then be paid as usual.",
+      "reason": "Reason",
+      "chooseReason": "Choose a reason",
+      "note": "Note",
+      "amount": "Only this amount (optional)",
+      "wholeBill": "Whole bill",
+      "until": "Valid until (optional)",
+      "untilDate": "until {{date}}",
+      "save": "Save",
+      "saved": "Payment is held back",
+      "released": "Payment released",
+      "failed": "Mark not saved",
+      "mark": "Do not pay: {{reason}}",
+      "markPart": "Do not pay: {{reason}} ({{amount}})",
+      "payable": "Payable {{amount}}",
+      "expired": "The hold has run out. Release it or hold again.",
+      "creditReceived": "The supplier credit has arrived. Release the payment?",
+      "payAnyway": "Record as paid anyway",
+      "bankNote": "Why despite the hold?",
+      "reasons": {
+        "GOODS_DAMAGED": "Goods damaged",
+        "WRONG_QUANTITY": "Wrong quantity",
+        "WRONG_PRICE": "Wrong price",
+        "CREDIT_NOTE_EXPECTED": "Credit note expected",
+        "OTHER": "Other"
+      },
+      "errors": {
+        "reasonRequired": "Choose a reason.",
+        "noteRequired": "Enter the reason in the note.",
+        "amountInvalid": "Enter an amount above 0.",
+        "amountTooHigh": "At most {{open}} possible.",
+        "dateInvalid": "Check the date.",
+        "untilPast": "The date must not be in the past."
+      },
+      "history": {
+        "held": "Payment held back on {{date}} by {{user}}",
+        "released": "Payment released on {{date}} by {{user}}",
+        "paidDespite": "Recorded despite the hold"
       }
     }
   },
@@ -2566,7 +2613,8 @@
         "notAllowed": "Discount beyond terms: not permitted.",
         "mismatch": "Difference {{difference}}.",
         "reason": "Enter the reason for the rest.",
-        "note": "Enter the reason for the discount."
+        "note": "Enter the reason for the discount.",
+        "holdNote": "Enter why a held bill is paid."
       }
     },
     "money": {
@@ -2775,7 +2823,8 @@
       "overdue": "Overdue",
       "due": "Due {{date}}",
       "skonto": "Discount until {{date}}"
-    }
+    },
+    "held": "Of this held back: {{amount}} ({{count}})"
   },
   "paymentJournal": {
     "title": "Payment journal",

@@ -13,7 +13,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { staffTaskLinkHref } from './task-links'
 import { TaskCreateButtons } from './TaskCreateButtons'
@@ -23,6 +23,7 @@ import { useTaskRowActions } from './use-task-row-actions'
 import type { StaffTaskRowContext } from '@/features/actions/staff-task-actions'
 
 type CashItem = components['schemas']['StaffTaskCashItemDto']
+type BillHold = components['schemas']['StaffTaskBillHoldDto']
 
 const BUCKETS = ['OVERDUE', 'TODAY', 'LATER'] as const
 
@@ -93,6 +94,28 @@ function CashItems({ items }: { items: CashItem[] }) {
   )
 }
 
+/** AUT-4911: supplier bills whose "do not pay" mark ran out, one line each; accounting pays or holds them again. */
+function BillHolds({ bills }: { bills: BillHold[] }) {
+  const { t } = useTranslation('tasks')
+  if (bills.length === 0) return null
+  return (
+    <ul className="divide-y divide-border" aria-label={t('billHold.title')}>
+      {bills.map((bill) => (
+        <li key={bill.id}>
+          <Link to={`/purchase-bills/${bill.id}`} className="flex min-h-11 items-center text-sm underline">
+            {t('billHold.line', {
+              date: formatDate(bill.held_until),
+              vendor: bill.vendor_name,
+              number: bill.bill_number,
+              amount: formatCurrency(Number(bill.open_amount)),
+            })}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Showing the card is reading the notice: the nav badge clears, the rows keep their "Neu" mark until a reload. */
 function useMarkNoticesSeen(tasks: StaffTask[] | undefined) {
   const { mutate } = useReadStaffTaskNotices()
@@ -120,8 +143,10 @@ function MyTasksContent() {
   const visible = useMemo(() => (data ? [...data.tasks, ...data.for_reassignment] : []), [data])
   const { context, dialogs } = useTaskRowActions(visible)
   const cashItems = data?.cash_items ?? []
+  const billHolds = data?.bill_holds ?? []
   const isEmpty =
-    data && data.tasks.length + data.follow_ups.length + data.for_reassignment.length + cashItems.length === 0
+    data &&
+    data.tasks.length + data.follow_ups.length + data.for_reassignment.length + cashItems.length + billHolds.length === 0
   return (
     <Card data-testid="my-tasks-card">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
@@ -132,6 +157,7 @@ function MyTasksContent() {
         {data ? null : <TaskQueryState isError={isError} onRetry={() => void refetch()} />}
         {isEmpty ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : null}
         <CashItems items={cashItems} />
+        <BillHolds bills={billHolds} />
         {data
           ? BUCKETS.map((bucket) => (
               <Bucket

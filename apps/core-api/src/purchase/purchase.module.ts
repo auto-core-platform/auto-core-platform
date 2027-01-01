@@ -20,6 +20,8 @@ import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtim
 import { CommonModule } from '../common/common.module.js';
 import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.service.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
+import { PurchaseInvoiceHoldController } from './purchase-invoice-hold.controller.js';
+import { PurchaseInvoiceHoldService } from './purchase-invoice-hold.service.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
 import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
@@ -76,6 +78,7 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     PurchasePartCostController,
     PurchaseReplacementController,
     PurchaseInvoiceController,
+    PurchaseInvoiceHoldController,
     VendorUnbilledController,
     VendorCreditNoteController,
     OrderFileController,
@@ -103,6 +106,7 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     VehicleBillLineService,
     PurchaseInvoiceDocumentService,
     PurchaseInvoicePaymentService,
+    PurchaseInvoiceHoldService,
     VendorCreditNoteService,
     PurchaseProposeDraftService,
     OrderFileService,

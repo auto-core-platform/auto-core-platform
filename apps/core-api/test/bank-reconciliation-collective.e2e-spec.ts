@@ -336,6 +336,54 @@ describe('Bank reconciliation: one debit pays several bills (e2e, AUT-4617)', ()
     expect(await statuses([invoice.id])).toEqual(['PAID']);
   });
 
+  it('does not tick a held bill and books it only with a note (AUT-4911)', async () => {
+    const vendorId = await vendor();
+    const free = await bill(vendorId, 100);
+    const held = await bill(vendorId, 200);
+    await prisma.purchaseInvoiceHold.create({
+      data: {
+        tenant_id: tenantId,
+        purchase_invoice_id: held.id,
+        reason: 'WRONG_QUANTITY',
+        amount: 50,
+      },
+    });
+    const transfer = await debit(300);
+
+    const options = await request(app.getHttpServer())
+      .get(`${path(transfer.id)}/collective`)
+      .query({ vendorId })
+      .set('Authorization', accounting)
+      .expect(200);
+    expect(
+      options.body.bills.find(
+        (b: { invoiceId: string }) => b.invoiceId === held.id,
+      ),
+    ).toMatchObject({
+      preselected: false,
+      hold: { reason: 'WRONG_QUANTITY', payable_amount: '150.00' },
+    });
+
+    const refused = await request_(transfer.id, vendorId, [free, held]).expect(
+      400,
+    );
+    expect(refused.body.code).toBe('PURCHASE_PAYMENT_BILL_HELD');
+    expect(await paymentRows([free.id, held.id])).toEqual([]);
+
+    await request_(transfer.id, vendorId, [free, held], [], {
+      holdNote: 'Sammeleinzug des Lieferanten',
+    }).expect(200);
+    expect(await statuses([free.id, held.id])).toEqual(['PAID', 'PAID']);
+    const despite = (await paymentRows([free.id, held.id])).map((row) => [
+      row.purchase_invoice_id,
+      row.despite_hold,
+    ]);
+    expect(Object.fromEntries(despite)).toEqual({
+      [free.id]: false,
+      [held.id]: true,
+    });
+  });
+
   it('refuses a member without reconciliation access (403)', async () => {
     const vendorId = await vendor();
     const invoice = await bill(vendorId, 100);

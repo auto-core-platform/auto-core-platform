@@ -1487,7 +1487,9 @@
         "noteRequired": "Abweichendes Skonto braucht eine Notiz.",
         "reasonRequired": "Bitte einen Grund angeben.",
         "periodLocked": "{{month}} ist gesperrt (bis {{date}}). Offenen Tag wählen, echten Zahltag in die Notiz.",
-        "cancelPeriodLocked": "{{month}} ist gesperrt (bis {{date}}). Offenen Tag wählen."
+        "cancelPeriodLocked": "{{month}} ist gesperrt (bis {{date}}). Offenen Tag wählen.",
+        "holdUnconfirmed": "Bitte die Zahlung trotz Zurückhaltung bestätigen.",
+        "holdNoteRequired": "Zurückgehaltene Rechnung: bitte den Grund notieren."
       },
       "skonto": {
         "offer": "Skonto {{percent}} bis {{deadline}}: {{discount}} Abzug",
@@ -1811,6 +1813,51 @@
         "clarify": "Buchen erst nach Klärung möglich",
         "reasonLabel": "Grund der Differenz",
         "reasonFirst": "Grund der Differenz angeben"
+      }
+    },
+    "hold": {
+      "action": "Zahlung zurückhalten",
+      "edit": "Ändern",
+      "title": "Zahlung zurückhalten",
+      "release": "Zahlung freigeben",
+      "releaseEffect": "Rechnung {{number}} kann danach wieder normal bezahlt werden.",
+      "reason": "Grund",
+      "chooseReason": "Grund wählen",
+      "note": "Notiz",
+      "amount": "Nur dieser Betrag (optional)",
+      "wholeBill": "Ganze Rechnung",
+      "until": "Gilt bis (optional)",
+      "untilDate": "bis {{date}}",
+      "save": "Speichern",
+      "saved": "Zahlung wird zurückgehalten",
+      "released": "Zahlung freigegeben",
+      "failed": "Kennzeichen nicht gespeichert",
+      "mark": "Nicht zahlen: {{reason}}",
+      "markPart": "Nicht zahlen: {{reason}} ({{amount}})",
+      "payable": "Zahlbar {{amount}}",
+      "expired": "Die Zurückhaltung ist abgelaufen. Freigeben oder neu zurückhalten.",
+      "creditReceived": "Gutschrift des Lieferanten ist da. Zahlung freigeben?",
+      "payAnyway": "Trotzdem als bezahlt erfassen",
+      "bankNote": "Warum trotz Zurückhaltung?",
+      "reasons": {
+        "GOODS_DAMAGED": "Ware beschädigt",
+        "WRONG_QUANTITY": "Falsche Menge",
+        "WRONG_PRICE": "Falscher Preis",
+        "CREDIT_NOTE_EXPECTED": "Gutschrift erwartet",
+        "OTHER": "Sonstiges"
+      },
+      "errors": {
+        "reasonRequired": "Bitte einen Grund wählen.",
+        "noteRequired": "Bitte den Grund in der Notiz angeben.",
+        "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
+        "amountTooHigh": "Maximal {{open}} möglich.",
+        "dateInvalid": "Bitte das Datum prüfen.",
+        "untilPast": "Datum darf nicht in der Vergangenheit liegen."
+      },
+      "history": {
+        "held": "Zahlung zurückgehalten am {{date}} von {{user}}",
+        "released": "Zahlung freigegeben am {{date}} von {{user}}",
+        "paidDespite": "Trotz Zurückhaltung erfasst"
       }
     }
   },
@@ -2566,7 +2613,8 @@
         "notAllowed": "Skonto über den Bedingungen: keine Berechtigung.",
         "mismatch": "Differenz {{difference}}.",
         "reason": "Bitte den Grund für den Rest angeben.",
-        "note": "Bitte den Grund für das Skonto angeben."
+        "note": "Bitte den Grund für das Skonto angeben.",
+        "holdNote": "Bitte den Grund trotz Zurückhaltung angeben."
       }
     },
     "money": {
@@ -2775,7 +2823,8 @@
       "overdue": "Überfällig",
       "due": "Fällig {{date}}",
       "skonto": "Skonto bis {{date}}"
-    }
+    },
+    "held": "Davon zurückgehalten: {{amount}} ({{count}})"
   },
   "paymentJournal": {
     "title": "Zahlungsjournal",

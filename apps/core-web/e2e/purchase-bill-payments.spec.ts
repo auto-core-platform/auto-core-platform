@@ -163,6 +163,35 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     await testInfo.attach('purchase-payment-payee-iban-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('WHEN 200 von 1.000 zurückgehalten THEN Dialog passt aufs Handy und die Rechnung zeigt Grund und zahlbaren Rest (AUT-4911)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const HOLD = DE_FINANCE.purchaseBills.hold
+    const extra: Record<string, unknown> = {}
+    await mockBill(page, 1000, extra)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/hold`), async (route) => {
+      const body = route.request().postDataJSON() as { reason: string; note: string | null; until: string | null; amount: number }
+      extra.hold = { ...body, held_amount: money(body.amount), payable_amount: money(1000 - body.amount) }
+      await route.fulfill({ status: 204 })
+    })
+    await openBill(page)
+    await page.getByRole('button', { name: HOLD.action }).click()
+    const dialog = page.getByRole('dialog', { name: HOLD.title })
+    await dialog.getByRole('combobox', { name: HOLD.reason }).click()
+    await page.getByRole('option', { name: HOLD.reasons.WRONG_PRICE }).click()
+    await dialog.getByLabel(HOLD.amount).fill('200')
+    await expect(dialog.getByRole('status')).toContainText('800,00')
+    expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
+    expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
+    await testInfo.attach('purchase-bill-hold-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: HOLD.save }).click()
+    const notice = page.getByTestId('purchase-bill-hold')
+    await expect(notice).toContainText(HOLD.reasons.WRONG_PRICE)
+    await expect(notice).toContainText('800,00')
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+    await testInfo.attach('purchase-bill-hold-notice-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN Teilzahlung THEN Rest bleibt offen, Verlauf zeigt Datum, Betrag und Benutzer', async ({ page }, testInfo) => {
     const { requests } = await mockBill(page)
     await openBill(page)

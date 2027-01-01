@@ -15,6 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { PurchaseInvoiceHoldDto } from '../purchase/dto/purchase-invoice-hold.dto.js';
 
 export const MAX_COLLECTIVE_BILLS = 200;
 const MAX_COLLECTIVE_CREDITS = 50;
@@ -59,6 +60,13 @@ export class BankCollectiveBillDto {
 
   @ApiProperty()
   preselected!: boolean;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceHoldDto,
+    nullable: true,
+    description: 'Active "do not pay" mark (AUT-4911).',
+  })
+  hold!: PurchaseInvoiceHoldDto | null;
 }
 
 export class BankCollectiveCreditDto {
@@ -179,4 +187,14 @@ export class ConfirmBankCollectiveDto {
   @IsString()
   @MaxLength(500)
   skontoNote?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'AUT-4911: why a bill marked "do not pay" is booked as paid; required for one.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  holdNote?: string;
 }

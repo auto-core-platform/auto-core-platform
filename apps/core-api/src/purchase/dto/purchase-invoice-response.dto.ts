@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  PurchaseInvoiceHoldReason,
   PurchaseInvoiceStatus,
   PurchaseCostType,
   PurchaseShortageChoice,
@@ -8,6 +9,7 @@ import {
 } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
+import { PurchaseInvoiceHoldDto } from './purchase-invoice-hold.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
 
 export class PurchaseInvoiceLinePurchaseOrderDto {
@@ -214,6 +216,12 @@ export class PurchaseInvoicePaymentResponseDto {
   note?: string | null;
 
   @ApiProperty({
+    required: false,
+    description: 'Recorded although the bill was marked "do not pay".',
+  })
+  despite_hold?: boolean;
+
+  @ApiProperty({
     type: () => PurchaseInvoicePaymentUserDto,
     required: false,
     nullable: true,
@@ -243,6 +251,41 @@ export class PurchaseInvoicePaymentResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+}
+
+export class PurchaseInvoiceHoldHistoryDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    enum: PurchaseInvoiceHoldReason,
+    enumName: 'PurchaseInvoiceHoldReason',
+  })
+  reason!: PurchaseInvoiceHoldReason;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '200.00' })
+  amount!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  hold_until!: Date | null;
+
+  @ApiProperty()
+  created_at!: Date;
+
+  @ApiProperty({ type: () => PurchaseInvoicePaymentUserDto, nullable: true })
+  created_by_user!: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  released_at!: Date | null;
+
+  @ApiProperty({ type: () => PurchaseInvoicePaymentUserDto, nullable: true })
+  released_by_user!: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  release_note!: string | null;
 }
 
 export class PurchaseInvoiceDocumentResponseDto {
@@ -460,6 +503,33 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: String, example: '100.00' })
   open_amount!: string;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceHoldDto,
+    required: false,
+    nullable: true,
+    description: 'Active "do not pay" mark (AUT-4911).',
+  })
+  hold?: PurchaseInvoiceHoldDto | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'The mark ran past its last day and is undecided (detail).',
+  })
+  hold_expired?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description: 'A supplier credit arrived after the mark (detail).',
+  })
+  hold_credit_received?: boolean;
+
+  @ApiProperty({
+    type: () => [PurchaseInvoiceHoldHistoryDto],
+    required: false,
+    description: 'All marks of the bill, oldest first (detail).',
+  })
+  holds?: PurchaseInvoiceHoldHistoryDto[];
 
   @ApiProperty({
     type: String,
@@ -739,6 +809,12 @@ export class PurchaseInvoiceSummaryResponseDto {
 
   @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
   pay_week!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceSummaryBucketDto,
+    description: 'Part of `open` marked "do not pay" (AUT-4911).',
+  })
+  held!: PurchaseInvoiceSummaryBucketDto;
 }
 
 export class PurchaseTaxPolicyResponseDto {
