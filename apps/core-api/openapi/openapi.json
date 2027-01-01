@@ -69757,6 +69757,11 @@
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id."
+          },
           "catalogItemId": {
             "type": "string",
             "format": "uuid"
@@ -71419,6 +71424,18 @@
           "taken_over"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -71432,6 +71449,24 @@
           "workshop_task_line_item_id": {
             "type": "string",
             "nullable": true
+          },
+          "line_kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line this core charge, deposit or old-part VAT belongs to."
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Taxable value of the old part; only its VAT is added."
           },
           "sku": {
             "type": "string",
@@ -83632,19 +83667,6 @@
           "CANCELLED",
           "QUOTE_REJECTED"
         ]
-      },
-      "InvoiceLineKind": {
-        "type": "string",
-        "enum": [
-          "STANDARD",
-          "PART_EXCHANGE",
-          "CORE_CHARGE",
-          "CORE_REFUND",
-          "BATTERY_DEPOSIT",
-          "ALTTEIL_VAT",
-          "CORE_VALUE_AT"
-        ],
-        "description": "AUT-4908: exchange part, core charge or battery deposit."
       },
       "SalesOrderItemResponseDto": {
         "type": "object",

@@ -53,7 +53,8 @@ function BatteryQuestion({ form, index }: { form: Props['form']; index: number }
   const answer = returned === undefined ? undefined : returned > 0
   const set = (next: number) => form.setValue(`items.${index}.returned_core_quantity`, next, { shouldDirty: true })
   const options = [
-    { yes: true, label: t('orders.coreLines.yes'), value: quantity },
+    // With the quantity field empty, "yes" must not store 0, which reads as "no".
+    { yes: true, label: t('orders.coreLines.yes'), value: quantity || 1 },
     { yes: false, label: t('orders.coreLines.no'), value: 0 },
   ]
   return (

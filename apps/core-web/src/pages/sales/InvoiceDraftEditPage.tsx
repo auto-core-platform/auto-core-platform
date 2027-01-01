@@ -36,7 +36,7 @@ import { useInvoiceDraftSteps, type InvoiceDraftStepState } from "./use-invoice-
 import { InvoicePreviewDialog } from "./InvoicePreviewDialog"
 import { useInvoiceDraftPreview } from "./useInvoiceDraftPreview"
 import { invoiceInternalNote } from "./InvoiceInternalNote"
-import { globalDiscountPayload, invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
+import { globalDiscountPayload, draftPayloadItem } from "./invoice-draft-item-payload"
 import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
@@ -62,7 +62,7 @@ function useInvoiceDraftRecord(invoice: Invoice) {
   }
 }
 
-type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "globalDiscount" | "supplyDate" | "supplyDateTo" | "dueDate" | "dueDateManual">
+type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "linkedLines" | "globalDiscount" | "supplyDate" | "supplyDateTo" | "dueDate" | "dueDateManual">
 
 // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
 function draftPayload(editor: DraftEditor, notes: string | undefined, internalNotes: string | undefined) {
@@ -70,7 +70,7 @@ function draftPayload(editor: DraftEditor, notes: string | undefined, internalNo
   return {
     customerId: editor.customer.id,
     items: editor.items.map((item) => ({
-      ...invoiceEditorLineToPayloadItem(item),
+      ...draftPayloadItem(item, editor.linkedLines.length > 0),
       taxRate: item.tax_rate,
     })),
     ...globalDiscountPayload(editor.globalDiscount),
@@ -100,10 +100,10 @@ function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof 
     internalNotesRef.current = invoiceInternalNote(invoice)
   })
   // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const { customer, items, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual } = editor
+  const { customer, items, linkedLines, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual } = editor
   const buildPayload = React.useCallback(
-    () => draftPayload({ customer, items, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
-    [customer, items, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual],
+    () => draftPayload({ customer, items, linkedLines, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, linkedLines, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual],
   )
   return { draftNotesRef, buildPayload }
 }

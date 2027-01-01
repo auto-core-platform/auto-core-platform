@@ -80,6 +80,9 @@ reserved, ordered or discounted and counts no cost.
   delivery note, because the collective invoice adds no `ALTTEIL_VAT` line.
 - An old part brought back after invoicing is refunded with the correction document above. Credit notes do not
   pick up linked lines by themselves.
+- In the invoice draft the linked lines are read-only. A save keeps them on the server: they follow quantity and
+  VAT rate of their part (the German deposit keeps 19 %) and leave with it. To change the answer, the draft is
+  discarded and the order line edited.
 - Lines typed directly into an invoice draft and free invoices get no question and no core charge.
 - Billing the Altteil VAT on a sale without fitting is an assumption the tax adviser has to confirm (AUT-4493).
 

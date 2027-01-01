@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import {
   setupAccountingInvoiceSuite,
@@ -166,7 +167,7 @@ describe.each([
   });
 
   if (country === 'DE') {
-    it('WHEN the battery question is not answered THEN invoice and walk-in invoice are refused naming the line', async () => {
+    it('WHEN the battery question is not answered THEN the invoice is refused naming the line', async () => {
       const order = await createOrder([partRow(batteryId, 1)]);
       expect(order.core_line_country).toBe('DE');
       expect(order.items).toHaveLength(1);
@@ -258,6 +259,150 @@ describe.each([
       // 150 net at 19 % plus 19 % on 10 % of the list price of 100.
       expect(Number(issued.total_net)).toBe(150);
       expect(Number(issued.total_gross)).toBe(180.4);
+    });
+
+    it.each(['walk-in', 'known'] as const)(
+      'WHEN a %s customer pays a battery at the counter THEN the answer is asked first and the deposit is paid',
+      async (kind) => {
+        const customerId =
+          kind === 'known'
+            ? suite.customerId
+            : ((
+                await http('post', '/sales-orders/walk-in-customer').expect(200)
+              ).body.customer.id as string);
+        const order = (
+          await http('post', '/sales-orders')
+            .send({
+              customer_id: customerId,
+              items: [partRow(batteryId, 1)],
+            })
+            .expect(201)
+        ).body as { id: string };
+        const checkout = async () =>
+          (await http('get', `/sales-orders/${order.id}/checkout`).expect(200))
+            .body as { gross: string; amountToPay: string };
+        const createDraft = () =>
+          http('post', `/sales-orders/${order.id}/create-invoice`).send({});
+
+        const refused = await createDraft().expect(422);
+        expect(refused.body).toMatchObject({
+          code: 'SALES_BATTERY_ANSWER_MISSING',
+          params: { line: 'Teil' },
+        });
+        const billed = { sales_order_id: order.id };
+        expect(await suite.tenantPrisma.invoice.count({ where: billed })).toBe(
+          0,
+        );
+        expect(
+          await suite.tenantPrisma.payment.count({
+            where: { invoice: billed },
+          }),
+        ).toBe(0);
+
+        await update(order.id, [
+          partRow(batteryId, 1, { returned_core_quantity: 0 }),
+        ]);
+        expect(await checkout()).toMatchObject({
+          gross: '126.50',
+          amountToPay: '126.50',
+        });
+        const draft = await createDraft().expect(201);
+        await http('put', `/sales/invoices/${draft.body.id}/finalize`)
+          .send({})
+          .expect(200);
+        await http('post', `/invoices/${draft.body.id}/transfer-payments`)
+          .send({
+            idempotencyKey: randomUUID(),
+            bookingDate: viennaToday(),
+            amount: '126.50',
+            reference: 'Kasse',
+          })
+          .expect(201);
+
+        const paid = await suite.tenantPrisma.payment.findMany({
+          where: { invoice: billed },
+        });
+        expect(paid.map((payment) => payment.amount.toFixed(2))).toEqual([
+          '126.50',
+        ]);
+        expect((await checkout()).amountToPay).toBe('0.00');
+      },
+    );
+
+    it('WHEN a draft is saved THEN the deposit follows its part whatever is sent for it', async () => {
+      const order = await createOrder([
+        partRow(batteryId, 1, { returned_core_quantity: 0 }),
+      ]);
+      await http('patch', `/sales-orders/${order.id}`)
+        .send({ status: 'CONFIRMED' })
+        .expect(200);
+      const created = await http(
+        'post',
+        `/sales-orders/${order.id}/create-invoice`,
+      )
+        .send({})
+        .expect(201);
+      const draft = (
+        await http('get', `/sales/invoices/${created.body.id}`).expect(200)
+      ).body as {
+        id: string;
+        items: Array<Line & { catalog_item_id: string | null }>;
+      };
+      const [part, deposit] = draft.items.map((item) => ({
+        id: item.id,
+        catalogItemId: item.catalog_item_id ?? undefined,
+        description: item.description,
+        quantity: Number(item.quantity),
+        unitPrice: Number(item.unit_price),
+        taxRate: Number(item.tax_rate),
+      }));
+      const save = async (items: object[]) => {
+        const saved = await http('patch', `/sales/invoices/${draft.id}`)
+          .send({ customerId: suite.customerId, items })
+          .expect(200);
+        return {
+          gross: Number(saved.body.total_gross),
+          lines: (saved.body.items as Line[]).map((line) => [
+            line.description,
+            Number(line.quantity),
+          ]),
+        };
+      };
+      const unchanged = {
+        gross: 126.5,
+        lines: [
+          ['Teil', 1],
+          [DEPOSIT, 1],
+        ],
+      };
+
+      // Unchanged, linked line left out, linked line renamed and repriced.
+      await expect(save([part, deposit])).resolves.toEqual(unchanged);
+      await expect(save([part])).resolves.toEqual(unchanged);
+      await expect(
+        save([
+          part,
+          { ...deposit, description: 'Batteriepfand 70 Ah', unitPrice: 1 },
+        ]),
+      ).resolves.toEqual(unchanged);
+      await expect(save([{ ...part, quantity: 2 }])).resolves.toEqual({
+        gross: 253,
+        lines: [
+          ['Teil', 2],
+          [DEPOSIT, 2],
+        ],
+      });
+      // Part removed: its deposit leaves with it.
+      await expect(
+        save([
+          {
+            description: 'Wischerblatt',
+            quantity: 1,
+            unitPrice: 10,
+            taxRate: 19,
+          },
+        ]),
+      ).resolves.toEqual({ gross: 11.9, lines: [['Wischerblatt', 1]] });
     });
   } else {
     it('WHEN a deposit is billed on the collective invoice THEN it keeps its kind and account', async () => {

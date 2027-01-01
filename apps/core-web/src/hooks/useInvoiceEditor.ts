@@ -31,6 +31,10 @@ export interface InvoiceEditorItem {
     price_source?: components['schemas']['PriceSource']
     /** Why a picked part costs what it costs; shown under the line, never sent. */
     price_note?: PriceNoteProps
+    /** AUT-4908: core columns of a stored line; a line with `linked_line_id` belongs to the server. */
+    line_kind?: components['schemas']['InvoiceLineKind'] | null
+    linked_line_id?: string | null
+    core_value_net?: number | null
     /** AUT-4354: the server's price before the user typed over it; typing it again brings it back. */
     offered?: Pick<
         InvoiceEditorItem,
@@ -164,8 +168,21 @@ export function useInvoiceEditor() {
     /** Null while the draft never had a discount on the whole invoice: then none is sent. */
     const [globalDiscount, setGlobalDiscount] = useState<DraftDiscount | null>(null)
 
-    const totals = useMemo(() => draftTotals(items, globalDiscount), [items, globalDiscount])
-    const discountBase = useMemo(() => invoiceEditorSubtotal(items), [items])
+    const [storedLinked, setStoredLinked] = useState<InvoiceEditorItem[]>([])
+    /** A linked line shows and counts only while its part is there, so removing and undoing covers it. */
+    const linkedLines = useMemo(
+        () => storedLinked.filter(line => items.some(i => i.id === line.linked_line_id)),
+        [storedLinked, items],
+    )
+    const billed = useMemo(() => [...items, ...linkedLines], [items, linkedLines])
+    const totals = useMemo(() => draftTotals(billed, globalDiscount), [billed, globalDiscount])
+    const discountBase = useMemo(() => invoiceEditorSubtotal(billed), [billed])
+
+    /** Takes over the linked lines of a loaded or saved draft. */
+    const syncLinkedLines = useCallback((lines: InvoiceEditorItem[]) => {
+        const next = lines.filter(line => line.linked_line_id)
+        setStoredLinked(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+    }, [])
 
     const addItem = () => {
         setItems(prev => [
@@ -219,12 +236,13 @@ export function useInvoiceEditor() {
         setDueDateManual(snapshot.dueDateManual ?? false)
         setSupplyDate(snapshot.supplyDate)
         setSupplyDateTo(snapshot.supplyDateTo)
-        setItems(snapshot.items)
-    }, [])
+        setItems(snapshot.items.filter(line => !line.linked_line_id))
+        syncLinkedLines(snapshot.items)
+    }, [syncLinkedLines])
 
     const isValid = useMemo(
-        () => isInvoiceDraftValid({ customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates, globalDiscount }),
-        [customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates, globalDiscount],
+        () => isInvoiceDraftValid({ customer, dueDate, supplyDate, supplyDateTo, items: billed, allowedTaxRates, globalDiscount }),
+        [customer, dueDate, supplyDate, supplyDateTo, billed, allowedTaxRates, globalDiscount],
     )
 
     return {
@@ -238,6 +256,8 @@ export function useInvoiceEditor() {
         supplyDateTo,
         setSupplyDateTo,
         items,
+        linkedLines,
+        syncLinkedLines,
         allowedTaxRates,
         addItem,
         updateItem,

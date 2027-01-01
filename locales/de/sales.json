@@ -870,7 +870,8 @@
         "totalNegative": "Summe unter 0. Gutschrift verwenden.",
         "taxRate": "USt-Satz wählen"
       },
-      "addLine": "Position hinzufügen"
+      "addLine": "Position hinzufügen",
+      "linkedHint": "Altteil- und Pfandzeilen kommen aus dem Auftrag. Zum Ändern den Entwurf verwerfen."
     },
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",

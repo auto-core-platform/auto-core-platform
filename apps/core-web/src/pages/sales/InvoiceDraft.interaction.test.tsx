@@ -199,3 +199,45 @@ describe('Invoice draft interaction (AUT-896)', () => {
     expect(vi.mocked(toast.error).mock.calls.map(([title]) => title)).not.toContain(commonDe.documentSave.leaveError)
   })
 })
+
+const exchangeItems = [
+  { id: 'part', description: 'Starter (AT)', quantity: '1', unit_price: '100', tax_rate: '19', line_total: '100', line_kind: 'PART_EXCHANGE' },
+  { id: 'vat', description: 'zzgl. Umsatzsteuer Altteil', quantity: '1', unit_price: '0', tax_rate: '19', line_total: '0', line_kind: 'ALTTEIL_VAT', linked_line_id: 'part', core_value_net: '10.00' },
+  { id: 'charge', description: 'Altteilpfand', quantity: '1', unit_price: '50', tax_rate: '19', line_total: '50', line_kind: 'CORE_CHARGE', linked_line_id: 'part' },
+]
+
+const total = () => screen.getByTestId('document-total-gross').querySelector('dd')?.textContent?.replace(/\s/g, ' ')
+
+describe('Invoice draft with linked lines (AUT-4908)', () => {
+  it('WHEN an exchange part is drafted THEN linked lines are read-only and the total has the old-part VAT', async () => {
+    currentInvoice = { ...invoice, allowed_tax_rates: [19, 7, 0], items: exchangeItems } as typeof invoice
+    renderDraft()
+    await screen.findByText('Altteilpfand')
+
+    expect(total()).toBe('€ 180,40')
+    expect(screen.queryByDisplayValue('Altteilpfand')).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue('Starter (AT)')).toBeInTheDocument()
+    expect(screen.getByText(deSales.invoiceEditor.lineItemsTable.linkedHint)).toBeInTheDocument()
+    expect(patches).toHaveLength(0)
+  })
+
+  it('WHEN the part quantity changes THEN only the part is sent and the linked lines come from the answer', async () => {
+    currentInvoice = { ...invoice, allowed_tax_rates: [19, 7, 0], items: exchangeItems } as typeof invoice
+    renderDraft()
+    await screen.findByText('Altteilpfand')
+
+    fireEvent.change(document.getElementById('line-0-quantity')!, { target: { value: '2' } })
+    await waitFor(() => expect(patches).toHaveLength(1), { timeout: 4000 })
+    expect((patches[0] as { items: unknown[] }).items).toEqual([expect.objectContaining({ id: 'part', quantity: 2 })])
+
+    held[0].respond(200, {
+      ...currentInvoice,
+      items: [
+        { ...exchangeItems[0], quantity: '2' },
+        { ...exchangeItems[1], quantity: '2', core_value_net: '20.00' },
+        { ...exchangeItems[2], quantity: '2' },
+      ],
+    })
+    await waitFor(() => expect(total()).toBe('€ 360,80'))
+  })
+})

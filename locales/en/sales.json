@@ -870,7 +870,8 @@
         "totalNegative": "Total below 0. Use a credit note.",
         "taxRate": "Choose a VAT rate"
       },
-      "addLine": "Add line item"
+      "addLine": "Add line item",
+      "linkedHint": "Core and deposit lines come from the order. To change them, discard the draft."
     },
     "finalizeDialog": {
       "title": "Finalize invoice?",

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { Fragment, type ReactNode } from 'react'
+import { CornerDownRight, Plus, Search, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -220,16 +220,21 @@ function LineMenu({ item, index, onUpdateItem, onRemoveItem, allowedTaxRates, is
   )
 }
 
-function LineNumberCell({ index }: { index: number }) {
+/** AUT-4908: a linked line has no number of its own, it belongs to the line above. */
+function LineNumberCell({ index, linked = false }: { index: number; linked?: boolean }) {
   return (
     <span role="cell" className={cn('col-span-2 row-start-1 font-medium text-muted-foreground line-table:col-span-1 line-table:row-start-auto line-table:justify-center line-table:font-normal', LINE_TEXT)}>
-      {index + 1}
+      {linked ? <CornerDownRight className="h-4 w-4" aria-hidden="true" /> : index + 1}
     </span>
   )
 }
 
 interface InvoiceLineItemsTableProps {
   items: InvoiceEditorItem[]
+  /** AUT-4908: core charge, deposit and old-part VAT lines: shown below their part, never edited here. */
+  linkedLines?: InvoiceEditorItem[]
+  /** Says where linked lines are changed. */
+  linkedHint?: string
   allowedTaxRates: readonly number[]
   onUpdateItem: UpdateItem
   onRemoveItem: (index: number) => void
@@ -269,7 +274,7 @@ function discountText({ line_discount_type: type, line_discount_value: value }: 
   return type === 'PERCENTAGE' ? `−${formatLineDecimal('qty', Number(value))} %` : formatCurrency(-Number(value))
 }
 
-function ReadOnlyLine({ item, index, columns, showTax, totalLabel }: { item: InvoiceEditorItem; index: number; columns: string; totalLabel: string; showTax: boolean }) {
+function ReadOnlyLine({ item, index, columns, showTax, totalLabel, linked }: { item: InvoiceEditorItem; index: number; columns: string; totalLabel: string; showTax: boolean; linked?: boolean }) {
   const { t } = useTranslation('sales')
   const discount = discountText(item)
   const values: { id: string; label: string; text: string; className?: string }[] = [
@@ -280,7 +285,7 @@ function ReadOnlyLine({ item, index, columns, showTax, totalLabel }: { item: Inv
   ]
   return (
     <div role="row" className={cn(LINE_ROW, columns)}>
-      <LineNumberCell index={index} />
+      <LineNumberCell index={index} linked={linked} />
       <div role="cell" className="col-span-3 min-w-0 line-table:col-span-1 line-table:py-1.5">
         <p className="font-medium [overflow-wrap:anywhere]">{item.description}</p>
         <LineFacts item={item} index={index} />
@@ -303,25 +308,32 @@ function needsTaxColumn(items: readonly InvoiceEditorItem[], allowedTaxRates: re
 }
 
 /** The lines of an invoice draft, in the look of the lines of a sales order. */
-export function InvoiceLineItemsTable({ items, onAddItem, globalDiscount, isMargin = false, readOnly = false, children, ...line }: InvoiceLineItemsTableProps) {
+export function InvoiceLineItemsTable({ items, linkedLines = [], linkedHint, onAddItem, globalDiscount, isMargin = false, readOnly = false, children, ...line }: InvoiceLineItemsTableProps) {
   const { t } = useTranslation('sales')
   const totalLabel = t(isMargin ? 'invoiceEditor.lineItemsTable.total' : 'orders.create.columns.total')
-  const showTax = needsTaxColumn(items, line.allowedTaxRates)
+  const billed = [...items, ...linkedLines]
+  const showTax = needsTaxColumn(billed, line.allowedTaxRates)
   const columns = LINE_COLUMNS[readOnly ? 'locked' : 'editable'][showTax ? 'withTax' : 'plain']
   return (
     <PageCard flush title={t('orders.create.lineItems')}>
       <div className="@container">
         <div role="table" aria-label={t('invoiceEditor.lineItemsTable.tableAria')} data-quiet-lines="">
           <LineHeaderRow columns={columns} state={false} tax={showTax} editable={!readOnly} totalLabel={totalLabel} />
-          {items.map((item, index) =>
-            readOnly ? (
-              <ReadOnlyLine key={item.tempId} totalLabel={totalLabel} item={item} index={index} columns={columns} showTax={showTax} />
-            ) : (
-              <EditableLine key={item.tempId} {...line} totalLabel={totalLabel} item={item} index={index} columns={columns} showTax={showTax} isLastLine={items.length <= 1} />
-            ),
-          )}
+          {items.map((item, index) => (
+            <Fragment key={item.tempId}>
+              {readOnly ? (
+                <ReadOnlyLine totalLabel={totalLabel} item={item} index={index} columns={columns} showTax={showTax} />
+              ) : (
+                <EditableLine {...line} totalLabel={totalLabel} item={item} index={index} columns={columns} showTax={showTax} isLastLine={items.length <= 1} />
+              )}
+              {linkedLines.filter((linked) => linked.linked_line_id === item.id).map((linked) => (
+                <ReadOnlyLine key={linked.tempId} linked totalLabel={totalLabel} item={linked} index={index} columns={columns} showTax={showTax} />
+              ))}
+            </Fragment>
+          ))}
         </div>
-        {invoiceTotalIsNegative(items, globalDiscount) ? (
+        {linkedHint && linkedLines.length > 0 ? <p className="px-4 pt-3 text-sm text-muted-foreground">{linkedHint}</p> : null}
+        {invoiceTotalIsNegative(billed, globalDiscount) ? (
           <p role="alert" className="px-4 pt-3 text-sm text-destructive">{t('invoiceEditor.lineItemsTable.errors.totalNegative')}</p>
         ) : null}
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 py-3 empty:hidden">

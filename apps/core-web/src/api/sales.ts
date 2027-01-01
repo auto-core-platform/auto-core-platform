@@ -86,6 +86,8 @@ export interface CreateInvoicePayload {
     customerId: string
     vehicleId?: string
     items: {
+        /** AUT-4908: the stored draft line, sent while the draft has linked lines. */
+        id?: string
         catalogItemId?: string
         workshopTaskLineItemId?: string
         description: string

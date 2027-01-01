@@ -22755,6 +22755,11 @@ export interface components {
          */
         DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         CreateInvoiceItemDto: {
+            /**
+             * Format: uuid
+             * @description AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id.
+             */
+            id?: string;
             /** Format: uuid */
             catalogItemId?: string;
             description: string;
@@ -23271,10 +23276,17 @@ export interface components {
             /** @description False: it did not fit, the draft has no discount. */
             taken_over: boolean;
         };
+        /** @enum {string} */
+        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
+            line_kind?: components["schemas"]["InvoiceLineKind"] | null;
+            /** @description AUT-4908: the part line this core charge, deposit or old-part VAT belongs to. */
+            linked_line_id?: string | null;
+            /** @description Taxable value of the old part; only its VAT is added. */
+            core_value_net?: string | null;
             sku?: string | null;
             /** @description AUT-4656: warranty claim of this line. */
             warranty_claim_id?: string | null;
@@ -26968,11 +26980,6 @@ export interface components {
         };
         /** @enum {string} */
         SalesOrderStatus: "QUOTE" | "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "DELIVERED" | "INVOICED" | "CANCELLED" | "QUOTE_REJECTED";
-        /**
-         * @description AUT-4908: exchange part, core charge or battery deposit.
-         * @enum {string}
-         */
-        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         SalesOrderItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;

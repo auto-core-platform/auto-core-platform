@@ -30,6 +30,8 @@ export type InvoiceLineInput = {
     linked_line_id?: string | null;
     core_value_net?: Prisma.Decimal | null;
   };
+  /** AUT-4908: id of the stored draft line this one continues, where the client knows it. */
+  id?: string;
   catalogItemId?: string;
   workshopTaskLineItemId?: string;
   description: string;
@@ -315,10 +317,25 @@ function keptGrossUnitPrice(
   return unchanged ? (matched?.gross_unit_price ?? null) : null;
 }
 
+/** AUT-4908: the sent id wins while the line still names the same part. */
+function indexOfSentId(
+  item: InvoiceLineInput,
+  pool: ExistingDraftItemDiscountSource[],
+): number {
+  if (!item.id) return -1;
+  return pool.findIndex(
+    (candidate) =>
+      candidate.id === item.id &&
+      (candidate.catalog_item_id ?? null) === (item.catalogItemId ?? null),
+  );
+}
+
 function findMatchingExistingItemIndex(
   item: InvoiceLineInput,
   pool: ExistingDraftItemDiscountSource[],
 ): number {
+  const byId = indexOfSentId(item, pool);
+  if (byId !== -1) return byId;
   if (item.workshopTaskLineItemId) {
     return pool.findIndex(
       (candidate) =>

@@ -1,5 +1,8 @@
 import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
-import { withStoredCoreLines } from './helpers/sales-core-draft-lines.js';
+import {
+  ownDraftLines,
+  withStoredCoreLines,
+} from './helpers/sales-core-draft-lines.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
@@ -124,14 +127,15 @@ export class SalesService {
     }
 
     assertInvoiceDaysInRange(invoiceData);
-    assertInvoiceItemsValid(
-      items,
-      allowedInvoiceTaxRates(
-        await resolveInvoiceTaxCountry(this.prisma, tenantId, existing),
-      ),
+    const country = await resolveInvoiceTaxCountry(
+      this.prisma,
+      tenantId,
+      existing,
     );
+    assertInvoiceItemsValid(items, allowedInvoiceTaxRates(country));
     return this.prisma.$transaction(async (tx) => {
       const draft = await lockDraftInvoice(tx, tenantId, id);
+      const own = ownDraftLines(items, draft.items);
       const repricedItems = await repriceDraftItems(
         tx,
         tenantId,
@@ -139,8 +143,8 @@ export class SalesService {
           customerId: invoiceData.customerId ?? draft.customer_id,
           siteId: draft.site_id,
         },
-        items,
-        draft.items,
+        own.sent,
+        own.matchable,
       );
       const pricedItems = await withStoredCoreLines(
         repricedItems,
@@ -152,6 +156,7 @@ export class SalesService {
           });
           return new Map(parts.map((part) => [part.id, part.retail_price]));
         },
+        country,
       );
       const globalDiscount = draftGlobalDiscount(updateInvoiceDto, draft);
       const { formattedItems, totalNet, totalTax, totalGross } =

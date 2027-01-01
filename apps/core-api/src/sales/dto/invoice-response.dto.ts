@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   CostBearer,
   DiscountType,
+  InvoiceLineKind,
   PriceSource,
   InvoiceOrigin,
   InvoiceStatus,
@@ -26,6 +27,28 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_task_line_item_id?: string | null;
+
+  @ApiPropertyOptional({
+    enum: InvoiceLineKind,
+    enumName: 'InvoiceLineKind',
+    nullable: true,
+  })
+  line_kind?: InvoiceLineKind | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'AUT-4908: the part line this core charge, deposit or old-part VAT belongs to.',
+  })
+  linked_line_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Taxable value of the old part; only its VAT is added.',
+  })
+  core_value_net?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   sku?: string | null;
