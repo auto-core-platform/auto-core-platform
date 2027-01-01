@@ -102,6 +102,7 @@ export class VendorCreditCostTypeProposalQueryDto {
   @ApiProperty()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
+  @Max(100)
   taxRate!: number;
 
   @ApiPropertyOptional({ enum: [19, 7] })
