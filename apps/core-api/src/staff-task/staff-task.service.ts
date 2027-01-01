@@ -59,7 +59,10 @@ import {
   siteClock,
   toDayString,
 } from './staff-task.time.js';
-import { MEMBER_ROLE_SELECT, primaryRoleOf } from '../permissions/member-roles.js';
+import {
+  MEMBER_ROLE_SELECT,
+  primaryRoleOf,
+} from '../permissions/member-roles.js';
 
 type Viewer = LinkViewer & {
   userId: string;

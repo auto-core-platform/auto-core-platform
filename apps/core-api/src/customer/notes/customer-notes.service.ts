@@ -24,7 +24,10 @@ import type {
   CustomerNoteResponseDto,
   UpdateCustomerNoteDto,
 } from './dto/customer-note.dto.js';
-import { MEMBER_ROLE_SELECT, primaryRoleOf } from '../../permissions/member-roles.js';
+import {
+  MEMBER_ROLE_SELECT,
+  primaryRoleOf,
+} from '../../permissions/member-roles.js';
 
 const NOTE_SELECT = {
   id: true,

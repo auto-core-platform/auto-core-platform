@@ -3,10 +3,7 @@ import type { PermissionId } from './permission-catalogue.js';
 import type { LegacyRole } from './operation-types.js';
 import { accessOfMember, memberAccessSelect } from './permission-resolver.js';
 import { acquireTenantAuthorizationLock } from './authorization-lock.js';
-import {
-  ensureSystemRoles,
-  type SystemRoleKey,
-} from './system-roles.js';
+import { ensureSystemRoles, type SystemRoleKey } from './system-roles.js';
 
 /**
  * ADR-0034: writers still take the legacy role as input and mirror it into flags and assignments, which are the

@@ -9,7 +9,6 @@ import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrict
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isPermissionId, type PermissionId } from './permission-catalogue.js';
 import {
-  MEMBER_ROLE_SELECT,
   heldRolesOf,
   type MemberRoleState,
 } from './member-roles.js';

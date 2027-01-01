@@ -56,7 +56,9 @@ export function primaryRoleOf(member: MemberRoleState): LegacyRole | null {
 export function memberRoleWhere(
   roles: readonly LegacyRole[],
 ): Prisma.TenantMemberWhereInput {
-  const systemKeys = roles.filter((role) => role !== 'OWNER' && role !== 'DEMO');
+  const systemKeys = roles.filter(
+    (role) => role !== 'OWNER' && role !== 'DEMO',
+  );
   const any: Prisma.TenantMemberWhereInput[] = [];
   if (roles.includes('OWNER')) any.push({ is_owner: true });
   if (roles.includes('DEMO')) any.push({ is_demo: true });

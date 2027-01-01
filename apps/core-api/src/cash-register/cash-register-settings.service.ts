@@ -164,7 +164,9 @@ export class CashRegisterSettingsService {
       .filter(
         (member) =>
           isMembershipCurrentlyValid(member) &&
-          accessOfMember(member).permissions.has('cash_register.payment.take') &&
+          accessOfMember(member).permissions.has(
+            'cash_register.payment.take',
+          ) &&
           atSite.has(member.user.id),
       )
       .map((member) => ({

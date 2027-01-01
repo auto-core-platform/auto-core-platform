@@ -77,7 +77,7 @@ const toTaskMember = (
   row: MemberRoleState & {
     id: string;
     user_id: string;
-      user: { firstName: string | null; lastName: string | null; email: string };
+    user: { firstName: string | null; lastName: string | null; email: string };
   },
 ): TaskMember => ({
   id: row.id,

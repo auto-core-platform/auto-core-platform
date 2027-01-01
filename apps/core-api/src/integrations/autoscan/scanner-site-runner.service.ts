@@ -9,7 +9,10 @@ import {
   type ScannerOperationContext,
 } from './scanner-request-resolver.service.js';
 import type { ScannerPrincipal } from './scanner-principal.js';
-import { MEMBER_ROLE_SELECT, primaryRoleOf } from '../../permissions/member-roles.js';
+import {
+  MEMBER_ROLE_SELECT,
+  primaryRoleOf,
+} from '../../permissions/member-roles.js';
 
 /** What the storage code maps to: the site and its optional warehouse root and receiving bin. */
 export type ScannerSiteTarget = {
