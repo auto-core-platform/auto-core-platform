@@ -1692,7 +1692,7 @@
       "pdfDownloaded": "Antrags-PDF heruntergeladen",
       "pdfFailed": "Antrags-PDF konnte nicht erstellt werden",
       "closedReadOnly": "Dieser Antrag ist geschlossen und nur lesbar.",
-      "lockedAfterSubmit": "Antragsinhalt ist nach Einreichung gesperrt. Externe Referenz und Entscheidung können noch geändert werden.",
+      "lockedAfterSubmit": "Antragsinhalt ist nach Einreichung gesperrt. Externe Referenz, Entscheidung und Fristen können noch geändert werden.",
       "heading": "{{type}}-Antrag",
       "orderMeta": "Auftrag {{orderNumber}}",
       "submitted": " · Eingereicht {{date}}",

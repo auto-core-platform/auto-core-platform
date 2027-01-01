@@ -751,7 +751,14 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
 test.describe('Warranty claim overview (AUT-4231)', () => {
   const overviewRow = (
     number: number,
-    patch: Partial<{ status: MockClaim['status']; submitByDate: string | null; followUpDate: string | null }>,
+    patch: Partial<{
+      status: MockClaim['status']
+      submitByDate: string | null
+      followUpDate: string | null
+      siteId: string
+      siteName: string
+      isActiveSite: boolean
+    }>,
   ) => ({
     id: `claim-overview-${number}`,
     workshopOrderId: `order-overview-${number}`,
@@ -770,7 +777,7 @@ test.describe('Warranty claim overview (AUT-4231)', () => {
     ...patch,
   })
 
-  test('lists three claims of three orders by deadline and filters them on a phone (DE 375px)', async ({ page }, testInfo) => {
+  test('lists claims of three orders by deadline, filters them and asks before a site switch on a phone (DE 375px)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
@@ -779,6 +786,7 @@ test.describe('Warranty claim overview (AUT-4231)', () => {
       overviewRow(1, { submitByDate: '2000-01-01' }),
       overviewRow(2, { status: 'SUBMITTED_EXTERNALLY', followUpDate: '2999-01-01' }),
       overviewRow(3, { status: 'CLOSED' }),
+      overviewRow(4, { siteId: 'site-2', siteName: 'Graz', isActiveSite: false }),
     ]
     await page.route(
       (url) => url.pathname === '/api/workshop/warranty-claims',
@@ -799,7 +807,7 @@ test.describe('Warranty claim overview (AUT-4231)', () => {
     await expect(page.getByText('WO-2026-0501')).toBeVisible()
     await expect(page.getByText('WO-2026-0502')).toBeVisible()
     await expect(page.getByText('WO-2026-0503')).toBeHidden()
-    await expect(page.getByText(/^WO-2026-050\d$/)).toHaveText(['WO-2026-0501', 'WO-2026-0502'])
+    await expect(page.getByText(/^WO-2026-050\d$/)).toHaveText(['WO-2026-0501', 'WO-2026-0502', 'WO-2026-0504'])
     await expect(page.getByText(copy.overdue)).toHaveCount(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
     await testInfo.attach('aut-4231-warranty-overview-de-375', {
@@ -808,11 +816,24 @@ test.describe('Warranty claim overview (AUT-4231)', () => {
     })
     await expectNoCriticalA11yViolations(page)
 
+    // A claim of another site: the dialog asks before the active site changes.
+    await page.getByText('WO-2026-0504').click()
+    const dialog = page.getByRole('alertdialog', { name: copy.switchSite.title })
+    await expect(dialog).toContainText(
+      copy.switchSite.message.replace('{{orderNumber}}', 'WO-2026-0504').replace('{{site}}', 'Graz'),
+    )
+    await testInfo.attach('aut-4231-warranty-switch-site-dialog-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: copy.switchSite.cancel }).click()
+    await expect(dialog).toBeHidden()
+
     await page.getByRole('button', { name: deWorkshop.warranty.statusFilter.CLOSED }).click()
     await expect(page.getByText('WO-2026-0503')).toBeVisible()
     await expect(page.getByText('WO-2026-0501')).toBeHidden()
     await testInfo.attach('aut-4231-warranty-overview-closed-de-375', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
     expect(errors).toEqual([])

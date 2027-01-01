@@ -39,7 +39,7 @@ describe('warranty claim rules', () => {
       ).not.toThrow();
     });
 
-    it.each(['TECH', 'worker'])('rejects the %s role', (role) => {
+    it.each(['TECH', 'ACCOUNTING', 'DEMO', 'worker'])('rejects the %s role', (role) => {
       expect(() => assertWarrantyClaimAccess(contextWithRole(role))).toThrow(
         ForbiddenException,
       );

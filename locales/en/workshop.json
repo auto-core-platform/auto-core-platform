@@ -1692,7 +1692,7 @@
       "pdfDownloaded": "Claim PDF downloaded",
       "pdfFailed": "Failed to generate the claim PDF",
       "closedReadOnly": "This claim is closed and read-only.",
-      "lockedAfterSubmit": "The claim content is locked after submission. The external reference and the decision can still change.",
+      "lockedAfterSubmit": "The claim content is locked after submission. The external reference, the decision and the deadlines can still change.",
       "heading": "{{type}} claim",
       "orderMeta": "Order {{orderNumber}}",
       "submitted": " · Submitted {{date}}",

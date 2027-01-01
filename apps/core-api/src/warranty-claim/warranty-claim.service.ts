@@ -352,7 +352,7 @@ export class WarrantyClaimService {
         throw new ConflictException({
           code: WARRANTY_CLAIM_ERROR_CODES.LOCKED,
           message:
-            'The claim content is locked after submission. Only the external reference and the decision can still change.',
+            'The claim content is locked after submission. Only the external reference, the decision and the deadline days can still change.',
         });
       }
 

@@ -351,7 +351,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
   }
 
   async function createMemberToken(
-    role: 'OWNER' | 'SALES' | 'TECH',
+    role: 'OWNER' | 'SALES' | 'TECH' | 'ACCOUNTING',
   ): Promise<string> {
     const uid = `warranty-${role.toLowerCase()}-${uniqueSuffix()}`;
     const email = `${uid}@test.local`;
@@ -1279,14 +1279,17 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       expect(foreign.meta.total).toBe(0);
     });
 
-    it('is closed to mechanics (TECH)', async () => {
-      await claimOnNewOrder();
-      const mechanicToken = await createMemberToken('TECH');
-      await request(app.getHttpServer())
-        .get(overviewPath)
-        .set('Authorization', `Bearer ${mechanicToken}`)
-        .expect(403);
-    });
+    it.each(['TECH', 'ACCOUNTING'] as const)(
+      'is closed to the %s role',
+      async (role) => {
+        await claimOnNewOrder();
+        const token = await createMemberToken(role);
+        await request(app.getHttpServer())
+          .get(overviewPath)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(403);
+      },
+    );
 
     it('keeps both days editable after submission, clears them with null and audits the change', async () => {
       const fixture = await seedOrder();
