@@ -34,10 +34,13 @@ function recordMetrics(metrics, file) {
 }
 
 /** CI runs one check at a time on its own runner, so nothing has to wait there. */
-function reserveUnlessCi(command, env, signal) {
+function reserveUnlessCi(command, { env, signal, directory }) {
   signal?.throwIfAborted()
-  return env.CI ? () => {} : reserveMemory(command, { signal })
+  return env.CI ? () => {} : reserveMemory(command, { signal, directory })
 }
+
+/** Settings of a check for local runs. What the caller has set wins, and CI gets none of them. */
+export const checkEnv = (command, env) => (env.CI ? env : { ...command.env, ...env })
 
 /** Ctrl+C reaches the check directly. This process stays until the check has ended, so its memory stays reserved. */
 function passSignals(child) {
@@ -66,7 +69,7 @@ function collectOutput(child) {
 async function measure(command, { env, buffered }) {
   const startedAt = Date.now()
   const stdio = buffered ? ['ignore', 'pipe', 'pipe'] : 'inherit'
-  const child = spawn(process.execPath, command.args, { cwd: command.cwd, env, stdio })
+  const child = spawn(process.execPath, command.args, { cwd: command.cwd, env: checkEnv(command, env), stdio })
   const printOutput = buffered ? collectOutput(child) : () => {}
   const stopSignals = passSignals(child)
   const stopWatching = watchPeakMemory(child.pid)
@@ -80,9 +83,10 @@ async function measure(command, { env, buffered }) {
   return { exitCode, interrupted, startedAt: new Date(startedAt).toISOString(), durationMs: Date.now() - startedAt, peakMemoryMb }
 }
 
-async function runMeasured(command, { env = process.env, metricsFile = METRICS_FILE, buffered = false, signal } = {}) {
+/** `directory` holds the memory reservations. Only tests set it, so that they do not wait for real checks. */
+async function runMeasured(command, { env = process.env, metricsFile = METRICS_FILE, buffered = false, signal, directory } = {}) {
   const queuedAt = Date.now()
-  const release = await reserveUnlessCi(command, env, signal)
+  const release = await reserveUnlessCi(command, { env, signal, directory })
   try {
     const waitedMs = Date.now() - queuedAt
     const metrics = { name: command.name, waitedMs, ...(await measure(command, { env, buffered })) }

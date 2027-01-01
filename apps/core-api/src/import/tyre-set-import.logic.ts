@@ -869,7 +869,7 @@ export function planTyreSetRows(
       mapping,
       (record) => normalizeTyreSetRecord(record, mapping, cutoff),
       seenExternalIds,
-      (p) => resolveTyreSetReferences(p as PreparedTyreSet, ctx, cutoff),
+      (p) => resolveTyreSetReferences(p, ctx, cutoff),
     ) as PreparedTyreSet;
 
     if (prepared.issues.length > 0 || !prepared.row) {

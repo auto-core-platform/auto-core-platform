@@ -19,7 +19,6 @@ import {
   ORDER_WITH_RELATIONS,
   SERVICE_ADVISOR_INCLUDE,
 } from '../workshop/workshop-intake-query.helpers.js';
-import type { WorkshopOrderWithRelations } from '../workshop/workshop-order.helpers.js';
 import {
   clampMcpPage,
   clampMcpPageSize,
@@ -145,7 +144,7 @@ export class McpWorkshopOrderReadService {
     const now = new Date();
     const data = records.map((row) =>
       toMcpWorkshopOrderListRow(
-        row as WorkshopOrderWithRelations,
+        row,
         estimatesByOrderId.get(row.id) ?? null,
         now,
       ),

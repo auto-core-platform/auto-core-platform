@@ -714,7 +714,7 @@ describe('import apply_seq fill (e2e)', () => {
             workerFlow: {} as never,
           },
           { tenantId: tenant.tenantId, jobId: job.id, phase: 'dry_run' },
-          exhausted as ImportApplyRetryExhaustedError,
+          exhausted,
         ),
       { userId: actor.id },
     );
