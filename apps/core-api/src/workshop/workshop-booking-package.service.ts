@@ -13,6 +13,7 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { resolveActiveEmployeeIdForAuthUser } from '../employee/resolve-active-employee-for-auth-user.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { LoanerVehiclesAuthorization } from '../loaner-vehicles/loaner-vehicles.authorization.js';
@@ -91,6 +92,8 @@ export class WorkshopBookingPackageService {
     input: unknown,
     executionContext?: Record<string, unknown>,
     requireCompleteCustomer = true,
+    /** AUT-4906: who becomes the service adviser; an online request starts without one. */
+    advisor: 'approver' | 'none' = 'approver',
   ): Promise<WorkshopBookingPackageResult> {
     const packageInput = normalizeWorkshopBookingPackage(input);
     if (packageInput.loanerCharge && !packageInput.loaner) {
@@ -184,6 +187,15 @@ export class WorkshopBookingPackageService {
       requireCompleteCustomer,
     );
 
+    const serviceAdvisorId =
+      advisor === 'none'
+        ? null
+        : await resolveActiveEmployeeIdForAuthUser(
+            this.prisma,
+            this.tenantContext.getAuthenticatedUser(),
+            tenantId,
+          );
+
     const outcome = await this.prisma.$transaction(async (tx) => {
       // A package names no payer, so the stored one applies (AUT-4623).
       const payer = await resolveOrderPayer(tx, tenantId, dto, customer);
@@ -196,6 +208,7 @@ export class WorkshopBookingPackageService {
       });
       const order = await executeCreateOrder({
         billToCustomerId: payer.billToCustomerId,
+        serviceAdvisorId,
         tx,
         tenantId,
         siteId,

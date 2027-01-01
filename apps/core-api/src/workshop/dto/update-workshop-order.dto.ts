@@ -159,6 +159,16 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsUUID()
   mechanicId?: string | null;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'AUT-4906: service advisor, an active employee; null clears.',
+  })
+  @IsOptional()
+  @IsUUID()
+  serviceAdvisorId?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsISO8601({ strict: true })
@@ -318,4 +328,9 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsISO8601()
   expectedPickupPromisedAt?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: String })
+  @IsOptional()
+  @IsUUID()
+  expectedServiceAdvisorId?: string | null;
 }

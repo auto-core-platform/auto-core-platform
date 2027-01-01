@@ -58,9 +58,17 @@ export const workshopKeys = {
   payerProposal: (vehicleId: string, customerId: string) =>
     [...workshopKeys.all, 'payer-proposal', vehicleId, customerId] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
-  planner: (from?: string, to?: string, bayId?: string, allDatedUnassigned?: boolean) =>
+  planner: (from?: string, to?: string, bayId?: string, allDatedUnassigned?: boolean, serviceAdvisor?: string) =>
     from && to
-      ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all', ...(allDatedUnassigned ? ['all-dated-unassigned'] : [])] as const
+      ? ([
+          ...workshopKeys.all,
+          'planner',
+          from,
+          to,
+          bayId ?? 'all',
+          ...(allDatedUnassigned ? ['all-dated-unassigned'] : []),
+          ...(serviceAdvisor ? [`adviser:${serviceAdvisor}`] : []),
+        ] as const)
       : ([...workshopKeys.all, 'planner'] as const),
   /** AUT-4142: under the planner key, so moved appointments are searched again. */
   plannerSearch: (query: string, from: string, to: string) => [...workshopKeys.all, 'planner', 'search', query, from, to] as const,

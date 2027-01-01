@@ -107,6 +107,8 @@ export const ENTITY_ACTION_IDS = {
   workOrderJobCardPdf: 'workOrder.jobCardPdf',
   workOrderRecordTyreMeasurement: 'workOrder.recordTyreMeasurement',
   workOrderAssignMechanic: 'workOrder.assignMechanic',
+  workOrderServiceAdvisor: 'workOrder.serviceAdvisor',
+  workOrderBulkServiceAdvisor: 'workOrder.bulkServiceAdvisor',
   workOrderTaskState: 'workOrder.taskState',
   workOrderToteSlip: 'workOrder.toteSlip',
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',

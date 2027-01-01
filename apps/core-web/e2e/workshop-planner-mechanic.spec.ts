@@ -1,8 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockBay, createMockPlannerBooking } from './utils/mock-factories'
+import { createMockBay, createMockEmployee, createMockPlannerBooking } from './utils/mock-factories'
 import { mockPlannerApi } from './utils/planner-mocks'
 import { pageOverflow } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const BAY = createMockBay({ id: 'bay-mech-1', name: 'Bay 01', isActive: true, sortOrder: 1 })
 const DATE = '2026-12-07'
@@ -346,5 +348,47 @@ test('AUT-4124: WHEN the order goes to a mechanic booked at that time THEN the p
   await page.getByTestId(`planner-booking-menu-${ORDER_ID}`).click()
   await expect(option).toBeVisible()
   await expect(page).toHaveURL(/\/workshop\/planner/)
+  expect(problems).toEqual([])
+})
+
+test('AUT-4906: WHEN "Meine" is chosen THEN the own appointment stands out, and WHEN nothing matches THEN the planner says so and resets', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const problems: string[] = []
+  page.on('console', (msg) => msg.type() === 'error' && problems.push(`console: ${msg.text()}`))
+  page.on('response', (res) => res.status() >= 400 && problems.push(`http ${res.status()}: ${res.url()}`))
+  const copy = deWorkshop.serviceAdvisor
+  const paul = createMockEmployee({ id: '22222222-2222-4222-8222-222222222222', name: 'Paul Steiner', role: 'SERVICE_ADVISOR' })
+  await setup(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+    route.fulfill(json({ data: [paul], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => {
+    const advisor = new URL(route.request().url()).searchParams.get('serviceAdvisorIds')
+    return route.fulfill(json(advisor ? { ...planner, serviceAdvisorOrderIds: advisor === 'me' ? [ORDER_ID] : [] } : planner))
+  })
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  const filter = page.getByRole('combobox', { name: copy.label })
+  const card = page.getByTestId(`planner-booking-${ORDER_ID}`).first()
+  const status = page.getByTestId('planner-adviser-status')
+  await expect.poll(heightOf(filter)).toBeGreaterThanOrEqual(44)
+  await filter.click()
+  await page.getByRole('option', { name: copy.mine, exact: true }).click()
+  await expect(status).toContainText(copy.planner.matches_one.replace('{{count}}', '1'))
+  await expect(card).toHaveAttribute('data-affected-focus', 'affected')
+
+  await filter.click()
+  await page.getByRole('option', { name: 'Paul Steiner' }).click()
+  await expect(status).toContainText(copy.planner.noMatch)
+  await expect(card).toHaveAttribute('data-affected-focus', 'other')
+  await expect(page).toHaveURL(new RegExp(`adviser=${paul.id}`))
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await status.scrollIntoViewIfNeeded()
+  await testInfo.attach('planner-advisor-no-match-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await status.getByRole('button', { name: copy.planner.reset }).click()
+  await expect(status).toHaveCount(0)
+  await expect(page).not.toHaveURL(/adviser=/)
+  await expect(card).not.toHaveAttribute('data-affected-focus')
   expect(problems).toEqual([])
 })

@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 
 export const WORKSHOP_ORDER_FIELD_STALE_CODE = 'WORKSHOP_ORDER_FIELD_STALE';
@@ -39,6 +39,17 @@ function expectedFieldConditions(
         dto.expectedPickupPromisedAt === null
           ? null
           : new Date(dto.expectedPickupPromisedAt),
+    });
+  }
+  if (dto.expectedServiceAdvisorId !== undefined) {
+    conditions.push({ service_advisor_id: dto.expectedServiceAdvisorId });
+  }
+  // AUT-4906: the adviser is fixed once the order is invoiced or cancelled, also when that happens meanwhile.
+  if (dto.serviceAdvisorId !== undefined) {
+    conditions.push({
+      status: {
+        notIn: [WorkshopOrderStatus.INVOICED, WorkshopOrderStatus.CANCELLED],
+      },
     });
   }
   return conditions;

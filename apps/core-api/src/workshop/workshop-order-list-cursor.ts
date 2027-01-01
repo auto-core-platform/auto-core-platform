@@ -29,6 +29,7 @@ export type WorkshopOrderCursorQuery = {
   pickupBefore?: string;
   estimateStates?: string;
   mechanicIds?: string;
+  serviceAdvisorIds?: string;
   waitingTasks?: string;
   includeDue?: string;
   readyForPickup?: string;
@@ -89,6 +90,7 @@ export function workshopOrderListFilterContext(
     pickupBefore: query.pickupBefore ?? '',
     estimateStates: query.estimateStates ?? '',
     mechanicIds: query.mechanicIds ?? '',
+    serviceAdvisorIds: query.serviceAdvisorIds ?? '',
     waitingTasks: query.waitingTasks ?? '',
     includeDue: query.includeDue ?? '',
     readyForPickup: query.readyForPickup ?? '',

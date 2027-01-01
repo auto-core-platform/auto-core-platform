@@ -155,6 +155,7 @@ export class WorkshopOrdersController {
       pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       mechanicIds: query.mechanicIds,
+      serviceAdvisorIds: query.serviceAdvisorIds,
       waitingTasks: query.waitingTasks,
       includeDue: query.includeDue,
       readyForPickup: query.readyForPickup,
@@ -227,7 +228,7 @@ export class WorkshopOrdersController {
   @ApiOperation({
     operationId: 'WorkshopController_history',
     summary:
-      'Who created the order and changed status, appointment, pickup time, mechanic, problem and handover',
+      'Who created the order and changed status, appointment, pickup time, mechanic, service advisor, problem and handover',
   })
   @ApiOkResponse({ type: WorkshopOrderHistoryResponseDto })
   history(@Param('id') id: string) {

@@ -10,6 +10,7 @@ import { usePlannerRescheduleNotice } from './usePlannerRescheduleNotice'
 import { persistPlannerViewMode } from '@/features/workshop/planner/planner-view-mode'
 import { usePlannerViewMode } from './usePlannerViewMode'
 import { usePlannerRowMode } from './usePlannerRowMode'
+import { usePlannerAdviser } from './usePlannerAdviser'
 import { useWorkshopPlannerQuery } from './useWorkshopPlannerQuery'
 
 export function useWorkshopPlannerPage() {
@@ -18,7 +19,8 @@ export function useWorkshopPlannerPage() {
   const [, setSearchParams] = useSearchParams()
   const [viewMode, setViewMode] = usePlannerViewMode()
   const [rowMode, setRowMode] = usePlannerRowMode()
-  const query = useWorkshopPlannerQuery(viewMode)
+  const { adviser, setAdviser } = usePlannerAdviser()
+  const query = useWorkshopPlannerQuery(viewMode, { serviceAdvisor: adviser })
   const rescheduleContext = React.useMemo(
     () => ({ bookings: query.bookings, bays: query.bays, plannerTimezone: query.plannerTimezone }),
     [query.bookings, query.bays, query.plannerTimezone],
@@ -87,6 +89,8 @@ export function useWorkshopPlannerPage() {
     setViewMode,
     rowMode,
     setRowMode,
+    adviser,
+    setAdviser,
     showDay,
     pendingMoves,
     extendBooking,

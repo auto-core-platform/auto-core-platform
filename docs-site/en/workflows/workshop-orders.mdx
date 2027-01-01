@@ -5,6 +5,8 @@ description: "Run the job: tasks, parts, notes, job card PDF, then checkout invo
 
 **Workshop Orders** lists open work. At the default **Opened** sort, the table loads more rows as you scroll (up to **2,000** loaded rows); other sorts keep page numbers. Search checks each word against number, **Key tag** (number or hook, entered in the facts at the top of the order or at check-in; also printed on the job card), customer, vehicle, customer request, tasks, mechanic and open part lines; all words must match. Without a hit, **Did you mean** offers similar customers. Click a row for a preview; **Open** or **O** with row focus opens the full job; the quick actions in the peek sit behind **⋯**. Right-click a row for quick actions (e.g. **Vehicle check-in**, **Job card (PDF)**, **Assign mechanic**, **Task status** per task) when your role and status allow. The same actions appear in **Global Search** under **Current record** while the order is open. Top-right: **Parts pick queue** and **Order**.
 
+The **Service advisor** filter shows the orders of one person, **Mine** or **No advisor**. For **Mine** your user must be linked to an employee. Show the **Service advisor** column under **Columns**. To hand orders over, tick up to 100, choose **Change service advisor** and the new person. Invoiced and cancelled orders, and orders somebody changed meanwhile, stay unchanged and are listed with the reason.
+
 Order statuses: **Scheduled → Check-in → In Progress → Completed → Invoiced**. Appointments booked in the [Workshop Planner](/en/workflows/workshop-planner) start in **Scheduled** holding the bay, then advance to **Check-in** when the car arrives.
 
 Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Customer**, **Paused**, **Done**.
@@ -13,13 +15,13 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
   <Step title="Open the job">
     **Header.** Order number and status, on the right **Documents** and **⋯**. You do not pick the status; it follows the work. A click on it shows the steps and **Go to billing**, **Cancel order** and **Stop work**. Behind **⋯** is what you need less often: **Hand over vehicle**, **Customer takes the car along**, **Book loaner**, **Goods without an order**, **Change history**.
 
-    **Key facts.** Below it **Customer** (with phone), **Vehicle** with plate, **Odometer**, **Ready by**, **Bay** and **Mechanic**. **Invoice to** shows only for another payer, **Call back at** only for another number than the customer's. Change odometer, pickup time and mechanic right there.
+    **Key facts.** Below it **Customer** (with phone), **Vehicle** with plate, **Odometer**, **Ready by**, **Bay**, **Mechanic** and **Service advisor** (who looks after the customer). **Invoice to** shows only for another payer, **Call back at** only for another number than the customer's. Change odometer, pickup time, mechanic and service advisor right there.
 
     **Notices.** What needs an answer first stands on top: a safety defect, open mechanic findings, an open vehicle check-in, missing warranty details.
 
     **On the left** are the customer request with its priority, the repair tasks and one row per vehicle topic (for example tyres, measurements, vehicle data). **On the right** are the estimate, open **Parts** with their delivery day, **Loaner car**, **Payer**, invoices and **Notes**. Cards without content are left out. **More details** holds **Promised time**, call back number, approval limit, fuel level, VIN and **In the workshop since**. When the content area is narrow (for example on a phone), the right column sits below the left one.
 
-    **History.** On the left below the vehicle topics, opened on click: who created the order and who changed status, appointment, pickup time, mechanic, problem or handover, with the time and the previous value.
+    **History.** On the left below the vehicle topics, opened on click: who created the order and who changed status, appointment, pickup time, mechanic, service advisor, problem or handover, with the time and the previous value.
   </Step>
   <Step title="Tasks and lines">
     The table shows **Task**, **Mechanic**, **Actual / plan h**, **Parts** (open, ordered, ready or fitted), **State** and **Net total**; on a phone each task is a card. Type a new task into the last row. Click a task to expand its lines.

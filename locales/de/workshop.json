@@ -16,6 +16,7 @@
       "appointmentEnd": "Terminende auf {{value}} gesetzt",
       "pickupTime": "Abholung auf {{value}} gesetzt",
       "mechanic": "Mechaniker: {{value}}",
+      "serviceAdvisor": "Serviceberater: {{value}}",
       "reportedIssue": "Problem: „{{value}}“",
       "handover": "Fahrzeug übergeben"
     },
@@ -25,6 +26,7 @@
       "appointmentEnd": "Terminende entfernt",
       "pickupTime": "Abholzeit entfernt",
       "mechanic": "Mechaniker entfernt",
+      "serviceAdvisor": "Serviceberater entfernt",
       "reportedIssue": "Problem entfernt",
       "handover": "Übergabe zurückgenommen"
     }
@@ -6272,5 +6274,50 @@
     "running": "läuft",
     "apply": "Übernehmen",
     "applyFor": "Zeit übernehmen: {{task}}"
+  },
+  "serviceAdvisor": {
+    "label": "Serviceberater",
+    "action": "Serviceberater ändern",
+    "none": "Kein Serviceberater",
+    "inactive": "{{name}} (inaktiv)",
+    "saved": "Serviceberater geändert",
+    "saveFailed": "Serviceberater nicht geändert.",
+    "mine": "Meine",
+    "without": "Ohne Berater",
+    "filterMark": "Serviceberater: {{value}}",
+    "emptyMine": "Keine Aufträge, bei denen Sie Serviceberater sind. Dafür muss Ihr Benutzer mit einem Mitarbeiter verknüpft sein.",
+    "bulk": {
+      "heading": "Ausgewählte Aufträge",
+      "action": "Serviceberater ändern",
+      "title": "Serviceberater ändern",
+      "limit": "Serviceberater ändern: höchstens {{max}} Aufträge.",
+      "selected_one": "{{count}} Auftrag ausgewählt",
+      "selected_other": "{{count}} Aufträge ausgewählt",
+      "person": "Neuer Serviceberater",
+      "choose": "Mitarbeiter wählen",
+      "submit": "Übergeben",
+      "close": "Schließen",
+      "success_one": "{{count}} Auftrag übergeben",
+      "success_other": "{{count}} Aufträge übergeben",
+      "refused_one": "{{count}} Auftrag bleibt unverändert:",
+      "refused_other": "{{count}} Aufträge bleiben unverändert:",
+      "failedGroup": "{{orders}}: {{reason}}",
+      "stale": "Inzwischen geändert. Bitte mit dem neuen Stand erneut übergeben.",
+      "ordersMore": "{{orders}} und {{rest}} weitere",
+      "reasons": {
+        "personMissing": "Bitte einen Mitarbeiter wählen.",
+        "loading": "Mitarbeiter werden geladen.",
+        "loadFailed": "Mitarbeiter nicht geladen. Bitte neu öffnen.",
+        "nobody": "Kein aktiver Mitarbeiter vorhanden."
+      }
+    },
+    "planner": {
+      "all": "Alle Serviceberater",
+      "matches_one": "{{count}} passender Termin",
+      "matches_other": "{{count}} passende Termine",
+      "noMatch": "Keine Termine für diese Auswahl",
+      "mineHint": "Ihr Benutzer muss dafür mit einem Mitarbeiter verknüpft sein.",
+      "reset": "Filter zurücksetzen"
+    }
   }
 }

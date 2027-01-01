@@ -77,6 +77,10 @@ export type WorkshopOrderListRow = {
   /** Task states that block the order: shown next to the order status (AUT-2034). */
   waitingStates?: WorkshopWaitingState[]
   mechanicId?: string | null
+  /** AUT-4906: who looks after the customer; the name comes with the order. */
+  serviceAdvisorId?: string | null
+  serviceAdvisorName?: string | null
+  serviceAdvisorActive?: boolean | null
   bayId?: string | null
   scheduledStartAt?: string | null
   scheduledEndAt?: string | null

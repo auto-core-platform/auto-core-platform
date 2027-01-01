@@ -16,6 +16,7 @@ import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskMandatoryAction } from '../task-mandatory-actions'
 import { createTaskMechanicAction } from '../task-mechanic-actions'
 import { createLineMarkActions, createLineOrderActions, createTaskOrderActions } from '../task-order-actions'
+import { createBulkServiceAdvisorAction, createServiceAdvisorAction } from '../service-advisor-actions'
 import { createTaskPayerAction } from '../task-payer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
@@ -55,6 +56,8 @@ export const registeredWorkshopActions = () => [
   createCoreLinesAction('Core / deposit'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
   createTaskMandatoryAction([], false, { action: 'Required task', require: (title) => title, release: (title) => title }),
+  createServiceAdvisorAction(null, false, [], { action: 'Service advisor', none: 'No service advisor' }),
+  createBulkServiceAdvisorAction(tWorkshop),
   createTaskMechanicAction([], false, [], { action: 'Task mechanic', likeOrder: 'Like order' }),
   ...createTaskOrderActions([], false, { action: 'Move task', up: 'Up', down: 'Down' }),
   ...createLineOrderActions([], false, { copy: 'Copy line', move: 'Move line', up: 'Up', down: 'Down' }),

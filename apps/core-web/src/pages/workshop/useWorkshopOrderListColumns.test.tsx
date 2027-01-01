@@ -124,3 +124,24 @@ describe('useWorkshopOrderListColumns sort and mechanic filter (AUT-4025)', () =
     expect(columnOf(null, 'mechanicId')).toBeUndefined()
   })
 })
+
+describe('useWorkshopOrderListColumns service advisor (AUT-4906)', () => {
+  const options = [{ value: 'me', label: 'Mine' }]
+  const advisorColumn = () => {
+    const { result } = renderHook(() => useWorkshopOrderListColumns(t, t as unknown as never, null, options))
+    return result.current.find((column) => column.id === 'serviceAdvisorId')
+  }
+
+  it('is hidden at first, not sortable, and offers its filter', () => {
+    expect(advisorColumn()).toMatchObject({
+      enableSorting: false,
+      meta: { defaultHidden: true, filter: { type: 'faceted', options } },
+    })
+  })
+
+  it('shows the name of the row', () => {
+    const cell = advisorColumn()?.cell as (context: unknown) => React.ReactNode
+    const { container } = render(<>{cell({ row: { original: { serviceAdvisorId: 'e1', serviceAdvisorName: 'Eva', serviceAdvisorActive: true } } })}</>)
+    expect(container).toHaveTextContent('Eva')
+  })
+})

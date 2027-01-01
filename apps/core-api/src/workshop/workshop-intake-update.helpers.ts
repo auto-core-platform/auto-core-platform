@@ -31,6 +31,7 @@ import {
   type RescheduleNoticeSubject,
 } from './workshop-reschedule-notice.helpers.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import { assertServiceAdvisor } from './workshop-service-advisor.js';
 import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import {
   assertHandoverConfirmed,
@@ -145,6 +146,7 @@ function basicOrderUpdateData(dto: UpdateWorkshopOrderDto) {
     priority: dto.priority,
     notes: dto.notes,
     workshop_note: dto.workshopNote,
+    service_advisor_id: dto.serviceAdvisorId,
     ...pickupPromisedData(dto),
     ...payerUpdateData(dto),
   };
@@ -167,6 +169,7 @@ export function buildWorkshopOrderScheduleUpdateData(
     priority: dto.priority,
     notes: dto.notes,
     workshop_note: dto.workshopNote,
+    service_advisor_id: dto.serviceAdvisorId,
     ...pickupPromisedData(dto),
     ...payerUpdateData(dto),
     bay_id: scheduleData.bayId,
@@ -424,6 +427,24 @@ function assertPartyRequestAlone(dto: UpdateWorkshopOrderDto): void {
   }
 }
 
+/** AUT-4906: the same person again is no change, so an order with a former employee can still be saved. */
+async function checkNewServiceAdvisor(
+  prisma: PrismaService,
+  tenantId: string,
+  currentId: string | null,
+  dto: UpdateWorkshopOrderDto,
+): Promise<void> {
+  if (dto.serviceAdvisorId === undefined) return;
+  if (dto.serviceAdvisorId === currentId) {
+    delete dto.serviceAdvisorId;
+    // A repeated request must not fail because its first try already worked.
+    delete dto.expectedServiceAdvisorId;
+    return;
+  }
+  if (!dto.serviceAdvisorId) return;
+  await assertServiceAdvisor(prisma, tenantId, dto.serviceAdvisorId);
+}
+
 export async function executeUpdateOrder(
   services: WorkshopIntakeServices,
   id: string,
@@ -449,6 +470,12 @@ export async function executeUpdateOrder(
     if (!customerId) continue;
     await assertBillToCustomerInTenant(services.prisma, tenantId, customerId);
   }
+  await checkNewServiceAdvisor(
+    services.prisma,
+    tenantId,
+    existing.service_advisor_id,
+    dto,
+  );
   const persistedSiteId = assertPersistedSiteId(
     existing.site_id,
     'Workshop order site ownership is required',

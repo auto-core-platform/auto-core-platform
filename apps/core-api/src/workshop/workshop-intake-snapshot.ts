@@ -61,6 +61,8 @@ export type IntakeSnapshot = {
     part_execution_status: WorkshopPartLineExecutionStatus | null;
     line_discount_value: string | null;
   }[];
+  /** AUT-4906: the adviser the intake filled in; taking it back clears only this person. */
+  filledServiceAdvisorId?: string;
 };
 
 /** Reads the appointment as it is, before the intake writes anything. */

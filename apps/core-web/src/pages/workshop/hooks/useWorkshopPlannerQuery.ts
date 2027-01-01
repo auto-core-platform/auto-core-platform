@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useWorkshopPlanner, useWorkshopSettings, type PlannerGridResponse } from '@/api/workshop'
 import {
   buildPlannerDaySlots,
@@ -25,13 +26,23 @@ const EMPTY_PLANNER_LISTS = {
   'bays' | 'openings' | 'holidays' | 'bookings' | 'employeesAway' | 'mechanicDays' | 'onlineRequests' | 'unassignedOrders' | 'unassignedTotal'
 >
 
-export function useWorkshopPlannerQuery(viewMode: PlannerViewMode, options: { allDatedUnassigned?: boolean } = {}) {
+export function useWorkshopPlannerQuery(viewMode: PlannerViewMode, options: { allDatedUnassigned?: boolean; serviceAdvisor?: string } = {}) {
   const { data: settings } = useWorkshopSettings()
   const { anchorDate, setAnchorDate, shiftAnchor } = usePlannerAnchorDate(settings?.timezone)
 
   const timezone = settings?.timezone ?? 'Europe/Vienna'
   const { from, to, weekStart } = computePlannerQueryRange(viewMode, anchorDate, timezone)
-  const { data: plannerData, isLoading, isError, refetch } = useWorkshopPlanner(from, to, undefined, options.allDatedUnassigned)
+  const { data: plannerData, isPlaceholderData, isLoading, isError, refetch } = useWorkshopPlanner(
+    from,
+    to,
+    undefined,
+    options.allDatedUnassigned,
+    options.serviceAdvisor,
+  )
+  const advisorOrderIds = plannerData?.serviceAdvisorOrderIds
+  // Until the answer for the chosen person is there, nothing is pale.
+  const advisorAnswered = options.serviceAdvisor !== undefined && plannerData !== undefined && !isPlaceholderData
+  const adviserFocus = useMemo(() => (advisorAnswered ? new Set(advisorOrderIds) : null), [advisorAnswered, advisorOrderIds])
 
   const plannerTimezone = plannerData?.timezone ?? timezone
   const slotMinutes = plannerData?.slotMinutes ?? 30
@@ -59,6 +70,8 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode, options: { al
     onlineRequests,
     unassignedOrders,
     unassignedTotal,
+    /** AUT-4906: orders of the chosen service advisor; null without the filter. */
+    adviserFocus,
     plannerTimezone,
     subtitle: buildPlannerPageSubtitle(viewMode, anchorDate, weekStart, plannerTimezone),
     weekDates: buildPlannerWeekDates(weekStart),

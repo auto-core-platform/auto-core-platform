@@ -15,6 +15,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { CURSOR_PAGE_LIMIT } from '@/api/cursor-list'
 import { finalizeBookingSlug } from '@/lib/booking-slug'
 import { formatLocalIsoDate } from '@/lib/period-presets'
+import { cn } from '@/lib/utils'
 import { workshopKeys } from '@/api/workshop'
 import { DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS } from '@/features/dashboard-widgets/sources'
 import { WorkshopOrderPeekSheet } from '@/features/peek/WorkshopOrderPeekSheet'
@@ -26,6 +27,13 @@ import { useWorkshopOrderQuickFilter, WorkshopOrderQuickFilters } from './Worksh
 import { WorkshopOrderFilterMarks } from './WorkshopOrderFilterMarks'
 import { toWorkshopOrderRowExport } from './useWorkshopOrderListPendingRows'
 import { useWorkshopOrderListView } from './useWorkshopOrderListView'
+import { useServiceAdvisorOptions } from './use-service-advisor-options'
+import { useWorkshopOrderBulkActions } from './WorkshopOrderBulkActions'
+
+/** AUT-4906: the narrow checkbox column; on tablets the other cells give it room, so the mechanic stays in view (AUT-4033). */
+const SELECTABLE_LIST_CLASS =
+  'md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5 md:max-lg:[&_td[data-column-id=select]]:px-1 md:max-lg:[&_th:has([role=checkbox])]:px-1'
+const LIST_CLASS = 'md:max-lg:[&_td]:px-2 md:max-lg:[&_th]:px-2'
 
 /** "Werkstattaufträge" becomes werkstattauftraege-YYYY-MM-DD.csv: umlauts are spelled out, not dropped (AUT-4023). */
 function orderCsvFileName(title: string) {
@@ -108,7 +116,9 @@ export default function WorkshopOrderList() {
   const peek = usePeekSearchParam()
   const mechanicNameById = useWorkshopMechanicNames()
   const { openCreate, dialogProps } = useOrderCreateDialog()
-  const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
+  const advisors = useServiceAdvisorOptions()
+  const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById, advisors.options)
+  const bulk = useWorkshopOrderBulkActions('infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
     navigate,
@@ -125,7 +135,7 @@ export default function WorkshopOrderList() {
         actions={<WorkshopOrderListActions openCreate={openCreate} />}
       />
       {/* AUT-4033: one line per cell from 1024 px (ten orders on a desktop); tighter cells on tablets, up to the mechanic in view. */}
-      <div className='md:max-lg:[&_td]:px-2 md:max-lg:[&_th]:px-2 lg:[&_tbody_td]:whitespace-nowrap'>
+      <div className={cn('lg:[&_tbody_td]:whitespace-nowrap', bulk.bulkActions ? SELECTABLE_LIST_CLASS : LIST_CLASS)}>
         <DataTable
           columns={columns}
           data={rows.loadedRows}
@@ -141,12 +151,21 @@ export default function WorkshopOrderList() {
           suggestionType='customer'
           suggestionsApplySearch
           toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} counts={quick.counts} onSelect={quick.select} t={t} />}
-          toolbarMarks={<WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} mechanicNames={mechanicNameById} />}
+          toolbarMarks={
+            <WorkshopOrderFilterMarks
+              filters={queryParams.filters}
+              onRemove={quick.remove}
+              mechanicNames={mechanicNameById}
+              advisorNames={advisors.names}
+            />
+          }
           emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
+          bulkActions={bulk.bulkActions}
           rowBehaviour={rowBehaviour}
           {...tableState}
         />
       </div>
+      {bulk.dialog}
       <WorkshopOrderIntakeDialog {...dialogProps} />
       <WorkshopOrderPeekSheet t={t} peekId={peek.peekId} isPeekOpen={peek.isPeekOpen} closePeek={peek.closePeek} />
     </div>

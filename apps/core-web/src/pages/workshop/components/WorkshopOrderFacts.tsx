@@ -6,9 +6,13 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { WorkshopOrder } from '@/api/types'
 import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
+import { ResponsibleEmployeePicker, ResponsibleEmployeeText } from '@/components/employees/ResponsibleEmployeePicker'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import { Button } from '@/components/ui/button'
-import { isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
+import { ServiceAdvisorPaletteActions } from '@/components/workshop/ServiceAdvisorPaletteActions'
+import { useChangeServiceAdvisor } from '@/components/workshop/use-change-service-advisor'
+import { canUpdateWorkshopOrder, isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
+import { isServiceAdvisorLocked } from '@/features/actions/service-advisor-actions'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCustomerName } from '@/lib/format-customer-name'
@@ -135,6 +139,46 @@ function MechanicFact({ order, tech }: { order: WorkshopOrder; tech: ReturnType<
   )
 }
 
+function advisorOf(order: WorkshopOrder) {
+  return { id: order.service_advisor_id, name: order.service_advisor_name, active: order.service_advisor_active }
+}
+
+function AdvisorEditor({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const { change, isPending } = useChangeServiceAdvisor(order)
+  return (
+    <>
+      <ResponsibleEmployeePicker
+        person={advisorOf(order)}
+        emptyText={t('orderPage.facts.none')}
+        noneLabel={t('serviceAdvisor.none')}
+        ariaLabel={t('serviceAdvisor.label')}
+        pending={isPending}
+        testId="service-advisor-select"
+        onChange={change}
+      />
+      <ServiceAdvisorPaletteActions order={order} change={change} />
+    </>
+  )
+}
+
+/** AUT-4906: who looks after the customer. Once it can no longer change, only a set person shows. */
+function AdvisorFact({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const access = useAccess()
+  const locked = isServiceAdvisorLocked(order)
+  if (locked && !order.service_advisor_id) return null
+  return (
+    <Fact label={t('serviceAdvisor.label')} testId="order-fact-service-advisor">
+      {!locked && canUpdateWorkshopOrder(access) ? (
+        <AdvisorEditor order={order} />
+      ) : (
+        <ResponsibleEmployeeText person={advisorOf(order)} emptyText={t('orderPage.facts.none')} />
+      )}
+    </Fact>
+  )
+}
+
 /** Until when, where and by whom. A closed order shows only what was set: "offen" would ask for something. */
 function WorkFacts({ order, tech, editable }: { order: WorkshopOrder; tech: ReturnType<typeof useWorkshopTechAssignment>; editable: boolean }) {
   const { t } = useTranslation('workshop')
@@ -142,6 +186,7 @@ function WorkFacts({ order, tech, editable }: { order: WorkshopOrder; tech: Retu
     ready: editable || Boolean(order.pickup_promised_at),
     bay: editable || Boolean(tech.assignedBayName),
     mechanic: editable || Boolean(tech.assignedTechName),
+    advisor: editable || Boolean(order.service_advisor_id),
   }
   if (!Object.values(shown).some(Boolean)) return null
   return (
@@ -154,6 +199,7 @@ function WorkFacts({ order, tech, editable }: { order: WorkshopOrder; tech: Retu
       ) : null}
       {shown.bay ? <Fact label={t('orderPage.facts.bay')}>{tech.assignedBayName ?? t('orderPage.facts.none')}</Fact> : null}
       {shown.mechanic ? <MechanicFact order={order} tech={tech} /> : null}
+      {shown.advisor ? <AdvisorFact order={order} /> : null}
     </>
   )
 }

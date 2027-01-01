@@ -7868,6 +7868,7 @@ model Employee {
   loaner_licence_checks      LoanerBooking[]             @relation("LoanerLicenceCheckedBy")
   inspectorEvidenceRevisions InspectorEvidenceRevision[]
   vehicleSalesAsSeller       VehicleSale[]               @relation("VehicleSaleSeller")
+  workshopOrdersAsServiceAdvisor WorkshopOrder[]         @relation("WorkshopOrderServiceAdvisor")
   createdAt                  DateTime                    @default(now())
   updatedAt                  DateTime                    @updatedAt
   vehicle_orders_sold VehicleOrder[] @relation("VehicleOrderSeller")
@@ -8337,6 +8338,9 @@ model WorkshopOrder {
   stagingLocation           StorageLocation?        @relation("WorkshopOrderStagingLocation", fields: [staging_location_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   mechanic_id               String?
   mechanic                  Employee?               @relation("WorkshopOrderMechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// AUT-4906: service adviser who takes care of the order; information only. Null = none.
+  service_advisor_id        String?
+  service_advisor           Employee?               @relation("WorkshopOrderServiceAdvisor", fields: [tenant_id, service_advisor_id], references: [tenant_id, id], onDelete: Restrict)
   bay_id                    String?
   bay                       Bay?                    @relation(fields: [bay_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// AUT-1153 ADR-0041 §7: the accepted online booking request this order came from.
@@ -8452,6 +8456,7 @@ model WorkshopOrder {
   @@index([tenant_id, site_id, createdAt, id])
   @@index([staging_location_id], map: "idx_workshop_orders_staging_location_id")
   @@index([mechanic_id], map: "idx_workshop_orders_mechanic_id")
+  @@index([tenant_id, service_advisor_id])
   @@index([bay_id], map: "idx_workshop_orders_bay_id")
   @@index([tenant_id, bay_id, scheduled_start_at], map: "idx_workshop_orders_bay_schedule")
   @@index([tenant_id, site_id, bring_at], map: "idx_workshop_orders_bring_at")

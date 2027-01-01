@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -13,6 +13,15 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role
 vi.mock('./OrderIntakeValueField', () => ({ OrderIntakeValueField: () => <span>51.200 km</span> }))
 vi.mock('./OrderPickupField', () => ({ OrderPickupField: () => <span>Do., 24.12.</span> }))
 vi.mock('./OrderPartyChange', () => ({ OrderPartyChange: () => null }))
+vi.mock('@/api/employees', () => ({
+  useEmployees: () => ({ data: { data: [{ id: 'e1', name: 'Eva Annahme', role: 'SERVICE_ADVISOR', isActive: true }] } }),
+}))
+const save = vi.hoisted(() => vi.fn())
+vi.mock('@/api/workshop', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workshop')>()),
+  useUpdateWorkshopOrder: () => ({ mutateAsync: save, isPending: false }),
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 registerGermanUiForTests()
 
@@ -43,7 +52,7 @@ afterEach(cleanup)
 describe('WorkshopOrderFacts', () => {
   it('answers who, which car, until when, where and by whom', () => {
     renderFacts({}, { assignedBayName: 'Bühne 2', assignedTechName: 'Anna Elektrik' })
-    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand', 'Schlüsselanhänger', 'Fertig bis', 'Bühne', 'Mechaniker'])
+    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand', 'Schlüsselanhänger', 'Fertig bis', 'Bühne', 'Mechaniker', 'Serviceberater'])
     expect(screen.getByTestId('order-header-plate')).toHaveTextContent('W-TEST 1')
     expect(screen.getByText('Bühne 2')).toBeInTheDocument()
     expect(screen.getByTestId('order-fact-mechanic')).toHaveTextContent('Anna Elektrik')
@@ -110,6 +119,27 @@ describe('WorkshopOrderFacts', () => {
     renderFacts({ status: 'INVOICED' }, { assignedTechName: 'Anna Elektrik', onAssignedTechChange: vi.fn() })
     expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand', 'Mechaniker'])
     expect(screen.queryByTestId('assigned-tech-select')).not.toBeInTheDocument()
+  })
+
+  it('changes the service advisor and sends the one the user saw (AUT-4906)', async () => {
+    save.mockResolvedValue({})
+    renderFacts({ service_advisor_id: 'e9', service_advisor_name: 'Karl Frueher', service_advisor_active: false })
+    const picker = screen.getByTestId('service-advisor-select')
+    expect(picker).toHaveTextContent('Karl Frueher (inaktiv)')
+    fireEvent.click(picker)
+    fireEvent.click(screen.getByRole('option', { name: 'Eva Annahme' }))
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: 'o1', serviceAdvisorId: 'e1', expectedServiceAdvisorId: 'e9' }))
+  })
+
+  it.each([
+    ['an invoiced order', { status: 'INVOICED' }, 'SALES'],
+    ['a finished stock preparation', { status: 'COMPLETED', purpose: 'STOCK_PREP' }, 'SALES'],
+    ['a member who may only read', {}, 'ACCOUNTING'],
+  ] as const)('only names the service advisor for %s (AUT-4906)', (_case, order, role) => {
+    auth.role = role
+    renderFacts({ ...order, service_advisor_id: 'e1', service_advisor_name: 'Eva Annahme', service_advisor_active: true } as Partial<WorkshopOrder>)
+    expect(screen.getByTestId('order-fact-service-advisor')).toHaveTextContent('Eva Annahme')
+    expect(screen.queryByTestId('service-advisor-select')).not.toBeInTheDocument()
   })
 
   it('offers the mechanic as a choice to members who may assign one', () => {

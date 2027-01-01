@@ -17,6 +17,7 @@ import {
   buildWorkshopOrderOrderBy,
   LIVE_ORDER_STATUSES,
   ORDER_WITH_RELATIONS,
+  SERVICE_ADVISOR_INCLUDE,
 } from '../workshop/workshop-intake-query.helpers.js';
 import type { WorkshopOrderWithRelations } from '../workshop/workshop-order.helpers.js';
 import {
@@ -122,7 +123,7 @@ export class McpWorkshopOrderReadService {
           ...where,
           site_id: siteId,
         },
-        include: ORDER_WITH_RELATIONS,
+        include: { ...ORDER_WITH_RELATIONS, ...SERVICE_ADVISOR_INCLUDE },
         skip,
         take: pageSize,
         orderBy,

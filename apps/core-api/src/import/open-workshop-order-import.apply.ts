@@ -262,6 +262,8 @@ async function applyOpenOrder(
         : null,
     orderNumber: await generateNextWorkshopOrderNumber(tx, tenantId),
     billToCustomerId,
+    // Nobody at the workshop took this order in yet (AUT-4906).
+    serviceAdvisorId: null,
   });
   if (payload.kind === 'QUOTE') {
     await createEstimateForOrderInTx(tx, { tenantId, siteId }, order.id);

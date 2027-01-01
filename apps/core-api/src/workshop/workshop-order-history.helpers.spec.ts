@@ -130,6 +130,22 @@ describe('loadOrderHistory (AUT-4037)', () => {
     ]);
   });
 
+  it('names the service adviser like the mechanic (AUT-4906)', async () => {
+    const { services } = setup({
+      updates: [
+        row('a', { service_advisor_id: { before: 'gone', after: 'e1' } }),
+        row('b', { service_advisor_id: { before: 'e1', after: null } }),
+      ],
+    });
+
+    const { data } = await loadOrderHistory(services, 'o1');
+
+    expect(data.flatMap((entry) => entry.changes)).toEqual([
+      { field: 'serviceAdvisor', before: '', after: 'Eva Berger' },
+      { field: 'serviceAdvisor', before: 'Eva Berger', after: null },
+    ]);
+  });
+
   it('keeps a deleted mechanic apart from no mechanic', async () => {
     const { services } = setup({
       updates: [

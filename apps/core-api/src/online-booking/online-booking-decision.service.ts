@@ -1195,6 +1195,8 @@ export class OnlineBookingDecisionService {
         vehicleId: dto.vehicleId,
         isScheduled: true,
         billToCustomerId,
+        // An online request starts without a service adviser (AUT-4906).
+        serviceAdvisorId: null,
         scheduleService: this.scheduleService,
         domainEventStore: this.domainEventStore,
         generateOrderNumber: (client) =>

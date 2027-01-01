@@ -312,6 +312,27 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   mechanic_name?: string | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  service_advisor_id?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Service advisor name (AUT-4906), null without one; absent when it was not loaded (create answer).',
+  })
+  service_advisor_name?: string | null;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    nullable: true,
+    description:
+      'False once the service advisor has left; same presence as service_advisor_name.',
+  })
+  service_advisor_active?: boolean | null;
+
   @ApiProperty({
     enum: ['PLANNED', 'RETURN'],
     required: false,
