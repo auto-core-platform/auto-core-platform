@@ -8,10 +8,12 @@ import {
   cappedInvoiceListCount,
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
+import { chunkArray } from '../common/utils/promise.util.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 import {
   INVOICE_CURSOR_ENDPOINT,
+  INVOICE_ID_CHUNK,
   buildInvoiceListWhere,
   findInvoiceIdsByCompactNumber,
   findInvoiceIdsWithBalance,
@@ -21,7 +23,12 @@ import {
   resolveInvoiceCursorSort,
   type InvoiceListQuery,
 } from './invoice-list-cursor.js';
-import { aggregateInvoices } from './invoice-list-aggregate.js';
+import {
+  aggregateInvoices,
+  loadInvoiceAggregateRows,
+} from './invoice-list-aggregate.js';
+
+type InvoiceFilterReader = Parameters<typeof findInvoiceIdsWithBalance>[0];
 
 /** Cursor list, capped count and totals of the invoice list (ADR-0035). The unpaged list stays in {@link SalesService}. */
 @Injectable()
@@ -38,12 +45,12 @@ export class InvoiceListService {
     return { AND: [where, await this.readScope.siteWhere()] };
   }
 
-  /** The list filter of the query, limited to the authorized sites. */
-  private async listWhere(
-    tx: Parameters<typeof findInvoiceIdsByCompactNumber>[0],
+  /** The id lists that the list filter of the query needs. */
+  private async filterIds(
+    tx: InvoiceFilterReader,
     tenantId: string,
     query: InvoiceListQuery,
-  ): Promise<Prisma.InvoiceWhereInput> {
+  ) {
     const balanceIds = invoiceListNeedsBalance(query)
       ? await findInvoiceIdsWithBalance(tx, tenantId)
       : [];
@@ -52,8 +59,40 @@ export class InvoiceListService {
       tenantId,
       query.search,
     );
+    return { balanceIds, numberIds };
+  }
+
+  /** The list filter of the query, limited to the authorized sites. */
+  private async listWhere(
+    tx: InvoiceFilterReader,
+    tenantId: string,
+    query: InvoiceListQuery,
+  ): Promise<Prisma.InvoiceWhereInput> {
+    const { balanceIds, numberIds } = await this.filterIds(tx, tenantId, query);
     return this.withAuthorizedSites(
       buildInvoiceListWhere(tenantId, query, new Date(), balanceIds, numberIds),
+    );
+  }
+
+  /**
+   * The same filter as alternatives with a block of the number hits each: Prisma splits only the longest id list of a
+   * query, so a second long one next to the open invoices breaks the bind parameter limit (AUT-4935).
+   */
+  private async listWheres(
+    tx: InvoiceFilterReader,
+    tenantId: string,
+    query: InvoiceListQuery,
+  ): Promise<Prisma.InvoiceWhereInput[]> {
+    const { balanceIds, numberIds } = await this.filterIds(tx, tenantId, query);
+    const now = new Date();
+    const blocks =
+      numberIds.length > 0 ? chunkArray(numberIds, INVOICE_ID_CHUNK) : [[]];
+    return Promise.all(
+      blocks.map((ids) =>
+        this.withAuthorizedSites(
+          buildInvoiceListWhere(tenantId, query, now, balanceIds, ids),
+        ),
+      ),
     );
   }
 
@@ -130,10 +169,11 @@ export class InvoiceListService {
       { id: 'SalesController.aggregate', scope: 'tenant' },
       async ({ tx, tenantId }) =>
         aggregateInvoices(
-          await tx.invoice.findMany({
-            where: await this.listWhere(tx, tenantId, query),
-            select: { status: true, ...invoiceBalanceSelect(tenantId) },
-          }),
+          await loadInvoiceAggregateRows(
+            tx,
+            tenantId,
+            await this.listWheres(tx, tenantId, query),
+          ),
         ),
     );
   }

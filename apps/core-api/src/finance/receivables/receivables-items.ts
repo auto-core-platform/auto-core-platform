@@ -5,6 +5,7 @@ import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
 } from './invoice-balance.js';
+import { loadInvoiceSettlements } from './invoice-settlements.js';
 import {
   addDays,
   bucketDueDayRange,
@@ -174,28 +175,35 @@ function balanceChecks(
 
 /**
  * Phase 1: open balances for the filter, read with typed Prisma only (AUT-65: no raw SQL).
- * Balances come from the shared AUT-1074 `invoiceBalanceSelect` + `computeInvoiceBalance`.
+ * Balances come from the shared `loadInvoiceSettlements` + AUT-1074 `computeInvoiceBalance`.
  */
 export async function loadOpenBalances(
   prisma: PrismaService,
   context: ReceivablesQueryContext,
 ): Promise<OpenBalance[]> {
-  const invoices = await prisma.invoice.findMany({
-    where: invoiceWhere(context),
-    select: {
-      id: true,
-      status: true,
-      due_date: true,
-      currency: true,
-      customer_id: true,
-      invoice_number: true,
-      ...invoiceBalanceSelect(context.tenantId),
-    },
-  });
+  const where = invoiceWhere(context);
+  const [invoices, settlementsOf] = await Promise.all([
+    prisma.invoice.findMany({
+      where,
+      select: {
+        id: true,
+        status: true,
+        due_date: true,
+        currency: true,
+        customer_id: true,
+        invoice_number: true,
+        total_gross: true,
+      },
+    }),
+    loadInvoiceSettlements(prisma, context.tenantId, where),
+  ]);
   const checks = balanceChecks(context.filter, context.today);
   const balances: OpenBalance[] = [];
   for (const invoice of invoices) {
-    const balance = computeInvoiceBalance(invoice);
+    const balance = computeInvoiceBalance({
+      total_gross: invoice.total_gross,
+      ...settlementsOf(invoice.id),
+    });
     const dueDay = viennaDay(invoice.due_date);
     const overdueDays = daysOverdue(dueDay, context.today);
     const item: OpenBalance = {

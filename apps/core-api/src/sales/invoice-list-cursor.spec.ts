@@ -271,6 +271,17 @@ describe('invoice list cursor helpers', () => {
     });
   });
 
+  it('WHEN OPEN and OVERDUE are combined THEN the balance ids are bound once, as OPEN covers OVERDUE (AUT-4935)', () => {
+    const open = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW, [
+      'inv-1',
+    ]);
+    expect(
+      buildInvoiceListWhere('tenant-1', { status: 'OPEN,OVERDUE' }, NOW, [
+        'inv-1',
+      ]),
+    ).toEqual(open);
+  });
+
   it('WHEN the status is only DRAFT or PAID THEN no balance lookup is needed, for OPEN and OVERDUE it is', () => {
     expect(invoiceListNeedsBalance({ status: 'DRAFT,PAID' })).toBe(false);
     expect(invoiceListNeedsBalance({})).toBe(false);
@@ -420,5 +431,37 @@ describe('findInvoiceIdsByCompactNumber (AUT-3333)', () => {
     expect(JSON.stringify(findMany.mock.calls[0])).toContain(
       '"invoice_only":false',
     );
+  });
+
+  it('WHEN own or order numbers hold the search THEN exactly those invoices are found', async () => {
+    const order = (order_number: string) => ({
+      order_number,
+      invoice_only: false,
+    });
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([
+        { id: 'own', invoice_number: 'RE-26-7', draft_number: null },
+        { id: 'sales', invoice_number: 'X-1', draft_number: null },
+        { id: 'workshop', invoice_number: 'X-2', draft_number: null },
+        { id: 'loose', invoice_number: 'R-X-E-26-7', draft_number: null },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'sales', sales_order: order('RE 26 7'), workshop_order: null },
+        { id: 'workshop', sales_order: null, workshop_order: order('re267') },
+        { id: 'loose', sales_order: order('R9E267'), workshop_order: null },
+      ]);
+
+    await expect(
+      findInvoiceIdsByCompactNumber(
+        { invoice: { findMany } },
+        'tenant-1',
+        're267',
+      ),
+    ).resolves.toEqual(['own', 'sales', 'workshop']);
+    expect(findMany.mock.calls[1][0].where).toEqual({
+      tenant_id: 'tenant-1',
+      id: { in: ['sales', 'workshop', 'loose'] },
+    });
   });
 });
