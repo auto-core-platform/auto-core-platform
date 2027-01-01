@@ -1,6 +1,7 @@
 import {
   applyAuditDelete,
   applyAuditUpdate,
+  applyAuditUpdateMany,
   applyAuditUpsert,
 } from './prisma-audit.extension.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
@@ -30,16 +31,19 @@ function run<T>(fn: () => Promise<T>): Promise<T> {
 describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
   const auditLogCreate = jest.fn().mockResolvedValue({});
   const findFirst = jest.fn();
+  const findMany = jest.fn();
+  const auditLogCreateMany = jest.fn().mockResolvedValue({ count: 1 });
   let context: Record<string, unknown>;
 
   beforeEach(() => {
     jest.clearAllMocks();
     context = {
-      auditLog: { create: auditLogCreate },
+      auditLog: { create: auditLogCreate, createMany: auditLogCreateMany },
       leaveRequest: { findFirst },
       vendor: { findFirst },
       employee: { findFirst },
       tenantMember: { findFirst },
+      workshopOrder: { findMany },
     };
   });
 
@@ -47,6 +51,30 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
     auditLogCreate.mock.calls.map(
       (call) => (call[0] as { data: Record<string, unknown> }).data,
     );
+
+  it('WorkshopOrder batch update: the callback number becomes a marker, other values stay (AUT-4905)', async () => {
+    const order = { id: 'wo-1', tenant_id: 'tenant-1', key_tag: 'K-7' };
+    findMany
+      .mockResolvedValueOnce([{ ...order, callback_phone: '0316 555123' }])
+      .mockResolvedValueOnce([
+        { ...order, key_tag: null, callback_phone: null },
+      ]);
+
+    await run(() =>
+      applyAuditUpdateMany.call(
+        context,
+        context,
+        'WorkshopOrder',
+        { where: { customer_id: 'c-1' }, data: { callback_phone: null } },
+        jest.fn().mockResolvedValue({ count: 1 }),
+      ),
+    );
+
+    const rows = JSON.stringify(auditLogCreateMany.mock.calls);
+    expect(rows).not.toContain('0316 555123');
+    expect(rows).toContain(`"callback_phone":"${AUDIT_OMITTED_MARKER}"`);
+    expect(rows).toContain('"key_tag":"K-7"');
+  });
 
   it('LeaveRequest update: free text becomes a marker, field names and IDs stay', async () => {
     findFirst.mockResolvedValue({

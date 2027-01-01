@@ -287,8 +287,8 @@ describe('ImportService getTemplate (characterization)', () => {
     it.each([
       [
         ImportEntityType.CUSTOMER,
-        'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung;Zahlung;Kreditlimit\nK-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;;;\n',
-        22,
+        'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;Telefon mobil;Telefon privat;Telefon Arbeit;Telefon sonstige;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung;Zahlung;Kreditlimit\nK-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;;;;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;;;\n',
+        26,
       ],
       [
         ImportEntityType.VEHICLE,

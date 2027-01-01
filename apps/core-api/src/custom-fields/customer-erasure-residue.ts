@@ -114,7 +114,8 @@ export async function anonymizeVehicleOrderTexts(
 
 /**
  * AUT-4905: the callback number of the customer's orders, which may be one of their own numbers, and the intake
- * snapshot that repeats it. Open orders block the erasure, so no order still needs them.
+ * snapshot that repeats it. Open orders block the erasure, so no order still needs them. The audit rows of this
+ * write leave both values out (AUTOMATIC_AUDIT_TABLES).
  */
 export async function clearOrderCallbackPhones(
   tx: Prisma.TransactionClient,
@@ -122,14 +123,17 @@ export async function clearOrderCallbackPhones(
   customerId: string,
 ): Promise<void> {
   // site-scope-exempt: an erasure covers the records of every site
-  // eslint-disable-next-line no-restricted-syntax -- AUT-4905: an audited updateMany would copy the erased number into the append-only log; tenant_id explicit
-  await tx.$executeRaw`
-    UPDATE workshop_orders
-    SET callback_phone = NULL, intake_snapshot = NULL
-    WHERE tenant_id = ${tenantId}
-      AND customer_id = ${customerId}
-      AND (callback_phone IS NOT NULL OR intake_snapshot IS NOT NULL)
-  `;
+  await tx.workshopOrder.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      OR: [
+        { callback_phone: { not: null } },
+        { intake_snapshot: { not: Prisma.DbNull } },
+      ],
+    },
+    data: { callback_phone: null, intake_snapshot: Prisma.DbNull },
+  });
 }
 
 /**

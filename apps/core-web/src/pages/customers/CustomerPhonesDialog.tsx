@@ -175,6 +175,11 @@ function CustomerPhonesForm({ customer, update, onOpenChange, onPreferredSaved, 
     if (Object.keys(refused).length === 0) toast.error(getErrorMessage(error, t('detail.updateFailed')))
   }
 
+  const reportPreferred = () => {
+    const preferred = phoneNumbers[0]?.phone ?? ''
+    if (preferred !== (stored[0]?.phone ?? '')) onPreferredSaved(preferred)
+  }
+
   const save = async () => {
     const found = findPhoneRowErrors(sent, stored)
     setErrors(found)
@@ -188,8 +193,7 @@ function CustomerPhonesForm({ customer, update, onOpenChange, onPreferredSaved, 
       })
       toastCustomerSaved(result, t('detail.updated'), t('conflict.kept'))
       onOpenChange(false)
-      const preferred = phoneNumbers[0]?.phone ?? ''
-      if (!isDiscardedUpdate(result) && preferred !== (stored[0]?.phone ?? '')) onPreferredSaved(preferred)
+      if (!isDiscardedUpdate(result)) reportPreferred()
     } catch (error) {
       showFailure(error)
     }

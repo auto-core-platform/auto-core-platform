@@ -2,6 +2,7 @@ import {
   AuditLogAction,
   CustomFieldEntity,
   CustomFieldType,
+  Prisma,
 } from '@prisma/client';
 import {
   addOneCalendarMonth,
@@ -395,7 +396,10 @@ describe('CustomFieldsGdprService', () => {
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       workshopBookingRequest: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -413,7 +417,6 @@ describe('CustomFieldsGdprService', () => {
       },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
-      $executeRaw: jest.fn().mockResolvedValue(0),
       loanerBooking: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -489,7 +492,11 @@ describe('CustomFieldsGdprService', () => {
       }),
     );
     // The callback number and the intake snapshot of the orders (AUT-4905).
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { callback_phone: null, intake_snapshot: Prisma.DbNull },
+      }),
+    );
     expect(prisma.customerContactPoint.updateMany).toHaveBeenCalledWith({
       where: { tenant_id: tenantId, customer_id: customerId },
       data: { encrypted_address: 'ERASED', is_current: false },
@@ -607,7 +614,10 @@ describe('CustomFieldsGdprService', () => {
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       workshopBookingRequest: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -629,7 +639,6 @@ describe('CustomFieldsGdprService', () => {
           .mockResolvedValueOnce({ id: 'erasure-1' }),
       },
       $queryRaw: jest.fn().mockResolvedValue([]),
-      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = { recordTenantMutation: jest.fn() };
@@ -813,7 +822,10 @@ describe('CustomFieldsGdprService', () => {
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleOrder: {
@@ -829,7 +841,6 @@ describe('CustomFieldsGdprService', () => {
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
-      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = { recordTenantMutation: jest.fn() };
@@ -917,7 +928,10 @@ describe('CustomFieldsGdprService', () => {
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleOrder: {
@@ -933,7 +947,6 @@ describe('CustomFieldsGdprService', () => {
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
-      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const service = new CustomFieldsGdprService(
@@ -979,7 +992,10 @@ describe('CustomFieldsGdprService', () => {
       vehicleDocument: empty(),
       invoice: empty(),
       legacyDocument: empty(),
-      workshopOrder: empty(),
+      workshopOrder: {
+        ...empty(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       salesOrder: empty(),
       vehicleSale: empty(),
       vehicleOrder: {
@@ -999,7 +1015,6 @@ describe('CustomFieldsGdprService', () => {
       customerContactPoint: { updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
-      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn(),
       ...overrides,
     };
@@ -1031,6 +1046,7 @@ describe('CustomFieldsGdprService', () => {
           .fn()
           .mockResolvedValueOnce([])
           .mockResolvedValue([{ id: 'wo-9', order_number: 'WO-2026-0099' }]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
     });
     const auditService = { recordTenantMutation: jest.fn() };

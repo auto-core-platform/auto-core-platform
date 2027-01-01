@@ -73,19 +73,26 @@ describe('customer erasure residue (AUT-2818)', () => {
     });
   });
 
-  it('clears callback number and intake snapshot of the customer’s orders without an audited update (AUT-4905)', async () => {
-    const $executeRaw = jest.fn().mockResolvedValue(2);
+  it('clears callback number and intake snapshot of the customer’s orders (AUT-4905)', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 2 });
 
-    await clearOrderCallbackPhones({ $executeRaw } as never, TENANT, CUSTOMER);
-
-    const [sql, ...values] = $executeRaw.mock.calls[0] as [
-      TemplateStringsArray,
-      ...unknown[],
-    ];
-    expect(sql.join('?').replace(/\s+/g, ' ').trim()).toBe(
-      'UPDATE workshop_orders SET callback_phone = NULL, intake_snapshot = NULL WHERE tenant_id = ? AND customer_id = ? AND (callback_phone IS NOT NULL OR intake_snapshot IS NOT NULL)',
+    await clearOrderCallbackPhones(
+      { workshopOrder: { updateMany } } as never,
+      TENANT,
+      CUSTOMER,
     );
-    expect(values).toEqual([TENANT, CUSTOMER]);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: TENANT,
+        customer_id: CUSTOMER,
+        OR: [
+          { callback_phone: { not: null } },
+          { intake_snapshot: { not: Prisma.DbNull } },
+        ],
+      },
+      data: { callback_phone: null, intake_snapshot: Prisma.DbNull },
+    });
   });
 
   it('anonymises the booking requests of the customer, tenant-scoped, matching by order link and e-mail', async () => {

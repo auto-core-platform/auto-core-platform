@@ -72,14 +72,19 @@ const NUMERIC_FIELDS = new Set(['credit_limit', 'parts_discount_percent'])
 const PHONE_LIST_FIELDS = new Set(['phone_numbers', 'further_phones'])
 
 /** Stored lists keep no key order: each entry is read in the same one. */
-const plainPhones = (phones: Partial<CustomerPhoneNumber>[]) =>
-    phones.length === 0 ? null : phones.map(({ phone, kind, note }) => ({ phone, kind: kind ?? null, note: note || null }))
+function plainPhones(phones: unknown): unknown {
+    if (!Array.isArray(phones)) return phones
+    const list: Partial<CustomerPhoneNumber>[] = phones
+    return list.length === 0
+        ? null
+        : list.map(({ phone, kind, note }) => ({ phone, kind: kind ?? null, note: note || null }))
+}
 
 /** Blank and an empty phone list are empty, a stored amount may come as text, an unset payment mode is "on account" (as the server compares). */
 function plain(field: string, value: unknown): unknown {
     if (field === 'payment_mode' && (value ?? null) === null) return 'ON_ACCOUNT'
     if (value === undefined || value === null || value === '') return null
-    if (PHONE_LIST_FIELDS.has(field)) return Array.isArray(value) ? plainPhones(value) : value
+    if (PHONE_LIST_FIELDS.has(field)) return plainPhones(value)
     return NUMERIC_FIELDS.has(field) ? Number(value) : value
 }
 
