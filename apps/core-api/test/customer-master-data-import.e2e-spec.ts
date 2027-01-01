@@ -177,10 +177,10 @@ describe('Customer import salutation, block and payment terms (AUT-4313, e2e)', 
   });
 
   it('imports numbers per kind once, skips a repeat and undo restores the list (AUT-4905)', async () => {
-    const mobile = { phone: '+43 664 1234567', kind: 'MOBILE', note: null };
+    const mobile = { phone: '0664 1234567', kind: 'MOBILE', note: null };
     const work = { phone: '0316 555123', kind: 'WORK', note: null };
     await importRows([
-      row({ phone: mobile.phone, phone_mobile: '0664 1234567' }),
+      row({ phone: mobile.phone, phone_mobile: '0664/1234567' }),
     ]);
     expect(await storedPhones()).toEqual([mobile]);
 
