@@ -6,6 +6,7 @@ import { DE_SHELL } from './helpers/de-shell'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
 
 const W = DE_WORKSHOP.warranty
 
@@ -659,6 +660,7 @@ test.describe('Warranty claim overview (AUT-4231)', () => {
 
   test('lists three claims of three orders by deadline and filters them on a phone (DE 375px)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
+    const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     // The API sorts; far past and far future days keep the overdue marks stable on every run date.
     const rows = [
@@ -701,5 +703,6 @@ test.describe('Warranty claim overview (AUT-4231)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(errors).toEqual([])
   })
 })
