@@ -11293,6 +11293,9 @@ model WarrantyClaim {
   decision_note      String?
   /// APPROVED or REJECTED once the OEM decided. Stays set after the claim is closed.
   decision_outcome   WarrantyClaimStatus?
+  /// AUT-4231: optional days the business sets itself; ACP prescribes no deadline.
+  submit_by_date     DateTime?           @db.Date
+  follow_up_date     DateTime?           @db.Date
   submitted_at       DateTime?
   closed_at          DateTime?
   /// AUT-4582: the approval request this claim was copied from.

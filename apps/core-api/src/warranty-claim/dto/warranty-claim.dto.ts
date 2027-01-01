@@ -30,7 +30,7 @@ import {
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Accepts `?status=A&status=B` as well as `?status=A,B`. Anything that is not a string is dropped. */
-function parseStatusFilter(value: unknown): string[] | undefined {
+export function parseStatusFilter(value: unknown): string[] | undefined {
   if (value === undefined) return undefined;
   const parts: unknown[] = Array.isArray(value) ? value : [value];
   return parts
@@ -217,6 +217,26 @@ export class UpdateWarrantyClaimDto {
   @IsString()
   @MaxLength(2000)
   decisionNote?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Day the claim has to be submitted by, as YYYY-MM-DD.',
+    example: '2026-10-10',
+  })
+  @IsOptional()
+  @Matches(DAY_PATTERN)
+  submitByDate?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Day to follow up with the manufacturer, as YYYY-MM-DD.',
+    example: '2026-10-20',
+  })
+  @IsOptional()
+  @Matches(DAY_PATTERN)
+  followUpDate?: string | null;
 }
 
 export class ListWarrantyClaimsQueryDto {
@@ -292,6 +312,10 @@ export class WarrantyClaimResponseDto {
   @ApiProperty({ nullable: true, type: String, example: '2026-10-10' })
   decisionDate!: string | null;
   @ApiProperty({ nullable: true, type: String }) decisionNote!: string | null;
+  @ApiProperty({ nullable: true, type: String, example: '2026-10-10' })
+  submitByDate!: string | null;
+  @ApiProperty({ nullable: true, type: String, example: '2026-10-20' })
+  followUpDate!: string | null;
   @ApiProperty({
     nullable: true,
     enum: ['APPROVED', 'REJECTED'],

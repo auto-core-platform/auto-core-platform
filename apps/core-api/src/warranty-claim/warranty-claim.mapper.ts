@@ -48,6 +48,8 @@ export type WarrantyClaimResponse = {
   externalReference: string | null;
   decisionDate: string | null;
   decisionNote: string | null;
+  submitByDate: string | null;
+  followUpDate: string | null;
   decisionOutcome: WarrantyClaimStatus | null;
   submittedAt: string | null;
   closedAt: string | null;
@@ -112,6 +114,8 @@ export function toWarrantyClaimResponse(
     externalReference: row.external_reference,
     decisionDate: row.decision_date ? toIsoDay(row.decision_date) : null,
     decisionNote: row.decision_note,
+    submitByDate: row.submit_by_date ? toIsoDay(row.submit_by_date) : null,
+    followUpDate: row.follow_up_date ? toIsoDay(row.follow_up_date) : null,
     decisionOutcome: row.decision_outcome ?? null,
     submittedAt: row.submitted_at?.toISOString() ?? null,
     closedAt: row.closed_at?.toISOString() ?? null,

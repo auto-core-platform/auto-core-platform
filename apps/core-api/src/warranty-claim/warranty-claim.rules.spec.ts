@@ -3,17 +3,14 @@ import {
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import {
-  DiscountType,
-  Prisma,
-  WarrantyClaimStatus,
-} from '@prisma/client';
+import { DiscountType, Prisma, WarrantyClaimStatus } from '@prisma/client';
 import {
   WARRANTY_CLAIM_ERROR_CODES,
   assertWarrantyClaimAccess,
   assertWarrantyClaimDecisionDate,
   assertWarrantyClaimSubmittable,
   assertWarrantyClaimTransition,
+  compareByWarrantyDeadline,
   computeLineNetAmount,
   decisionOutcomeData,
   diffWarrantyClaimSnapshots,
@@ -21,6 +18,7 @@ import {
   missingSubmissionFields,
   normalizeWarrantyClaimText,
   parseWarrantyClaimDay,
+  warrantyClaimDeadline,
 } from './warranty-claim.rules.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 
@@ -250,5 +248,57 @@ describe('decisionOutcomeData (AUT-4204)', () => {
     });
     expect(decisionOutcomeData('CLOSED')).toEqual({});
     expect(decisionOutcomeData('SUBMITTED_EXTERNALLY')).toEqual({});
+  });
+});
+
+describe('deadline of a claim (AUT-4231)', () => {
+  const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+  const claim = (
+    status: WarrantyClaimStatus,
+    submitBy: string | null,
+    followUp: string | null,
+    id = 'a',
+    createdAt = '2031-01-01',
+  ) => ({
+    id,
+    status,
+    submit_by_date: submitBy ? day(submitBy) : null,
+    follow_up_date: followUp ? day(followUp) : null,
+    createdAt: day(createdAt),
+  });
+
+  it('is the earlier of both days for a draft', () => {
+    expect(
+      warrantyClaimDeadline(claim('DRAFT', '2031-03-05', '2031-03-01')),
+    ).toEqual(day('2031-03-01'));
+  });
+
+  it('ignores "submit by" once submitted, and everything once closed', () => {
+    expect(
+      warrantyClaimDeadline(
+        claim('SUBMITTED_EXTERNALLY', '2031-03-01', '2031-03-09'),
+      ),
+    ).toEqual(day('2031-03-09'));
+    expect(
+      warrantyClaimDeadline(claim('APPROVED', '2031-03-01', null)),
+    ).toBeNull();
+    expect(
+      warrantyClaimDeadline(claim('CLOSED', '2031-03-01', '2031-03-09')),
+    ).toBeNull();
+  });
+
+  it('sorts by the deadline, claims without one last, then by age', () => {
+    const rows = [
+      claim('DRAFT', null, null, 'young', '2031-02-01'),
+      claim('DRAFT', '2031-03-09', null, 'late'),
+      claim('DRAFT', null, null, 'old', '2031-01-01'),
+      claim('SUBMITTED_EXTERNALLY', null, '2031-03-02', 'early'),
+    ];
+    expect(rows.sort(compareByWarrantyDeadline).map((row) => row.id)).toEqual([
+      'early',
+      'late',
+      'old',
+      'young',
+    ]);
   });
 });

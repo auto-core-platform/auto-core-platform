@@ -10818,6 +10818,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/warranty-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyClaimOverviewController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/warranty-approvals": {
         parameters: {
             query?: never;
@@ -34508,6 +34524,10 @@ export interface components {
             /** @example 2026-10-10 */
             decisionDate: string | null;
             decisionNote: string | null;
+            /** @example 2026-10-10 */
+            submitByDate: string | null;
+            /** @example 2026-10-20 */
+            followUpDate: string | null;
             /**
              * @description The OEM decision; stays set after the claim is closed
              * @enum {string|null}
@@ -34572,6 +34592,47 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+            /**
+             * @description Day the claim has to be submitted by, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            submitByDate?: string | null;
+            /**
+             * @description Day to follow up with the manufacturer, as YYYY-MM-DD.
+             * @example 2026-10-20
+             */
+            followUpDate?: string | null;
+        };
+        WarrantyClaimOverviewRowDto: {
+            id: string;
+            workshopOrderId: string;
+            orderNumber: string;
+            siteId: string;
+            siteName: string;
+            /** @description Make and model of the order vehicle */
+            vehicleName: string;
+            vehiclePlate: string | null;
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            /** @enum {string} */
+            status: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
+            /** @description EUR, net */
+            claimedAmountNet: string | null;
+            /** @example 2026-10-10 */
+            submitByDate: string | null;
+            /** @example 2026-10-20 */
+            followUpDate: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WarrantyClaimOverviewMetaDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        WarrantyClaimOverviewResponseDto: {
+            data: components["schemas"]["WarrantyClaimOverviewRowDto"][];
+            meta: components["schemas"]["WarrantyClaimOverviewMetaDto"];
         };
         WarrantyApprovalLineResponseDto: {
             lineItemId: string;
@@ -64539,6 +64600,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPdfGenerationResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimOverviewController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                /** @description Only claims in these statuses. Repeat the parameter or pass a comma-separated list. */
+                status?: ("DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimOverviewResponseDto"];
                 };
             };
         };
