@@ -23,6 +23,7 @@ import type { WarrantyClaimDocumentDto } from './dto/warranty-claim-document.dto
 import {
   assertClaimAcceptsDocuments,
   assertClaimDocumentLimits,
+  claimDocumentFileName,
   isClaimDocumentRemovable,
   zipEntryNames,
 } from './warranty-claim-document.rules.js';
@@ -250,7 +251,10 @@ export class WarrantyClaimDocumentService {
             tenant_id: tenantId,
             warranty_claim_id: claimId,
             source_media_id: sourceMediaId,
-            file_name: prepared.fileName,
+            file_name: claimDocumentFileName(
+              prepared.fileName,
+              prepared.extension,
+            ),
             mime_type: prepared.mimeType,
             size_bytes: prepared.bytes.length,
             ...object,

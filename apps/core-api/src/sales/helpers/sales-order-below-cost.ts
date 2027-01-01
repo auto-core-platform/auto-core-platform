@@ -2,13 +2,16 @@ import { Prisma } from '@prisma/client';
 
 /** What the flag needs of the part: load it with the line, it never leaves the server from here. */
 export const LINE_COST_SELECT = {
-  select: { cost_price: true },
+  select: { cost_price: true, is_starter_battery: true },
 } as const;
 
 type CostedLine = {
   quantity: Prisma.Decimal;
   total: Prisma.Decimal;
-  catalog_item?: { cost_price: Prisma.Decimal | null } | null;
+  catalog_item?: {
+    cost_price: Prisma.Decimal | null;
+    is_starter_battery?: boolean;
+  } | null;
 };
 
 /** AUT-3378: the net value of the line, after its discount, is under the cost of the part. */
@@ -32,5 +35,7 @@ export function toFlaggedLines<T extends CostedLine>(lines: readonly T[]) {
   return lines.map(({ catalog_item, ...line }) => ({
     ...line,
     below_cost: isLineBelowCost({ ...line, catalog_item }),
+    // AUT-4908: the DE battery question hangs on this line.
+    ...(catalog_item?.is_starter_battery ? { starter_battery: true } : {}),
   }));
 }

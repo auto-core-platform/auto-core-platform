@@ -213,7 +213,7 @@ function ClaimDocumentsSection({
   const ref = { orderId, claimId: claim.id }
   const closed = claim.status === 'CLOSED'
   const writable = !closed && can(access, 'warranty_claim.update')
-  const query = useClaimDocuments(ref, true)
+  const query = useClaimDocuments(ref, claim.status)
   const documents = query.data ?? NO_DOCUMENTS
   const runners = useClaimDocumentRunners(ref, `${orderNumber}-${t('warranty.documents.title')}.zip`)
   const [deleteId, setDeleteId] = useState<string | null>(null)

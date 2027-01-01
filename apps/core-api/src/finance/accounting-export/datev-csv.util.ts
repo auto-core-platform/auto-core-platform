@@ -1,4 +1,5 @@
 import iconv from 'iconv-lite';
+import { isEncodableText } from '../../common/export-file/encodable-text.js';
 
 export function quoteDatevField(value: string): string {
   if (value === '') {
@@ -53,9 +54,7 @@ export function decodeDatevCsv(bytes: Buffer): string {
 }
 
 export function assertDatevEncodable(value: string): void {
-  const encoded = iconv.encode(value, 'win1252');
-  const roundTrip = iconv.decode(encoded, 'win1252');
-  if (roundTrip !== value) {
+  if (!isEncodableText(value, 'win1252')) {
     throw new Error(`DATEV field is not encodable in Windows-1252: ${value}`);
   }
 }

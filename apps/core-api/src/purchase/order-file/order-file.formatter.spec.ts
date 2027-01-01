@@ -130,6 +130,20 @@ describe('configurableFormatter', () => {
     ]);
   });
 
+  it.each([
+    ['windows-1252', csv],
+    ['iso-8859-1', fixed],
+  ])('refuses the replacement character U+FFFD in %s', (_charset, spec) => {
+    const result = configurableFormatter.render(
+      [row({ description: 'Filter \uFFFDl' })],
+      spec,
+    );
+
+    expect(result.issues).toEqual([
+      { line: 1, field: 'description', code: 'BAD_CHARACTER' },
+    ]);
+  });
+
   it('writes header, lines and trailer with line count, total quantity and file counter', () => {
     const result = configurableFormatter.render(
       [row({ quantity: '2' }), row({ lineNumber: '2', quantity: '3' })],

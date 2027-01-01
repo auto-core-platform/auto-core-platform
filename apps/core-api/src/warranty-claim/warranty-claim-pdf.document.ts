@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isWarrantyClaimContentEditable } from './warranty-claim.rules.js';
+import { claimShortfall, isPartlyApproved } from './warranty-claim.partial.js';
 import { DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS } from '../document-branding/document-branding-limits.js';
 import { formatViennaDateTime } from '../common/i18n/vienna-date-time.js';
 import {
@@ -13,7 +14,7 @@ import {
   DEFAULT_PRIMARY,
   DEFAULT_SECONDARY,
   LINE_TYPE_LABELS,
-  STATUS_LABELS,
+  statusText,
   TYPE_TITLES,
   formatDay,
   formatDeEuro,
@@ -117,6 +118,24 @@ function partyColumns(content: WarrantyClaimPdfContent): TypstBlock {
   };
 }
 
+/** AUT-4229: the promised amount and what is left open. Who bears it stays internal. */
+function promisedRows(
+  claim: WarrantyClaimPdfContent['claim'],
+): Array<{ label: string; value: string }> {
+  if (!isPartlyApproved(claim)) return [];
+  const shortfall = claimShortfall(
+    claim.claimedAmountNet,
+    claim.approvedAmountNet,
+  )!;
+  return [
+    {
+      label: 'Zugesagter Betrag (netto)',
+      value: formatDeEuro(claim.approvedAmountNet!),
+    },
+    { label: 'Differenz (netto)', value: formatDeEuro(shortfall.toFixed(2)) },
+  ];
+}
+
 function claimFields({ claim }: WarrantyClaimPdfContent): TypstBlock {
   return {
     type: 'fields',
@@ -127,6 +146,7 @@ function claimFields({ claim }: WarrantyClaimPdfContent): TypstBlock {
           ? formatDeEuro(claim.claimedAmountNet)
           : '–',
       },
+      ...promisedRows(claim),
       {
         label: 'Referenz beim Hersteller',
         value: claim.externalReference ?? '–',
@@ -175,7 +195,7 @@ export function buildWarrantyClaimDocument(
         { type: 'title', text: TYPE_TITLES[claim.type] },
         {
           type: 'text',
-          text: `Auftrag ${order.orderNumber} · Status: ${STATUS_LABELS[claim.status]} · Stand ${formatViennaDateTime(content.generatedAt)}`,
+          text: `Auftrag ${order.orderNumber} · Status: ${statusText(claim)} · Stand ${formatViennaDateTime(content.generatedAt)}`,
           style: 'muted',
         },
         partyColumns(content),

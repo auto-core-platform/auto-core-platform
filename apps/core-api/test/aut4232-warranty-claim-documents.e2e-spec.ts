@@ -95,8 +95,8 @@ describe('Warranty claim documents (e2e, AUT-4232)', () => {
       .set(bearer(adminToken))
       .send({ mediaId });
   const list = async (claimId: string, token = adminToken) =>
-    (await api().get(documentsUrl(claimId)).set(bearer(token)).expect(200))
-      .body.data as Array<{
+    (await api().get(documentsUrl(claimId)).set(bearer(token)).expect(200)).body
+      .data as Array<{
       id: string;
       fileName: string;
       sourceMediaId: string | null;
@@ -380,5 +380,55 @@ describe('Warranty claim documents (e2e, AUT-4232)', () => {
       .set(bearer(adminToken))
       .expect(404);
     expect(await list(claimId)).toHaveLength(1);
+  });
+
+  it('takes no file beyond 50 per claim', async () => {
+    const claimId = await createClaim();
+    await prisma.warrantyClaimDocument.createMany({
+      data: Array.from({ length: 50 }, (_, index) => ({
+        tenant_id: tenantId,
+        warranty_claim_id: claimId,
+        file_name: `seed-${index}.pdf`,
+        mime_type: 'application/pdf',
+        size_bytes: 1,
+        storage_bucket: 'e2e-vehicle-media',
+        storage_key: `seed/${claimId}/${index}`,
+      })),
+    });
+
+    const full = await upload(claimId, PDF, 'zu-viel.pdf').expect(409);
+    expect(full.body.code).toBe('WARRANTY_CLAIM_DOCUMENT_LIMIT');
+    await attach(claimId, photoId).expect(409);
+    expect(await list(claimId)).toHaveLength(50);
+  });
+
+  // Last: it moves the order to another site.
+  it('hides the files of an order of another site', async () => {
+    const claimId = await createClaim();
+    await upload(claimId, PDF, 'a.pdf').expect(201);
+    const main = await prisma.site.findFirstOrThrow({
+      where: {
+        id: await resolveTestMainSiteId(base, tenantId),
+        tenant_id: tenantId,
+      },
+    });
+    const elsewhere = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: main.legal_entity_id,
+        code: 'AUT4232',
+        name: 'Zweiter Standort',
+      },
+    });
+    await prisma.workshopOrder.updateMany({
+      where: { id: orderId, tenant_id: tenantId },
+      data: { site_id: elsewhere.id },
+    });
+
+    await api().get(documentsUrl(claimId)).set(bearer(salesToken)).expect(404);
+    await api()
+      .get(`${documentsUrl(claimId)}/archive`)
+      .set(bearer(salesToken))
+      .expect(404);
   });
 });

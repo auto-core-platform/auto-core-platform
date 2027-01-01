@@ -79,3 +79,15 @@ export function zipEntryNames(fileNames: readonly string[]): string[] {
     return name;
   });
 }
+
+const STORED_EXTENSION = { pdf: /\.pdf$/i, jpg: /\.jpe?g$/i };
+
+/** The name ends in the type found in the bytes, so a download never gets another extension. */
+export function claimDocumentFileName(
+  name: string,
+  extension: 'pdf' | 'jpg',
+): string {
+  if (STORED_EXTENSION[extension].test(name)) return name;
+  const stem = extension === 'jpg' ? name.replace(/\.jfif$/i, '') : name;
+  return `${stem.slice(0, 120 - extension.length - 1)}.${extension}`;
+}

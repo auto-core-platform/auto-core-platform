@@ -22,10 +22,20 @@ type Scenario = {
   language?: 'de' | 'en'
   externalReference?: string
   claimInvoices?: Array<{ id: string; number: string; status: string }>
+  /** AUT-4229: net of the claimed line and the claim; 360 unless a test needs other figures. */
+  claimed?: number
 }
 
 async function mockOrderWithClaim(page: Page, scenario: Scenario) {
-  const state = { status: scenario.status, bearer: scenario.bearer, patches: [] as unknown[], drafts: [] as unknown[] }
+  const state = {
+    status: scenario.status,
+    bearer: scenario.bearer,
+    approved: null as string | null,
+    differenceBearer: null as string | null,
+    patches: [] as unknown[],
+    drafts: [] as unknown[],
+  }
+  const claimed = scenario.claimed ?? 360
   const language = scenario.language ?? 'de'
   if (language === 'en') {
     await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
@@ -42,7 +52,7 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
           title: 'Wasserpumpe aus-/einbauen',
           done: true,
           status: 'DONE',
-          lineItems: [{ id: 'line-pump', type: 'LABOR', itemNo: 'LAB-WP', description: 'Wasserpumpe', qty: 1, unitPrice: 360 }],
+          lineItems: [{ id: 'line-pump', type: 'LABOR', itemNo: 'LAB-WP', description: 'Wasserpumpe', qty: 1, unitPrice: claimed }],
           mechanicNotes: '',
         },
         {
@@ -72,8 +82,10 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
     status: state.status,
     complaint: 'Kühlmittelverlust',
     causeCorrection: null,
-    claimedAmountNet: '360.00',
-    linesNetAmount: '360.00',
+    claimedAmountNet: claimed.toFixed(2),
+    linesNetAmount: claimed.toFixed(2),
+    approvedAmountNet: state.approved,
+    differenceBearer: state.differenceBearer,
     externalReference: scenario.externalReference ?? null,
     invoices: scenario.claimInvoices ?? [],
     decisionDate: state.status === 'SUBMITTED_EXTERNALLY' ? null : '2026-10-10',
@@ -92,8 +104,8 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
         itemNo: 'LAB-WP',
         description: 'Wasserpumpe',
         quantity: '1.000',
-        unitPrice: '360.00',
-        netAmount: '360.00',
+        unitPrice: claimed.toFixed(2),
+        netAmount: claimed.toFixed(2),
       },
     ],
   })
@@ -131,8 +143,10 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
   )
   await page.route(route(`/api/workshop/orders/${ORDER_ID}/warranty-claims/${CLAIM_ID}`), async (r) => {
     if (r.request().method() === 'PATCH') {
-      const body = r.request().postDataJSON() as { status?: Status }
+      const body = r.request().postDataJSON() as { status?: Status; approvedAmountNet?: number; differenceBearer?: string }
       if (body.status) state.status = body.status
+      if (body.approvedAmountNet != null) state.approved = body.approvedAmountNet.toFixed(2)
+      if (body.differenceBearer) state.differenceBearer = body.differenceBearer
     }
     await r.fulfill(json(claim()))
   })
@@ -375,5 +389,51 @@ test('claim and invoice link to each other (AUT-4228, DE 375px)', async ({ page 
   await claimLink.click()
   await expect(page).toHaveURL(new RegExp(`garantie-kulanz\\?claim=${CLAIM_ID}`))
   await expect(page.getByRole('link', { name: 'RE-2026-4228' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('partial approval: 840 of 1200 stays visible up to billing (AUT-4229, DE 375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = trackErrors(page)
+  const { state, W } = await mockOrderWithClaim(page, {
+    type: 'GARANTIE',
+    status: 'SUBMITTED_EXTERNALLY',
+    bearer: 'WARRANTY',
+    claimed: 1200,
+  })
+  const difference = W.warranty.difference
+
+  await openClaim(page)
+  await page.getByRole('button', { name: W.warranty.editor.recordApproval, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const amount = dialog.getByLabel(difference.promisedLabel)
+  await expect(amount).toHaveValue('1.200,00')
+  await amount.fill('840')
+  await expect(dialog.getByRole('status')).toContainText('360,00')
+  const confirm = dialog.getByRole('button', { name: W.warranty.decisionDialog.approve, exact: true })
+  await expect(confirm).toBeDisabled()
+  await dialog.getByText(difference.bearer.CUSTOMER, { exact: true }).click()
+  await expect(confirm).toBeEnabled()
+  expect(await pageOverflow(page)).toBe(0)
+  await attach(page, testInfo, 'aut-4229-approval-dialog-difference-de-375')
+  await confirm.click()
+
+  await expect.poll(() => [state.approved, state.differenceBearer]).toEqual(['840.00', 'CUSTOMER'])
+  const row = page.getByRole('list', { name: W.warranty.list.aria }).getByRole('button')
+  await expect(row).toContainText('Teilweise genehmigt')
+  await expect(row).toContainText('840,00')
+  await expect(row).toContainText('1.200,00')
+  await row.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+  await attach(page, testInfo, 'aut-4229-partial-claim-list-de-375')
+  await expectPhoneLayout(page, 'claim-payer')
+
+  await openCheckout(page, W.checkout.primaryAction)
+  const warning = page.getByTestId('claim-billing-warning')
+  await expect(warning).toContainText('360,00')
+  await expect(warning).toContainText(difference.bearer.CUSTOMER)
+  await expect(warning).toContainText(difference.notSplit)
+  await warning.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await attach(page, testInfo, 'aut-4229-difference-before-billing-de-375')
+  await expectPhoneLayout(page, 'claim-billing-warning')
   expect(errors).toEqual([])
 })

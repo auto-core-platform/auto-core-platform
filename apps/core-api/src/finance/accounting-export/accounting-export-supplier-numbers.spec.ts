@@ -187,6 +187,7 @@ const NUMBERS = [
   ['=1', '1'],
   ['M\u01423', 'M-3'],
   ['M\u{1F697}4', 'M--4'],
+  ['M\uFFFD5', 'M-5'],
 ] as const;
 
 const PROFILE_NAMES = ['DATEV', 'RZL'] as const;

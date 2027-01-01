@@ -8,6 +8,7 @@ import {
   canSubmitClaim,
   missingSubmitRequirements,
   draftFromClaim,
+  draftPromisedAmountIssue,
   formatEur,
   isWarrantyClaimContentEditable,
   isWarrantyClaimMetadataEditable,
@@ -44,6 +45,7 @@ function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyClaim {
     causingPartLineItemId: null,
     mainLabourLineItemId: null,
     approvedAmountNet: null,
+    differenceBearer: null,
     externalReference: null,
     decisionDate: null,
     decisionNote: null,
@@ -72,6 +74,7 @@ function draftFixture(overrides: Partial<WarrantyClaimDraft> = {}): WarrantyClai
     causingPartLineItemId: "",
     mainLabourLineItemId: "",
     approvedAmount: "",
+    differenceBearer: "",
     ...overrides,
   };
 }
@@ -135,6 +138,7 @@ describe("warranty claim form helpers", () => {
         causingPartLineItemId: "",
         mainLabourLineItemId: "",
         approvedAmount: "",
+        differenceBearer: "",
       });
     });
   });
@@ -339,5 +343,37 @@ describe("linesClaimedElsewhere", () => {
     const claimed = linesClaimedElsewhere([claimWith("claim-closed", "CLOSED", ["item-c"])], "claim-active");
 
     expect(claimed.has("item-c")).toBe(false);
+  });
+});
+
+describe("promised amount in the autosave (AUT-4229)", () => {
+  const approved = {
+    status: "APPROVED",
+    claimedAmountNet: "1200.00",
+    approvedAmountNet: "840.00",
+  } as const;
+
+  it("sends the chosen bearer again with a new amount", () => {
+    const saved = { ...draftFromClaim(claimFixture()), approvedAmount: "1200.00", differenceBearer: "INTERNAL" as const };
+
+    expect(buildClaimPatch(saved, { ...saved, approvedAmount: "840" })).toEqual({
+      approvedAmountNet: 840,
+      differenceBearer: "INTERNAL",
+    });
+  });
+
+  it.each([
+    ["840.00", null],
+    ["900", null],
+    ["", "missing"],
+    ["0", "zero"],
+    ["1200,01", "above"],
+    ["12,345", "unreadable"],
+  ])("judges the field text '%s'", (text, issue) => {
+    expect(draftPromisedAmountIssue(approved, text)).toBe(issue);
+  });
+
+  it("leaves an older claim with a higher stored amount alone", () => {
+    expect(draftPromisedAmountIssue({ ...approved, approvedAmountNet: "1300.00" }, "1300.00")).toBeNull();
   });
 });

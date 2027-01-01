@@ -8,8 +8,9 @@ import { useWarrantyClaims } from '@/api/warranty-claims'
 import { Button } from '@/components/ui/button'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { WARRANTY_CLAIM_SEARCH_PARAM } from '@/features/actions/warranty-claim-actions'
-import { findClaimBillingIssues } from './claim-billing'
-import { formatEur } from './warranty-claim-form'
+import { ClaimDifference } from './ClaimDifference'
+import { findClaimBillingIssues, findPartialClaims } from './claim-billing'
+import { formatEur, warrantyClaimTypeLabel } from './warranty-claim-form'
 
 const ISSUE_KEYS = {
   open: 'warranty.billing.issueOpen',
@@ -44,13 +45,24 @@ export function ClaimBillingWarning({ order }: { order: WorkshopOrder }) {
   }
   if (!claims.data?.data || !settings.data) return null
 
-  const issues = findClaimBillingIssues({
+  const billing = {
     tasks: order.tasks ?? [],
     claims: claims.data.data,
     splitEnabled: settings.data.split_invoicing_enabled === true,
     order,
-  })
-  if (issues.length === 0) return null
+  }
+  const issues = findClaimBillingIssues(billing)
+  const partialClaims = findPartialClaims(billing)
+  if (issues.length === 0 && partialClaims.length === 0) return null
+
+  const reviewLink = (claimId: string) => (
+    <Link
+      to={`/workshop/orders/${order.id}/garantie-kulanz?${WARRANTY_CLAIM_SEARCH_PARAM}=${claimId}`}
+      className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+    >
+      {t('workshop:warranty.billing.review')}
+    </Link>
+  )
 
   return (
     <div role="alert" className="space-y-2 rounded-md border border-warning px-4 py-3 text-sm" data-testid="claim-billing-warning">
@@ -62,12 +74,16 @@ export function ClaimBillingWarning({ order }: { order: WorkshopOrder }) {
               {issue.taskTitle} · <span className="tabular-nums">{formatEur(issue.amountCents / 100)}</span> ·{' '}
               {t(`workshop:${ISSUE_KEYS[issue.kind]}`, { payer: t(`enums:costBearer.${issue.payer}`) })}
             </span>
-            <Link
-              to={`/workshop/orders/${order.id}/garantie-kulanz?${WARRANTY_CLAIM_SEARCH_PARAM}=${issue.claimId}`}
-              className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-            >
-              {t('workshop:warranty.billing.review')}
-            </Link>
+            {reviewLink(issue.claimId)}
+          </li>
+        ))}
+        {partialClaims.map((claim) => (
+          <li key={claim.id} className="flex flex-wrap items-center gap-x-3">
+            <div>
+              <span className="font-medium">{warrantyClaimTypeLabel(claim.type)}</span>
+              <ClaimDifference claim={claim} notSplit />
+            </div>
+            {reviewLink(claim.id)}
           </li>
         ))}
       </ul>

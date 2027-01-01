@@ -597,8 +597,10 @@
           "quantity": "Menge",
           "price": "Preis",
           "tax": "USt.",
-          "discount": "Rabatt"
-        }
+          "discount": "Rabatt",
+          "core": "Altteil / Pfand"
+        },
+        "otherAnswer": "andere Angabe"
       },
       "leave": {
         "title": "Änderungen nicht gespeichert",
@@ -739,7 +741,8 @@
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",
         "priceNegative": "Preis darf nicht negativ sein",
-        "discountInvalid": "Rabatt ungültig (0–100 % bzw. höchstens Positionswert)"
+        "discountInvalid": "Rabatt ungültig (0–100 % bzw. höchstens Positionswert)",
+        "depositInvalid": "Pfand muss größer als 0 sein"
       },
       "customerRequired": "Bitte Kunde auswählen",
       "leave": {
@@ -832,6 +835,15 @@
       "companyInvoice": "Rechnung mit Firmendaten",
       "failed": "Laufkundschaft nicht verfügbar"
     },
+    "coreLines": {
+      "batteryQuestion": "Alte Batterie zurück?",
+      "yes": "Ja",
+      "no": "Nein",
+      "returnedCount": "Zurückgegeben",
+      "depositAmount": "Batteriepfand netto je Stück (optional)",
+      "oldPartAtOnce": "Altteil sofort zurück",
+      "linkedLine": "{{description}} · {{quantity}} × {{price}}"
+    },
     "customerNumber": {
       "label": "Bestellnummer des Kunden",
       "empty": "Nummer eintragen",
@@ -871,7 +883,8 @@
         "totalNegative": "Summe unter 0. Gutschrift verwenden.",
         "taxRate": "USt-Satz wählen"
       },
-      "addLine": "Position hinzufügen"
+      "addLine": "Position hinzufügen",
+      "linkedHint": "Altteil- und Pfandzeilen kommen aus dem Auftrag. Zum Ändern den Entwurf verwerfen."
     },
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",

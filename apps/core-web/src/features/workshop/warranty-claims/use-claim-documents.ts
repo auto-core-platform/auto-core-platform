@@ -24,8 +24,11 @@ function useClaimUploads(ref: ClaimDocumentsRef) {
   const { mutateAsync } = useUploadClaimDocument(ref)
   const [uploads, setUploads] = useState<ClaimUpload[]>([])
 
-  const fail = (key: string, error: string) =>
+  // The toast stays when the section is gone: submitting or opening another claim remounts it mid-upload.
+  const fail = (key: string, name: string, error: string) => {
+    toast.error(`${name}: ${error}`)
     setUploads((current) => current.map((upload) => (upload.key === key ? { ...upload, error } : upload)))
+  }
 
   const addFiles = async (files: File[]) => {
     const queued = files.map((file) => ({ file, key: crypto.randomUUID() }))
@@ -35,14 +38,14 @@ function useClaimUploads(ref: ClaimDocumentsRef) {
     ])
     for (const { file, key } of queued) {
       if (file.size > ORDER_DOCUMENT_MAX_BYTES) {
-        fail(key, t('warranty.documents.tooLarge'))
+        fail(key, file.name, t('warranty.documents.tooLarge'))
         continue
       }
       try {
         await mutateAsync(file)
         setUploads((current) => current.filter((upload) => upload.key !== key))
       } catch (error) {
-        fail(key, getErrorMessage(error, t('warranty.documents.uploadFailed')))
+        fail(key, file.name, getErrorMessage(error, t('warranty.documents.uploadFailed')))
       }
     }
   }

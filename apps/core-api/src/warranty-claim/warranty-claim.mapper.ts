@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type {
+  CostBearer,
   InvoiceStatus,
   WarrantyClaim,
   WarrantyClaimLine,
@@ -45,6 +46,7 @@ export type WarrantyClaimResponse = {
   causingPartLineItemId: string | null;
   mainLabourLineItemId: string | null;
   approvedAmountNet: string | null;
+  differenceBearer: CostBearer | null;
   externalReference: string | null;
   decisionDate: string | null;
   decisionNote: string | null;
@@ -109,6 +111,7 @@ export function toWarrantyClaimResponse(
     causingPartLineItemId: row.causing_part_line_item_id ?? null,
     mainLabourLineItemId: row.main_labour_line_item_id ?? null,
     approvedAmountNet: row.approved_amount_net?.toFixed(2) ?? null,
+    differenceBearer: row.difference_bearer ?? null,
     externalReference: row.external_reference,
     decisionDate: row.decision_date ? toIsoDay(row.decision_date) : null,
     decisionNote: row.decision_note,

@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { components } from '@/api/generated/openapi'
+import type { WarrantyClaim } from '@/api/types'
 import { parseHttpError } from '@/lib/error-utils'
-import { fetchWithAuth } from './client'
+import { fetchWithAuth, type FetchWithAuthInit } from './client'
 
 export type ClaimDocument = components['schemas']['WarrantyClaimDocumentDto']
+
+// A large file or archive on a slow line takes longer than the limit for reads.
+const DOWNLOAD: FetchWithAuthInit = { timeoutMs: null }
 
 /** One claim's files (AUT-4232). */
 export type ClaimDocumentsRef = { orderId: string; claimId: string }
@@ -16,16 +20,16 @@ export const claimDocumentKeys = {
 const documentsUrl = ({ orderId, claimId }: ClaimDocumentsRef) =>
   `/api/workshop/orders/${orderId}/warranty-claims/${claimId}/documents`
 
-async function request(url: string, fallback: string, init?: RequestInit): Promise<Response> {
+async function request(url: string, fallback: string, init?: FetchWithAuthInit): Promise<Response> {
   const response = await fetchWithAuth(url, init)
   if (!response.ok) throw await parseHttpError(response, fallback)
   return response
 }
 
-export function useClaimDocuments(ref: ClaimDocumentsRef, enabled: boolean) {
+/** The status is part of the key: submitting or closing changes which files can still be removed. */
+export function useClaimDocuments(ref: ClaimDocumentsRef, status: WarrantyClaim['status']) {
   return useQuery({
-    queryKey: claimDocumentKeys.claim(ref),
-    enabled,
+    queryKey: [...claimDocumentKeys.claim(ref), status],
     queryFn: async (): Promise<ClaimDocument[]> => {
       const body = (await (await request(documentsUrl(ref), 'Failed to load the files')).json()) as {
         data?: ClaimDocument[]
@@ -78,9 +82,9 @@ export function useDeleteClaimDocument(ref: ClaimDocumentsRef) {
 }
 
 export async function fetchClaimDocument(ref: ClaimDocumentsRef, documentId: string): Promise<Blob> {
-  return (await request(`${documentsUrl(ref)}/${documentId}/content`, 'Failed to load the file')).blob()
+  return (await request(`${documentsUrl(ref)}/${documentId}/content`, 'Failed to load the file', DOWNLOAD)).blob()
 }
 
 export async function fetchClaimArchive(ref: ClaimDocumentsRef): Promise<Blob> {
-  return (await request(`${documentsUrl(ref)}/archive`, 'Failed to load the files')).blob()
+  return (await request(`${documentsUrl(ref)}/archive`, 'Failed to load the files', DOWNLOAD)).blob()
 }

@@ -57,6 +57,8 @@ const RETURNABLE_DELIVERY_SELECT = {
       catalog_item_id: true,
       unit: true,
       quantity: true,
+      sales_order_item_id: true,
+      sales_order_item: { select: { linked_line_id: true } },
       returns: { select: { quantity: true } },
       // Goods credited on an earlier invoice must not come back a second time.
       invoice_links: { select: CREDITED_GOODS_SELECT },
@@ -270,6 +272,24 @@ async function bookStockBack(
   });
 }
 
+/**
+ * AUT-4908: a part that comes back before billing takes its deposit and core charge with it: one unit of each per
+ * returned unit, as far as the linked line is still open.
+ */
+function linkedReturns(
+  delivery: ReturnableDelivery,
+  line: ReturnableLine,
+  quantity: number,
+) {
+  return delivery.lines.flatMap((child) => {
+    if (child.sales_order_item?.linked_line_id !== line.sales_order_item_id) {
+      return [];
+    }
+    const back = Decimal.min(openQuantityOf(child), quantity);
+    return back.gt(0) ? [{ line: child, quantity: back }] : [];
+  });
+}
+
 /** Nothing is left to bill: the order is cancelled. A delivered order cannot be cancelled by hand. */
 async function cancelWhenAllIsBack(
   tx: Prisma.TransactionClient,
@@ -277,11 +297,14 @@ async function cancelWhenAllIsBack(
   siteId: string,
   delivery: ReturnableDelivery,
   now: Date,
+  linked: ReturnType<typeof linkedReturns>,
 ): Promise<void> {
+  const back = new Map<string, Decimal>([
+    [dto.delivery_line_id, new Decimal(dto.quantity)],
+    ...linked.map((row) => [row.line.id, row.quantity] as const),
+  ]);
   const allBack = delivery.lines.every((line) =>
-    openQuantityOf(line).eq(
-      line.id === dto.delivery_line_id ? dto.quantity : 0,
-    ),
+    openQuantityOf(line).eq(back.get(line.id) ?? 0),
   );
   if (!allBack) return;
   await guardedStatusUpdate(bindStatusUpdateMany(tx.salesOrder), {
@@ -342,7 +365,24 @@ export async function bookDeliveryReturn(
       target,
     });
   }
-  await cancelWhenAllIsBack(tx, request, siteId, delivery, now);
+  const linked = linkedReturns(delivery, line, dto.quantity);
+  for (const row of linked) {
+    await tx.salesDeliveryReturn.create({
+      data: {
+        id: randomUUID(),
+        tenant_id: tenantId,
+        delivery_line_id: row.line.id,
+        quantity: row.quantity,
+        return_date: deliveryDayOf(now, timeZone).date,
+        returned_at: now,
+        returned_by_user_id: actorId,
+        reason: dto.reason,
+        // One key per row; the request key stays on the returned part.
+        idempotency_key: randomUUID(),
+      },
+    });
+  }
+  await cancelWhenAllIsBack(tx, request, siteId, delivery, now, linked);
   // Without the reason: it is free text and can name a person.
   await services.audit.recordTenantMutation(
     {

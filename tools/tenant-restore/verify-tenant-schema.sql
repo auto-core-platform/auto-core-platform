@@ -1036,6 +1036,7 @@ VALUES
   ('sales_order_item_reservations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'CASCADE', 'CASCADE'),
   ('sales_order_item_reservations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('sales_order_items', 'sales_order_items', 'tenant_id,linked_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('sales_order_items', 'sales_orders', 'sales_order_id', 'id', 'CASCADE', 'CASCADE'),
   ('sales_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_orders', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),

@@ -18,7 +18,8 @@ function codeOf(run: () => void): string | undefined {
     run();
   } catch (error) {
     expect(error).toBeInstanceOf(ConflictException);
-    return ((error as ConflictException).getResponse() as { code: string }).code;
+    return ((error as ConflictException).getResponse() as { code: string })
+      .code;
   }
   return undefined;
 }
@@ -66,9 +67,12 @@ describe('warranty claim document rules', () => {
   });
 
   it('refuses one file more than the limit', () => {
-    const rows = Array.from({ length: WARRANTY_CLAIM_MAX_DOCUMENTS - 1 }, () => ({
-      size_bytes: 1,
-    }));
+    const rows = Array.from(
+      { length: WARRANTY_CLAIM_MAX_DOCUMENTS - 1 },
+      () => ({
+        size_bytes: 1,
+      }),
+    );
 
     expect(codeOf(() => assertClaimDocumentLimits(rows, 1))).toBeUndefined();
     expect(
@@ -103,5 +107,25 @@ describe('warranty claim document rules', () => {
       'resume.pdf',
       'file',
     ]);
+  });
+});
+
+describe('claimDocumentFileName', () => {
+  it.each([
+    ['Gutachten Müller.pdf', 'pdf', 'Gutachten Müller.pdf'],
+    ['Scan.JPEG', 'jpg', 'Scan.JPEG'],
+    ['bericht.bat', 'pdf', 'bericht.bat.pdf'],
+    ['scan.pdf', 'jpg', 'scan.pdf.jpg'],
+    ['foto.jfif', 'jpg', 'foto.jpg'],
+    ['IMG', 'jpg', 'IMG.jpg'],
+  ] as const)('names %s as a %s file', (name, extension, expected) => {
+    expect(claimDocumentFileName(name, extension)).toBe(expected);
+  });
+
+  it('keeps the extension of a name that was cut', () => {
+    const cut = claimDocumentFileName('a'.repeat(120), 'pdf');
+
+    expect(cut).toHaveLength(120);
+    expect(cut.endsWith('.pdf')).toBe(true);
   });
 });

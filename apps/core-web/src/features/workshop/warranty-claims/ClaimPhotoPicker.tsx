@@ -80,6 +80,7 @@ export function ClaimPhotoPicker({ orderId, documents, pending, onToggle }: Clai
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">{t('warranty.documents.photos')}</legend>
+      {query.isPending ? <p className="text-sm text-muted-foreground">{t('warranty.documents.loading')}</p> : null}
       {query.isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           {t('warranty.documents.photosFailed')}

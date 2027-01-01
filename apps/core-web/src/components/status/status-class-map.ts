@@ -166,6 +166,7 @@ export const statusClassMap: Record<string, string> = {
   ABORTED: NEUTRAL,
   UNDONE: NEUTRAL,
   PARTIALLY_UNDONE: WARNING,
+  PARTIALLY_APPROVED: WARNING,
   // Guarded inventory price operations (ADR-0037)
   CONFLICT: WARNING,
   ACCEPTED: INFO,

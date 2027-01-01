@@ -6726,11 +6726,27 @@ model SalesOrderItem {
   price_rule_name  String?
   priced_at        DateTime?
 
+  /// AUT-4908: PART_EXCHANGE on a part line; CORE_CHARGE / BATTERY_DEPOSIT on a line derived from it.
+  line_kind              InvoiceLineKind?
+  /// AUT-4908: the part line a derived line belongs to. The server derives these lines; clients never send them.
+  linked_line_id         String?
+  linked_line            SalesOrderItem?  @relation("SalesLinkedCoreLine", fields: [tenant_id, linked_line_id], references: [tenant_id, id], onDelete: Cascade)
+  linked_lines           SalesOrderItem[] @relation("SalesLinkedCoreLine")
+  /// AUT-4908: core charge per unit proposed when the exchange part was added.
+  core_charge_unit_net   Decimal?         @db.Decimal(10, 2)
+  /// AUT-4908: the old part was handed over at once, so no core charge.
+  core_charge_removed    Boolean          @default(false)
+  /// AUT-4908: AT battery deposit per unit, typed by hand.
+  deposit_unit_net       Decimal?         @db.Decimal(10, 2)
+  /// AUT-4908: DE battery question "old battery back?"; null = not answered.
+  returned_core_quantity Decimal?         @db.Decimal(10, 3)
+
   delivery_line SalesDeliveryLine?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([sales_order_id, tenant_id])
+  @@index([tenant_id, linked_line_id])
   @@map("sales_order_items")
 }
 
@@ -7288,6 +7304,8 @@ model InvoiceItem {
   line_kind           InvoiceLineKind?
   /// AUT-644: the invoice line this core/deposit/Altteil line belongs to (no FK: drafts recreate lines).
   linked_line_id      String?
+  /// AUT-4908: the sales order line a part line was billed from; draft saves read its core answers (no FK).
+  sales_order_item_id String?
   /// AUT-644: taxable core value of an ALTTEIL_VAT line; its tax is charged, the value is not.
   core_value_net      Decimal?      @db.Decimal(10, 2)
   credit_note_items CreditNoteItem[]
@@ -11316,6 +11334,8 @@ model WarrantyClaim {
   submitted_data             Json?
   /// Amount the manufacturer approved, EUR net.
   approved_amount_net        Decimal? @db.Decimal(12, 2)
+  /// AUT-4229: who bears the difference when less than claimed was approved.
+  difference_bearer          CostBearer?
 
   pdf_storage_bucket   String?
   pdf_storage_key      String?

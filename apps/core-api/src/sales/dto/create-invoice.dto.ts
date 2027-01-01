@@ -21,6 +21,15 @@ const MAX_DISCOUNT_VALUE = 99_999_999.99;
 const SUPPLY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateInvoiceItemDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id.',
+  })
+  @IsUUID()
+  @IsOptional()
+  id?: string;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsUUID()
   @IsOptional()

@@ -15,16 +15,23 @@ export { claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtil
 
 // The files of AUT-4232 have their own tests (ClaimDocuments.test.tsx).
 vi.mock("./ClaimDocuments", () => ({ ClaimDocuments: () => null }));
+const brandQuery = vi.hoisted(() => ({ current: { data: undefined as unknown } }));
+
+/** Makes the claim's brand ask for these values, until the test ends. */
+export function serveBrandFields(data: unknown) {
+  brandQuery.current = { data };
+}
 
 // The brand fields of AUT-4583 have their own tests; these editor tests count the claim's own requests.
 vi.mock("@/api/warranty-brands", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/warranty-brands")>()),
-  useWarrantyClaimFields: () => ({ data: undefined }),
+  useWarrantyClaimFields: () => brandQuery.current,
 }));
 
 export const we = deWorkshop.warranty.editor;
 export const wd = deWorkshop.warranty.decisionDialog;
 export const wt = deWorkshop.warranty.type;
+export const wdiff = deWorkshop.warranty.difference;
 /** Production builds line-claim labels as `${typeLabel} claim`. */
 export const kulanzLineClaimLabel = `${wt.KULANZ} claim`;
 
@@ -72,19 +79,16 @@ function queryClientWrapper(queryClient: QueryClient) {
   };
 }
 
-export function renderEditor(
-  claim: WarrantyClaim,
-  options: {
-    lineClaimedElsewhere?: Map<string, string>;
-    orderTasks?: WorkshopTask[];
-    invoices?: WorkshopOrder["invoices"];
-    billing?: Pick<WorkshopOrder, "billing_round" | "billedLineItemIds">;
-  } = {},
-) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
+type EditorOptions = {
+  lineClaimedElsewhere?: Map<string, string>;
+  orderTasks?: WorkshopTask[];
+  invoices?: WorkshopOrder["invoices"];
+  billing?: Pick<WorkshopOrder, "billing_round" | "billedLineItemIds">;
+};
+
+/** The editor itself, to rerender it with a newer claim. */
+export function editorElement(claim: WarrantyClaim, options: EditorOptions = {}) {
+  return (
     <WarrantyClaimEditor
       orderId="order-1"
       orderNumber="WO-2026-0007"
@@ -93,9 +97,15 @@ export function renderEditor(
       order={{ invoices: options.invoices, ...options.billing }}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
       access={accessForRole("SALES")}
-    />,
-    { wrapper: queryClientWrapper(queryClient) },
+    />
   );
+}
+
+export function renderEditor(claim: WarrantyClaim, options: EditorOptions = {}) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(editorElement(claim, options), { wrapper: queryClientWrapper(queryClient) });
 }
 
 /** Fails every save that carries the field, with the message; other saves answer with the claim as sent. */
@@ -117,6 +127,7 @@ export function useEditorMocks() {
   beforeEach(() => {
     toastMock.error.mockClear();
     toastMock.message.mockClear();
+    brandQuery.current = { data: undefined };
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (_input, init) => {
       const payload = init?.body ? JSON.parse(String(init.body)) : {};

@@ -26,6 +26,7 @@ function theirValue(t: TFunction<'sales'>, item: SalesOrderItemForm, field: Sale
         : item.line_discount_type === 'PERCENTAGE'
           ? `${item.line_discount_value} %`
           : formatCurrency(Number(item.line_discount_value)),
+    core: () => t('orders.detail.conflict.otherAnswer'),
   }
   return `${t(`orders.detail.conflict.fields.${field}`)} ${values[field]()}`
 }
