@@ -706,12 +706,14 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
       );
     const auditRows = async () =>
       JSON.stringify(
-        await basePrisma.auditLog.findMany({
+        await prisma.auditLog.findMany({
           where: { tenant_id: tenantId, entity_id: orderId },
           select: { diff: true, before: true, after: true },
         }),
       );
     expect(await history()).toContain(reason);
+    // The waiver is logged, without its text.
+    expect(await auditRows()).toContain('repair_order_waived_at');
     expect(await auditRows()).not.toContain(reason);
 
     await prisma.workshopOrder.updateMany({
