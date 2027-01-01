@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PlannerBooking } from '@/api/workshop'
-import { countFocusedBookings, intersectFocus, parsePlannerAdviser } from './planner-adviser'
+import { countFocusedBookings, intersectFocus, parsePlannerAdvisor } from './planner-advisor'
 
 const ID = '11111111-1111-4111-8111-111111111111'
 const booking = (orderId: string, from: string, to: string) =>
@@ -9,8 +9,8 @@ const booking = (orderId: string, from: string, to: string) =>
 
 describe('planner service advisor filter (AUT-4906)', () => {
   it('reads only values the API accepts from the URL', () => {
-    expect(['me', 'none', ID].map(parsePlannerAdviser)).toEqual(['me', 'none', ID])
-    expect([null, '', 'x', `${ID},none`].map(parsePlannerAdviser)).toEqual([undefined, undefined, undefined, undefined])
+    expect(['me', 'none', ID].map(parsePlannerAdvisor)).toEqual(['me', 'none', ID])
+    expect([null, '', 'x', `${ID},none`].map(parsePlannerAdvisor)).toEqual([undefined, undefined, undefined, undefined])
   })
 
   it('keeps an empty match apart from a filter that is off', () => {

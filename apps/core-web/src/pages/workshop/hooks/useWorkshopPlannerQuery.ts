@@ -42,7 +42,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode, options: { al
   const advisorOrderIds = plannerData?.serviceAdvisorOrderIds
   // Until the answer for the chosen person is there, nothing is pale.
   const advisorAnswered = options.serviceAdvisor !== undefined && plannerData !== undefined && !isPlaceholderData
-  const adviserFocus = useMemo(() => (advisorAnswered ? new Set(advisorOrderIds) : null), [advisorAnswered, advisorOrderIds])
+  const advisorFocus = useMemo(() => (advisorAnswered ? new Set(advisorOrderIds) : null), [advisorAnswered, advisorOrderIds])
 
   const plannerTimezone = plannerData?.timezone ?? timezone
   const slotMinutes = plannerData?.slotMinutes ?? 30
@@ -71,7 +71,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode, options: { al
     unassignedOrders,
     unassignedTotal,
     /** AUT-4906: orders of the chosen service advisor; null without the filter. */
-    adviserFocus,
+    advisorFocus,
     plannerTimezone,
     subtitle: buildPlannerPageSubtitle(viewMode, anchorDate, weekStart, plannerTimezone),
     weekDates: buildPlannerWeekDates(weekStart),

@@ -67,7 +67,7 @@ export const workshopKeys = {
           to,
           bayId ?? 'all',
           ...(allDatedUnassigned ? ['all-dated-unassigned'] : []),
-          ...(serviceAdvisor ? [`adviser:${serviceAdvisor}`] : []),
+          ...(serviceAdvisor ? [`advisor:${serviceAdvisor}`] : []),
         ] as const)
       : ([...workshopKeys.all, 'planner'] as const),
   /** AUT-4142: under the planner key, so moved appointments are searched again. */

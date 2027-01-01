@@ -67,10 +67,15 @@ describe('Service adviser of a workshop order (AUT-4906 e2e)', () => {
     return order.id;
   }
 
-  const assign = (ids: string[], expected: string | null, target: string) =>
+  const assign = (
+    ids: string[],
+    expected: string | null,
+    target: string,
+    bearer = eva,
+  ) =>
     api()
       .post(`${ORDERS}/service-advisor/bulk`)
-      .set('Authorization', eva)
+      .set('Authorization', bearer)
       .send({
         serviceAdvisorId: target,
         orders: ids.map((id) => ({ id, expectedServiceAdvisorId: expected })),
@@ -233,6 +238,24 @@ describe('Service adviser of a workshop order (AUT-4906 e2e)', () => {
 
     const repeated = await assign(open, evaId, lukasId).expect(200);
     expect(repeated.body).toEqual({ changed: 0, unchanged: 10, failed: [] });
+  });
+
+  it('refuses the handover for accounting', async () => {
+    const order = await seedOrder(evaId);
+    const accounting = await createSiteMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'ACCOUNTING',
+      siteId,
+    );
+
+    await assign([order], evaId, lukasId, accounting).expect(403);
+
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: order, tenant_id: tenant.tenantId },
+    });
+    expect(stored.service_advisor_id).toBe(evaId);
   });
 
   it('filters by own orders, by nobody and by person in both list modes', async () => {

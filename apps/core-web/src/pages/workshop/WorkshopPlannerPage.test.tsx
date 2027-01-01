@@ -261,19 +261,19 @@ describe('WorkshopPlannerPage', () => {
     } as never)
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter initialEntries={['/workshop/planner?view=day&date=2026-08-21&adviser=none']}>
+        <MemoryRouter initialEntries={['/workshop/planner?view=day&date=2026-08-21&advisor=none']}>
           <WorkshopPlannerPage />
         </MemoryRouter>
       </QueryClientProvider>,
     )
     const requested = () => vi.mocked(workshopApi.useWorkshopPlanner).mock.lastCall?.[4]
     expect(requested()).toBe('none')
-    expect(screen.getByTestId('planner-adviser-status')).toHaveTextContent('1 passender Termin')
+    expect(screen.getByTestId('planner-advisor-status')).toHaveTextContent('1 passender Termin')
     expect(screen.getByTestId('planner-booking-order-scheduled')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.serviceAdvisor.planner.reset }))
     expect(requested()).toBeUndefined()
-    expect(screen.queryByTestId('planner-adviser-status')).toBeNull()
+    expect(screen.queryByTestId('planner-advisor-status')).toBeNull()
   })
 
   it('persists day/week toggle in localStorage', () => {

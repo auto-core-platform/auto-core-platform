@@ -5,15 +5,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 const ALL = 'all'
 
-type PlannerAdviserOption = { value: string; label: string }
+type PlannerAdvisorOption = { value: string; label: string }
 
 /** AUT-4906: whose appointments stand out in the planner. */
-export function PlannerAdviserSelect({
+export function PlannerAdvisorSelect({
   options,
   value,
   onChange,
 }: {
-  options: ReadonlyArray<PlannerAdviserOption>
+  options: ReadonlyArray<PlannerAdvisorOption>
   value: string | undefined
   onChange: (value: string | undefined) => void
 }) {
@@ -22,7 +22,7 @@ export function PlannerAdviserSelect({
   const unknown = value !== undefined && !options.some((option) => option.value === value)
   return (
     <Select value={value ?? ALL} onValueChange={(next) => onChange(next === ALL ? undefined : next)}>
-      <SelectTrigger aria-label={t('serviceAdvisor.label')} data-testid="planner-adviser-filter" className="w-full max-md:min-h-11 sm:w-52">
+      <SelectTrigger aria-label={t('serviceAdvisor.label')} data-testid="planner-advisor-filter" className="w-full max-md:min-h-11 sm:w-52">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -38,7 +38,7 @@ export function PlannerAdviserSelect({
   )
 }
 
-type PlannerAdviserStatusProps = {
+type PlannerAdvisorStatusProps = {
   count: number
   /** "My orders" found nothing: the user may have no linked employee. */
   missingLink: boolean
@@ -46,10 +46,10 @@ type PlannerAdviserStatusProps = {
 }
 
 /** Says how many appointments stand out, and why none does: the others are only pale, so an empty match looks like a fault. */
-export function PlannerAdviserStatus({ count, missingLink, onReset }: PlannerAdviserStatusProps) {
+export function PlannerAdvisorStatus({ count, missingLink, onReset }: PlannerAdvisorStatusProps) {
   const { t } = useTranslation('workshop')
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm" data-testid="planner-adviser-status">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm" data-testid="planner-advisor-status">
       <p role="status" className="min-w-0">
         {count > 0 ? t('serviceAdvisor.planner.matches', { count }) : t('serviceAdvisor.planner.noMatch')}
         {count === 0 && missingLink ? ` ${t('serviceAdvisor.planner.mineHint')}` : null}

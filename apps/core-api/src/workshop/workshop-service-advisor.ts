@@ -53,17 +53,17 @@ export async function resolveCreateAdvisors(
 }
 
 /**
- * Sets the adviser of an order that has none and says whether it did. A person chosen before always stays. `extraData`
- * is written in the same statement, so only together with the adviser.
+ * Sets the adviser of an order that has none. A person chosen before always stays. `extraData` is written in the same
+ * statement, so only together with the adviser.
  */
 export async function fillEmptyServiceAdvisor(
   tx: Prisma.TransactionClient,
   order: { tenantId: string; siteId: string; orderId: string },
   advisorId: string | null | undefined,
   extraData: Prisma.WorkshopOrderUncheckedUpdateManyInput = {},
-): Promise<boolean> {
-  if (!advisorId) return false;
-  const filled = await tx.workshopOrder.updateMany({
+): Promise<void> {
+  if (!advisorId) return;
+  await tx.workshopOrder.updateMany({
     where: {
       id: order.orderId,
       tenant_id: order.tenantId,
@@ -72,5 +72,4 @@ export async function fillEmptyServiceAdvisor(
     },
     data: { ...extraData, service_advisor_id: advisorId },
   });
-  return filled.count > 0;
 }

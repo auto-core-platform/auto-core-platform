@@ -4,8 +4,8 @@ import { addLocalDays, localDateRangeToUtc } from './planner-time'
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
-/** The `adviser` URL parameter; anything the API would refuse counts as no filter. */
-export function parsePlannerAdviser(value: string | null): string | undefined {
+/** The `advisor` URL parameter; anything the API would refuse counts as no filter. */
+export function parsePlannerAdvisor(value: string | null): string | undefined {
   if (!value) return undefined
   const known = value === MY_ORDERS_ADVISOR_FILTER_VALUE || value === NO_ADVISOR_FILTER_VALUE || UUID.test(value)
   return known ? value : undefined

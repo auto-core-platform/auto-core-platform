@@ -32,9 +32,9 @@ import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
 import { PlannerDayListLink } from '@/components/workshop/planner/PlannerDayListLink'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
-import { PlannerAdviserSelect, PlannerAdviserStatus } from '@/components/workshop/planner/PlannerAdviserFilter'
+import { PlannerAdvisorSelect, PlannerAdvisorStatus } from '@/components/workshop/planner/PlannerAdvisorFilter'
 import { MY_ORDERS_ADVISOR_FILTER_VALUE } from '@/api/workshop-order-filters'
-import { countFocusedBookings, intersectFocus } from '@/features/workshop/planner/planner-adviser'
+import { countFocusedBookings, intersectFocus } from '@/features/workshop/planner/planner-advisor'
 import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
 import type { PlannerRowMode } from '@/features/workshop/planner/planner-view-mode'
 import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCreateUrlOpener'
@@ -87,9 +87,9 @@ type WorkshopPlannerPageViewProps = {
   setViewMode: (mode: PlannerViewMode) => void
   rowMode: PlannerRowMode
   setRowMode: (mode: PlannerRowMode) => void
-  adviser: string | undefined
-  setAdviser: (value: string | undefined) => void
-  adviserFocus: ReadonlySet<string> | null
+  advisor: string | undefined
+  setAdvisor: (value: string | undefined) => void
+  advisorFocus: ReadonlySet<string> | null
   showDay: (date: string) => void
   anchorDate: string
   queryRange: { from: string; to: string }
@@ -136,9 +136,9 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     setViewMode,
     rowMode,
     setRowMode,
-    adviser,
-    setAdviser,
-    adviserFocus,
+    advisor,
+    setAdvisor,
+    advisorFocus,
     showDay,
     anchorDate,
     queryRange,
@@ -175,15 +175,15 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
   }, [setCreatePrefill, setCreateOpen])
   const visibleDates = visibleDatesFor(viewMode, anchorDate, weekDates)
   const away = usePlannerAway(bookings, employeesAway, visibleDates, plannerTimezone)
-  const advisers = useServiceAdvisorOptions()
+  const advisors = useServiceAdvisorOptions()
   const awayFocus = away.focusedIds
-  const focusedOrderIds = useMemo(() => intersectFocus(adviserFocus, awayFocus), [adviserFocus, awayFocus])
+  const focusedOrderIds = useMemo(() => intersectFocus(advisorFocus, awayFocus), [advisorFocus, awayFocus])
   const search = usePlannerBookingSearch({ bookings, range: queryRange, anchorDate, timezone: plannerTimezone })
 
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
+        className="mb-3"
         title={t('planner.page.title')}
         description={subtitle}
         actions={
@@ -198,7 +198,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
-            <PlannerAdviserSelect options={advisers.options} value={adviser} onChange={setAdviser} />
+            <PlannerAdvisorSelect options={advisors.options} value={advisor} onChange={setAdvisor} />
             <PlannerDayListLink viewMode={viewMode} date={anchorDate} />
             <WorkOrderCreateButton
               openCreate={openCreate}
@@ -236,7 +236,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             orders={unassignedOrders}
             total={unassignedTotal}
             timezone={plannerTimezone}
-            serviceAdvisor={adviser}
+            serviceAdvisor={advisor}
             onSchedule={(order) => {
               setCreatePrefill({
                 orderId: order.orderId,
@@ -246,11 +246,11 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
               setCreateOpen(true)
             }}
           />
-          {adviserFocus && focusedOrderIds ? (
-            <PlannerAdviserStatus
+          {advisorFocus && focusedOrderIds ? (
+            <PlannerAdvisorStatus
               count={countFocusedBookings(bookings, focusedOrderIds, visibleDates, plannerTimezone)}
-              missingLink={adviser === MY_ORDERS_ADVISOR_FILTER_VALUE && adviserFocus.size === 0}
-              onReset={() => setAdviser(undefined)}
+              missingLink={advisor === MY_ORDERS_ADVISOR_FILTER_VALUE && advisorFocus.size === 0}
+              onReset={() => setAdvisor(undefined)}
             />
           ) : null}
           <PlannerHighlightContext.Provider value={search.highlighted}>
