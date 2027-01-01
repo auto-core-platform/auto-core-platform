@@ -1,8 +1,8 @@
 ---
 title: "ADR-0060: Read-Only SQL Reports With Kysely"
 date: "2027-01-01"
-status: proposed
-deciders: "Pending owner review"
+status: accepted
+deciders: "Product Owner"
 linear-project: ""
 linear-milestone: ""
 tags:
@@ -17,7 +17,7 @@ tags:
 
 ## Status
 
-**Proposed.** One report uses it: parts turnover in the workshop KPI report.
+**Accepted** by the Product Owner, 2027-01-01: Kysely stays, without an end date. One report uses it: parts turnover in the workshop KPI report.
 
 ## Context
 
@@ -54,9 +54,9 @@ All of these must be true:
 
 Never use it for writes: the audit log, live updates and tenant checks of Prisma do not see them.
 
-## Stop rule
+## Way back
 
-This is a trial with one report. Do not move a second one before a review of this ADR says so. If no second report needs it by 2027-07-01, or if a Kysely update breaks the guard and the repair is not small, write the four queries as `Prisma.sql` templates under the raw query runbook and remove the package.
+If a Kysely update breaks the guard and the repair is not small, write the queries as `Prisma.sql` templates under the raw query runbook and remove the package.
 
 ## Consequences
 

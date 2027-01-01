@@ -121,7 +121,7 @@ This category covers **reads only**. It is not an alternative to the cross-tenan
 
 ## Approved exception: read-only reports with Kysely (ADR-0060)
 
-[ADR-0060](../01-ADR/2027-01-01-read-only-sql-reports-with-kysely.md) says when a report may use SQL and when to stop. Today only the parts turnover report does.
+[ADR-0060](../01-ADR/2027-01-01-read-only-sql-reports-with-kysely.md) says when a report may use SQL. Today only the parts turnover report does.
 
 - Write the queries in a file `*.read-sql.ts` next to the report and run them with `ReadDbService.rows`. No other file may import `kysely`.
 - `ReadDbService` adds `tenant_id` from the tenant context to every table. **Write the site filter yourself.**

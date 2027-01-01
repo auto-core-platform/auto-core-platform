@@ -69,6 +69,6 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0057 | ACP Is the Cash Register for German Sites, Signed by a Cloud TSE | Accepted | 2026-12-24 | [2026-12-24-german-cash-register.md](2026-12-24-german-cash-register.md) |
 | ADR-0058 | The General Ledger Stays Outside ACP | Accepted | 2026-12-25 | [2026-12-25-bookkeeping-outside-acp.md](2026-12-25-bookkeeping-outside-acp.md) |
 | ADR-0059 | Statutory Retention Depends on Country and Document Type | Accepted | 2026-12-26 | [2026-12-26-statutory-document-retention.md](2026-12-26-statutory-document-retention.md) |
-| ADR-0060 | Read-Only SQL Reports With Kysely | Proposed | 2027-01-01 | [2027-01-01-read-only-sql-reports-with-kysely.md](2027-01-01-read-only-sql-reports-with-kysely.md) |
+| ADR-0060 | Read-Only SQL Reports With Kysely | Accepted | 2027-01-01 | [2027-01-01-read-only-sql-reports-with-kysely.md](2027-01-01-read-only-sql-reports-with-kysely.md) |
 
 Next free number: **ADR-0061**.
