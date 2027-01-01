@@ -56,16 +56,15 @@ async function openOrder(page: Page) {
 
 const taskToggle = (page: Page, title: string) => page.locator('[data-row-toggle]').filter({ hasText: title })
 
-for (const { width, height, dark } of [
-  { width: 1440, height: 900, dark: false },
-  { width: 1440, height: 900, dark: true },
-  { width: 390, height: 844, dark: false },
+for (const { width, height, scheme } of [
+  { width: 1440, height: 900, scheme: '' },
+  { width: 1440, height: 900, scheme: '-dark' },
+  { width: 390, height: 844, scheme: '' },
 ]) {
-  const name = `workshop-order-billed-task-de-${width}${dark ? '-dark' : ''}`
-  test(`WHEN the customer invoice is issued THEN only its task is fixed and time over plan stands out (AUT-4962, ${name})`, async ({ page }, testInfo) => {
+  test(`WHEN the customer invoice is issued THEN only its task is fixed and time over plan stands out (AUT-4962, ${width}${scheme})`, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width, height })
-    if (dark) await page.emulateMedia({ colorScheme: 'dark' })
+    if (scheme) await page.emulateMedia({ colorScheme: 'dark' })
     await openOrder(page)
 
     await taskToggle(page, 'Zündkerzen ersetzen').click()
@@ -77,7 +76,7 @@ for (const { width, height, dark } of [
     await expect(page.getByText(NOTE)).toBeVisible()
     expect(await pageOverflow(page)).toBe(0)
     await taskToggle(page, 'Zündkerzen ersetzen').evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 120))
-    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`workshop-order-billed-task-de-${width}${scheme}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await taskToggle(page, 'Wischermotor ersetzen').click()
     await expect(page.getByRole('button', { name: deWorkshop.taskList.titleEdit })).toBeVisible()
