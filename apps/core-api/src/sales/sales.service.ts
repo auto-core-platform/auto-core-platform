@@ -42,6 +42,7 @@ import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers
 import {
   lockDraftInvoice,
   reconcileDraftInvoiceItems,
+  DRAFT_SALES_ORDER_SELECT,
   taxCaseResetOnCustomerChange,
 } from './helpers/invoice-draft-reconciliation.helpers.js';
 import {
@@ -172,7 +173,7 @@ export class SalesService {
         });
       }
 
-      return reconcileDraftInvoiceItems(tx, {
+      const updated = await reconcileDraftInvoiceItems(tx, {
         invoiceId: id,
         tenantId,
         headerData: {
@@ -201,6 +202,14 @@ export class SalesService {
         formattedItems,
         expectedUpdatedAt,
       });
+      // AUT-4910: the draft page keeps reading the order number from the save answer.
+      return {
+        ...updated,
+        sales_order: draftSalesOrderRef(
+          updated.sales_order,
+          updated.customer_id,
+        ),
+      };
     });
   }
 
@@ -327,24 +336,7 @@ export class SalesService {
         vehicle: true,
         site: { select: { name: true } },
         // AUT-3337: the draft names the ordering customer when someone else is billed.
-        sales_order: {
-          select: {
-            order_number: true,
-            invoice_only: true,
-            payer_order_number: true,
-            customer_id: true,
-            bill_to_customer_id: true,
-            customer: {
-              select: {
-                id: true,
-                type: true,
-                company_name: true,
-                first_name: true,
-                last_name: true,
-              },
-            },
-          },
-        },
+        sales_order: { select: DRAFT_SALES_ORDER_SELECT },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
         ...DISCOUNT_SOURCE_INCLUDE,

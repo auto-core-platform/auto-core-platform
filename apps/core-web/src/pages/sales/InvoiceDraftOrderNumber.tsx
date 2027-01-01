@@ -38,15 +38,27 @@ function OtherRecipientHint() {
   return <p role="alert" className="text-sm text-destructive">{t('orders.customerNumber.otherRecipient')}</p>
 }
 
+/** The number is stored on the order at once, so a recipient picked in the editor has to be saved first. */
+function UnsavedRecipientNumber({ hasLines }: { hasLines: boolean }) {
+  const { t } = useTranslation('sales')
+  const reason = hasLines ? 'orders.customerNumber.saveRecipientFirst' : 'orders.customerNumber.addLineFirst'
+  return <CustomerOrderNumberCard value={null} readOnly lockedReason={t(reason)} />
+}
+
 /** The number of the draft's order. A free invoice has no order page, so it always offers the field. */
 export function InvoiceDraftOrderNumber() {
   const { invoice, editor } = useInvoiceDraft()
+  const { readOnly } = useInvoiceDraft()
   const orderId = invoice.sales_order_id
   if (!orderId) return null
+  const wanted = isFreeInvoice(invoice) || editor.customer?.requires_order_number
+  if (!readOnly && editor.customer?.id !== invoice.customer_id) {
+    return wanted ? <UnsavedRecipientNumber hasLines={editor.items.length > 0} /> : null
+  }
   // The order's number is its own recipient's, so a draft to somebody else does not edit it.
   if (invoice.sales_order?.order_number_applies === false) {
     return editor.customer?.requires_order_number ? <OtherRecipientHint /> : null
   }
-  const relevant = isFreeInvoice(invoice) || editor.customer?.requires_order_number || invoice.sales_order?.payer_order_number
+  const relevant = wanted || invoice.sales_order?.payer_order_number
   return relevant ? <OrderNumber invoice={invoice} orderId={orderId} /> : null
 }

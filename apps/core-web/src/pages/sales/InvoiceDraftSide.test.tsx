@@ -33,8 +33,8 @@ const TOTALS = { subtotal: 10_800, discountTotal: 0, net: 10_800, taxTotal: 0, t
 
 function show({ invoice, customer = company, readOnly = false, totals = TOTALS }: { invoice?: Partial<Invoice>; customer?: Customer; readOnly?: boolean; totals?: typeof TOTALS } = {}) {
   const draft = {
-    invoice: { id: 'inv-1', status: 'DRAFT', sales_order_id: 'so-1', customer, recipient_uid_threshold_gross: '10000.00', ...invoice },
-    editor: { customer, totals }, autosave: { coverUnsaved: vi.fn() }, readOnly, buildPayload: () => null, draftNotesRef: { current: undefined },
+    invoice: { id: 'inv-1', status: 'DRAFT', sales_order_id: 'so-1', customer_id: customer.id, customer, recipient_uid_threshold_gross: '10000.00', ...invoice },
+    editor: { customer, totals, items: [] }, autosave: { coverUnsaved: vi.fn() }, readOnly, buildPayload: () => null, draftNotesRef: { current: undefined },
   } as unknown as InvoiceDraftState
   return renderWithQueryClient(
     <MemoryRouter>

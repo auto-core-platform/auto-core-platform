@@ -525,6 +525,32 @@ describe('SalesService', () => {
       }
     });
 
+    it.each([
+      ['cust-1', 'PO-1', true],
+      ['cust-2', null, false],
+    ])(
+      'AUT-4910: the save answer of a draft to %s still carries its order',
+      async (recipient, number, applies) => {
+        mockDraft(draftFor('cust-1'));
+        tx.invoice.findFirst.mockResolvedValueOnce({
+          ...draftFor(recipient),
+          sales_order: { customer_id: 'cust-1', payer_order_number: 'PO-1' },
+        });
+
+        await expect(
+          service.updateDraft('inv-1', {
+            customerId: recipient,
+            items: [{ ...line, description: 'Labor' }],
+          }),
+        ).resolves.toMatchObject({
+          sales_order: {
+            payer_order_number: number,
+            order_number_applies: applies,
+          },
+        });
+      },
+    );
+
     it('AUT-2424: returns 404 for a draft of another location and changes nothing', async () => {
       mockPrisma.invoice.findFirst.mockResolvedValue(null);
 
