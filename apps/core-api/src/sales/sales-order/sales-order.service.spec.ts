@@ -1800,6 +1800,12 @@ describe('SalesOrderService', () => {
         }),
       );
       expect(result.site_id).toBe('site-2');
+      // AUT-4908: also without lines in the request, the core lines are read to follow the new site.
+      expect(transactionContext.salesOrderItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', sales_order_id: 'so-1' },
+        }),
+      );
     });
 
     it('rejects retargeting if sales order is not in DRAFT status with 422', async () => {

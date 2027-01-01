@@ -271,6 +271,24 @@ async function assertDownPaymentsFit(
   }
 }
 
+/** The old-part VAT counts from the list price, as on the invoice. */
+export async function withListPrices<
+  T extends { catalog_item_id: string | null },
+>(tx: Prisma.TransactionClient, tenantId: string, parts: T[]) {
+  const articles = await tx.catalogItem.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: parts.flatMap((part) => part.catalog_item_id ?? []) },
+    },
+    select: { id: true, retail_price: true },
+  });
+  return parts.map((part) => ({
+    ...part,
+    catalog_item:
+      articles.find((article) => article.id === part.catalog_item_id) ?? null,
+  }));
+}
+
 /** What the invoice of the order as now stored comes to, linked lines and Altteil VAT included. */
 async function storedOrderGross(
   tx: Prisma.TransactionClient,
@@ -289,7 +307,8 @@ async function storedOrderGross(
       },
     },
   });
-  const lines = [...parts, ...(order?.items ?? [])];
+  const listed = await withListPrices(tx, tenantId, parts);
+  const lines = [...listed, ...(order?.items ?? [])];
   const altteil = order
     ? await loadSalesAltteilContext(tx, tenantId, { ...order, items: lines })
     : undefined;

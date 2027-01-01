@@ -1,138 +1,264 @@
 import { InvoiceLineKind, LegalEntityCountry, Prisma } from '@prisma/client';
 import {
+  deriveDraftCoreLines,
   ownDraftLines,
-  withStoredCoreLines,
+  type DraftOrderLine,
 } from './sales-core-draft-lines.js';
-import { takeStoredLine } from './invoice-line-items.helpers.js';
+import { takeStoredLines } from './invoice-line-items.helpers.js';
+import type { ExistingDraftItemDiscountSource } from './invoice-line-items.helpers.js';
 
 const money = (value: number) => new Prisma.Decimal(value);
 
-const part = {
-  id: 'part',
-  catalog_item_id: 'battery',
-  description: 'Battery',
-  quantity: money(1),
-  unit_price: money(100),
-  tax_rate: money(19),
-};
-const deposit = {
-  id: 'deposit',
-  linked_line_id: 'part',
-  line_kind: InvoiceLineKind.BATTERY_DEPOSIT,
-  description: 'Batteriepfand',
-  quantity: money(1),
-  unit_price: money(6.3),
-  tax_rate: money(19),
-};
-const charge = {
-  ...deposit,
-  id: 'charge',
-  line_kind: InvoiceLineKind.CORE_CHARGE,
-  description: 'Altteilpfand',
-};
-const sentPart = {
-  id: 'part',
-  catalogItemId: 'battery',
-  description: 'Battery',
-  quantity: 1,
-  unitPrice: 100,
-  taxRate: 19,
-};
+const orderLine = (
+  id: string,
+  article: string,
+  extra: Partial<DraftOrderLine> = {},
+): DraftOrderLine => ({
+  id,
+  catalog_item_id: article,
+  line_kind: null,
+  core_charge_unit_net: null,
+  core_charge_removed: false,
+  deposit_unit_net: null,
+  returned_core_quantity: null,
+  catalog_item: { is_starter_battery: false, retail_price: money(100) },
+  ...extra,
+});
+/** Three batteries with one old one back, and an exchange part with a core charge of 50. */
+const ORDER = [
+  orderLine('o-battery', 'battery', {
+    returned_core_quantity: money(1),
+    catalog_item: { is_starter_battery: true, retail_price: money(100) },
+  }),
+  orderLine('o-exchange', 'exchange', {
+    line_kind: InvoiceLineKind.PART_EXCHANGE,
+    core_charge_unit_net: money(50),
+  }),
+];
 
-type Sent = Omit<typeof sentPart, 'id' | 'catalogItemId'> & {
+type Sent = {
   id?: string;
   catalogItemId?: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
 };
-type Stored = Omit<typeof deposit, 'linked_line_id' | 'line_kind'> & {
-  linked_line_id?: string;
-  line_kind?: InvoiceLineKind;
-  catalog_item_id?: string;
-};
+const sent = (article: string, extra: Partial<Sent> = {}): Sent => ({
+  id: article,
+  catalogItemId: article,
+  description: article,
+  quantity: article === 'battery' ? 3 : 1,
+  unitPrice: 100,
+  taxRate: 19,
+  ...extra,
+});
+const BOTH = [sent('battery'), sent('exchange')];
 
-async function save(
+type Context = { country?: LegalEntityCountry; flatRateFarmer?: boolean };
+
+/** One save on top of the stored lines; returns the new stored lines. */
+function save(
   items: Sent[],
-  stored: Stored[],
-  country: LegalEntityCountry = LegalEntityCountry.DE,
-) {
+  stored: ExistingDraftItemDiscountSource[],
+  context: Context = {},
+  order: DraftOrderLine[] = ORDER,
+): ExistingDraftItemDiscountSource[] {
   const own = ownDraftLines(items, stored);
-  const pool = [...own.matchable];
-  const lines = await withStoredCoreLines(
-    own.sent.map((item) => ({
-      ...item,
-      storedLine: takeStoredLine(item, pool),
-    })),
-    stored,
-    () => Promise.resolve(new Map()),
-    country,
-  );
-  return lines.map((line) => ({
-    id: line.core?.id,
+  const taken = takeStoredLines(own.sent, [...own.matchable]);
+  const priced = own.sent.map((item, index) => ({
+    ...item,
+    storedLine: taken[index],
+  }));
+  return deriveDraftCoreLines(priced, stored, order, {
+    country: LegalEntityCountry.DE,
+    flatRateFarmer: false,
+    ...context,
+  }).map((line) => ({
+    ...line.core,
+    catalog_item_id: line.catalogItemId ?? null,
     description: line.description,
-    quantity: Number(line.quantity),
-    taxRate: Number(line.taxRate),
+    quantity: new Prisma.Decimal(line.quantity),
+    unit_price: new Prisma.Decimal(line.unitPrice),
+    tax_rate: new Prisma.Decimal(line.taxRate),
   }));
 }
 
-const partLine = { id: 'part', description: 'Battery', quantity: 1 };
-const depositLine = { id: 'deposit', description: 'Batteriepfand' };
+const shown = (lines: ExistingDraftItemDiscountSource[]) =>
+  lines.map(
+    (line) =>
+      `${line.line_kind ?? line.description} ${Number(line.quantity)}x${Number(line.unit_price)} @${Number(line.tax_rate)}`,
+  );
 
-describe('withStoredCoreLines (AUT-4908)', () => {
-  it('keeps lines and ids when nothing changed', async () => {
-    await expect(save([sentPart], [part, deposit])).resolves.toEqual([
-      { ...partLine, taxRate: 19 },
-      { ...depositLine, quantity: 1, taxRate: 19 },
+/** What the order line says for both parts. */
+const DERIVED = [
+  'battery 3x100 @19',
+  'BATTERY_DEPOSIT 2x6.3 @19',
+  'PART_EXCHANGE 1x100 @19',
+  'ALTTEIL_VAT 1x0 @19',
+  'CORE_CHARGE 1x50 @19',
+];
+
+describe('deriveDraftCoreLines (AUT-4908)', () => {
+  const first = () => save(BOTH, save(BOTH, []));
+
+  it('derives the same lines with the same ids on every save', () => {
+    const stored = first();
+    expect(shown(stored)).toEqual(DERIVED);
+    expect(save(BOTH, stored).map((line) => line.id)).toEqual(
+      stored.map((line) => line.id),
+    );
+  });
+
+  it('brings the deposit back after the quantity fell below the returned batteries', () => {
+    const one = save([sent('battery', { quantity: 1 })], first());
+    expect(shown(one)).toEqual(['battery 1x100 @19']);
+    expect(shown(save(BOTH, one))).toEqual(DERIVED);
+  });
+
+  it('follows the VAT rate and comes back with it; the German deposit keeps 19', () => {
+    const other = save(
+      [sent('battery', { taxRate: 7 }), sent('exchange', { taxRate: 7 })],
+      first(),
+    );
+    expect(shown(other)).toEqual([
+      'battery 3x100 @7',
+      'BATTERY_DEPOSIT 2x6.3 @19',
+      'PART_EXCHANGE 1x100 @7',
+      'CORE_CHARGE 1x50 @7',
     ]);
+    expect(shown(save(BOTH, other))).toEqual(DERIVED);
   });
 
-  it('lets the deposit follow the quantity of its part', async () => {
-    const lines = await save([{ ...sentPart, quantity: 2 }], [part, deposit]);
-    expect(lines.map((line) => line.quantity)).toEqual([2, 2]);
+  it('drops the lines of a swapped part and brings them back with it', () => {
+    const swapped = save(
+      [sent('battery', { catalogItemId: 'oil' }), sent('exchange')],
+      first(),
+    );
+    expect(shown(swapped)).toEqual(['battery 3x100 @19', ...DERIVED.slice(2)]);
+    expect(shown(save(BOTH, swapped))).toEqual(DERIVED);
   });
 
-  it('drops the linked line with its part', async () => {
-    const other = { ...sentPart, id: undefined, catalogItemId: 'oil' };
-    const lines = await save([other], [part, deposit]);
-    expect(lines.map((line) => line.description)).toEqual(['Battery']);
+  it('gives a part that was removed and added again its lines again', () => {
+    const removed = save([sent('exchange')], first());
+    expect(shown(removed)).toEqual(DERIVED.slice(2));
+    const again = save(
+      [sent('exchange'), sent('battery', { id: undefined })],
+      removed,
+    );
+    expect(shown(again)).toEqual([...DERIVED.slice(2), ...DERIVED.slice(0, 2)]);
   });
 
-  it('ignores what is sent for a linked line, also a new name', async () => {
-    const renamed = {
-      ...sentPart,
-      id: 'deposit',
+  it('bills the answer of the order once when the part is entered twice', () => {
+    const twice = save(
+      [...BOTH, sent('exchange', { id: undefined, description: 'second' })],
+      first(),
+    );
+    expect(shown(twice)).toEqual([...DERIVED, 'second 1x100 @19']);
+  });
+
+  it('keeps each answer with its line when the first of two equal parts goes', () => {
+    const order = [
+      ORDER[0],
+      orderLine('o-second', 'battery', {
+        returned_core_quantity: money(3),
+        catalog_item: ORDER[0].catalog_item,
+      }),
+    ];
+    const items = [sent('battery'), sent('battery', { id: 'second' })];
+    const created = save(items, [], {}, order);
+    const [one, , two] = created;
+    const kept = save([sent('battery', { id: two.id })], created, {}, order);
+    expect(one.sales_order_item_id).toBe('o-battery');
+    expect(shown(kept)).toEqual(['battery 3x100 @19']);
+  });
+
+  it('follows the payer: no old-part VAT for a flat-rate farmer, back with another payer', () => {
+    const farmer = save(BOTH, first(), { flatRateFarmer: true });
+    expect(shown(farmer)).not.toContain('ALTTEIL_VAT 1x0 @19');
+    expect(shown(save(BOTH, farmer))).toEqual(DERIVED);
+  });
+
+  it('ignores what is sent for a linked line, also under a new name', () => {
+    const stored = first();
+    const renamed = sent('battery', {
+      id: stored[1].id,
       catalogItemId: undefined,
       description: 'Batteriepfand 70 Ah',
-    };
-    const lines = await save([sentPart, renamed], [part, deposit]);
-    expect(lines.map((line) => line.description)).toEqual([
-      'Battery',
-      'Batteriepfand',
-    ]);
+    });
+    expect(shown(save([...BOTH, renamed], stored))).toEqual(DERIVED);
   });
 
-  it('lets the core charge follow the VAT rate, the German deposit not', async () => {
-    const lines = await save(
-      [{ ...sentPart, taxRate: 7 }],
-      [part, charge, deposit],
-    );
-    expect(lines.map((line) => line.taxRate)).toEqual([7, 7, 19]);
-  });
-
-  it('lets an Austrian deposit follow the VAT rate of the part', async () => {
-    const lines = await save(
-      [{ ...sentPart, taxRate: 10 }],
-      [part, deposit],
-      LegalEntityCountry.AT,
-    );
-    expect(lines.map((line) => line.taxRate)).toEqual([10, 10]);
-  });
-
-  it('finds the part by its id among two equal lines', () => {
-    const pool = [
-      { ...part, id: 'first' },
-      { ...part, id: 'second' },
+  it('bills a typed Austrian deposit per unit at the rate of the part', () => {
+    const order = [
+      orderLine('o-battery', 'battery', {
+        deposit_unit_net: money(5),
+        catalog_item: ORDER[0].catalog_item,
+      }),
     ];
-    expect(takeStoredLine({ ...sentPart, id: 'second' }, pool)?.id).toBe(
-      'second',
+    expect(
+      shown(
+        save(
+          [sent('battery', { taxRate: 20 })],
+          [],
+          { country: LegalEntityCountry.AT },
+          order,
+        ),
+      ),
+    ).toEqual(['battery 3x100 @20', 'BATTERY_DEPOSIT 3x5 @20']);
+  });
+
+  it('gives a line without an id none of the line that is named', () => {
+    const order = [
+      ORDER[0],
+      orderLine('o-second', 'battery', {
+        returned_core_quantity: money(3),
+        catalog_item: ORDER[0].catalog_item,
+      }),
+    ];
+    const created = save(
+      [sent('battery'), sent('battery', { id: 'second' })],
+      [],
+      {},
+      order,
     );
+    const ids = created.filter((line) => !line.linked_line_id);
+    const kept = save(
+      [sent('battery', { id: undefined }), sent('battery', { id: ids[0].id })],
+      created,
+      {},
+      order,
+    );
+    const named = kept.find((line) => line.id === ids[0].id);
+    expect(named?.sales_order_item_id).toBe('o-battery');
+  });
+
+  it('does not bill a charge twice when an old page sends it back without ids', () => {
+    const stored = first();
+    const echoed = [
+      sent('battery', { id: undefined }),
+      sent('exchange', { id: undefined }),
+      ...stored
+        .filter((line) => line.linked_line_id)
+        .map((line) => ({
+          description: String(line.description),
+          quantity: Number(line.quantity),
+          unitPrice: Number(line.unit_price),
+          taxRate: Number(line.tax_rate),
+        })),
+    ];
+    expect(shown(save(echoed, stored))).toEqual(DERIVED);
+  });
+
+  it('puts no discount on a linked line, also when the stored one has one', () => {
+    const lines = deriveDraftCoreLines([sent('exchange')], first(), ORDER, {
+      country: LegalEntityCountry.DE,
+      flatRateFarmer: false,
+    });
+    expect(
+      lines
+        .filter((line) => line.core?.linked_line_id)
+        .map((line) => line.lineDiscountType),
+    ).toEqual([null, null]);
   });
 });

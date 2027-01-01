@@ -29,6 +29,7 @@ export type InvoiceLineInput = {
     line_kind?: InvoiceLineKind | null;
     linked_line_id?: string | null;
     core_value_net?: Prisma.Decimal | null;
+    sales_order_item_id?: string | null;
   };
   /** AUT-4908: id of the stored draft line this one continues, where the client knows it. */
   id?: string;
@@ -49,6 +50,7 @@ export type InvoiceLineInput = {
 export type ExistingDraftItemDiscountSource = {
   id?: string;
   quantity?: Prisma.Decimal;
+  sales_order_item_id?: string | null;
   line_kind?: InvoiceLineKind | null;
   linked_line_id?: string | null;
   core_value_net?: Prisma.Decimal | null;
@@ -179,6 +181,18 @@ export function takeStoredLine(
 ): ExistingDraftItemDiscountSource | null {
   const index = findMatchingExistingItemIndex(item, pool);
   return index === -1 ? null : pool.splice(index, 1)[0];
+}
+
+/** AUT-4908: lines named by id take theirs first, so a line without one cannot take another's. */
+export function takeStoredLines(
+  items: readonly InvoiceLineInput[],
+  pool: ExistingDraftItemDiscountSource[],
+): Array<ExistingDraftItemDiscountSource | null> {
+  const byId = items.map((item) => {
+    const index = indexOfSentId(item, pool);
+    return index === -1 ? null : pool.splice(index, 1)[0];
+  });
+  return items.map((item, index) => byId[index] ?? takeStoredLine(item, pool));
 }
 
 type DiscountPair = [

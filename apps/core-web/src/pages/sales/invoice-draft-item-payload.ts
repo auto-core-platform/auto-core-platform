@@ -30,13 +30,12 @@ export function invoiceEditorLineToPayloadItem(
   }
 }
 
-/** AUT-4908: a draft with linked lines names the stored line each one continues, so its links stay. */
+/** AUT-4908: names the stored line each one continues, so it keeps its order line and its core answers. */
 export function draftPayloadItem(
   item: Parameters<typeof invoiceEditorLineToPayloadItem>[0] & Pick<InvoiceEditorItem, 'id'>,
-  hasLinkedLines: boolean,
 ): CreateInvoicePayload['items'][number] {
   const payload = invoiceEditorLineToPayloadItem(item)
-  return hasLinkedLines && item.id ? { id: item.id, ...payload } : payload
+  return item.id ? { id: item.id, ...payload } : payload
 }
 
 /** The server stores the discount shown here, also "none"; a line that never had one keeps the stored one. */

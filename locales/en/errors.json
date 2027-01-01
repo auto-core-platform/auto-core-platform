@@ -262,6 +262,7 @@
     "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
     "CHECK_IN_ZONE_INVALID": "This vehicle zone is not valid for a check-in marker.",
     "CLAIMED_FITMENT": "Claimed fitment.",
+    "COLLECTIVE_INVOICE_ALTTEIL_VAT": "A handed-over exchange part needs VAT on the old part, which a collective invoice cannot bill.",
     "COLLECTIVE_INVOICE_CONCURRENT": "Someone else is working on these deliveries right now. Please send again.",
     "COLLECTIVE_PREVIEW_STALE": "The deliveries have changed. Please check the preview again.",
     "COLLECTIVE_RECIPIENT_NOT_ALLOWED": "A collective invoice is not possible for this customer.",

@@ -277,9 +277,10 @@ export async function createDraftInvoiceFromOrder(
   const orderLines = order.items.map((item, index) => ({
     ...(invoiceIds.has(item.id) ? { id: invoiceIds.get(item.id) } : {}),
     ...(item.line_kind ? { line_kind: item.line_kind } : {}),
+    // AUT-4908: a draft save reads the core answers from the order line again.
     ...(item.linked_line_id
       ? { linked_line_id: invoiceIds.get(item.linked_line_id) }
-      : {}),
+      : { sales_order_item_id: item.id }),
     tenant_id: tenantId,
     catalog_item_id: item.catalog_item_id,
     description: item.description,

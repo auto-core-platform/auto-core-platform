@@ -801,6 +801,12 @@ export class SalesOrderService {
               ),
           });
           await writeSalesOrderTotalFromLines(tx, { id, tenantId });
+        } else if (
+          // AUT-4908: the new site's country decides deposit and rates.
+          isRetargeting &&
+          (await syncSalesCoreLines(tx, { tenantId, orderId: id }))
+        ) {
+          await writeSalesOrderTotalFromLines(tx, { id, tenantId });
         }
 
         const siteIdAfterWrite = isRetargeting

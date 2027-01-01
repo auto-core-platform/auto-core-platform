@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { ConflictException, HttpException } from '@nestjs/common';
 import {
   InvoiceLineKind,
   InvoiceTaxCase,
@@ -203,6 +203,26 @@ async function attempt<T>(
 }
 
 /**
+ * AUT-4908: this invoice has no old-part VAT line. Handover refuses such orders; this is for a payer whose
+ * flat-rate farmer flag changed since.
+ */
+function assertNoAltteilVatDue(
+  seller: { country_iso: string },
+  { recipient, lines }: CollectiveInvoiceInput,
+): void {
+  if (seller.country_iso !== 'DE' || recipient.vat_flat_rate_farmer) return;
+  const index = lines.findIndex(
+    (line) => line.lineKind === 'PART_EXCHANGE' && Number(line.taxRate) === 19,
+  );
+  if (index === -1) return;
+  throw new ConflictException({
+    code: 'COLLECTIVE_INVOICE_ALTTEIL_VAT',
+    message: 'This collective invoice cannot bill the VAT on the old part.',
+    lineNumber: String(index + 1),
+  });
+}
+
+/**
  * Everything that can refuse the invoice, in the order of an ordinary invoice. Preview and issue
  * both run this list. The official e-invoice rules run only when the invoice is issued.
  */
@@ -230,6 +250,7 @@ async function checkCollectiveInvoice(
   await attempt(problems, () => assertCustomerComplete(recipient));
   // Without the seller nothing below can be decided.
   if (!seller) return { problems };
+  await attempt(problems, () => assertNoAltteilVatDue(seller, input));
   await attempt(problems, () =>
     assertAtHighValueBusinessRecipientUid({
       seller,

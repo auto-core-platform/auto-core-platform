@@ -7295,6 +7295,8 @@ model InvoiceItem {
   line_kind           InvoiceLineKind?
   /// AUT-644: the invoice line this core/deposit/Altteil line belongs to (no FK: drafts recreate lines).
   linked_line_id      String?
+  /// AUT-4908: the sales order line a part line was billed from; draft saves read its core answers (no FK).
+  sales_order_item_id String?
   /// AUT-644: taxable core value of an ALTTEIL_VAT line; its tax is charged, the value is not.
   core_value_net      Decimal?      @db.Decimal(10, 2)
   credit_note_items CreditNoteItem[]

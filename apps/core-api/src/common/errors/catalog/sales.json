@@ -41,6 +41,11 @@
     "de": "Gerade arbeitet jemand anderes an diesen Lieferungen. Bitte erneut senden.",
     "public": true
   },
+  "COLLECTIVE_INVOICE_ALTTEIL_VAT": {
+    "en": "A handed-over exchange part needs VAT on the old part, which a collective invoice cannot bill.",
+    "de": "Ein übergebenes Tauschteil braucht Umsatzsteuer auf das Altteil. Die Sammelrechnung kann sie nicht ausweisen.",
+    "public": true
+  },
   "COLLECTIVE_RECIPIENT_NOT_CHANGEABLE": {
     "en": "These deliveries are no longer open.",
     "de": "Diese Lieferungen sind nicht mehr offen.",

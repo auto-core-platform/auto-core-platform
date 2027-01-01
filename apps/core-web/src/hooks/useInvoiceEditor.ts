@@ -149,6 +149,26 @@ function editedItem(current: InvoiceEditorItem, updates: Partial<InvoiceEditorIt
     }
 }
 
+/**
+ * AUT-4908: linked lines name their part by the server's id. A line the server stored under a new id takes it over,
+ * known by article and text; new lines of the same kind keep their order.
+ */
+function adoptPartIds(items: InvoiceEditorItem[], saved: InvoiceEditorItem[]): InvoiceEditorItem[] {
+    const held = new Set(items.map(item => item.id))
+    const fresh = saved.filter(line => !held.has(line.id))
+    if (!fresh.length) return items
+    const stored = new Set(saved.map(line => line.id))
+    let changed = false
+    const next = items.map(item => {
+        if (item.id && stored.has(item.id)) return item
+        const index = fresh.findIndex(line => line.description === item.description && line.catalog_item_id === item.catalog_item_id)
+        if (index === -1) return item
+        changed = true
+        return { ...item, id: fresh.splice(index, 1)[0].id }
+    })
+    return changed ? next : items
+}
+
 const NO_DISCOUNT = { line_discount_type: null, line_discount_value: null }
 
 export function useInvoiceEditor() {
@@ -182,6 +202,7 @@ export function useInvoiceEditor() {
     const syncLinkedLines = useCallback((lines: InvoiceEditorItem[]) => {
         const next = lines.filter(line => line.linked_line_id)
         setStoredLinked(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+        if (next.length) setItems(prev => adoptPartIds(prev, lines.filter(line => !line.linked_line_id)))
     }, [])
 
     const addItem = () => {

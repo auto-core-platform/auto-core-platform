@@ -1,7 +1,7 @@
 import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
 import {
   ownDraftLines,
-  withStoredCoreLines,
+  withDraftCoreLines,
 } from './helpers/sales-core-draft-lines.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
@@ -146,17 +146,15 @@ export class SalesService {
         own.sent,
         own.matchable,
       );
-      const pricedItems = await withStoredCoreLines(
+      const pricedItems = await withDraftCoreLines(
+        tx,
+        tenantId,
         repricedItems,
-        draft.items,
-        async (ids) => {
-          const parts = await tx.catalogItem.findMany({
-            where: { tenant_id: tenantId, id: { in: ids } },
-            select: { id: true, retail_price: true },
-          });
-          return new Map(parts.map((part) => [part.id, part.retail_price]));
+        draft,
+        {
+          customerId: invoiceData.customerId ?? draft.customer_id,
+          country,
         },
-        country,
       );
       const globalDiscount = draftGlobalDiscount(updateInvoiceDto, draft);
       const { formattedItems, totalNet, totalTax, totalGross } =

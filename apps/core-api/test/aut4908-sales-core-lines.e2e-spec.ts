@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import {
@@ -133,6 +134,43 @@ describe.each([
         }>;
       }
     ).items;
+
+  /** The draft of a confirmed order, its lines as the page sends them back, and one save of it. */
+  const openDraft = async (orderId: string) => {
+    const created = await http(
+      'post',
+      `/sales-orders/${orderId}/create-invoice`,
+    )
+      .send({})
+      .expect(201);
+    const draft = (
+      await http('get', `/sales/invoices/${created.body.id}`).expect(200)
+    ).body as {
+      id: string;
+      items: Array<Line & { catalog_item_id: string | null }>;
+    };
+    const [part, deposit] = draft.items.map((item) => ({
+      id: item.id,
+      catalogItemId: item.catalog_item_id ?? undefined,
+      description: item.description,
+      quantity: Number(item.quantity),
+      unitPrice: Number(item.unit_price),
+      taxRate: Number(item.tax_rate),
+    }));
+    const save = async (items: object[], customerId = suite.customerId) => {
+      const saved = await http('patch', `/sales/invoices/${draft.id}`)
+        .send({ customerId, items })
+        .expect(200);
+      return {
+        gross: Number(saved.body.total_gross),
+        lines: (saved.body.items as Line[]).map((line) => [
+          line.description,
+          Number(line.quantity),
+        ]),
+      };
+    };
+    return { part, deposit, save };
+  };
 
   beforeAll(async () => {
     suite = await setupAccountingInvoiceSuite(`aut4908-${country}`, country);
@@ -336,38 +374,7 @@ describe.each([
       await http('patch', `/sales-orders/${order.id}`)
         .send({ status: 'CONFIRMED' })
         .expect(200);
-      const created = await http(
-        'post',
-        `/sales-orders/${order.id}/create-invoice`,
-      )
-        .send({})
-        .expect(201);
-      const draft = (
-        await http('get', `/sales/invoices/${created.body.id}`).expect(200)
-      ).body as {
-        id: string;
-        items: Array<Line & { catalog_item_id: string | null }>;
-      };
-      const [part, deposit] = draft.items.map((item) => ({
-        id: item.id,
-        catalogItemId: item.catalog_item_id ?? undefined,
-        description: item.description,
-        quantity: Number(item.quantity),
-        unitPrice: Number(item.unit_price),
-        taxRate: Number(item.tax_rate),
-      }));
-      const save = async (items: object[]) => {
-        const saved = await http('patch', `/sales/invoices/${draft.id}`)
-          .send({ customerId: suite.customerId, items })
-          .expect(200);
-        return {
-          gross: Number(saved.body.total_gross),
-          lines: (saved.body.items as Line[]).map((line) => [
-            line.description,
-            Number(line.quantity),
-          ]),
-        };
-      };
+      const { part, deposit, save } = await openDraft(order.id);
       const unchanged = {
         gross: 126.5,
         lines: [
@@ -404,6 +411,71 @@ describe.each([
           },
         ]),
       ).resolves.toEqual({ gross: 11.9, lines: [['Wischerblatt', 1]] });
+    });
+
+    const confirmed = async (items: object[]) => {
+      const order = await createOrder(items);
+      await http('patch', `/sales-orders/${order.id}`)
+        .send({ status: 'CONFIRMED' })
+        .expect(200);
+      return order.id;
+    };
+
+    it('WHEN a line gets another article with its answers THEN the answers stay', async () => {
+      const order = await createOrder([partRow(await stockedPart({}), 1)]);
+      const [wiper] = order.items;
+      const updated = await http('patch', `/sales-orders/${order.id}`)
+        .send({
+          items: [
+            {
+              id: wiper.id,
+              ...partRow(exchangeId, 1, { core_charge_removed: true }),
+            },
+          ],
+        })
+        .expect(200);
+
+      expect(
+        (updated.body.items as Line[]).map((line) => line.line_kind),
+      ).toEqual(['PART_EXCHANGE']);
+    });
+
+    it('WHEN a change in the draft is changed back THEN old-part VAT and deposit are there again', async () => {
+      const exchange = await openDraft(
+        await confirmed([partRow(exchangeId, 1)]),
+      );
+      const { part, save } = exchange;
+      await expect(save([{ ...part, taxRate: 7 }])).resolves.toMatchObject({
+        gross: 160.5,
+      });
+      await expect(save([part])).resolves.toMatchObject({ gross: 180.4 });
+
+      const farmer = await seedInvoiceReadyCustomer(
+        suite.prisma,
+        suite.tenant.tenantId,
+      );
+      await suite.tenantPrisma.customer.update({
+        where: { id: farmer.id },
+        data: { vat_flat_rate_farmer: true },
+      });
+      await expect(save([part], farmer.id)).resolves.toMatchObject({
+        gross: 178.5,
+      });
+      await expect(save([part])).resolves.toMatchObject({ gross: 180.4 });
+
+      const battery = await openDraft(
+        await confirmed([partRow(batteryId, 3, { returned_core_quantity: 1 })]),
+      );
+      await expect(
+        battery.save([{ ...battery.part, quantity: 1 }]),
+      ).resolves.toMatchObject({ gross: 119, lines: [['Teil', 1]] });
+      await expect(battery.save([battery.part])).resolves.toMatchObject({
+        gross: 371.99,
+        lines: [
+          ['Teil', 3],
+          [DEPOSIT, 2],
+        ],
+      });
     });
   } else {
     it('WHEN a deposit is billed on the collective invoice THEN it keeps its kind and account', async () => {

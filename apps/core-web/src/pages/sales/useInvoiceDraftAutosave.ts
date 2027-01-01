@@ -119,7 +119,7 @@ export function useInvoiceDraftAutosave({
     lastSavedRef.current = invoice.customer
       ? JSON.stringify({
           customerId: invoice.customer.id,
-          items: items.filter((item) => !item.linked_line_id).map((item) => draftPayloadItem(item, items.some((line) => line.linked_line_id))),
+          items: items.filter((item) => !item.linked_line_id).map(draftPayloadItem),
           ...globalDiscountPayload(globalDiscount),
           ...supplyDatePayload(supplyDate, supplyDateTo),
           ...dueDatePayload(dueDateManual, dueDate),
@@ -163,11 +163,20 @@ export function useInvoiceDraftAutosave({
   // AUT-3323: after a version conflict nothing more is sent, also not when "reload" unmounts the editor.
   const conflict = useInvoiceDraftConflict(invoiceId ?? "")
   const enabled = Boolean(!conflict && !readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
-  const { saveStatus, triggerAutoSave, holdSave, flush, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, holdSave, flush, coverUnsaved: coverSave, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
   })
+
+  // AUT-4908: a note save stores the lines too, so its answer brings their linked lines.
+  const coverUnsaved = React.useCallback(() => {
+    const markCovered = coverSave()
+    return (saved?: Invoice) => {
+      markCovered()
+      if (saved?.items) syncLinkedLines(saved.items.map(toEditorItem))
+    }
+  }, [coverSave, syncLinkedLines])
 
   React.useEffect(() => {
     if (conflict) clearPendingSave()

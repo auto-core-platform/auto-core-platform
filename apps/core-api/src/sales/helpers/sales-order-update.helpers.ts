@@ -500,7 +500,9 @@ async function updateReconciledLines(
             line_discount_type: item.line_discount_type,
             line_discount_value: item.line_discount_value,
             ...item.reason,
-            ...(swapped ? RESET_CORE_INPUTS : item.core),
+            // Answers sent with the new article are its own.
+            ...(swapped ? RESET_CORE_INPUTS : {}),
+            ...item.core,
             total: item.total,
             position: item.position,
           },

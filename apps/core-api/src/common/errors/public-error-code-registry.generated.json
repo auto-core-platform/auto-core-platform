@@ -1047,6 +1047,10 @@
       "public": false,
       "params": []
     },
+    "COLLECTIVE_INVOICE_ALTTEIL_VAT": {
+      "public": true,
+      "params": []
+    },
     "COLLECTIVE_INVOICE_CONCURRENT": {
       "public": true,
       "params": []

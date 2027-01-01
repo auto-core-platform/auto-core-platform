@@ -70,7 +70,7 @@ function draftPayload(editor: DraftEditor, notes: string | undefined, internalNo
   return {
     customerId: editor.customer.id,
     items: editor.items.map((item) => ({
-      ...draftPayloadItem(item, editor.linkedLines.length > 0),
+      ...draftPayloadItem(item),
       taxRate: item.tax_rate,
     })),
     ...globalDiscountPayload(editor.globalDiscount),

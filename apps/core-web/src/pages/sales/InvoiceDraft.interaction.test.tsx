@@ -136,7 +136,7 @@ describe('Invoice draft interaction (AUT-896)', () => {
     fireEvent.change(field, { target: { value: 'Bitte Rechnung beachten' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     await settle()
-    expect(screen.getByText('Bitte Rechnung beachten')).toBeInTheDocument()
+    expect(await screen.findByText('Bitte Rechnung beachten')).toBeInTheDocument()
     expect(screen.getByText('Alt')).toBeInTheDocument()
     expect(patches[0]).toMatchObject({ notes: 'Bitte Rechnung beachten' })
   })
@@ -239,5 +239,46 @@ describe('Invoice draft with linked lines (AUT-4908)', () => {
       ],
     })
     await waitFor(() => expect(total()).toBe('€ 360,80'))
+  })
+
+  it('WHEN the answer brings a part under a new id THEN its linked lines show and the next save names it', async () => {
+    const part = { ...exchangeItems[0], line_kind: undefined }
+    currentInvoice = { ...invoice, allowed_tax_rates: [19, 7, 0], items: [part] } as typeof invoice
+    renderDraft()
+    await screen.findByDisplayValue('Starter (AT)')
+
+    fireEvent.change(document.getElementById('line-0-quantity')!, { target: { value: '2' } })
+    await waitFor(() => expect(patches).toHaveLength(1), { timeout: 4000 })
+    held[0].respond(200, {
+      ...currentInvoice,
+      items: [
+        { ...part, id: 'part-new', quantity: '2' },
+        { ...exchangeItems[2], linked_line_id: 'part-new', quantity: '2' },
+      ],
+    })
+
+    expect(await screen.findByText('Altteilpfand')).toBeInTheDocument()
+    await waitFor(() => expect(patches).toHaveLength(2), { timeout: 4000 })
+    expect((patches[1] as { items: unknown[] }).items).toEqual([expect.objectContaining({ id: 'part-new' })])
+  })
+
+  it('WHEN a note is saved with a changed quantity THEN the linked lines follow its answer', async () => {
+    currentInvoice = { ...invoice, allowed_tax_rates: [19, 7, 0], items: exchangeItems } as typeof invoice
+    renderDraft()
+    await screen.findByDisplayValue('Starter (AT)')
+
+    fireEvent.change(document.getElementById('line-0-quantity')!, { target: { value: '2' } })
+    fireEvent.click(screen.getByText('Alt'))
+    const field = screen.getByRole('textbox', { name: deSales.invoices.draft.internalNotesAria })
+    fireEvent.change(field, { target: { value: 'Neu' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(patches).toHaveLength(1), { timeout: 4000 })
+    held[0].respond(200, { ...currentInvoice, items: exchangeItems.map((item) => ({
+      ...item,
+      quantity: '2',
+      ...('core_value_net' in item && item.core_value_net ? { core_value_net: '20' } : {}),
+    })) })
+
+    expect(await screen.findByText(/360,80/)).toBeInTheDocument()
   })
 })

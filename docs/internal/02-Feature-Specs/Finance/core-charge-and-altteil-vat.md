@@ -80,9 +80,13 @@ reserved, ordered or discounted and counts no cost.
   delivery note, because the collective invoice adds no `ALTTEIL_VAT` line.
 - An old part brought back after invoicing is refunded with the correction document above. Credit notes do not
   pick up linked lines by themselves.
-- In the invoice draft the linked lines are read-only. A save keeps them on the server: they follow quantity and
-  VAT rate of their part (the German deposit keeps 19 %) and leave with it. To change the answer, the draft is
-  discarded and the order line edited.
+- In the invoice draft the linked lines are read-only. Every save derives them anew from the draft part (quantity,
+  price, VAT rate), the draft's customer and the answer on the order line the part was billed from
+  (`InvoiceItem.sales_order_item_id`); nothing is carried over from the last save. A part with another article
+  gets the answer of an order line of that article, else none. To change the answer, the draft is discarded and the
+  order line edited.
+- A collective invoice with an exchange part at 19 % is refused (`COLLECTIVE_INVOICE_ALTTEIL_VAT`) when the payer
+  stopped being a flat-rate farmer after the handover.
 - Lines typed directly into an invoice draft and free invoices get no question and no core charge.
 - Billing the Altteil VAT on a sale without fitting is an assumption the tax adviser has to confirm (AUT-4493).
 
