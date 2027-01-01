@@ -97,11 +97,12 @@ async function writeRecipient(
   // An order names a payer only when it is somebody else.
   await tx.salesOrder.updateMany({
     where: { ...orders, customer_id: recipientId },
-    data: { bill_to_customer_id: null },
+    data: { bill_to_customer_id: null, payer_order_number: null },
   });
   await tx.salesOrder.updateMany({
     where: { ...orders, customer_id: { not: recipientId } },
-    data: { bill_to_customer_id: recipientId },
+    // AUT-4910: the number belongs to the recipient, so another one starts without it.
+    data: { bill_to_customer_id: recipientId, payer_order_number: null },
   });
   await tx.salesDelivery.updateMany({
     where: {

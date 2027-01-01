@@ -13,6 +13,7 @@ import {
   omitPurchasePrices,
   PurchasePriceInterceptor,
 } from './purchase-price-visibility.js';
+import { memberRow } from './member-row.spec.support.js';
 
 const member = (
   role: 'OWNER' | 'ADMIN' | 'SALES' | 'TECH' | 'DEMO' | 'ACCOUNTING',
@@ -57,12 +58,9 @@ describe('stock.cost.read (AUT-3137)', () => {
   });
 
   it('reads the Teiledienst function of the same tenant only', async () => {
-    const findFirst = jest.fn(async (_args: unknown) => ({
-      role: 'SALES',
-      can_collect_payment: false,
-      demo_access_expires_at: null,
-      user: { employees: [{ id: 'employee-1' }] },
-    }));
+    const findFirst = jest.fn(async (_args: unknown) =>
+      memberRow('SALES', { user: { employees: [{ id: 'employee-1' }] } }),
+    );
     const resolver = new PermissionResolver({
       tenantMember: { findFirst },
     } as unknown as PrismaService);

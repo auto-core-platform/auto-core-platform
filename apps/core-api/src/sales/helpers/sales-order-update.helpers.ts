@@ -31,6 +31,11 @@ import {
   SALES_ORDER_CANCELLED_MESSAGE,
   SALES_ORDER_CLOSED_STATUSES,
 } from './sales-order-cancel.helpers.js';
+import {
+  proposeSalesCoreCharges,
+  RESET_CORE_INPUTS,
+  syncSalesCoreLines,
+} from './sales-core-lines.js';
 import { salesQuoteNotOpen } from './sales-quote.helpers.js';
 import { assertSalesOrderVersionCurrent } from './sales-order-stale.helpers.js';
 
@@ -71,7 +76,34 @@ export type SalesOrderItemCreateData = {
   position?: number;
   /** AUT-4354: why the line got its price; absent = keep the stored reason. */
   reason?: LinePriceFields;
+  /** AUT-4908: only the core inputs the request names; the others keep their stored value. */
+  core?: SalesCoreInputs;
 };
+
+export type SalesCoreInputs = {
+  returned_core_quantity?: Prisma.Decimal | null;
+  core_charge_removed?: boolean;
+  deposit_unit_net?: Prisma.Decimal | null;
+};
+
+const decimalOrNull = (value: number | null) =>
+  value === null ? null : new Prisma.Decimal(value);
+
+function coreInputs(item: CreateSalesOrderItemDto): SalesCoreInputs {
+  return {
+    ...(item.returned_core_quantity === undefined
+      ? {}
+      : {
+          returned_core_quantity: decimalOrNull(item.returned_core_quantity),
+        }),
+    ...(item.core_charge_removed === undefined
+      ? {}
+      : { core_charge_removed: item.core_charge_removed === true }),
+    ...(item.deposit_unit_net === undefined
+      ? {}
+      : { deposit_unit_net: decimalOrNull(item.deposit_unit_net) }),
+  };
+}
 
 export function assertSalesOrderStatusTransition(
   currentStatus: SalesOrderStatus,
@@ -317,6 +349,7 @@ export function formatSalesOrderItem(
     ...discount,
     total,
     ...('reason' in item ? { reason: item.reason as LinePriceFields } : {}),
+    core: coreInputs(item),
   };
 }
 
@@ -383,6 +416,16 @@ function isSameArticleAndKind(
   );
 }
 
+function hasSameCoreInputs(
+  stored: SalesCoreInputs,
+  next: SalesCoreInputs = {},
+): boolean {
+  const keys = Object.keys(next) as Array<keyof SalesCoreInputs>;
+  return keys.every(
+    (key) => String(stored[key] ?? null) === String(next[key] ?? null),
+  );
+}
+
 function isUnchangedLine(
   stored: {
     catalog_item_id: string | null;
@@ -393,11 +436,15 @@ function isUnchangedLine(
     tax_rate: Prisma.Decimal;
     line_discount_type: DiscountType | null;
     line_discount_value: Prisma.Decimal | null;
+    returned_core_quantity?: Prisma.Decimal | null;
+    core_charge_removed?: boolean;
+    deposit_unit_net?: Prisma.Decimal | null;
   },
   next: SalesOrderItemCreateData,
 ): boolean {
   return (
     isSameArticleAndKind(stored, next) &&
+    hasSameCoreInputs(stored, next.core) &&
     stored.description === next.description &&
     stored.quantity.equals(next.quantity) &&
     stored.unit_price.equals(next.unit_price) &&
@@ -436,6 +483,7 @@ async function updateReconciledLines(
 ): Promise<void> {
   for (const item of lines) {
     const stored = storedById.get(item.id as string)!;
+    const swapped = stored.catalog_item_id !== item.catalog_item_id;
     const unchanged = isUnchangedLine(stored, item);
     if (unchanged && stored.position === item.position) continue;
     await tx.salesOrderItem.updateMany({
@@ -452,6 +500,9 @@ async function updateReconciledLines(
             line_discount_type: item.line_discount_type,
             line_discount_value: item.line_discount_value,
             ...item.reason,
+            // Answers sent with the new article are its own.
+            ...(swapped ? RESET_CORE_INPUTS : {}),
+            ...item.core,
             total: item.total,
             position: item.position,
           },
@@ -477,10 +528,14 @@ export async function reconcileSalesOrderItems(
     sales_order_id: params.salesOrderId,
     tenant_id: params.tenantId,
   };
-  const existing = await tx.salesOrderItem.findMany({
+  const stored = await tx.salesOrderItem.findMany({
     where,
     select: {
       id: true,
+      linked_line_id: true,
+      returned_core_quantity: true,
+      core_charge_removed: true,
+      deposit_unit_net: true,
       position: true,
       catalog_item_id: true,
       is_labor: true,
@@ -492,12 +547,20 @@ export async function reconcileSalesOrderItems(
       line_discount_value: true,
     },
   });
+  // AUT-4908: linked lines are derived after this; a client that still sends one is ignored.
+  const existing = stored.filter((row) => row.linked_line_id == null);
+  const linkedIds = new Set(
+    stored.flatMap((row) => (row.linked_line_id == null ? [] : [row.id])),
+  );
   const existingById = new Map(existing.map((row) => [row.id, row]));
   const requestedIds = new Set<string>();
   const toInsert: SalesOrderItemCreateData[] = [];
   const toUpdate: SalesOrderItemCreateData[] = [];
 
-  for (const [index, requested] of params.items.entries()) {
+  const requestedLines = params.items.filter(
+    (item) => !item.id || !linkedIds.has(item.id),
+  );
+  for (const [index, requested] of requestedLines.entries()) {
     const item = { ...requested, position: index };
     const stored = item.id ? existingById.get(item.id) : undefined;
     if (stored) {
@@ -564,12 +627,34 @@ export async function reconcileSalesOrderItems(
         line_discount_type: item.line_discount_type,
         line_discount_value: item.line_discount_value,
         ...item.reason,
+        ...item.core,
         total: item.total,
         position: item.position,
         sales_order_id: params.salesOrderId,
       })),
     });
   }
+  const swappedIds = toUpdate
+    .filter(
+      (item) =>
+        existingById.get(item.id as string)!.catalog_item_id !==
+        item.catalog_item_id,
+    )
+    .map((item) => item.id as string);
+  // The linked lines of the old article go; the sync makes those of the new one.
+  if (swappedIds.length > 0) {
+    await tx.salesOrderItem.deleteMany({
+      where: { ...where, linked_line_id: { in: swappedIds } },
+    });
+  }
+  await proposeSalesCoreCharges(tx, params.tenantId, [
+    ...swappedIds,
+    ...toInsert.map((item) => item.id as string),
+  ]);
+  await syncSalesCoreLines(tx, {
+    tenantId: params.tenantId,
+    orderId: params.salesOrderId,
+  });
 }
 
 /** Names why a content write found no open order: it was cancelled, handed over or invoiced meanwhile. */
@@ -715,7 +800,8 @@ export async function lockSalesOrderForUpdate(
       customer_id: true,
       vehicle_id: true,
       bill_to_customer_id: true,
-      invoice: { select: { id: true } },
+      payer_order_number: true,
+      invoice: { select: { id: true, status: true } },
     },
   });
   if (!order) throw new NotFoundException('Sales order not found');
@@ -756,7 +842,10 @@ export function sortItemsByRequest<T extends { items: Array<{ id: string }> }>(
   return {
     ...order,
     items: [...order.items].sort(
-      (a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
+      // A line the request does not name is a derived one: last, so request rows keep their index.
+      (a, b) =>
+        (position.get(a.id) ?? position.size) -
+        (position.get(b.id) ?? position.size),
     ),
   };
 }

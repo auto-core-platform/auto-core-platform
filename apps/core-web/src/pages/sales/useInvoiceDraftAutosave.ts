@@ -8,7 +8,8 @@ import { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { invoiceLineHasError } from "@/lib/invoice-line-validation"
-import { globalDiscountPayload, invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
+import { toEditorItem } from "./invoice-draft-editor-items"
+import { draftPayloadItem, globalDiscountPayload } from "./invoice-draft-item-payload"
 import { draftSupplyDates, supplyDatePayload } from "./invoice-draft-supply-dates"
 import { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 
@@ -34,15 +35,6 @@ function settledWithoutSave(state: { conflict: boolean; enabled: boolean; isVali
   if (state.conflict) return false
   if (!state.enabled) return true
   return state.isValid ? null : false
-}
-
-/** AUT-4354: where a stored line's price came from, and the group and rule it names under the line. */
-function storedPrice({ price_source, price_group_code, price_rule_name }: Invoice['items'][number]) {
-  const named = price_source !== 'MANUAL' && price_group_code
-  return {
-    ...(price_source ? { price_source } : {}),
-    ...(named ? { price_note: { groupCode: price_group_code, ruleName: price_rule_name } } : {}),
-  }
 }
 
 interface UseInvoiceDraftAutosaveOptions {
@@ -104,21 +96,7 @@ export function useInvoiceDraftAutosave({
 
   React.useLayoutEffect(() => {
     if (!invoice || hydratedRef.current) return
-    const items = invoice.items.map((item) => ({
-      tempId: item.id,
-      id: item.id,
-      catalog_item_id: item.catalog_item_id ?? undefined,
-      sku: item.sku ?? null,
-      workshop_task_line_item_id: item.workshop_task_line_item_id ?? undefined,
-      description: item.description,
-      quantity: Number(item.quantity),
-      unit_price: Number(item.unit_price),
-      tax_rate: Number(item.tax_rate),
-      gross_unit_price: item.gross_unit_price == null ? null : Number(item.gross_unit_price),
-      line_discount_type: item.line_discount_type ?? null,
-      line_discount_value: item.line_discount_value ?? null,
-      ...storedPrice(item),
-    }))
+    const items = invoice.items.map(toEditorItem)
     draftNotesRef.current = invoice.notes ?? undefined
     trackInvoiceDraftVersion(invoice.id, invoice.updatedAt)
     const { supplyDate, supplyDateTo } = draftSupplyDates(invoice)
@@ -141,7 +119,7 @@ export function useInvoiceDraftAutosave({
     lastSavedRef.current = invoice.customer
       ? JSON.stringify({
           customerId: invoice.customer.id,
-          items: items.map(invoiceEditorLineToPayloadItem),
+          items: items.filter((item) => !item.linked_line_id).map(draftPayloadItem),
           ...globalDiscountPayload(globalDiscount),
           ...supplyDatePayload(supplyDate, supplyDateTo),
           ...dueDatePayload(dueDateManual, dueDate),
@@ -153,20 +131,23 @@ export function useInvoiceDraftAutosave({
     setLoaded(true)
   }, [invoice, editor, draftNotesRef])
 
+  const { syncLinkedLines } = editor
   const saveDraft = React.useCallback(
     async (payload: CreateInvoicePayload, signal: AbortSignal) => {
       if (!invoiceId) return
       const serialized = JSON.stringify(payload)
       if (serialized === lastSavedRef.current) return
 
-      await updateMutationRef.current.mutateAsync({
+      const saved = await updateMutationRef.current.mutateAsync({
         id: invoiceId,
         payload,
         signal,
       })
       lastSavedRef.current = serialized
+      // AUT-4908: the server derives these from the lines just sent.
+      if (saved?.items) syncLinkedLines(saved.items.map(toEditorItem))
     },
-    [invoiceId],
+    [invoiceId, syncLinkedLines],
   )
 
   const allowedTaxRatesRef = React.useRef(editor.allowedTaxRates)
@@ -182,11 +163,20 @@ export function useInvoiceDraftAutosave({
   // AUT-3323: after a version conflict nothing more is sent, also not when "reload" unmounts the editor.
   const conflict = useInvoiceDraftConflict(invoiceId ?? "")
   const enabled = Boolean(!conflict && !readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
-  const { saveStatus, triggerAutoSave, holdSave, flush, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, holdSave, flush, coverUnsaved: coverSave, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
   })
+
+  // AUT-4908: a note save stores the lines too, so its answer brings their linked lines.
+  const coverUnsaved = React.useCallback(() => {
+    const markCovered = coverSave()
+    return (saved?: Invoice) => {
+      markCovered()
+      if (saved?.items) syncLinkedLines(saved.items.map(toEditorItem))
+    }
+  }, [coverSave, syncLinkedLines])
 
   React.useEffect(() => {
     if (conflict) clearPendingSave()

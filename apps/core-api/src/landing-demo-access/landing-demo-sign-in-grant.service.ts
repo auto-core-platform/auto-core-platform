@@ -1,5 +1,4 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { TenantMemberRole } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import {
   LANDING_DEMO_SIGN_IN_GRANT_INVALID_CODE,
@@ -70,7 +69,7 @@ export class LandingDemoSignInGrantService {
       where: {
         user_id: userId,
         is_active: true,
-        role: { not: TenantMemberRole.DEMO },
+        is_demo: false,
         tenant: { is_active: true },
       },
     });
@@ -82,7 +81,7 @@ export class LandingDemoSignInGrantService {
     const [platformAdmins, nonDemoMembers] = await Promise.all([
       this.systemPrisma.platformAdmin.count({ where: { user_id: userId } }),
       this.systemPrisma.tenantMember.count({
-        where: { user_id: userId, role: { not: TenantMemberRole.DEMO } },
+        where: { user_id: userId, is_demo: false },
       }),
     ]);
     return platformAdmins > 0 || nonDemoMembers > 0;
@@ -93,7 +92,7 @@ export class LandingDemoSignInGrantService {
     const count = await this.systemPrisma.tenantMember.count({
       where: {
         user_id: userId,
-        role: TenantMemberRole.DEMO,
+        is_demo: true,
         demo_cleanup_disabled_at: { not: null },
       },
     });

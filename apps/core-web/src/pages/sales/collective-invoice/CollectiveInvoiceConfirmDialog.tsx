@@ -10,6 +10,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatDate } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { useOrderNumberIssue } from '@/pages/sales-orders/customer-order-number'
 import type { CollectiveInvoiceIssue } from './use-collective-invoice-issue'
 
 type BlockDraft = ReturnType<typeof useCustomerBlockOverrideDraft>
@@ -50,7 +51,9 @@ function OpenedDialog({ part, issue }: { part: CollectivePreviewPart; issue: Col
   const { t } = useTranslation('sales')
   const reasonId = useId()
   const { isPending, isUnclear, close, submit } = issue
-  const { draft, customers, payload, reason } = useBlock(part, isUnclear)
+  const { draft, customers, payload, reason: blockReason } = useBlock(part, isUnclear)
+  const orderNumber = useOrderNumberIssue(part.missing_order_number && !isUnclear)
+  const reason = blockReason ?? orderNumber.blockedReason
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !isPending) close() }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto" data-testid="collective-invoice-dialog">
@@ -69,6 +72,7 @@ function OpenedDialog({ part, issue }: { part: CollectivePreviewPart; issue: Col
           ]}
         />
         <BlockControl customers={customers} draft={draft} />
+        {orderNumber.notice}
         <DialogFooter className="gap-2 max-sm:flex-col">
           <Button type="button" variant="outline" className="max-sm:min-h-11" disabled={isPending} onClick={close}>
             {t('shared.cancel')}
@@ -80,7 +84,7 @@ function OpenedDialog({ part, issue }: { part: CollectivePreviewPart; issue: Col
               className="max-sm:min-h-11"
               disabled={reason !== null}
               describedBy={disabledReasonDescribedBy(reasonId, reason)}
-              onClick={() => void submit(payload)}
+              onClick={() => void submit({ ...payload, payerReferenceOverrideReason: orderNumber.override })}
             />
             <DisabledReason id={reasonId} reason={reason} />
           </div>

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { SystemPrismaShutdown } from '../prisma/system-prisma-shutdown.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { CustomerAdvertisingBlockController } from './customer-advertising-block.controller.js';
 import { CustomerAdvertisingBlockService } from './customer-advertising-block.service.js';
@@ -31,6 +32,7 @@ import { PublicCustomerConsentUnsubscribeController } from './public-customer-co
     CustomerConsentRetentionService,
     CustomerConsentSignatureLedgerService,
     SystemPrismaService,
+    SystemPrismaShutdown,
   ],
   exports: [
     CustomerContactHintService,

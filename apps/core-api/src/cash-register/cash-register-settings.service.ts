@@ -1,13 +1,14 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { isMembershipCurrentlyValid } from '../auth/membership-validity.js';
 import { resolveActorLabel } from '../common/utils/actor-label.js';
-import { memberAccess } from '../permissions/permission-resolver.js';
+import { accessOfMember } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CASH_REGISTER_ERROR_CODES } from './cash-register.errors.js';
 import { loadCashLimits } from './cash-register-limits.js';
 import { CashRegisterSiteService } from './cash-register-site.service.js';
 import type { CashRegisterUsersDto } from './dto/cash-access.dto.js';
 import type { CashLimitsDto } from './dto/cash-register.dto.js';
+import { MEMBER_ROLE_SELECT } from '../permissions/member-roles.js';
 
 /** AUT-4575: the limits of the company and the user list of a register. */
 @Injectable()
@@ -136,7 +137,7 @@ export class CashRegisterSettingsService {
       this.prisma.tenantMember.findMany({
         where: { tenant_id: tenantId, is_active: true },
         select: {
-          role: true,
+          ...MEMBER_ROLE_SELECT,
           can_collect_payment: true,
           can_approve_dunning: true,
           demo_access_expires_at: true,
@@ -163,7 +164,9 @@ export class CashRegisterSettingsService {
       .filter(
         (member) =>
           isMembershipCurrentlyValid(member) &&
-          memberAccess(member).permissions.has('cash_register.payment.take') &&
+          accessOfMember(member).permissions.has(
+            'cash_register.payment.take',
+          ) &&
           atSite.has(member.user.id),
       )
       .map((member) => ({

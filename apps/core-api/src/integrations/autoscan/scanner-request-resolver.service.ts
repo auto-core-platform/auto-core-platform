@@ -5,7 +5,8 @@ import {
   type ScannerOperation,
 } from '../../permissions/operation-table.scanner.js';
 import {
-  legacyAccess,
+  accessOfMember,
+  memberAccessSelect,
   type EffectiveAccess,
 } from '../../permissions/permission-resolver.js';
 import { isScannerOperationAllowed } from '../../permissions/scanner-permission.js';
@@ -119,7 +120,10 @@ export class ScannerRequestResolver {
     }
     const member = await this.prisma.tenantMember.findFirst({
       where: { user_id: link.user_id, is_active: true },
-      select: { role: true, demo_access_expires_at: true },
+      select: {
+        demo_access_expires_at: true,
+        ...memberAccessSelect(principal.tenantId),
+      },
     });
     if (!member || !isMembershipCurrentlyValid(member)) {
       return null;
@@ -127,7 +131,7 @@ export class ScannerRequestResolver {
     return {
       linkId: link.id,
       userId: link.user_id,
-      access: legacyAccess(member.role),
+      access: accessOfMember(member),
     };
   }
 }

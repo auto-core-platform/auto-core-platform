@@ -56,6 +56,7 @@ import Decimal = Prisma.Decimal;
 const ORDER_SELECT = {
   id: true,
   order_number: true,
+  payer_order_number: true,
   status: true,
   site_id: true,
   createdAt: true,
@@ -284,7 +285,11 @@ export class SalesOrderDocumentService {
       tenantId,
       order.site?.legal_entity?.id,
     );
-    const goods = order.items.filter((item) => !item.is_labor);
+    // AUT-4908: a deposit or core charge is on the documents, but nothing to fetch from a shelf.
+    const goods = order.items.filter(
+      (item) =>
+        !item.is_labor && !(kind === 'pick-list' && item.linked_line_id),
+    );
     const printed = kind === 'order-confirmation' ? order.items : goods;
     const totals = salesOrderTotals(
       order.items,
@@ -295,6 +300,7 @@ export class SalesOrderDocumentService {
       {
         kind,
         orderNumber: order.order_number,
+        customerOrderNumber: order.payer_order_number,
         orderedAt: order.createdAt,
         printedAt: new Date(),
         scannerNumber: salesOrderBarcode(order.order_number).scanner_number,

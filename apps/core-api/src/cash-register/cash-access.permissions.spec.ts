@@ -9,6 +9,8 @@ import {
 import { MCP_TOOL_TABLE } from '../permissions/operation-table.js';
 import { CashRegisterAccessController } from './cash-register-access.controller.js';
 import { CashRegisterActionsController } from './cash-register-actions.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 const ROLES = [
   'OWNER',
@@ -50,7 +52,7 @@ async function allowed(
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const request = {

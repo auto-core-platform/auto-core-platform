@@ -3132,7 +3132,8 @@ describe('Tyre storage (e2e)', () => {
       });
       // AUT-4163 reads the order tasks and the tyre change type once each.
       // AUT-4198 adds the return list: prepared marks with their relations and the placing events.
-      expect(statements).toBeLessThanOrEqual(33);
+      // AUT-869: sign-in and the permission check each read the member's role assignments and their roles.
+      expect(statements).toBeLessThanOrEqual(37);
     });
   });
 

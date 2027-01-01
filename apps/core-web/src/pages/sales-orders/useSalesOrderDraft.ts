@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { UseFormReturn } from 'react-hook-form'
 import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
+import type { CoreOrder } from './sales-order-core-lines'
 import { payloadKey, recordSavedLines } from './sales-order-item-ids'
 import type { CheckedLine } from './sales-order-price-warning'
 import { useDiscardEmptyDraft } from './useSalesOrderDiscardDraft'
@@ -138,7 +139,7 @@ async function saveLiveDraft(
     orderIdRef: { current: string | null }
     pendingCreateRef: { current: PendingCreate | null }
     lastSavedRef: { current: string | null }
-    onSaved: (lines: CheckedLine[]) => void
+    onSaved: (order: SavedOrder) => void
   },
   mutations: Mutations,
 ): Promise<void> {
@@ -148,14 +149,14 @@ async function saveLiveDraft(
   if (payloadKey(payload) === refs.lastSavedRef.current) return
   const { saved, sent } = await persistDraft(refs.orderIdRef, refs.pendingCreateRef, mutations, payload)
   refs.lastSavedRef.current = recordSavedLines(form, sent, saved.items ?? [])
-  refs.onSaved(saved.items ?? [])
+  refs.onSaved({ ...saved, items: saved.items ?? [] })
   // A retried create carried older content: send the current form as an update of the created order.
   if (sent !== payload) await saveLiveDraft(form, toPayload, refs, mutations)
 }
 
 /** The serialized form content the autosave is keyed on. */
-function contentKeyOf({ customer_id, vehicle_id, notes, items, quote_valid_until }: SalesOrderForm): string {
-  return JSON.stringify({ customer_id, vehicle_id, notes, items, quote_valid_until })
+function contentKeyOf({ customer_id, vehicle_id, notes, payer_order_number, items, quote_valid_until }: SalesOrderForm): string {
+  return JSON.stringify({ customer_id, vehicle_id, notes, payer_order_number, items, quote_valid_until })
 }
 
 /** Where the autosave counts changes from: the content at mount, or the last content taken from the server. */
@@ -228,9 +229,11 @@ export function useSalesOrderDraft(
   const pendingCreateRef = useRef<PendingCreate | null>(null)
   const lastSavedRef = useRef<string | null>(initialSaved(form, toPayload, existingOrderId))
   const mutationsRef = useLatestMutations()
-  const [savedLines, setSavedLines] = useState<CheckedLine[]>([])
+  const [savedOrder, setSavedOrder] = useState<SavedOrder>()
+  const savedLines = useMemo(() => savedOrder?.items ?? [], [savedOrder])
 
-  const { customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil } = form.watch()
+  const values = form.watch()
+  const { customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil } = values
   const baselineRef = useRef<AutoSaveBaseline | null>(null)
 
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
@@ -240,7 +243,7 @@ export function useSalesOrderDraft(
       saveLiveDraft(
         form,
         toPayload,
-        { orderIdRef, pendingCreateRef, lastSavedRef, onSaved: setSavedLines },
+        { orderIdRef, pendingCreateRef, lastSavedRef, onSaved: setSavedOrder },
         guardedMutations(mutationsRef.current, wrapUpdate),
       ).finally(noteStored),
     [toPayload, form, mutationsRef, wrapUpdate, orderIdRef, noteStored],
@@ -257,7 +260,7 @@ export function useSalesOrderDraft(
     saveOnLeave: false,
   })
 
-  const contentKey = contentKeyOf({ customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil })
+  const contentKey = contentKeyOf(values)
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, contentKey, baselineRef)
 
   // An invalid entry can leave the payload unchanged (an unreadable discount is left out): it is unsaved too.
@@ -268,7 +271,7 @@ export function useSalesOrderDraft(
   const finish = () =>
     finishDraft(
       { markInvalid, triggerAutoSave, hasUnsavedEntries, navigate, orderIdRef },
-      { customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil },
+      { customer_id: customerId, vehicle_id: vehicleId, notes, payer_order_number: values.payer_order_number, items, quote_valid_until: validUntil },
     )
 
   const flush = () => flushDraft(form, { markInvalid, triggerAutoSave, hasUnsavedEntries })
@@ -288,5 +291,5 @@ export function useSalesOrderDraft(
     baselineRef.current = { key: contentKeyOf(form.getValues()), changed: false }
   }, [form])
 
-  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved, adoptContent, savedLines }
+  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved, adoptContent, savedLines, savedOrder: savedOrder as CoreOrder | undefined }
 }

@@ -6,12 +6,14 @@ import {
   IsEnum,
   IsNotEmpty,
   IsNumber,
-  IsPositive,
+  Max,
   Min,
   IsOptional,
+  IsPositive,
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -24,6 +26,9 @@ export const SALES_ORDER_ITEM_QUANTITY_INVALID =
   'SALES_ORDER_ITEM_QUANTITY_INVALID';
 export const SALES_ORDER_ITEM_PRICE_NEGATIVE =
   'SALES_ORDER_ITEM_PRICE_NEGATIVE';
+
+/** Keeps both values inside their database columns. */
+const MAX_CORE_INPUT = 9_999_999;
 
 const coded = (code: string) => ({ summary: code, code });
 
@@ -103,6 +108,38 @@ export class CreateSalesOrderItemDto {
   @IsEnum(PriceSource)
   @IsOptional()
   price_source?: PriceSource | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer.',
+  })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(MAX_CORE_INPUT)
+  @IsOptional()
+  returned_core_quantity?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Exchange part: true when the old part was handed over at once, so no core charge is billed.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  core_charge_removed?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Starter battery, AT: voluntary deposit per unit, net. null removes it.',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(MAX_CORE_INPUT)
+  @IsOptional()
+  deposit_unit_net?: number | null;
 }
 
 export class CreateSalesOrderDto extends CustomerBlockOverrideDto {
@@ -124,6 +161,17 @@ export class CreateSalesOrderDto extends CustomerBlockOverrideDto {
   @IsUUID()
   @IsOptional()
   billToCustomerId?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 100,
+    description:
+      "AUT-4910: the customer's order number. It can be changed until the invoice is issued.",
+  })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  payerOrderNumber?: string | null;
 
   @ApiPropertyOptional()
   @IsString()

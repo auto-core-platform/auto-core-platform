@@ -19,6 +19,7 @@ import { PermissionGuard } from './permission.guard.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PermissionResolver } from './permission-resolver.js';
+import { shadowStateOfLegacyRole } from './shadow-roles.js';
 import type { RegisteredRoute } from './route-inventory.js';
 
 export type Decision = 'allow' | 'deny';
@@ -304,11 +305,26 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
   };
 }
 
+/** The flags and assignments a member of the role holds: what the resolver reads since the cutover. */
+function assignedMembership(role: LegacyRole | null) {
+  const shadow = role ? shadowStateOfLegacyRole(role) : null;
+  return {
+    is_owner: shadow?.isOwner ?? false,
+    is_demo: shadow?.isDemo ?? false,
+    roleAssignments: (shadow?.roleKeys ?? []).map((key) => ({
+      role: { system_key: key, is_active: true },
+    })),
+    can_collect_payment: false,
+    can_approve_dunning: false,
+    demo_access_expires_at: null,
+  };
+}
+
 function buildResolver() {
   let role: LegacyRole | null = null;
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: () => Promise.resolve({ role, demo_access_expires_at: null }),
+      findFirst: () => Promise.resolve(assignedMembership(role)),
     },
   } as never);
   const guard = new PermissionGuard(resolver);

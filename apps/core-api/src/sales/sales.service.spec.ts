@@ -61,6 +61,7 @@ describe('SalesService', () => {
     },
     salesOrder: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
     salesOrderItem: {
@@ -226,6 +227,33 @@ describe('SalesService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_generation');
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
+
+  it.each([
+    ['the recipient of the order', 'company-1', 'PO-1', true],
+    ['somebody else', 'company-2', null, false],
+  ])(
+    'AUT-4910: findOne for a draft to %s -> %s: number %s, applies %s',
+    async (_label, recipientId, number, applies) => {
+      mockPrisma.invoice.findFirst.mockResolvedValue({
+        id: 'invoice-1',
+        items: [],
+        customer_id: recipientId,
+        sales_order: {
+          order_number: 'SO-1',
+          customer_id: 'private-1',
+          bill_to_customer_id: 'company-1',
+          payer_order_number: 'PO-1',
+        },
+      });
+
+      const result = await service.findOne('invoice-1');
+
+      expect(result.sales_order).toMatchObject({
+        payer_order_number: number,
+        order_number_applies: applies,
+      });
+    },
+  );
 
   const PRICED = { quantity: '1', unit_price: '10.00', tax_rate: '20' };
 
@@ -443,6 +471,85 @@ describe('SalesService', () => {
       mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
       tx.invoice.updateMany.mockClear();
     });
+
+    const draftFor = (customerId: string) => ({
+      id: 'inv-1',
+      status: InvoiceStatus.DRAFT,
+      customer_id: customerId,
+      sales_order_id: 'so-1',
+      global_discount_type: null,
+      global_discount_value: null,
+      items: [],
+    });
+    const saveRecipient = async (from: string, to: string) => {
+      mockDraft(draftFor(from));
+      tx.salesOrder.updateMany.mockClear();
+      await service.updateDraft('inv-1', {
+        customerId: to,
+        items: [{ ...line, description: 'Labor' }],
+      });
+      return tx.salesOrder.updateMany.mock.calls;
+    };
+    const hiddenOrderOnly = {
+      id: 'so-1',
+      tenant_id: 'tenant-1',
+      invoice_only: true,
+    };
+
+    it('AUT-4910: another recipient clears the number of the hidden order only, in one write', async () => {
+      await expect(saveRecipient('cust-1', 'cust-2')).resolves.toEqual([
+        [
+          {
+            where: hiddenOrderOnly,
+            data: { customer_id: 'cust-2', payer_order_number: null },
+          },
+        ],
+      ]);
+    });
+
+    it("AUT-4910: the same recipient keeps the customer's order number", async () => {
+      await expect(saveRecipient('cust-1', 'cust-1')).resolves.toStrictEqual([
+        [{ where: hiddenOrderOnly, data: { customer_id: 'cust-1' } }],
+      ]);
+    });
+
+    it('AUT-4910: B -> C -> B on a draft never writes to a real order', async () => {
+      const calls = [
+        ...(await saveRecipient('cust-b', 'cust-c')),
+        ...(await saveRecipient('cust-c', 'cust-b')),
+      ];
+
+      expect(calls).toHaveLength(2);
+      for (const [args] of calls) {
+        expect(args).toMatchObject({ where: hiddenOrderOnly });
+      }
+    });
+
+    it.each([
+      ['cust-1', 'PO-1', true],
+      ['cust-2', null, false],
+    ])(
+      'AUT-4910: the save answer of a draft to %s still carries its order',
+      async (recipient, number, applies) => {
+        mockDraft(draftFor('cust-1'));
+        tx.invoice.findFirst.mockResolvedValueOnce({
+          ...draftFor(recipient),
+          sales_order: { customer_id: 'cust-1', payer_order_number: 'PO-1' },
+        });
+
+        await expect(
+          service.updateDraft('inv-1', {
+            customerId: recipient,
+            items: [{ ...line, description: 'Labor' }],
+          }),
+        ).resolves.toMatchObject({
+          sales_order: {
+            payer_order_number: number,
+            order_number_applies: applies,
+          },
+        });
+      },
+    );
 
     it('AUT-2424: returns 404 for a draft of another location and changes nothing', async () => {
       mockPrisma.invoice.findFirst.mockResolvedValue(null);

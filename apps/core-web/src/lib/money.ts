@@ -40,6 +40,8 @@ export interface MoneyLineInput {
   taxRate: number
   discountType?: DiscountType | null
   discountValue?: number | null
+  /** AUT-644: taxable value of an old part: taxed on top, not part of the net. */
+  coreValueNet?: number | null
 }
 
 export interface MoneyGlobalDiscount {
@@ -240,13 +242,16 @@ export function computeMoneyTotals(lines: MoneyLineInput[], global?: MoneyGlobal
   )
 
   const netByRate = new Map<number, number>()
+  const coreTaxByRate = new Map<number, number>()
   lines.forEach((line, index) => {
     netByRate.set(line.taxRate, (netByRate.get(line.taxRate) ?? 0) + lineNetCents[index])
+    const coreTax = taxCentsOf(roundCents(line.coreValueNet ?? 0), line.taxRate)
+    coreTaxByRate.set(line.taxRate, (coreTaxByRate.get(line.taxRate) ?? 0) + coreTax)
   })
   const buckets = [...netByRate.entries()]
     .sort(([a], [b]) => a - b)
     .map(([rate, netCents]) => {
-      const taxCents = taxCentsOf(netCents, rate)
+      const taxCents = taxCentsOf(netCents, rate) + (coreTaxByRate.get(rate) ?? 0)
       return { rate, netCents, taxCents, grossCents: netCents + taxCents }
     })
   const netCents = buckets.reduce((sum, bucket) => sum + bucket.netCents, 0)

@@ -120,6 +120,40 @@ const isPatch = (res: { request: () => { method: () => string } }) => res.reques
 test.describe('Sales order detail editor (AUT-1620)', () => {
   test.use({ viewport: PHONE })
 
+  test('WHEN no old battery comes back THEN the deposit line stands below the part (AUT-4908)', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    const battery = { ...line('line-1', 'Starterbatterie 70 Ah', 2, 100), tax_rate: '19', starter_battery: true }
+    const deposit = { ...line('dep-1', 'Batteriepfand', 2, 6.3), tax_rate: '19', linked_line_id: 'line-1', line_kind: 'BATTERY_DEPOSIT' }
+    await mockOrder(page, { overrides: { status: 'DRAFT', core_line_country: 'DE' }, lines: [battery] })
+    let items: Array<Record<string, unknown>> = [battery]
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as Patch
+        patches.push(body)
+        items = [{ ...battery, returned_core_quantity: '0' }, deposit]
+      }
+      await route.fulfill({
+        json: { ...createMockSalesOrder({ id: ORDER_ID, status: 'DRAFT' }), core_line_country: 'DE', items },
+      })
+    })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    const question = page.getByRole('group', { name: deSales.orders.coreLines.batteryQuestion })
+    await expect(question).toBeVisible()
+    const no = question.locator('label', { hasText: deSales.orders.coreLines.no })
+    await expect.poll(heightOf(no)).toBeGreaterThanOrEqual(44)
+    await no.click()
+
+    const linked = page.getByTestId('sales-order-linked-line')
+    await expect(linked).toContainText('Batteriepfand')
+    expect(patches[0].items).toEqual([expect.objectContaining({ id: 'line-1', returned_core_quantity: 0 })])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await linked.scrollIntoViewIfNeeded()
+    await testInfo.attach('sales-order-battery-deposit-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('draft without invoice: add a line, change the quantity, reload keeps it', async ({ page }, testInfo) => {
     const patches: Patch[] = []
     const errors = collectErrors(page)

@@ -98,6 +98,10 @@
           {
             "key": "Permissions-Policy",
             "value": "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
+          },
+          {
+            "key": "Content-Security-Policy-Report-Only",
+            "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-UywCGULbDbkwEAs4z7Kxh8mesXAcNWjA/1tQRcosQMY=' 'sha256-Q7cQ162CO/x7RxDYb/KNv6LN5l6leIRsH6WmXU7+9Lo=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://core-api-ha2yzynaqa-ey.a.run.app wss://core-api-ha2yzynaqa-ey.a.run.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://storage.googleapis.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io; frame-src 'self' blob: https://auto-core-platform-vande.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
           }
         ]
       }

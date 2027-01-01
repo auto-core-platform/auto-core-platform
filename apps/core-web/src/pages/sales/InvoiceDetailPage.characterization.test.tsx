@@ -453,7 +453,7 @@ describe('InvoiceDetailPage: collective invoice of the counter (AUT-4537)', () =
   const collective = makeInvoice({
     origin: 'COLLECTIVE_COUNTER',
     collective_deliveries: [
-      { id: 'd-1', number: 'LS-2026-000001', date: '2026-12-03', sales_order_id: 'so-1', order_number: 'SO-2026-1001' },
+      { id: 'd-1', number: 'LS-2026-000001', date: '2026-12-03', sales_order_id: 'so-1', order_number: 'SO-2026-1001', customer_order_number: 'PO-77' },
       {
         id: 'd-2', number: 'LS-2026-000002', date: '2026-12-10', sales_order_id: 'so-2', order_number: 'SO-2026-1002',
         ordering_customer: { type: 'COMPANY', company_name: 'Muster Filiale GmbH', first_name: '', last_name: '' },
@@ -470,7 +470,7 @@ describe('InvoiceDetailPage: collective invoice of the counter (AUT-4537)', () =
     renderPage(collective)
     const rows = bodyRows().map(([title]) => title)
     expect(rows).toEqual([
-      'LS-2026-000001 · 03.12.2026 · SO-2026-1001',
+      'LS-2026-000001 · 03.12.2026 · SO-2026-1001 · Best.-Nr. Kunde PO-77',
       'Oil filter',
       'LS-2026-000002 · 10.12.2026 · SO-2026-1002 · Bestellt von Muster Filiale GmbH',
       'Brake disc',

@@ -40,6 +40,7 @@ import {
   type CollectiveScope,
 } from './collective-invoice-source.js';
 import type { IssueCollectiveInvoiceDto } from './dto/issue-collective-invoice.dto.js';
+import { assertSalesOrderNumbersPresent } from '../../invoices/invoice-payer-reference.helpers.js';
 
 const INSERT_CHUNK = 1000;
 
@@ -180,6 +181,8 @@ function invoiceItemRow(
     invoice_id: input.invoiceId,
     // Gross profit, the dashboard and the item number on the page decide by it.
     catalog_item_id: line.catalogItemId,
+    ...(line.lineKind ? { line_kind: line.lineKind } : {}),
+    ...(line.linkedItemId ? { linked_line_id: line.linkedItemId } : {}),
     position,
     description: line.description,
     quantity: line.quantity,
@@ -291,6 +294,17 @@ export async function issueCollectiveInvoice(
     authUser,
     audit,
     target: { type: 'Invoice', id: invoiceId },
+  });
+  await assertSalesOrderNumbersPresent(tx, {
+    tenantId: scope.tenantId,
+    recipient: source.recipient,
+    orders: part.deliveries.map((delivery) => ({
+      id: delivery.sales_order_id,
+      payer_order_number: delivery.sales_order.payer_order_number,
+    })),
+    overrideReason: dto.payerReferenceOverrideReason,
+    userId: authUser.userId,
+    role: authUser.role,
   });
   const input = toCollectiveInput(source, part, { id: invoiceId, issueDate });
   const prepared = await prepareCollectiveInvoice(tx, input);

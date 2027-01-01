@@ -5,6 +5,8 @@ import { AccountingWriteGuard } from './accounting-write.guard.js';
 import { PermissionGuard } from './permission.guard.js';
 import { legacyAccess, PermissionResolver } from './permission-resolver.js';
 import { listRegisteredRoutes } from './route-inventory.js';
+import { memberRow } from './member-row.spec.support.js';
+import type { LegacyRole } from './operation-types.js';
 
 /** AUT-3896: accounting reads estimates and can neither change, send nor decide them. */
 const READS = [
@@ -48,7 +50,7 @@ async function decide(role: string, id: string): Promise<boolean> {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {

@@ -41,6 +41,12 @@ export class SalesOrderCheckoutDto {
   @ApiProperty({ enum: CHECKOUT_BLOCKERS, nullable: true })
   blocker!: CheckoutBlocker | null;
 
+  @ApiProperty({
+    description:
+      'AUT-4910: the recipient needs an order number and the order has none. Only an owner or admin with a reason can issue then.',
+  })
+  orderNumberMissing!: boolean;
+
   @ApiProperty({ type: CheckoutInvoiceDto, nullable: true })
   invoice!: CheckoutInvoiceDto | null;
 }

@@ -93,6 +93,16 @@ describe('TeamSwitcher', () => {
     expect(screen.queryByText('SALES')).not.toBeInTheDocument()
   })
 
+  it('shows no role label for a workshop where the member has no role', () => {
+    renderSwitcher({ memberships: [memberships[0], { ...memberships[1], role: null }] })
+
+    openMenu()
+
+    const otherWorkshop = screen.getByRole('menuitem', { name: 'Zu Auto Core Graz wechseln' })
+    expect(otherWorkshop).toHaveTextContent('Auto Core Graz')
+    expect(otherWorkshop).not.toHaveTextContent('Verkauf')
+  })
+
   it('offers activation of a single site that is not active yet', () => {
     const { onSwitchSite } = renderSwitcher({ sites: [vienna], activeSiteId: null })
 

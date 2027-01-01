@@ -12,6 +12,7 @@
  *   npm run db:backfill:shadow-roles --workspace=core-api -- --tenant=<tenant-id>
  */
 import 'dotenv/config';
+import { closeSystemPrismaConnections } from '../src/prisma/system-prisma-shutdown.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import { backfillShadowRoles } from '../src/permissions/shadow-backfill.js';
 import { isDirectRun } from './is-direct-run.mjs';
@@ -41,7 +42,7 @@ async function main(): Promise<void> {
     const summary = await backfillShadowRoles(db, options);
     console.log(JSON.stringify(summary));
   } finally {
-    await db.onModuleDestroy();
+    await closeSystemPrismaConnections();
   }
 }
 

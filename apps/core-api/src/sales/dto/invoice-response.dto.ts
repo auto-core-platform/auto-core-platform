@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   CostBearer,
   DiscountType,
+  InvoiceLineKind,
   PriceSource,
   InvoiceOrigin,
   InvoiceStatus,
@@ -26,6 +27,28 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_task_line_item_id?: string | null;
+
+  @ApiPropertyOptional({
+    enum: InvoiceLineKind,
+    enumName: 'InvoiceLineKind',
+    nullable: true,
+  })
+  line_kind?: InvoiceLineKind | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'AUT-4908: the part line this core charge, deposit or old-part VAT belongs to.',
+  })
+  linked_line_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Taxable value of the old part; only its VAT is added.',
+  })
+  core_value_net?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   sku?: string | null;
@@ -197,6 +220,11 @@ export class InvoiceCollectiveDeliveryDto {
   order_number!: string;
 
   @ApiPropertyOptional({
+    description: "AUT-4910: the customer's order number of that order.",
+  })
+  customer_order_number?: string;
+
+  @ApiPropertyOptional({
     type: () => InvoiceDeliveryCustomerDto,
     description: 'Set when it is not the invoice recipient.',
   })
@@ -209,6 +237,19 @@ export class InvoiceSalesOrderRefDto extends InvoiceOrderRefDto {
     description: 'Ordering customer of the sales order (detail only).',
   })
   customer?: InvoiceOrderingCustomerDto;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: "AUT-4910: the customer's order number (detail only).",
+  })
+  payer_order_number?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      "AUT-4910: false when the invoice goes to somebody else than the order's recipient, whose number it is (detail only).",
+  })
+  order_number_applies?: boolean;
 }
 
 export class InvoiceSiteRefDto {

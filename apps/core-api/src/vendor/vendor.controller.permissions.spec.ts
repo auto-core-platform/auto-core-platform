@@ -4,6 +4,8 @@ import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { VendorController } from './vendor.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 type Handler = (...args: never[]) => unknown;
 type Route = { handler: string; method: string; path: string };
@@ -13,7 +15,11 @@ const WRITES: Route[] = [
   { handler: 'update', method: 'PUT', path: '/api/vendors/v1' },
   { handler: 'remove', method: 'DELETE', path: '/api/vendors/v1' },
   // Duplicate hint of the create dialog and the vendor page: needs the create permission.
-  { handler: 'findDuplicates', method: 'POST', path: '/api/vendors/duplicates' },
+  {
+    handler: 'findDuplicates',
+    method: 'POST',
+    path: '/api/vendors/duplicates',
+  },
 ];
 
 const READS: Route[] = [
@@ -51,7 +57,7 @@ function canActivate(role: string, route: Route): Promise<boolean> {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {

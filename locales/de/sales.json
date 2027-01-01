@@ -139,7 +139,8 @@
         "periodLocked": "Der Zeitraum ist für Buchungen gesperrt",
         "other": "Erst das genannte Problem beheben",
         "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann ausstellen",
-        "resendFirst": "Erst die unbeantwortete Rechnung erneut senden"
+        "resendFirst": "Erst die unbeantwortete Rechnung erneut senden",
+        "orderNumberMissing": "Bestellnummer fehlt: Nur Inhaber oder Admin kann ausstellen"
       },
       "oldMonth": {
         "text": "Älterer Monat: Die USt gehört vielleicht in den Liefermonat.",
@@ -185,7 +186,8 @@
         "leaveStay": "Hier bleiben",
         "page": "Seite {{page}} von {{pages}}",
         "empty": "In diesem Monat ist keine Lieferung offen.",
-        "loadFailed": "Sammelrechnungen konnten nicht geladen werden"
+        "loadFailed": "Sammelrechnungen konnten nicht geladen werden",
+        "orderNumberMissing": "Bestellnummer des Kunden fehlt: einzeln ausstellen"
       }
     },
     "detail": {
@@ -595,8 +597,10 @@
           "quantity": "Menge",
           "price": "Preis",
           "tax": "USt.",
-          "discount": "Rabatt"
-        }
+          "discount": "Rabatt",
+          "core": "Altteil / Pfand"
+        },
+        "otherAnswer": "andere Angabe"
       },
       "leave": {
         "title": "Änderungen nicht gespeichert",
@@ -737,7 +741,8 @@
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",
         "priceNegative": "Preis darf nicht negativ sein",
-        "discountInvalid": "Rabatt ungültig (0–100 % bzw. höchstens Positionswert)"
+        "discountInvalid": "Rabatt ungültig (0–100 % bzw. höchstens Positionswert)",
+        "depositInvalid": "Pfand muss größer als 0 sein"
       },
       "customerRequired": "Bitte Kunde auswählen",
       "leave": {
@@ -829,6 +834,25 @@
       "cashReceiptInfoAria": "Hinweis zum Kassenbeleg",
       "companyInvoice": "Rechnung mit Firmendaten",
       "failed": "Laufkundschaft nicht verfügbar"
+    },
+    "coreLines": {
+      "batteryQuestion": "Alte Batterie zurück?",
+      "yes": "Ja",
+      "no": "Nein",
+      "returnedCount": "Zurückgegeben",
+      "depositAmount": "Batteriepfand netto je Stück (optional)",
+      "oldPartAtOnce": "Altteil sofort zurück",
+      "linkedLine": "{{description}} · {{quantity}} × {{price}}"
+    },
+    "customerNumber": {
+      "label": "Bestellnummer des Kunden",
+      "empty": "Nummer eintragen",
+      "missing": "Bestellnummer des Kunden fehlt",
+      "saveRecipientFirst": "Änderbar, sobald der neue Empfänger gespeichert ist.",
+      "addLineFirst": "Änderbar, sobald eine Position erfasst ist.",
+      "otherRecipient": "Empfänger weicht vom Auftrag ab: dort ändern",
+      "reasonNeeded": "Nummer fehlt: Grund eingeben",
+      "short": "Best.-Nr. Kunde {{number}}"
     }
   },
   "invoiceEditor": {
@@ -859,7 +883,8 @@
         "totalNegative": "Summe unter 0. Gutschrift verwenden.",
         "taxRate": "USt-Satz wählen"
       },
-      "addLine": "Position hinzufügen"
+      "addLine": "Position hinzufügen",
+      "linkedHint": "Altteil- und Pfandzeilen kommen aus dem Auftrag. Zum Ändern den Entwurf verwerfen."
     },
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",

@@ -1,15 +1,11 @@
 import { jest as esmJest } from '@jest/globals';
-import {
-  Controller,
-  Get,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { AuthenticatedUser } from '../src/auth/types/authenticated-user.js';
+import { memberRow } from '../src/permissions/member-row.spec.support.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const firebaseAuthMock = {
@@ -32,14 +28,12 @@ const { AuthModule } = await import('../src/auth/auth.module.js');
 const { AuthService } = await import('../src/auth/auth.service.js');
 const { JwtAuthGuard } = await import('../src/auth/jwt-auth.guard.js');
 const { SuperAdminGuard } = await import('../src/auth/super-admin.guard.js');
-const { AllowPlatformAdmin } = await import(
-  '../src/common/decorators/allow-platform-admin.decorator.js'
-);
+const { AllowPlatformAdmin } =
+  await import('../src/common/decorators/allow-platform-admin.decorator.js');
 const { createGlobalValidationPipe } = await import('../src/common/index.js');
 const { PrismaService } = await import('../src/prisma/prisma.service.js');
-const { SystemPrismaService } = await import(
-  '../src/prisma/system-prisma.service.js'
-);
+const { SystemPrismaService } =
+  await import('../src/prisma/system-prisma.service.js');
 
 @Controller('protected')
 class ProtectedController {
@@ -137,7 +131,9 @@ describe('Bearer auth (e2e)', () => {
     systemPrismaMock.user.updateMany.mockReset();
     // No last site and no site in the target tenant: a tenant change leaves the session site empty.
     systemPrismaMock.user.findUnique.mockReset().mockResolvedValue(null);
-    systemPrismaMock.siteMembership.findFirst.mockReset().mockResolvedValue(null);
+    systemPrismaMock.siteMembership.findFirst
+      .mockReset()
+      .mockResolvedValue(null);
     systemPrismaMock.tenantMember.findFirst.mockReset().mockResolvedValue(null);
     systemPrismaMock.siteMembership.findMany.mockReset().mockResolvedValue([]);
     systemPrismaMock.financeSettings.findFirst
@@ -264,7 +260,7 @@ describe('Bearer auth (e2e)', () => {
       memberships: [
         {
           tenant_id: TENANT_A_ID,
-          role: 'ADMIN',
+          ...memberRow('ADMIN'),
           is_active: true,
           tenant: {
             id: TENANT_A_ID,
@@ -317,7 +313,7 @@ describe('Bearer auth (e2e)', () => {
       memberships: [
         {
           tenant_id: 'tenant-active',
-          role: 'ADMIN',
+          ...memberRow('ADMIN'),
           is_active: true,
           tenant: {
             id: 'tenant-active',
@@ -354,7 +350,7 @@ describe('Bearer auth (e2e)', () => {
       memberships: [
         {
           tenant_id: 'tenant-db',
-          role: 'ADMIN',
+          ...memberRow('ADMIN'),
           is_active: true,
           tenant: {
             id: 'tenant-db',
@@ -400,7 +396,7 @@ describe('Bearer auth (e2e)', () => {
       memberships: [
         {
           tenant_id: 'tenant-a',
-          role: 'ADMIN',
+          ...memberRow('ADMIN'),
           is_active: true,
           tenant: {
             id: 'tenant-a',
@@ -411,7 +407,7 @@ describe('Bearer auth (e2e)', () => {
         },
         {
           tenant_id: 'tenant-b',
-          role: 'SALES',
+          ...memberRow('SALES'),
           is_active: true,
           tenant: {
             id: 'tenant-b',
@@ -461,7 +457,7 @@ describe('Bearer auth (e2e)', () => {
         memberships: [
           {
             tenant_id: TENANT_A_ID,
-            role: 'ADMIN',
+            ...memberRow('ADMIN'),
             is_active: true,
             tenant: {
               id: TENANT_A_ID,
@@ -472,7 +468,7 @@ describe('Bearer auth (e2e)', () => {
           },
           {
             tenant_id: TENANT_B_ID,
-            role: 'SALES',
+            ...memberRow('SALES'),
             is_active: true,
             tenant: {
               id: TENANT_B_ID,
@@ -492,7 +488,7 @@ describe('Bearer auth (e2e)', () => {
         memberships: [
           {
             tenant_id: TENANT_A_ID,
-            role: 'ADMIN',
+            ...memberRow('ADMIN'),
             is_active: true,
             tenant: {
               id: TENANT_A_ID,
@@ -503,7 +499,7 @@ describe('Bearer auth (e2e)', () => {
           },
           {
             tenant_id: TENANT_B_ID,
-            role: 'SALES',
+            ...memberRow('SALES'),
             is_active: true,
             tenant: {
               id: TENANT_B_ID,
@@ -557,7 +553,7 @@ describe('Bearer auth (e2e)', () => {
       memberships: [
         {
           tenant_id: TENANT_A_ID,
-          role: 'ADMIN',
+          ...memberRow('ADMIN'),
           is_active: true,
           tenant: {
             id: TENANT_A_ID,

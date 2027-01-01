@@ -7,6 +7,7 @@ import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { TENANT_MEMBER_ERROR_CODES } from './tenant-member.guards.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 type Role = TenantMemberRole;
 
@@ -16,11 +17,10 @@ function membership(over: {
   role?: Role;
   active?: boolean;
 }) {
-  return {
+  return memberRow(over.role ?? TenantMemberRole.TECH, {
     id: over.id ?? 'm-target',
     tenant_id: 'tenant-a',
     user_id: over.userId ?? 'target-user',
-    role: over.role ?? TenantMemberRole.TECH,
     is_active: over.active ?? true,
     // The database user id and the Firebase UID differ, as in production.
     user: {
@@ -28,7 +28,7 @@ function membership(over: {
       firebaseUid: `fb-${over.userId ?? 'target-user'}`,
       email: 't@x.de',
     },
-  };
+  });
 }
 
 function setup(
@@ -46,9 +46,8 @@ function setup(
       }),
     },
     tenantMember: {
-      findFirst: jest.fn(
-        (args?: { select?: { roleAssignments?: unknown } }) =>
-          Promise.resolve(args?.select?.roleAssignments ? null : target),
+      findFirst: jest.fn((args?: { select?: { roleAssignments?: unknown } }) =>
+        Promise.resolve(args?.select?.roleAssignments ? null : target),
       ),
       findUnique: jest.fn().mockResolvedValue(null),
       findFirstOrThrow: jest.fn().mockResolvedValue(target),

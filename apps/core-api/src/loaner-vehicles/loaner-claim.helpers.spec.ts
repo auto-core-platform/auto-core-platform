@@ -6,6 +6,7 @@ import {
   loanerClaimTaskText,
   syncLoanerDamageClaim,
 } from './loaner-claim.helpers.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 const day = (value: Date) => value.toISOString().slice(0, 10);
 
@@ -73,13 +74,14 @@ function fakeClaimTx(advisorId: string | null = null) {
     },
   };
   const tasks: Record<string, unknown>[] = [];
-  const people = ['advisor', 'actor'].map((name) => ({
-    id: `m-${name}`,
-    user_id: `u-${name}`,
-    role: 'SALES',
-    is_active: true,
-    user: { firstName: null, lastName: null, email: `${name}@example.at` },
-  }));
+  const people = ['advisor', 'actor'].map((name) =>
+    memberRow('SALES', {
+      id: `m-${name}`,
+      user_id: `u-${name}`,
+      is_active: true,
+      user: { firstName: null, lastName: null, email: `${name}@example.at` },
+    }),
+  );
   const tx = {
     loanerBooking: {
       findFirstOrThrow: async () => ({ ...booking }),

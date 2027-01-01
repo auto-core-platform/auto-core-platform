@@ -24,7 +24,10 @@ function setup(numbers: string[]) {
         status: WarrantyClaimStatus.SUBMITTED_EXTERNALLY,
         decision_outcome: null as WarrantyClaimStatus | null,
         decision_note: null as string | null,
+        type: 'GARANTIE' as const,
+        claimed_amount_net: new Prisma.Decimal(1200),
         approved_amount_net: null as Prisma.Decimal | null,
+        difference_bearer: null as string | null,
         updatedAt: new Date(0),
       },
     ]),
@@ -99,5 +102,58 @@ describe('WarrantyAnswerService (AUT-4583)', () => {
     });
     expect(written.mock.calls).toEqual([['A']]);
     expect(claims.get('B')!.status).toBe('SUBMITTED_EXTERNALLY');
+  });
+
+  it('skips an amount above the claimed one, and an approval of nothing (AUT-4229)', async () => {
+    const { service, written } = setup(['A', 'B', 'C']);
+    const file = Buffer.from(
+      'Nr;Status;Betrag\nA;ok;1200,01\nB;ok;0\nC;no;0\n',
+    );
+
+    const result = await service.import(1, file);
+
+    expect(result.skipped).toEqual([
+      { number: 'A', reason: 'AMOUNT_NOT_POSSIBLE' },
+      { number: 'B', reason: 'AMOUNT_NOT_POSSIBLE' },
+    ]);
+    expect(written.mock.calls).toEqual([['C']]);
+  });
+
+  it('checks the amount a claim already carries when the file approves it (AUT-4229)', async () => {
+    const { service, claims, written } = setup(['A']);
+    claims.get('A')!.approved_amount_net = new Prisma.Decimal(0);
+
+    const result = await service.import(
+      1,
+      Buffer.from('Nr;Status;Betrag\nA;ok;\n'),
+    );
+
+    expect(result.skipped).toEqual([
+      { number: 'A', reason: 'AMOUNT_NOT_POSSIBLE' },
+    ]);
+    expect(written).not.toHaveBeenCalled();
+  });
+
+  it('records a rejection that repeats a higher figure, without that amount (AUT-4229)', async () => {
+    const { service, claims } = setup(['A']);
+
+    await service.import(1, Buffer.from('Nr;Status;Betrag\nA;no;1440\n'));
+
+    expect(claims.get('A')).toMatchObject({
+      status: 'REJECTED',
+      approved_amount_net: null,
+    });
+  });
+
+  it('drops the bearer once a later answer pays the whole claim (AUT-4229)', async () => {
+    const { service, claims } = setup(['A']);
+    await service.import(1, Buffer.from('Nr;Status;Betrag\nA;ok;840\n'));
+    claims.get('A')!.difference_bearer = 'CUSTOMER';
+
+    await service.import(1, Buffer.from('Nr;Status;Betrag\nA;ok;900\n'));
+    expect(claims.get('A')!.difference_bearer).toBe('CUSTOMER');
+
+    await service.import(1, Buffer.from('Nr;Status;Betrag\nA;ok;1200\n'));
+    expect(claims.get('A')!.difference_bearer).toBeNull();
   });
 });

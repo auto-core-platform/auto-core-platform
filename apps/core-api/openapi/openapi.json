@@ -58413,6 +58413,7 @@
             "type": "string"
           },
           "role": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
@@ -58480,6 +58481,7 @@
             "$ref": "#/components/schemas/AuthSessionTenantDto"
           },
           "activeRole": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
@@ -70223,6 +70225,11 @@
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id."
+          },
           "catalogItemId": {
             "type": "string",
             "format": "uuid"
@@ -71604,6 +71611,15 @@
                 "$ref": "#/components/schemas/InvoiceOrderingCustomerDto"
               }
             ]
+          },
+          "payer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number (detail only)."
+          },
+          "order_number_applies": {
+            "type": "boolean",
+            "description": "AUT-4910: false when the invoice goes to somebody else than the order's recipient, whose number it is (detail only)."
           }
         },
         "required": [
@@ -71682,6 +71698,10 @@
           "order_number": {
             "type": "string",
             "example": "SO-2026-1001"
+          },
+          "customer_order_number": {
+            "type": "string",
+            "description": "AUT-4910: the customer's order number of that order."
           },
           "ordering_customer": {
             "description": "Set when it is not the invoice recipient.",
@@ -71885,6 +71905,18 @@
           "taken_over"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -71898,6 +71930,24 @@
           "workshop_task_line_item_id": {
             "type": "string",
             "nullable": true
+          },
+          "line_kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line this core charge, deposit or old-part VAT belongs to."
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Taxable value of the old part; only its VAT is added."
           },
           "sku": {
             "type": "string",
@@ -72402,6 +72452,11 @@
           "confirmUnusualDates": {
             "type": "boolean",
             "description": "Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED."
+          },
+          "payerReferenceOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4910: owner and admin issue without the customer's order number, with this reason."
           }
         }
       },
@@ -84019,6 +84074,20 @@
                 "$ref": "#/components/schemas/PriceSource"
               }
             ]
+          },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
           }
         },
         "required": [
@@ -84050,6 +84119,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
+          "payerOrderNumber": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "AUT-4910: the customer's order number. It can be changed until the invoice is issued."
           },
           "notes": {
             "type": "string"
@@ -84181,6 +84256,40 @@
           "reserved_quantity": {
             "type": "string",
             "description": "AUT-3363: held on a bin for this line, not yet set aside"
+          },
+          "line_kind": {
+            "nullable": true,
+            "description": "AUT-4908: exchange part, core charge or battery deposit.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back."
+          },
+          "starter_battery": {
+            "type": "boolean",
+            "description": "AUT-4908: the part is a starter battery."
+          },
+          "core_charge_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "core_charge_removed": {
+            "type": "boolean"
+          },
+          "deposit_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "returned_core_quantity": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: old batteries returned; null = not answered."
           }
         },
         "required": [
@@ -84475,9 +84584,22 @@
             "type": "string",
             "example": "100.00"
           },
+          "core_line_country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ],
+            "description": "AUT-4908: country of the legal entity, set when the order has a starter battery."
+          },
           "notes": {
             "type": "string",
             "nullable": true
+          },
+          "payer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number."
           },
           "cancel_reason": {
             "type": "string",
@@ -84687,6 +84809,20 @@
               }
             ]
           },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -84722,6 +84858,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
+          "payerOrderNumber": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "AUT-4910: the customer's order number. It can be changed until the invoice is issued."
           },
           "notes": {
             "type": "string"
@@ -91018,18 +91160,6 @@
           "make",
           "model",
           "year"
-        ]
-      },
-      "InvoiceLineKind": {
-        "type": "string",
-        "enum": [
-          "STANDARD",
-          "PART_EXCHANGE",
-          "CORE_CHARGE",
-          "CORE_REFUND",
-          "BATTERY_DEPOSIT",
-          "ALTTEIL_VAT",
-          "CORE_VALUE_AT"
         ]
       },
       "WorkshopTaskLineItemResponseDto": {
@@ -109220,6 +109350,16 @@
             "nullable": true,
             "description": "EUR, net"
           },
+          "differenceBearer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "Who bears the part the manufacturer does not pay"
+          },
           "linesNetAmount": {
             "type": "string",
             "example": "1250.00",
@@ -109296,6 +109436,7 @@
           "causingPartLineItemId",
           "mainLabourLineItemId",
           "approvedAmountNet",
+          "differenceBearer",
           "linesNetAmount",
           "externalReference",
           "decisionDate",
@@ -109428,6 +109569,16 @@
             "type": "number",
             "nullable": true,
             "description": "Amount the manufacturer approved, EUR net."
+          },
+          "differenceBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
           },
           "status": {
             "type": "string",
@@ -110201,6 +110352,7 @@
               "AMBIGUOUS",
               "NOT_OPEN",
               "BAD_AMOUNT",
+              "AMOUNT_NOT_POSSIBLE",
               "CONFLICTING_ROWS"
             ]
           }
@@ -136592,6 +136744,10 @@
             ],
             "nullable": true
           },
+          "orderNumberMissing": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and the order has none. Only an owner or admin with a reason can issue then."
+          },
           "invoice": {
             "nullable": true,
             "type": "object",
@@ -136611,6 +136767,7 @@
           "paymentWay",
           "registers",
           "blocker",
+          "orderNumberMissing",
           "invoice"
         ]
       },
@@ -136835,6 +136992,10 @@
               "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
             }
           },
+          "missing_order_number": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then."
+          },
           "problems": {
             "description": "Empty when the invoice can be issued.",
             "type": "array",
@@ -136881,6 +137042,7 @@
           "total_gross",
           "vat",
           "blocked_customers",
+          "missing_order_number",
           "problems",
           "recipient",
           "site",
@@ -137009,6 +137171,11 @@
           "order_number": {
             "type": "string"
           },
+          "customer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number of that order."
+          },
           "ordering_customer_name": {
             "type": "string",
             "nullable": true,
@@ -137036,6 +137203,7 @@
           "delivery_date",
           "sales_order_id",
           "order_number",
+          "customer_order_number",
           "ordering_customer_name",
           "picked_up_by",
           "net",
@@ -137080,6 +137248,10 @@
               "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
             }
           },
+          "missing_order_number": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then."
+          },
           "problems": {
             "description": "Empty when the invoice can be issued.",
             "type": "array",
@@ -137104,6 +137276,7 @@
           "total_gross",
           "vat",
           "blocked_customers",
+          "missing_order_number",
           "problems",
           "deliveries"
         ]
@@ -137173,6 +137346,11 @@
           "fingerprint": {
             "type": "string",
             "description": "Fingerprint of the part as the preview showed it. When the deliveries changed since, the answer is 409 COLLECTIVE_PREVIEW_STALE."
+          },
+          "payerReferenceOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4910: owner and admin issue without the customer's order number, with this reason."
           }
         },
         "required": [

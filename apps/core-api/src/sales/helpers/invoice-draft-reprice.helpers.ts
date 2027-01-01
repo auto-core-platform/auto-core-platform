@@ -8,7 +8,7 @@ import type {
 } from '../../parts-pricing/parts-pricing.load.js';
 import type { CreateInvoiceItemDto } from '../dto/create-invoice.dto.js';
 import {
-  takeStoredLine,
+  takeStoredLines,
   type ExistingDraftItemDiscountSource,
   type InvoiceLineInput,
 } from './invoice-line-items.helpers.js';
@@ -24,10 +24,10 @@ export async function repriceDraftItems(
   items: readonly CreateInvoiceItemDto[],
   existing: readonly ExistingDraftItemDiscountSource[],
 ): Promise<InvoiceLineInput[]> {
-  const pool = [...existing];
+  const storedLines = takeStoredLines(items, [...existing]);
   const lines: (ClientLine & { item: InvoiceLineInput })[] = items.map(
-    (item) => {
-      const storedLine = takeStoredLine(item, pool);
+    (item, index) => {
+      const storedLine = storedLines[index];
       return {
         item: { ...item, storedLine },
         catalog_item_id: item.catalogItemId,

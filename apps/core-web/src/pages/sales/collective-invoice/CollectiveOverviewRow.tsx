@@ -55,6 +55,7 @@ export function CollectiveOverviewRow({ row, month, companyId, ticked, disabled,
           <RowFacts row={row} place={place} />
         </div>
         <CollectiveInvoiceProblems part={row} />
+        {row.missing_order_number ? <p className="text-sm text-destructive">{t('invoices.collective.overview.orderNumberMissing')}</p> : null}
         <div className="max-w-md">
           <PartAmounts part={row} />
         </div>

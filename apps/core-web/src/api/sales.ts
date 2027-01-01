@@ -86,6 +86,8 @@ export interface CreateInvoicePayload {
     customerId: string
     vehicleId?: string
     items: {
+        /** AUT-4908: the stored draft line, sent while the draft has linked lines. */
+        id?: string
         catalogItemId?: string
         workshopTaskLineItemId?: string
         description: string
@@ -155,6 +157,8 @@ export function useUpdateInvoice() {
             // The save answer has no UID threshold; only the detail read does, and a draft keeps its seller.
             queryClient.setQueryData(invoiceKeys.detail(data.id), (previous: Invoice | undefined) => ({
                 recipient_uid_threshold_gross: previous?.recipient_uid_threshold_gross,
+                // AUT-4910: an answer without the order must not unmount the order number field.
+                ...(previous?.customer_id === data.customer_id ? { sales_order: previous?.sales_order } : {}),
                 ...data,
             }))
             if (!isInvoiceUpdateOptimisticEligible(variables)) {
@@ -174,6 +178,8 @@ export type FinalizeInvoiceInput =
           dropUnbilledQuantity?: boolean
           /** AUT-3328: the dialog named the unusual dates and the user confirmed. */
           confirmUnusualDates?: boolean
+          /** AUT-4910: why owner or admin issue without the customer's order number. */
+          payerReferenceOverrideReason?: string
       }
 
 export function useFinalizeInvoice() {
@@ -194,6 +200,9 @@ export function useFinalizeInvoice() {
                               : {}),
                           ...(input.dropUnbilledQuantity ? { dropUnbilledQuantity: true } : {}),
                           ...(input.confirmUnusualDates ? { confirmUnusualDates: true } : {}),
+                          ...(input.payerReferenceOverrideReason
+                              ? { payerReferenceOverrideReason: input.payerReferenceOverrideReason }
+                              : {}),
                       }
             const body = options && Object.keys(options).length > 0 ? JSON.stringify(options) : undefined
             const response = await fetchWithAuth(`/api/sales/invoices/${invoiceId}/finalize`, {

@@ -12,6 +12,7 @@ import { payerMissingFields } from '@/features/workshop/order-payer'
 import { formatDate } from '@/lib/format'
 import { formatQuantityLocalized } from '@/lib/format/display'
 import { canSeeLegacyOverdueFlag } from '@/lib/legacy-open-items-access'
+import { isOrderNumberMissing } from './customer-order-number'
 import { SalesOrderBillToWarnings } from './SalesOrderBillTo'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
 import { salesHoldText } from './sales-order-hold-text'
@@ -63,6 +64,7 @@ function SupplyUnknown({ onRetry }: { onRetry: () => void }) {
 
 /** What stands against the order, the most serious first; one line, the rest behind "+n" (AUT-4741). */
 export function useSalesOrderNotices(order: SalesOrder, { missing, retry }: Pick<SalesOrderSupply, 'missing' | 'retry'>): DocumentNotice[] {
+  const { t } = useTranslation('sales')
   const { customer, bill_to_customer: billTo } = order
   const access = useAccess()
   const overdue = useLegacyOpenItemOverdueFlag(customer.id, canSeeLegacyOverdueFlag(access))
@@ -77,6 +79,7 @@ export function useSalesOrderNotices(order: SalesOrder, { missing, retry }: Pick
       content: <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />,
     },
     { id: 'payer', applies: payerWarned, content: <SalesOrderBillToWarnings billTo={billTo} /> },
+    { id: 'order-number', applies: isOrderNumberMissing(order), content: <p>{t('orders.customerNumber.missing')}</p> },
     ...missing.map((part) => ({ id: `missing-${part.item.id}`, applies: true, content: <MissingPart {...part} /> })),
     { id: 'supply-unknown', applies: retry !== null, tone: 'info' as const, content: retry ? <SupplyUnknown onRetry={retry} /> : null },
     { id: 'supply-error', applies: Boolean(supplyFailed), content: <PartSupplyLoadError /> },

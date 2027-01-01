@@ -3,6 +3,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { VendorController } from './vendor.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 type Handler = (...args: never[]) => unknown;
 
@@ -14,12 +16,12 @@ const HANDLERS = {
 type HandlerName = keyof typeof HANDLERS;
 const NAMES = Object.keys(HANDLERS) as HandlerName[];
 
-function canActivate(role: string, handler: HandlerName): Promise<boolean> {
+function canActivate(role: LegacyRole, handler: HandlerName): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role)),
     },
   } as never);
   const request = {
@@ -39,7 +41,7 @@ describe('Vendor payables routes permissions (AUT-1841)', () => {
     await expect(canActivate('TECH', name)).rejects.toThrow(ForbiddenException);
   });
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])(
+  it.each<LegacyRole>(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])(
     'allows %s to read every payables route',
     async (role) => {
       for (const name of NAMES) {

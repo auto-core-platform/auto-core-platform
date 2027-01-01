@@ -12,6 +12,7 @@ import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessibl
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertLegacySessionAccess } from '../permissions/legacy-session-access.js';
+import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { isSessionRoute, READ_METHODS } from './tenant-context-write.guard.js';
 import { AuthService } from './auth.service.js';
@@ -72,8 +73,14 @@ export class JwtAuthGuard implements CanActivate {
       this.tenantContext.setAuthenticatedUser(request.user);
     }
 
-    assertLegacySessionAccess(request.user.role, request, () =>
-      this.hasMechanicRouteAuthorization(context),
+    assertLegacySessionAccess(
+      request.user.role,
+      request,
+      () => this.hasMechanicRouteAuthorization(context),
+      () =>
+        OPERATION_TABLE[
+          `${context.getClass().name}.${context.getHandler().name}`
+        ],
     );
     return true;
   }

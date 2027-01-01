@@ -170,7 +170,8 @@
     "DISPOSAL_REVERTED": "Wieder aufgenommen",
     "QUOTE": "Angebot",
     "QUOTE_EXPIRED": "Abgelaufen",
-    "QUOTE_REJECTED": "Abgelehnt"
+    "QUOTE_REJECTED": "Abgelehnt",
+    "PARTIALLY_APPROVED": "Teilweise genehmigt"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"

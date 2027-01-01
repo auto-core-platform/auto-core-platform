@@ -14,6 +14,7 @@ jest.unstable_mockModule('../vehicle/vehicle-party.writer.js', () => ({
   partyWriteContext: (tenantId: string) => ({ tenantId }),
   setOwnerInTx,
   addPartyInTx: jest.fn(),
+  toPartyInterval: jest.fn(),
 }));
 jest.unstable_mockModule('../site/document-retarget.helpers.js', () => ({
   assertPersistedSiteId: (id: string) => id,

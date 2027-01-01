@@ -3,6 +3,10 @@ import type { WarrantyClaim, WorkshopOrder, WorkshopTask } from '@/api/types'
 import {
   claimedTasks,
   claimOutcome,
+  claimStatusKey,
+  differenceBearerOptions,
+  findPartialClaims,
+  partialApproval,
   findClaimBillingIssues,
   isAlreadyBilled,
   payerBlock,
@@ -226,5 +230,49 @@ describe('line discounts (AUT-4792)', () => {
     expect(claimedTasks(claim({}), [discounted], true)).toEqual([
       expect.objectContaining({ claimedCents: cents, otherCents: cents }),
     ])
+  })
+})
+
+describe('partial approval (AUT-4229)', () => {
+  const partly = (overrides: Parameters<typeof claim>[0] = {}) =>
+    claim({ claimedAmountNet: '1200.00', approvedAmountNet: '840.00', differenceBearer: 'CUSTOMER', ...overrides })
+  const twoLines = (first: string, second: string) => [
+    task('t1', first, [{ id: 'pump', unitPrice: 840 }]),
+    task('t2', second, [{ id: 'hours', unitPrice: 360 }]),
+  ]
+  const lineIds = ['pump', 'hours']
+
+  it('works in cents and reads only an approval that promises less', () => {
+    expect(partialApproval(partly({ approvedAmountNet: '839.99' }))?.differenceCents).toBe(36001)
+    expect(partialApproval(partly({ approvedAmountNet: '1200.00' }))).toBeNull()
+    expect(partialApproval(partly({ approvedAmountNet: null }))).toBeNull()
+    expect(partialApproval(partly({ status: 'REJECTED', decisionOutcome: 'REJECTED' }))).toBeNull()
+    expect(claimStatusKey(partly())).toBe('PARTIALLY_APPROVED')
+    expect(claimStatusKey(partly({ status: 'CLOSED' }))).toBe('CLOSED')
+  })
+
+  it('offers no goodwill bearer on a goodwill claim', () => {
+    expect(differenceBearerOptions('KULANZ')).toEqual(['CUSTOMER', 'INTERNAL'])
+    expect(differenceBearerOptions('GARANTIE')).toEqual(['CUSTOMER', 'GOODWILL', 'INTERNAL'])
+  })
+
+  it('accepts lines split between the manufacturer and the bearer', () => {
+    expect(issues(twoLines('WARRANTY', 'CUSTOMER'), [partly({ lineIds })])).toEqual([])
+  })
+
+  it('still warns when the manufacturer takes none of the claimed lines', () => {
+    expect(issues(twoLines('CUSTOMER', 'CUSTOMER'), [partly({ lineIds })])).toHaveLength(2)
+    expect(issues(twoLines('WARRANTY', 'CUSTOMER'), [partly({ lineIds })], { splitEnabled: false })).toHaveLength(2)
+  })
+
+  it('lists a partial claim until every claimed line is billed', () => {
+    const claims = [partly({ lineIds })]
+    const partial = (order: Parameters<typeof findPartialClaims>[0]['order']) =>
+      findPartialClaims({ tasks: twoLines('WARRANTY', 'CUSTOMER'), claims, splitEnabled: true, order })
+    const issued = (cost_bearer: 'WARRANTY' | 'CUSTOMER') => ({ id: cost_bearer, status: 'ISSUED' as const, cost_bearer })
+    expect(partial({ billedLineItemIds: ['pump'] })).toEqual(claims)
+    expect(partial({ billedLineItemIds: lineIds })).toEqual([])
+    expect(partial({ invoices: [issued('WARRANTY')] })).toEqual(claims)
+    expect(partial({ invoices: [issued('WARRANTY'), issued('CUSTOMER')] })).toEqual([])
   })
 })

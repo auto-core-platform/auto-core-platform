@@ -8,6 +8,8 @@ import { FiscalClosingController } from './fiscal-closing.controller.js';
 import { FiscalClosingService } from './fiscal-closing.service.js';
 import { FiscalPeriodUnlockService } from './fiscal-period-unlock.service.js';
 import { createFinanceFakeTx } from './legal-entity-finance-settings.spec.support.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 const NOW = new Date('2027-01-10T09:00:00.000Z');
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -162,9 +164,7 @@ describe('FiscalClosingController role matrix (AUT-4900)', () => {
   const pass = (role: string) => {
     const resolver = new PermissionResolver({
       tenantMember: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ role, demo_access_expires_at: null }),
+        findFirst: jest.fn().mockResolvedValue(memberRow(role as LegacyRole)),
       },
     } as never);
     const request = {

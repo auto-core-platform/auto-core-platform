@@ -4,12 +4,21 @@ import { buildCustomerSnapshot } from '../../invoices/invoice-snapshot-v2.helper
 
 interface FingerprintDelivery {
   id: string;
+  sales_order?: { payer_order_number?: string | null };
   lines: readonly {
     id: string;
     openQuantity: Prisma.Decimal;
     openNet: Prisma.Decimal;
     tax_rate: Prisma.Decimal;
   }[];
+}
+
+function orderNumbersOf(deliveries: readonly FingerprintDelivery[]) {
+  const numbers = deliveries.flatMap((delivery) => {
+    const number = delivery.sales_order?.payer_order_number;
+    return number ? [{ delivery_id: delivery.id, number }] : [];
+  });
+  return numbers.length > 0 ? { order_numbers: numbers } : {};
 }
 
 /**
@@ -26,6 +35,8 @@ export function collectiveFingerprint(
     month: scope.month,
     recipient_id: recipient.id,
     recipient: buildCustomerSnapshot(recipient),
+    // AUT-4910: only when present, so a month without numbers keeps its fingerprint.
+    ...orderNumbersOf(deliveries),
     lines: deliveries.flatMap((delivery) =>
       delivery.lines.map((line) => ({
         delivery_id: delivery.id,

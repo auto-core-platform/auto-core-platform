@@ -9,6 +9,8 @@ import {
   PURCHASE_ID,
   TENANT,
 } from './ankaufvertrag.spec.support.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../../permissions/operation-types.js';
 
 type Row = Record<string, unknown> & { version: number };
 
@@ -24,7 +26,7 @@ function costVisibilityFor(role: string) {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   return new VehicleCostVisibility(

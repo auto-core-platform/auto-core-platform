@@ -3,8 +3,17 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { MePermissionsController } from './me-permissions.controller.js';
 import { PermissionGuard } from './permission.guard.js';
 import { PermissionResolver } from './permission-resolver.js';
+import { memberRow } from './member-row.spec.support.js';
+import type { LegacyRole } from './operation-types.js';
 
-const ROLES = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO', 'ACCOUNTING'];
+const ROLES: LegacyRole[] = [
+  'OWNER',
+  'ADMIN',
+  'TECH',
+  'SALES',
+  'DEMO',
+  'ACCOUNTING',
+];
 
 function resolverFor(membership: object | null) {
   return new PermissionResolver({
@@ -23,7 +32,7 @@ describe('GET /api/me/permissions', () => {
   it.each(ROLES)(
     'admits a %s member and answers with their own set',
     async (role) => {
-      const resolver = resolverFor({ role, demo_access_expires_at: null });
+      const resolver = resolverFor(memberRow(role));
       const context = {
         getClass: () => MePermissionsController,
         getHandler: () => MePermissionsController.prototype.getPermissions,
@@ -68,7 +77,21 @@ describe('GET /api/me/permissions', () => {
 
   it('gives a member with an unknown role an empty set and no profile', async () => {
     const body = await new MePermissionsController(
-      resolverFor({ role: 'SOMETHING_ELSE', demo_access_expires_at: null }),
+      resolverFor(
+        memberRow(null, {
+          roleAssignments: [
+            {
+              role: {
+                id: 'role-SOMETHING_ELSE',
+                system_key: 'SOMETHING_ELSE',
+                is_active: true,
+                version: 1,
+                permission_ids: [],
+              },
+            },
+          ],
+        }),
+      ),
     ).getPermissions({ user } as never);
     expect(body).toMatchObject({ permissions: [], uiProfile: 'NONE' });
   });

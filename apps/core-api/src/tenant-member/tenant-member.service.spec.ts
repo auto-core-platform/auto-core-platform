@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { TenantMemberService } from './tenant-member.service.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 const mockSystemPrisma = {
   tenantMember: {
@@ -62,7 +63,9 @@ const mockPrisma = {
     findFirst: jest.fn((args: unknown) =>
       mockSystemPrisma.tenantMember.findFirst(args),
     ),
-    count: jest.fn((args: unknown) => mockSystemPrisma.tenantMember.count(args)),
+    count: jest.fn((args: unknown) =>
+      mockSystemPrisma.tenantMember.count(args),
+    ),
   },
   savedView: {
     deleteMany: jest.fn(),
@@ -240,11 +243,10 @@ describe('TenantMemberService', () => {
 
   it('lists tenant members with related user data in a paginated response', async () => {
     mockSystemPrisma.tenantMember.findMany.mockResolvedValue([
-      {
+      memberRow('ADMIN', {
         id: 'membership-1',
         tenant_id: 'tenant-a',
         user_id: 'user-1',
-        role: TenantMemberRole.ADMIN,
         is_active: true,
         createdAt: new Date('2026-04-23T10:00:00.000Z'),
         updatedAt: new Date('2026-04-23T11:00:00.000Z'),
@@ -255,7 +257,7 @@ describe('TenantMemberService', () => {
           lastName: 'Admin',
           firebaseUid: 'fb-admin',
         },
-      },
+      }),
     ]);
     mockSystemPrisma.tenantMember.count.mockResolvedValue(1);
     mockFirebaseAuth.getUsers.mockResolvedValue({
@@ -282,6 +284,8 @@ describe('TenantMemberService', () => {
           lastName: 'Admin',
           role: TenantMemberRole.ADMIN,
           isActive: true,
+          canCollectPayment: false,
+          canApproveDunning: false,
           invitationStatus: 'INVITED',
           createdAt: new Date('2026-04-23T10:00:00.000Z'),
           updatedAt: new Date('2026-04-23T11:00:00.000Z'),
@@ -316,11 +320,10 @@ describe('TenantMemberService', () => {
         active_tenant_id: 'tenant-a',
         platformAdmin: null,
         memberships: [
-          {
+          memberRow('TECH', {
             tenant_id: 'tenant-a',
-            role: TenantMemberRole.TECH,
             is_active: true,
-          },
+          }),
         ],
       });
     mockSystemPrisma.user.create.mockResolvedValue({
@@ -331,21 +334,22 @@ describe('TenantMemberService', () => {
       id: 'user-1',
       active_tenant_id: 'tenant-a',
     });
-    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
-      id: 'membership-1',
-      tenant_id: 'tenant-a',
-      user_id: 'user-1',
-      role: TenantMemberRole.TECH,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: {
-        id: 'user-1',
-        email: 'tech@autocore.com',
-        firstName: null,
-        lastName: null,
-      },
-    });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue(
+      memberRow('TECH', {
+        id: 'membership-1',
+        tenant_id: 'tenant-a',
+        user_id: 'user-1',
+        is_active: true,
+        createdAt: new Date('2026-04-23T10:00:00.000Z'),
+        updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+        user: {
+          id: 'user-1',
+          email: 'tech@autocore.com',
+          firstName: null,
+          lastName: null,
+        },
+      }),
+    );
     mockFirebaseAuth.getUser.mockResolvedValue({
       uid: 'firebase-uid-1',
       customClaims: { existing: 'claim' },
@@ -425,11 +429,10 @@ describe('TenantMemberService', () => {
         active_tenant_id: 'tenant-a',
         platformAdmin: null,
         memberships: [
-          {
+          memberRow('TECH', {
             tenant_id: 'tenant-a',
-            role: TenantMemberRole.TECH,
             is_active: true,
-          },
+          }),
         ],
       });
     mockSystemPrisma.user.create.mockResolvedValue({
@@ -440,21 +443,22 @@ describe('TenantMemberService', () => {
       id: 'user-1',
       active_tenant_id: 'tenant-a',
     });
-    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
-      id: 'membership-1',
-      tenant_id: 'tenant-a',
-      user_id: 'user-1',
-      role: TenantMemberRole.TECH,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: {
-        id: 'user-1',
-        email: 'tech@autocore.com',
-        firstName: null,
-        lastName: null,
-      },
-    });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue(
+      memberRow('TECH', {
+        id: 'membership-1',
+        tenant_id: 'tenant-a',
+        user_id: 'user-1',
+        is_active: true,
+        createdAt: new Date('2026-04-23T10:00:00.000Z'),
+        updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+        user: {
+          id: 'user-1',
+          email: 'tech@autocore.com',
+          firstName: null,
+          lastName: null,
+        },
+      }),
+    );
     mockFirebaseAuth.getUser.mockResolvedValue({
       uid: 'firebase-uid-1',
       customClaims: { existing: 'claim' },
@@ -524,8 +528,12 @@ describe('TenantMemberService', () => {
         ]);
       mockSystemPrisma.tenantMember.updateMany.mockClear();
       mockSystemPrisma.site.count.mockResolvedValue(1);
-      mockSystemPrisma.siteMembership.createMany.mockResolvedValue({ count: 1 });
-      mockSystemPrisma.siteMembership.deleteMany.mockResolvedValue({ count: 1 });
+      mockSystemPrisma.siteMembership.createMany.mockResolvedValue({
+        count: 1,
+      });
+      mockSystemPrisma.siteMembership.deleteMany.mockResolvedValue({
+        count: 1,
+      });
       mockSystemPrisma.user.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(service.getSites('membership-1')).resolves.toEqual({
@@ -557,9 +565,9 @@ describe('TenantMemberService', () => {
           site_id: { in: ['site-wien'] },
         },
       });
-      expect(mockDashboardRealtime.emitSiteAccessScopeUpdated).toHaveBeenCalledWith(
-        'fb-1',
-      );
+      expect(
+        mockDashboardRealtime.emitSiteAccessScopeUpdated,
+      ).toHaveBeenCalledWith('fb-1');
     });
 
     it('rejects site assignment for an inactive member', async () => {
@@ -612,14 +620,18 @@ describe('TenantMemberService', () => {
   });
 
   describe('re-invite of an open invitation (AUT-2604)', () => {
-    const ownMember = (firebaseUid: string | null) => ({
-      id: 'membership-pending',
-      tenant_id: 'tenant-a',
-      user_id: 'user-pending',
-      role: TenantMemberRole.TECH,
-      is_active: true,
-      user: { id: 'user-pending', email: 'pending@autocore.com', firebaseUid },
-    });
+    const ownMember = (firebaseUid: string | null) =>
+      memberRow('TECH', {
+        id: 'membership-pending',
+        tenant_id: 'tenant-a',
+        user_id: 'user-pending',
+        is_active: true,
+        user: {
+          id: 'user-pending',
+          email: 'pending@autocore.com',
+          firebaseUid,
+        },
+      });
 
     it('answers 409 INVITATION_PENDING with the member id when the own tenant has an open invitation', async () => {
       mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(
@@ -708,11 +720,10 @@ describe('TenantMemberService', () => {
         active_tenant_id: 'tenant-a',
         platformAdmin: null,
         memberships: [
-          {
+          memberRow('TECH', {
             tenant_id: 'tenant-a',
-            role: TenantMemberRole.TECH,
             is_active: true,
-          },
+          }),
         ],
       });
     mockSystemPrisma.user.create.mockResolvedValue({
@@ -723,21 +734,22 @@ describe('TenantMemberService', () => {
       id: 'user-2',
       active_tenant_id: 'tenant-a',
     });
-    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
-      id: 'membership-2',
-      tenant_id: 'tenant-a',
-      user_id: 'user-2',
-      role: TenantMemberRole.TECH,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: {
-        id: 'user-2',
-        email: 'verified@autocore.com',
-        firstName: null,
-        lastName: null,
-      },
-    });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue(
+      memberRow('TECH', {
+        id: 'membership-2',
+        tenant_id: 'tenant-a',
+        user_id: 'user-2',
+        is_active: true,
+        createdAt: new Date('2026-04-23T10:00:00.000Z'),
+        updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+        user: {
+          id: 'user-2',
+          email: 'verified@autocore.com',
+          firstName: null,
+          lastName: null,
+        },
+      }),
+    );
     mockFirebaseAuth.getUser.mockResolvedValue({
       uid: 'verified-uid-2',
       customClaims: {},
@@ -786,16 +798,16 @@ describe('TenantMemberService', () => {
 
   it('updates the shadow assignment and authorization version in the same transaction as a legacy role change', async () => {
     const calls: string[] = [];
-    const member = (role: TenantMemberRole) => ({
-      id: 'membership-1',
-      tenant_id: 'tenant-a',
-      user_id: 'user-1',
-      role,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: { id: 'user-1', email: 'a@autocore.com', firebaseUid: 'uid-1' },
-    });
+    const member = (role: TenantMemberRole) =>
+      memberRow(role, {
+        id: 'membership-1',
+        tenant_id: 'tenant-a',
+        user_id: 'user-1',
+        is_active: true,
+        createdAt: new Date('2026-04-23T10:00:00.000Z'),
+        updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+        user: { id: 'user-1', email: 'a@autocore.com', firebaseUid: 'uid-1' },
+      });
     mockSystemPrisma.tenantMember.findFirst.mockImplementation(
       async (args?: { select?: { roleAssignments?: unknown } }) =>
         args?.select?.roleAssignments
@@ -810,7 +822,9 @@ describe('TenantMemberService', () => {
     );
     mockSystemPrisma.tenantMember.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => {
-        calls.push('authorization_version' in data ? 'shadow-version' : 'legacy-update');
+        calls.push(
+          'authorization_version' in data ? 'shadow-version' : 'legacy-update',
+        );
         return member(TenantMemberRole.TECH);
       },
     );
@@ -843,7 +857,10 @@ describe('TenantMemberService', () => {
       platformAdmin: null,
       memberships: [],
     });
-    mockFirebaseAuth.getUser.mockResolvedValue({ uid: 'uid-1', customClaims: {} });
+    mockFirebaseAuth.getUser.mockResolvedValue({
+      uid: 'uid-1',
+      customClaims: {},
+    });
     mockFirebaseAuth.setCustomUserClaims.mockResolvedValue(undefined);
     mockFirebaseAuth.revokeRefreshTokens.mockResolvedValue(undefined);
 
@@ -873,7 +890,11 @@ describe('TenantMemberService', () => {
       mockSystemPrisma.tenantMemberRoleAssignment.createMany,
     ).toHaveBeenCalledWith({
       data: [
-        { tenant_id: 'tenant-a', member_id: 'membership-1', role_id: 'role-TECH' },
+        {
+          tenant_id: 'tenant-a',
+          member_id: 'membership-1',
+          role_id: 'role-TECH',
+        },
       ],
       skipDuplicates: true,
     });
@@ -892,11 +913,10 @@ describe('TenantMemberService', () => {
       async (args?: { select?: { roleAssignments?: unknown } }) =>
         args?.select?.roleAssignments
           ? null
-          : {
+          : memberRow('ADMIN', {
               id: 'membership-1',
               tenant_id: 'tenant-a',
               user_id: 'user-1',
-              role: TenantMemberRole.ADMIN,
               is_active: true,
               createdAt: new Date('2026-04-23T10:00:00.000Z'),
               updatedAt: new Date('2026-04-23T10:00:00.000Z'),
@@ -906,23 +926,24 @@ describe('TenantMemberService', () => {
                 firstName: 'Auto',
                 lastName: 'Admin',
               },
-            },
+            }),
     );
-    mockSystemPrisma.tenantMember.update.mockResolvedValue({
-      id: 'membership-1',
-      tenant_id: 'tenant-a',
-      user_id: 'user-1',
-      role: TenantMemberRole.TECH,
-      is_active: false,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T11:00:00.000Z'),
-      user: {
-        id: 'user-1',
-        email: 'admin@autocore.com',
-        firstName: 'Auto',
-        lastName: 'Admin',
-      },
-    });
+    mockSystemPrisma.tenantMember.update.mockResolvedValue(
+      memberRow('TECH', {
+        id: 'membership-1',
+        tenant_id: 'tenant-a',
+        user_id: 'user-1',
+        is_active: false,
+        createdAt: new Date('2026-04-23T10:00:00.000Z'),
+        updatedAt: new Date('2026-04-23T11:00:00.000Z'),
+        user: {
+          id: 'user-1',
+          email: 'admin@autocore.com',
+          firstName: 'Auto',
+          lastName: 'Admin',
+        },
+      }),
+    );
     mockSystemPrisma.user.findFirst
       .mockResolvedValueOnce({
         id: 'user-1',
@@ -1000,18 +1021,19 @@ describe('TenantMemberService', () => {
   });
 
   it('removes membership, deletes PERSONAL saved views, and nulls TENANT owner in one transaction', async () => {
-    mockSystemPrisma.tenantMember.findFirst.mockResolvedValue({
-      id: 'membership-1',
-      tenant_id: 'tenant-a',
-      user_id: 'user-1',
-      role: TenantMemberRole.SALES,
-      is_active: true,
-      user: {
-        id: 'user-1',
-        firebaseUid: 'firebase-uid-1',
-        active_tenant_id: 'tenant-a',
-      },
-    });
+    mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(
+      memberRow('SALES', {
+        id: 'membership-1',
+        tenant_id: 'tenant-a',
+        user_id: 'user-1',
+        is_active: true,
+        user: {
+          id: 'user-1',
+          firebaseUid: 'firebase-uid-1',
+          active_tenant_id: 'tenant-a',
+        },
+      }),
+    );
     mockSystemPrisma.user.findFirst.mockResolvedValue({
       id: 'user-1',
       firebaseUid: 'firebase-uid-1',
@@ -1063,11 +1085,10 @@ describe('TenantMemberService', () => {
   });
 
   describe('resendInvite', () => {
-    const membershipRow = {
+    const membershipRow = memberRow('TECH', {
       id: 'membership-1',
       tenant_id: 'tenant-a',
       user_id: 'user-1',
-      role: TenantMemberRole.TECH,
       is_active: true,
       createdAt: new Date('2026-04-23T10:00:00.000Z'),
       updatedAt: new Date('2026-04-23T10:00:00.000Z'),
@@ -1078,7 +1099,7 @@ describe('TenantMemberService', () => {
         firstName: null,
         lastName: null,
       },
-    };
+    });
 
     it('sends the invitation again while the member has not signed in', async () => {
       mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
@@ -1178,11 +1199,10 @@ describe('TenantMemberService', () => {
       userId: 'root-user',
       email: 'support@autocore.com',
     } as AuthenticatedUser;
-    const openRow = {
+    const openRow = memberRow('OWNER', {
       id: 'membership-1',
       tenant_id: 'tenant-b',
       user_id: 'user-1',
-      role: TenantMemberRole.OWNER,
       is_active: true,
       createdAt: new Date('2026-04-23T10:00:00.000Z'),
       updatedAt: new Date('2026-04-23T10:00:00.000Z'),
@@ -1193,7 +1213,7 @@ describe('TenantMemberService', () => {
         firstName: null,
         lastName: null,
       },
-    };
+    });
 
     function stubExistingAccountInvite() {
       mockFirebaseAuth.getUserByEmail.mockResolvedValue({
@@ -1290,29 +1310,29 @@ describe('TenantMemberService', () => {
         active_tenant_id: 'tenant-a',
         platformAdmin: null,
         memberships: [
-          {
+          memberRow('SALES', {
             tenant_id: 'tenant-a',
-            role: TenantMemberRole.SALES,
             is_active: true,
-          },
+          }),
         ],
       });
     mockSystemPrisma.user.update.mockResolvedValue({ id: 'user-3' });
-    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
-      id: 'membership-3',
-      tenant_id: 'tenant-a',
-      user_id: 'user-3',
-      role: TenantMemberRole.SALES,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: {
-        id: 'user-3',
-        email: 'active@autocore.com',
-        firstName: null,
-        lastName: null,
-      },
-    });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue(
+      memberRow('SALES', {
+        id: 'membership-3',
+        tenant_id: 'tenant-a',
+        user_id: 'user-3',
+        is_active: true,
+        createdAt: new Date('2026-04-23T10:00:00.000Z'),
+        updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+        user: {
+          id: 'user-3',
+          email: 'active@autocore.com',
+          firstName: null,
+          lastName: null,
+        },
+      }),
+    );
     mockFirebaseAuth.getUser.mockResolvedValue({
       uid: 'verified-uid-3',
       customClaims: {},
@@ -1354,29 +1374,29 @@ describe('TenantMemberService', () => {
         active_tenant_id: 'tenant-a',
         platformAdmin: null,
         memberships: [
-          {
+          memberRow('SALES', {
             tenant_id: 'tenant-a',
-            role: TenantMemberRole.SALES,
             is_active: true,
-          },
+          }),
         ],
       });
     mockSystemPrisma.user.update.mockResolvedValue({ id: 'user-3' });
-    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
-      id: 'membership-3',
-      tenant_id: 'tenant-a',
-      user_id: 'user-3',
-      role: TenantMemberRole.SALES,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: {
-        id: 'user-3',
-        email: 'active@autocore.com',
-        firstName: null,
-        lastName: null,
-      },
-    });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue(
+      memberRow('SALES', {
+        id: 'membership-3',
+        tenant_id: 'tenant-a',
+        user_id: 'user-3',
+        is_active: true,
+        createdAt: new Date('2026-04-23T10:00:00.000Z'),
+        updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+        user: {
+          id: 'user-3',
+          email: 'active@autocore.com',
+          firstName: null,
+          lastName: null,
+        },
+      }),
+    );
     mockFirebaseAuth.getUser.mockResolvedValue({
       uid: 'verified-uid-3',
       customClaims: {},

@@ -14,17 +14,6 @@ import type {
   WorkshopTask,
 } from "@/api/types";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
-import { StatusBadge } from "@/components/status/StatusBadge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import { WarrantyClaimTypeField } from "./WarrantyClaimTypeField";
@@ -42,6 +31,7 @@ import {
   buildClaimLineRows,
   buildClaimPatch,
   draftFromClaim,
+  draftPromisedAmountIssue,
   formatEur,
   isWarrantyClaimContentEditable,
   isWarrantyClaimMetadataEditable,
@@ -63,6 +53,10 @@ import { useClaimPayer } from "./use-claim-payer";
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
 import { ClaimBrandSection } from "@/components/warranty/ClaimBrandSection";
 import { ClaimInvoices } from "./ClaimInvoices";
+import { ClaimDifference, ClaimStatusBadges } from "./ClaimDifference";
+import { dropFieldAmountsFor, usePromisedAmountSync } from "./use-promised-amount-sync";
+import { CloseWarrantyClaimDialog } from "./CloseWarrantyClaimDialog";
+import { ClaimPromisedAmount, usePromisedAmountMessage } from "./ClaimPromisedAmount";
 import { useClaimBrand } from "./use-claim-brand";
 
 type WarrantyClaimEditorProps = {
@@ -89,6 +83,7 @@ export function WarrantyClaimEditor({
 }: WarrantyClaimEditorProps) {
   const { t } = useTranslation("workshop");
   const updateClaim = useUpdateWarrantyClaim();
+  const promisedMessage = usePromisedAmountMessage();
 
   const statusChangeLabel = (status: Exclude<WarrantyClaimStatus, "DRAFT">) => {
     const key: Record<
@@ -132,13 +127,20 @@ export function WarrantyClaimEditor({
   // The diff is taken when a save runs, against the last draft the API acknowledged.
   const sendDraft = async (snapshot: WarrantyClaimDraft) => {
     const acknowledged = savedDraftRef.current;
-    const payload = buildClaimPatch(acknowledged, snapshot);
+    // Amount and bearer are read now: an import may have changed them since this save was queued.
+    const { approvedAmount, differenceBearer } = latestDraftRef.current;
+    const current = { ...snapshot, approvedAmount, differenceBearer };
+    // An amount the server would refuse stays out, like an unreadable claimed amount.
+    const sendable = draftPromisedAmountIssue(claim, current.approvedAmount)
+      ? { ...current, approvedAmount: acknowledged.approvedAmount }
+      : current;
+    const payload = buildClaimPatch(acknowledged, sendable);
     if (!payload) return;
     await updateClaim.mutateAsync({ orderId, claimId: claim.id, payload });
     // An amount that cannot be read is left out of the payload, so the acknowledged amount stays the old one.
-    savedDraftRef.current = parseClaimedAmount(snapshot.claimedAmount).valid
-      ? snapshot
-      : { ...snapshot, claimedAmount: acknowledged.claimedAmount };
+    savedDraftRef.current = parseClaimedAmount(sendable.claimedAmount).valid
+      ? sendable
+      : { ...sendable, claimedAmount: acknowledged.claimedAmount };
   };
 
   // Saves run one after another, so a slow earlier save cannot land after a newer one.
@@ -155,6 +157,8 @@ export function WarrantyClaimEditor({
     saveOnLeave: false,
     onError: (error) => toast.error(getErrorMessage(error, t("warranty.editor.saveFailed"))),
   });
+
+  usePromisedAmountSync(claim, savedDraftRef, latestDraftRef, setDraft);
 
   const updateDraft = (patch: Partial<WarrantyClaimDraft>) => {
     const next = { ...latestDraftRef.current, ...patch };
@@ -173,6 +177,11 @@ export function WarrantyClaimEditor({
     const snapshot = latestDraftRef.current;
     if (!parseClaimedAmount(snapshot.claimedAmount).valid) {
       toast.error(t("warranty.editor.fixAmount"));
+      return false;
+    }
+    const promised = promisedMessage(draftPromisedAmountIssue(claim, snapshot.approvedAmount), claim.claimedAmountNet);
+    if (promised) {
+      toast.error(promised);
       return false;
     }
     try {
@@ -195,6 +204,8 @@ export function WarrantyClaimEditor({
       if (!parseClaimedAmount(snapshot.claimedAmount).valid) {
         toast.error(t("warranty.editor.amountUnreadable"));
       }
+      const promised = promisedMessage(draftPromisedAmountIssue(claim, snapshot.approvedAmount), claim.claimedAmountNet);
+      if (promised) toast.error(promised);
       persistDraft(snapshot).catch((error: unknown) => {
         toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
       });
@@ -224,14 +235,23 @@ export function WarrantyClaimEditor({
 
   const changeStatus = async (
     status: Exclude<WarrantyClaimStatus, "DRAFT">,
-    extra: Pick<UpdateWarrantyClaimPayload, "decisionDate" | "decisionNote" | "externalReference"> = {},
+    extra: Pick<
+      UpdateWarrantyClaimPayload,
+      "decisionDate" | "decisionNote" | "externalReference" | "approvedAmountNet" | "differenceBearer"
+    > = {},
   ): Promise<boolean> => {
     setBusyAction(status);
+    dropFieldAmountsFor(extra, savedDraftRef, latestDraftRef, setDraft);
     try {
       const saved = await flushPendingChanges();
       if (!saved) return false;
       await updateClaim.mutateAsync({ orderId, claimId: claim.id, payload: { status, ...extra } });
-      toast.success(t("warranty.editor.statusChanged", { status: statusChangeLabel(status) }));
+      const partly =
+        status === "APPROVED" &&
+        extra.approvedAmountNet != null &&
+        extra.approvedAmountNet < Number(claim.claimedAmountNet);
+      const label = partly ? t("warranty.editor.statusPartlyApproved") : statusChangeLabel(status);
+      toast.success(t("warranty.editor.statusChanged", { status: label }));
       return true;
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("warranty.editor.updateStatusFailed")));
@@ -307,7 +327,7 @@ export function WarrantyClaimEditor({
             <h2 id="warranty-claim-heading" className="text-lg font-semibold tracking-tight">
               {t("warranty.editor.heading", { type: warrantyClaimTypeLabel(claim.type) })}
             </h2>
-            <StatusBadge status={claim.status} />
+            <ClaimStatusBadges claim={claim} />
           </div>
           <p className="text-sm text-muted-foreground">
             {t("warranty.editor.orderMeta", { orderNumber })}
@@ -316,6 +336,7 @@ export function WarrantyClaimEditor({
               : ""}
             {claim.closedAt ? t("warranty.editor.closed", { date: formatDate(claim.closedAt) }) : ""}
           </p>
+          <ClaimDifference claim={claim} />
         </div>
         <div className="flex flex-col items-end gap-1.5">
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -403,6 +424,14 @@ export function WarrantyClaimEditor({
               </p>
             )}
           </div>
+
+          <ClaimPromisedAmount
+            claim={claim}
+            draft={draft}
+            forBrand={Boolean(claimBrand.brand)}
+            disabled={metadataLocked}
+            onChange={updateDraft}
+          />
         </div>
 
         <div className="space-y-5">
@@ -504,7 +533,6 @@ export function WarrantyClaimEditor({
         claimBrand={claimBrand}
         draft={draft}
         locked={contentLocked}
-        metadataLocked={metadataLocked}
         busyAction={busyAction}
         isBusy={isBusy}
         buttonProps={claimActionButtonProps}
@@ -516,6 +544,10 @@ export function WarrantyClaimEditor({
         outcome={decisionOutcome}
         initialDecisionDate={draft.decisionDate}
         initialDecisionNote={draft.decisionNote}
+        claimType={claim.type}
+        claimedAmount={claim.claimedAmountNet}
+        initialApprovedAmount={draft.approvedAmount}
+        initialBearer={draft.differenceBearer}
         isSubmitting={isSavingDecision}
         onOpenChange={(open) => {
           if (open) return;
@@ -536,30 +568,14 @@ export function WarrantyClaimEditor({
         onConfirm={() => void deleteDraft()}
       />
 
-      <AlertDialog open={closeConfirmOpen} onOpenChange={setCloseConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("warranty.editor.closeTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("warranty.editor.closeDescription")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busyAction === "CLOSED"}>
-              {t("warranty.editor.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busyAction === "CLOSED"}
-              onClick={(event) => {
-                event.preventDefault();
-                void changeStatus("CLOSED").then((closed) => {
-                  if (closed) setCloseConfirmOpen(false);
-                });
-              }}
-            >
-              {t("warranty.editor.closeClaim")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <CloseWarrantyClaimDialog
+        open={closeConfirmOpen}
+        onOpenChange={setCloseConfirmOpen}
+        claim={claim}
+        bearer={draft.differenceBearer}
+        isClosing={busyAction === "CLOSED"}
+        onConfirm={() => changeStatus("CLOSED")}
+      />
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import iconv from 'iconv-lite';
+import { isEncodableText } from '../../common/export-file/encodable-text.js';
 import type { ExportFileFormatter } from '../../common/export-file/file-formatter.js';
 import type {
   OrderFileColumn,
@@ -105,8 +106,10 @@ function rawValue(row: OrderRow, column: OrderFileColumn): string {
 
 function fits(value: string, charset: string): boolean {
   if (charset.startsWith('utf-8')) return true;
-  const encoding = charset === 'windows-1252' ? 'win1252' : 'latin1';
-  return iconv.decode(iconv.encode(value, encoding), encoding) === value;
+  return isEncodableText(
+    value,
+    charset === 'windows-1252' ? 'win1252' : 'latin1',
+  );
 }
 
 function pad(value: string, column: OrderFileColumn, fixed: boolean): string {

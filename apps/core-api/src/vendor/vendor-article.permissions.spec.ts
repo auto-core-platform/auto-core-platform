@@ -3,6 +3,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { VendorArticleController } from './vendor-article.controller.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 const ROUTES = [
   { handler: 'create', method: 'POST', path: '/api/vendors/v1/articles' },
@@ -18,7 +20,7 @@ function canActivate(
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {
@@ -39,9 +41,12 @@ const matrix = (roles: string[]) =>
   roles.flatMap((role) => ROUTES.map((route) => [role, route] as const));
 
 describe('VendorArticleController permissions (AUT-3712)', () => {
-  it.each(matrix(['TECH', 'DEMO', 'ACCOUNTING']))('forbids %s %o', async (role, route) => {
-    await expect(canActivate(role, route)).rejects.toThrow();
-  });
+  it.each(matrix(['TECH', 'DEMO', 'ACCOUNTING']))(
+    'forbids %s %o',
+    async (role, route) => {
+      await expect(canActivate(role, route)).rejects.toThrow();
+    },
+  );
 
   // SALES is the role of the Teiledienst.
   it.each(matrix(['OWNER', 'ADMIN', 'SALES']))(

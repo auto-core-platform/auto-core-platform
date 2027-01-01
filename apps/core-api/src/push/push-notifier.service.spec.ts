@@ -99,7 +99,21 @@ describe('PushNotifierService', () => {
         where: {
           tenant_id: 'tenant-1',
           is_active: true,
-          role: { in: ['OWNER', 'ADMIN'] },
+          AND: [
+            {
+              OR: [
+                { is_owner: true },
+                {
+                  roleAssignments: {
+                    some: {
+                      role: { system_key: { in: ['ADMIN'] }, is_active: true },
+                    },
+                  },
+                },
+              ],
+            },
+            { is_demo: false },
+          ],
         },
       }),
     );

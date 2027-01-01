@@ -4,12 +4,13 @@ import {
   isActiveTenantOutOfSync,
   resolveActiveMembership,
 } from './tenant-member.claims.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 describe('resolveActiveMembership', () => {
   it('prefers the membership for the active tenant', () => {
     const memberships = [
-      { tenant_id: 'tenant-a', role: TenantMemberRole.ADMIN },
-      { tenant_id: 'tenant-b', role: TenantMemberRole.TECH },
+      memberRow(TenantMemberRole.ADMIN, { tenant_id: 'tenant-a' }),
+      memberRow(TenantMemberRole.TECH, { tenant_id: 'tenant-b' }),
     ];
 
     expect(
@@ -19,7 +20,7 @@ describe('resolveActiveMembership', () => {
 
   it('falls back to the first membership when the active tenant has none', () => {
     const memberships = [
-      { tenant_id: 'tenant-a', role: TenantMemberRole.ADMIN },
+      memberRow(TenantMemberRole.ADMIN, { tenant_id: 'tenant-a' }),
     ];
 
     expect(
@@ -42,29 +43,28 @@ describe('isActiveTenantOutOfSync', () => {
 
   it('flags an active tenant that differs from the resolved membership', () => {
     expect(
-      isActiveTenantOutOfSync('tenant-a', {
-        tenant_id: 'tenant-b',
-        role: TenantMemberRole.TECH,
-      }),
+      isActiveTenantOutOfSync(
+        'tenant-a',
+        memberRow(TenantMemberRole.TECH, { tenant_id: 'tenant-b' }),
+      ),
     ).toBe(true);
     expect(isActiveTenantOutOfSync('tenant-a', null)).toBe(true);
   });
 
   it('accepts an active tenant that matches the resolved membership', () => {
     expect(
-      isActiveTenantOutOfSync('tenant-a', {
-        tenant_id: 'tenant-a',
-        role: TenantMemberRole.TECH,
-      }),
+      isActiveTenantOutOfSync(
+        'tenant-a',
+        memberRow(TenantMemberRole.TECH, { tenant_id: 'tenant-a' }),
+      ),
     ).toBe(false);
   });
 });
 
 describe('buildTenantClaims', () => {
-  const adminMembership = {
+  const adminMembership = memberRow(TenantMemberRole.ADMIN, {
     tenant_id: 'tenant-a',
-    role: TenantMemberRole.ADMIN,
-  };
+  });
 
   it('keeps unrelated claims and replaces tenant and role from the active membership', () => {
     expect(

@@ -18,6 +18,8 @@ import {
   type SiteAccessScopeUpdatedPayload,
   type SiteContextUpdatedPayload,
 } from './dashboard-events.types.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 const mockCreateAdapter = jest.fn(() => 'mock-redis-adapter');
 
 const mockPubQuit = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
@@ -42,6 +44,13 @@ const mockRedis = jest.fn().mockImplementation(() => ({
   quit: mockPubQuit,
 }));
 jest.unstable_mockModule('ioredis', () => ({ Redis: mockRedis }));
+
+const mockWaitForRunningCronJobs = jest.fn(() => Promise.resolve());
+
+jest.unstable_mockModule('../scheduler/cron-job-advisory-lock.js', () => ({
+  waitForRunningCronJobs: mockWaitForRunningCronJobs,
+  withCronJobLock: jest.fn(),
+}));
 
 const { createAdapter } = await import('@socket.io/redis-adapter');
 const { Redis } = await import('ioredis');
@@ -608,10 +617,6 @@ function createClient(token?: string): Socket {
   });
 }
 
-function memberRow(role: string) {
-  return { role, demo_access_expires_at: null };
-}
-
 describe('DashboardGateway', () => {
   let authService: {
     authenticateBearerToken: jest.Mock<
@@ -1051,7 +1056,7 @@ describe('DashboardGateway', () => {
       const harness = createRoomRoutingHarness();
       const sockets = new Map<string, Socket>();
       for (const member of members) {
-        findMember.mockResolvedValueOnce(memberRow(member.role));
+        findMember.mockResolvedValueOnce(memberRow(member.role as LegacyRole));
         siteContext.listAuthorizedSiteIds.mockResolvedValueOnce(member.sites);
         siteContext.resolveSiteId.mockResolvedValueOnce(
           member.activeSite ?? null,
@@ -1466,7 +1471,9 @@ describe('DashboardGateway', () => {
   }
 
   function transferMember(firebaseUid: string, role = 'ADMIN') {
-    return { role, demo_access_expires_at: null, user: { firebaseUid } };
+    return memberRow(role as LegacyRole, {
+      user: { firebaseUid, employees: [] },
+    });
   }
 
   it('redacts source locations for destination members and keeps delivery in the transfer tenant', async () => {
@@ -2147,7 +2154,7 @@ describe('DashboardGateway', () => {
       expect(mockServer.adapter).not.toHaveBeenCalled();
     });
 
-    it('cleans up Redis clients on module destroy', async () => {
+    it('closes the Redis clients at shutdown after the running cron jobs', async () => {
       jest.clearAllMocks();
       const gatewayWithRedis = createGateway();
       const mockServer = {
@@ -2160,10 +2167,20 @@ describe('DashboardGateway', () => {
         'redis://10.0.0.3:6379',
       );
       await gatewayWithRedis.onApplicationBootstrap();
-      await gatewayWithRedis.onModuleDestroy();
+      let finishCronJobs!: () => void;
+      mockWaitForRunningCronJobs.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishCronJobs = resolve;
+        }),
+      );
+      const shutdown = gatewayWithRedis.onApplicationShutdown();
+      await new Promise(setImmediate);
+      expect(mockPubQuit).not.toHaveBeenCalled();
+      finishCronJobs();
+      await shutdown;
 
-      expect(mockPubQuit).toHaveBeenCalled();
-      expect(mockSubQuit).toHaveBeenCalled();
+      expect(mockPubQuit).toHaveBeenCalledTimes(1);
+      expect(mockSubQuit).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -51,6 +51,7 @@ import {
   type BlockAuthUser,
 } from './sales-delivery-block.js';
 import { isHandoverOffered } from './sales-delivery-eligibility.js';
+import { assertBatteryAnswered } from '../helpers/sales-core-lines.js';
 import {
   freezeDeliveryLines,
   type FrozenDeliveryLine,
@@ -83,7 +84,11 @@ export interface HandoverRequest {
 const HANDOVER_ORDER_INCLUDE = {
   items: {
     orderBy: [...DOCUMENT_LINE_ORDER],
-    include: { catalog_item: { select: { sku: true, unit: true } } },
+    include: {
+      catalog_item: {
+        select: { sku: true, unit: true, is_starter_battery: true },
+      },
+    },
   },
   invoice: { select: { id: true } },
   customer: { select: { id: true, block_level: true, block_reason: true } },
@@ -137,17 +142,18 @@ async function assertHandoverPossible(
     { tenantId, id: order.id, siteId },
     dto.expectedUpdatedAt,
   );
+  const country = await resolveInvoiceTaxCountry(tx, tenantId, {
+    legal_entity_id: legalEntityId,
+  });
+  // AUT-4908: the goods do not leave the house while the old battery question is open.
+  assertBatteryAnswered(order.items, country);
   assertInvoiceItemsValid(
     order.items.map((item) => ({
       description: item.description,
       quantity: item.quantity,
       taxRate: item.tax_rate,
     })),
-    allowedInvoiceTaxRates(
-      await resolveInvoiceTaxCountry(tx, tenantId, {
-        legal_entity_id: legalEntityId,
-      }),
-    ),
+    allowedInvoiceTaxRates(country),
   );
 }
 

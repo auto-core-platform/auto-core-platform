@@ -8,6 +8,11 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import { TENANT_ADMIN_ROLES } from './stock-transfer.constants.js';
+import {
+  MEMBER_ROLE_SELECT,
+  heldRolesOf,
+  primaryRoleOf,
+} from '../permissions/member-roles.js';
 
 @Injectable()
 export class StockTransferAccessService {
@@ -41,16 +46,22 @@ export class StockTransferAccessService {
         site: { is_active: true },
         tenantMember: { is_active: true },
       },
-      select: { site_id: true, tenantMember: { select: { role: true } } },
+      select: {
+        site_id: true,
+        tenantMember: { select: MEMBER_ROLE_SELECT },
+      },
     });
 
     const accessBySite = new Map<string, string>();
     for (const membership of memberships) {
-      accessBySite.set(membership.site_id, membership.tenantMember.role);
+      accessBySite.set(
+        membership.site_id,
+        primaryRoleOf(membership.tenantMember) ?? '',
+      );
     }
     const isAdmin = memberships.some((membership) =>
-      (TENANT_ADMIN_ROLES as readonly string[]).includes(
-        membership.tenantMember.role,
+      heldRolesOf(membership.tenantMember).some((role) =>
+        (TENANT_ADMIN_ROLES as readonly string[]).includes(role),
       ),
     );
     return { userId: user.id, tenantId, accessBySite, isAdmin };

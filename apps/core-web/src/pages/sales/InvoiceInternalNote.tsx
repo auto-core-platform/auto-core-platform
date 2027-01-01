@@ -43,7 +43,7 @@ type Props = {
   /** Customer kind: keeps later autosave payloads on the saved remark. */
   draftNotesRef?: { current: string | undefined }
   /** A note save sends the whole draft, so an unsaved autosave change is stored with it. */
-  coverUnsaved?: () => () => void
+  coverUnsaved?: () => (saved?: Invoice) => void
   /** Without edit permission the note is only shown, and an empty one says so. */
   readOnly?: boolean
 }
@@ -70,7 +70,7 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'int
       const markCovered = coverUnsaved?.()
       try {
         const saved = await updateInvoice.mutateAsync(variables)
-        markCovered?.()
+        markCovered?.(saved)
         return saved
       } catch (error) {
         if (getErrorStatus(error) !== 409) throw error
