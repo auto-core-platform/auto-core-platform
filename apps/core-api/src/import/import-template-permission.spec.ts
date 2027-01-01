@@ -4,6 +4,8 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { ImportController } from './import.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 type Handler = (...args: never[]) => unknown;
 
@@ -13,12 +15,12 @@ const TEMPLATE_ROUTES = [
   ['listEntityTypes', '/api/imports/entity-types'],
 ] as const;
 
-function guardFor(role: string, handler: string, path: string) {
+function guardFor(role: LegacyRole, handler: string, path: string) {
   const resolver = new PermissionResolver({
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role)),
     },
   } as never);
   const context = {
@@ -47,16 +49,19 @@ describe('import template routes follow import.template.read (AUT-2216)', () => 
   );
 
   describe.each(TEMPLATE_ROUTES)('%s', (handler, path) => {
-    it.each(['ADMIN', 'SALES'])('allows %s (200)', async (role) => {
+    it.each<LegacyRole>(['ADMIN', 'SALES'])('allows %s (200)', async (role) => {
       const { guard, context } = guardFor(role, handler, path);
       await expect(guard.canActivate(context)).resolves.toBe(true);
     });
 
-    it.each(['ACCOUNTING', 'TECH'])('refuses %s (403)', async (role) => {
-      const { guard, context } = guardFor(role, handler, path);
-      await expect(guard.canActivate(context)).rejects.toThrow(
-        ForbiddenException,
-      );
-    });
+    it.each<LegacyRole>(['ACCOUNTING', 'TECH'])(
+      'refuses %s (403)',
+      async (role) => {
+        const { guard, context } = guardFor(role, handler, path);
+        await expect(guard.canActivate(context)).rejects.toThrow(
+          ForbiddenException,
+        );
+      },
+    );
   });
 });

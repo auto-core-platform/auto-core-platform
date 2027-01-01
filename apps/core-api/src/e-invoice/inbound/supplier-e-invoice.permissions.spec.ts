@@ -5,6 +5,8 @@ import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { listRegisteredRoutes } from '../../permissions/route-inventory.js';
 import { SupplierEInvoiceController } from './supplier-e-invoice.controller.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../../permissions/operation-types.js';
 
 type Handler = (...args: never[]) => unknown;
 
@@ -25,12 +27,12 @@ type HandlerName = keyof typeof PATHS;
 const writes = Object.keys(WRITES) as HandlerName[];
 const reads = Object.keys(READS) as HandlerName[];
 
-function canActivate(role: string, handler: HandlerName): Promise<boolean> {
+function canActivate(role: LegacyRole, handler: HandlerName): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role)),
     },
   } as never);
   const context = {
@@ -74,7 +76,7 @@ describe('received e-invoice permissions (AUT-4302)', () => {
     await expect(canActivate('DEMO', handler)).resolves.toBe(true);
   });
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'])(
+  it.each<LegacyRole>(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'])(
     'allows %s every route',
     async (role) => {
       for (const handler of [...writes, ...reads]) {

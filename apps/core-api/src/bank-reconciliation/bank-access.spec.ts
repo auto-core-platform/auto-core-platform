@@ -43,7 +43,24 @@ describe('bank reconciliation role access (AUT-1328)', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           tenant_id: 'tenant-1',
-          role: { in: ['OWNER', 'ADMIN', 'ACCOUNTING'] },
+          AND: [
+            {
+              OR: [
+                { is_owner: true },
+                {
+                  roleAssignments: {
+                    some: {
+                      role: {
+                        system_key: { in: ['ADMIN', 'ACCOUNTING'] },
+                        is_active: true,
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            { is_demo: false },
+          ],
         }),
       }),
     );
