@@ -34,9 +34,12 @@ export type InventoryItemDetail = InventoryItem & {
     oem_numbers?: string[]
     /** Absent without `vehicle_stock.cost.read`. */
     cost_summary?: InventoryCostSummary
+    /** Absent when nothing from before ACP was taken over for the active site (AUT-4904). */
+    movement_summary?: InventoryMovementSummary
 }
 
 export type InventoryCostSummary = components['schemas']['InventoryCostSummaryDto']
+export type InventoryMovementSummary = components['schemas']['InventoryMovementSummaryDto']
 
 type InventoryCursorFilters = { search?: string; location?: string; brand?: string; includeInactive?: 'true'; belowMin?: 'true' }
 type InventoryCursorParams = InventoryCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
@@ -346,6 +349,7 @@ async function syncInventoryListRow(queryClient: QueryClient, itemId: string, { 
         const row: Record<string, unknown> = { ...detail }
         delete row.cost_price
         delete row.cost_summary
+        delete row.movement_summary
         for (const query of listQueries()) {
             if (!findRecordInCache(query.state.data, itemId)) continue
             queryClient.setQueryData(query.queryKey, patchRecordInCache(query.state.data, itemId, row))

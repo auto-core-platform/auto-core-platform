@@ -515,6 +515,34 @@ export const PART_SITE_SETTING_TEMPLATE: ImportTemplateDefinition = {
   example_row: 'MU-100;MAIN;4;10\nMU-101;MAIN;löschen;',
 };
 
+/** Last movements of a part at one site from before ACP. */
+export const PART_SITE_HISTORY_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.PART_SITE_HISTORY,
+  fields: [
+    { key: 'part_number', label_de: 'Artikelnummer', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'last_issue_date', label_de: 'Letzter Abgang', required: false },
+    { key: 'last_receipt_date', label_de: 'Letzter Zugang', required: false },
+    { key: 'first_receipt_date', label_de: 'Erster Zugang', required: false },
+  ],
+  csv_header:
+    'Artikelnummer;Standort-Code;Letzter Abgang;Letzter Zugang;Erster Zugang',
+  example_row: 'MU-100;MAIN;14.03.2021;02.11.2020;05.06.2018',
+};
+
+/** Quantity sold or used per month before ACP. The second example line shows the word that removes a month. */
+export const PART_SITE_MONTHLY_QUANTITY_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.PART_SITE_MONTHLY_QUANTITY,
+  fields: [
+    { key: 'part_number', label_de: 'Artikelnummer', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'month', label_de: 'Monat', required: true },
+    { key: 'quantity', label_de: 'Abgang', required: true },
+  ],
+  csv_header: 'Artikelnummer;Standort-Code;Monat;Abgang',
+  example_row: 'MU-100;MAIN;11/2026;12\nMU-101;MAIN;11/2026;löschen',
+};
+
 export function buildTemplateCsv(template: ImportTemplateDefinition): string {
   const headers = template.csv_header.split(';');
   const rows = template.example_row

@@ -244,6 +244,8 @@
     "VENDOR": "Lieferant",
     "PART": "Teile",
     "PART_SITE_SETTING": "Bestandsgrenzen je Standort",
+    "PART_SITE_HISTORY": "Teile: letzte Bewegungen vor ACP",
+    "PART_SITE_MONTHLY_QUANTITY": "Teile: Abgang je Monat vor ACP",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PACKAGE": "Arbeitspakete",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
@@ -409,6 +411,19 @@
       "site_code": "Standort-Code",
       "min_stock": "Mindestbestand",
       "refill_to": "Auffüllen auf"
+    },
+    "partSiteHistory": {
+      "part_number": "Artikelnummer",
+      "site_code": "Standort-Code",
+      "last_issue_date": "Letzter Abgang",
+      "last_receipt_date": "Letzter Zugang",
+      "first_receipt_date": "Erster Zugang"
+    },
+    "partSiteMonthlyQuantity": {
+      "part_number": "Artikelnummer",
+      "site_code": "Standort-Code",
+      "month": "Monat",
+      "quantity": "Abgang"
     },
     "vehicleStockOpening": {
       "external_id": "Bestandszeile-Nr",

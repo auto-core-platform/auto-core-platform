@@ -467,7 +467,7 @@ const CHANGE_SOURCES: Partial<Record<ImportEntityType, ChangeSource>> = {
   },
 };
 
-/** Supplier price list, opening stock and stock limit rows already carry the old values. */
+/** Supplier price list, opening stock, stock limit and part history rows already carry the old values. */
 function changesFromRow(
   entityType: ImportEntityType,
   normalized: Record<string, unknown>,
@@ -485,6 +485,26 @@ function changesFromRow(
         refill_to: normalized.existing_refill_to,
       },
       { min_stock: normalized.min_stock, refill_to: normalized.refill_to },
+    );
+  }
+  if (entityType === ImportEntityType.PART_SITE_HISTORY) {
+    return diff(
+      {
+        last_issue_date: normalized.existing_last_issue_date,
+        last_receipt_date: normalized.existing_last_receipt_date,
+        first_receipt_date: normalized.existing_first_receipt_date,
+      },
+      {
+        last_issue_date: normalized.last_issue_date,
+        last_receipt_date: normalized.last_receipt_date,
+        first_receipt_date: normalized.first_receipt_date,
+      },
+    );
+  }
+  if (entityType === ImportEntityType.PART_SITE_MONTHLY_QUANTITY) {
+    return diff(
+      { quantity: normalized.existing_quantity },
+      { quantity: normalized.quantity },
     );
   }
   if (entityType !== ImportEntityType.SUPPLIER_PRICE_LIST) return null;

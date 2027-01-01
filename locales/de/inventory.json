@@ -331,6 +331,16 @@
     "requestAria": "Umlagerung aus {{site}} anfordern",
     "failed": "Bestand anderer Standorte nicht ladbar"
   },
+  "movementHistory": {
+    "title": "Abgang und Zugang",
+    "acp": "ACP",
+    "beforeAcp": "vor ACP",
+    "lastIssue": "Letzter Abgang",
+    "lastReceipt": "Letzter Zugang",
+    "firstReceipt": "Erster Zugang",
+    "issuedPerMonth": "Abgang je Monat",
+    "month": "Monat"
+  },
   "moveStock": {
     "action": "Umlagern",
     "paletteDescription": "Bestand umlagern",

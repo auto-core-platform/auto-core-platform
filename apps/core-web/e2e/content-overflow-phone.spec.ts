@@ -39,8 +39,8 @@ const kpiReport = {
     turnover: '0.30',
     unvalued_stock_item_count: 0,
     slow_movers: [
-      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212, last_receipt_date: '2026-01-15' },
-      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null, last_receipt_date: '2026-01-15' },
+      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212, last_issue_unknown: false, last_receipt_date: '2026-01-15' },
+      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null, last_issue_unknown: true, last_receipt_date: null },
     ],
   },
   open_labor_entries: [],

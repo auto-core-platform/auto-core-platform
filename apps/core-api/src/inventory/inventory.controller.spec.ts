@@ -11,6 +11,7 @@ import { GuardedPriceService } from './guarded-price/guarded-price.service.js';
 import { InventoryPatchBodyPipe } from './inventory-patch-body.pipe.js';
 import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 import { InventoryCostSummaryService } from './inventory-cost-summary.service.js';
+import { InventoryMovementSummaryService } from './inventory-movement-summary.service.js';
 
 describe('InventoryController', () => {
   let controller: InventoryController;
@@ -37,6 +38,7 @@ describe('InventoryController', () => {
     patchGuardedPrice: jest.fn(),
   };
   const mockCostSummary = { findForCaller: jest.fn() };
+  const mockMovementSummary = { findForActiveSite: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -57,6 +59,10 @@ describe('InventoryController', () => {
         },
         InventoryPatchBodyPipe,
         { provide: InventoryCostSummaryService, useValue: mockCostSummary },
+        {
+          provide: InventoryMovementSummaryService,
+          useValue: mockMovementSummary,
+        },
       ],
     })
       .overrideInterceptor(PurchasePriceInterceptor)
@@ -91,6 +97,23 @@ describe('InventoryController', () => {
       await expect(controller.findOne('item-1')).resolves.toStrictEqual({
         id: 'item-1',
       });
+    });
+  });
+
+  describe('findOne with figures from before ACP (AUT-4904)', () => {
+    it('adds the movement summary of the active site', async () => {
+      const summary = { months: [] };
+      mockInventoryService.findOne.mockResolvedValue({ id: 'item-1' });
+      mockCostSummary.findForCaller.mockResolvedValue(undefined);
+      mockMovementSummary.findForActiveSite.mockResolvedValueOnce(summary);
+
+      await expect(controller.findOne('item-1')).resolves.toStrictEqual({
+        id: 'item-1',
+        movement_summary: summary,
+      });
+      expect(mockMovementSummary.findForActiveSite).toHaveBeenCalledWith(
+        'item-1',
+      );
     });
   });
 

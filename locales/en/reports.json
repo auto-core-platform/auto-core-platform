@@ -35,6 +35,7 @@
       "assign_other": "{{count}} to assign"
     },
     "never": "Never",
+    "unknown": "Unknown",
     "laborPerformance": {
       "rateHintLabel": "Hourly rate explanation",
       "rateHint": "Avg. hourly rate = net labor ÷ invoiced hrs. Revenue/clocked hr = net labor ÷ clocked hrs. — at 0 hrs.",
@@ -108,7 +109,9 @@
       },
       "formula": "Turnover = issued cost ÷ average stock value in the period.",
       "hintLabel": "Explanation: parts turnover",
-      "slowMoversEmpty": "No matching parts in stock."
+      "slowMoversEmpty": "No matching parts in stock.",
+      "slowMoversHintLabel": "Explanation: parts without issue",
+      "slowMoversHint": "Unknown: no issue from before ACP was taken over. Opening stock does not count as a receipt. Shows the 10 parts with the highest stock value of each group."
     },
     "throughput": {
       "title": "Lead time",

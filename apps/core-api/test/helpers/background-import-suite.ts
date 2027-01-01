@@ -30,15 +30,26 @@ const DONE = {
 
 type Tenant = { tenantId: string };
 
+/** Replaces single keys of `ENV`; null removes one. */
+type EnvOverride = Partial<Record<keyof typeof ENV, string | null>>;
+
+function setEnv(key: string, value: string | null | undefined) {
+  if (value === undefined || value === null) delete process.env[key];
+  else process.env[key] = value;
+}
+
 /** App in which every import runs in the background, in batches of two rows that the test drives itself. */
-export function setupBackgroundImportSuite() {
+export function setupBackgroundImportSuite(envOverride: EnvOverride = {}) {
   let app: INestApplication;
   let prisma: PrismaService;
   const before = new Map<string, string | undefined>();
+  const workerCalls = { count: 0, longestMs: 0 };
 
   beforeAll(async () => {
-    Object.keys(ENV).forEach((key) => before.set(key, process.env[key]));
-    Object.assign(process.env, ENV);
+    Object.entries({ ...ENV, ...envOverride }).forEach(([key, value]) => {
+      before.set(key, process.env[key]);
+      setEnv(key, value);
+    });
     app = await createE2eApp((builder) =>
       builder.overrideProvider(ImportCloudTasksService).useValue({
         isEnabled: () => true,
@@ -53,10 +64,7 @@ export function setupBackgroundImportSuite() {
 
   /** Register it after the clean-up of the test, because it closes the database. */
   async function close() {
-    before.forEach((value, key) => {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    });
+    before.forEach((value, key) => setEnv(key, value));
     await teardownTestApp(app, prisma);
   }
 
@@ -66,11 +74,17 @@ export function setupBackgroundImportSuite() {
     jobId: string,
     phase: 'dry_run' | 'apply',
   ): Promise<ImportJobStatus> {
+    const started = performance.now();
     await request(app.getHttpServer())
       .post(`/api/imports/${jobId}/worker`)
       .set('x-cloud-tasks-secret', WORKER_SECRET)
       .send(signImportTaskPayload({ tenantId, jobId, phase }, WORKER_SECRET))
       .expect(204);
+    workerCalls.count += 1;
+    workerCalls.longestMs = Math.max(
+      workerCalls.longestMs,
+      Math.round(performance.now() - started),
+    );
     const job = await createTenantAwarePrisma(
       prisma,
       tenantId,
@@ -82,8 +96,10 @@ export function setupBackgroundImportSuite() {
     { tenantId }: Tenant,
     jobId: string,
     phase: keyof typeof DONE,
+    maxCalls?: number,
   ) {
     for (let attempt = 0; attempt < MAX_WORKER_CALLS; attempt++) {
+      if (attempt === maxCalls) return;
       if ((await workOnce(tenantId, jobId, phase)) === DONE[phase]) return;
     }
     throw new Error(`Import job did not reach ${DONE[phase]}`);
@@ -116,12 +132,18 @@ export function setupBackgroundImportSuite() {
     return jobId;
   }
 
-  async function apply(tenant: Tenant, token: string, jobId: string) {
+  /** With `maxCalls` it stops after that many worker calls, even when the job is not done. */
+  async function apply(
+    tenant: Tenant,
+    token: string,
+    jobId: string,
+    maxCalls?: number,
+  ) {
     await request(app.getHttpServer())
       .post(`/api/imports/${jobId}/apply`)
       .set('Authorization', `Bearer ${token}`)
       .expect(202);
-    await runWorker(tenant, jobId, 'apply');
+    await runWorker(tenant, jobId, 'apply', maxCalls);
   }
 
   return {
@@ -131,6 +153,8 @@ export function setupBackgroundImportSuite() {
     get prisma() {
       return prisma;
     },
+    /** Worker calls so far, and how long the longest one took. */
+    workerCalls,
     close,
     dryRun,
     apply,

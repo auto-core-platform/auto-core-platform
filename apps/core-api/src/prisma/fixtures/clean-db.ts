@@ -50,6 +50,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.catalogItemStockLevel.deleteMany(),
   },
   {
+    table: 'catalog_item_site_history',
+    clean: (p) => p.catalogItemSiteHistory.deleteMany(),
+  },
+  {
+    table: 'catalog_item_monthly_history',
+    clean: (p) => p.catalogItemMonthlyHistory.deleteMany(),
+  },
+  {
     table: 'catalog_item_default_locations',
     clean: (p) => p.catalogItemDefaultLocation.deleteMany(),
   },

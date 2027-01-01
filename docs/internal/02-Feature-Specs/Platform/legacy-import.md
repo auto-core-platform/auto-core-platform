@@ -32,12 +32,12 @@ The shipped five-step wizard is available to users who can manage team settings:
 1. Choose the entity and source system.
 2. Upload a CSV and review the detected headers and preview rows.
 3. Map CSV columns to import fields, or load and save a mapping profile for the entity and source system.
-4. Run a dry-run, then filter and review the resulting rows by action or errors. Files above the synchronous threshold (defaults: 20 000 rows or 10 MiB) are stored in object storage and validated in the background; the wizard shows batch progress and an ETA while the job status is `APPLYING`.
+4. Run a dry-run, then filter and review the resulting rows by action or errors. Files above the synchronous threshold (10 MiB for all types; for `PART_SITE_HISTORY` and `PART_SITE_MONTHLY_QUANTITY` also 20,000 rows) are stored in object storage and validated in the background; the wizard shows batch progress and an ETA while the job status is `APPLYING`.
 5. Apply the dry-run after reviewing the result. Large jobs apply in batches with the same progress UI; workers can resume after interruption without duplicating rows already committed (`external_id_mappings` / row freshness guards).
 
 The wizard can download entity templates and error-row CSVs. Marketing-consent columns are ignored by the import engine and reported as warnings.
 
-**German export files (AUT-3481).** The wizard templates (customer, vehicle, price list, labor operation, supplier, part, stock limits per site, tyre set, legacy open items) have German headers and example rows; delete or overwrite them before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
+**German export files (AUT-3481).** The wizard templates (customer, vehicle, price list, labor operation, supplier, part, stock limits per site, part history (dates and months), tyre set, legacy open items) have German headers and example rows; delete or overwrite them before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
 
 - Part amounts: `12,50`, `1.234,56`, at most 2 decimals. A value like `1.200` is read by the column or file format, or the user is asked (AUT-3475); it is never read as thousands on its own.
 - Units: `Stk`, `Liter`, `Meter`, `kg`, `Satz`; a stored `Stk` counts as `pcs` and is not rewritten on re-import. Countries (customer, supplier): `Österreich`, `Deutschland`, `Schweiz` and other European names.
@@ -117,6 +117,19 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 - `update_existing` and `fill_empty_only` have no effect and are not offered in the wizard. Equal values are skipped, so a repeated file writes only differences.
 - Apply locks the part, checks the values again and refuses a row whose stored values changed since the dry run (`IMPORT_ROW_STALE`). It writes no `external_id_mappings`, so a level that was removed by hand can be imported again. Each change is in the audit log of the part, with the site.
 - Undo is not supported for this type.
+
+### Part history before ACP (AUT-4904)
+
+Types `PART_SITE_HISTORY` (dates) and `PART_SITE_MONTHLY_QUANTITY` (months). Two optional files take over when a part was last sold and how much per month; each works without the other. They write only `catalog_item_site_history` and `catalog_item_monthly_history`: no stock movement, so stock, cost, ledger and exports stay as they are. Use of the values: [inventory spec](../Inventory/inventory-and-catalog.md).
+
+- **Dates file**, one row per part and site: `Artikelnummer`, `Standort-Code` (both required), `Letzter Abgang`, `Letzter Zugang`, `Erster Zugang`. Days as `TT.MM.JJJJ` or `JJJJ-MM-TT`, from 1900 on (a placeholder like `01.01.0000` is a row error). An empty cell clears the stored date; a column that is missing or not mapped keeps it. At least one date column is needed. A row without any date afterwards is removed. The first receipt must not be after the last one.
+- **Months file**, one row per part, site and month: `Artikelnummer`, `Standort-Code`, `Monat`, `Abgang` (all required). Month as `11/2026`, `11.2026`, `2026-11` or a full day. Quantity from -1,000,000 to 1,000,000 with at most 3 decimals. The person who prepares the file deducts returns, so a month below zero is allowed. `löschen` or `delete` removes a stored month. Months that are not in the file stay.
+- **Cutover day of a site** (`site-cutover-day.ts`): the latest opening stock date of the site, or the day of its first booking without an opening stock. It is never later than the first issue in ACP, so a forgotten shelf opened later does not move it, and never later than today. A site without any booking has none: its rows are refused with `IMPORT_PART_HISTORY_NO_CUTOVER`, so the opening stock comes first.
+- **Allowed values.** Days up to and including the cutover day. Months up to the month of the day before the cutover, and at most 36 months: with cutover 1 November 2026 the last month is 10/2026, with 15 November it is 11/2026. Later values are refused with `IMPORT_PART_HISTORY_AFTER_CUTOVER`, older months with `IMPORT_PART_MONTH_TOO_OLD`. A row that only removes values is not checked against these limits. Only the dry run checks them, not apply.
+- A second row for the same part and site, or for the same part, site and month, is a row error. Equal values are skipped, other values replace the stored ones. `update_existing` and `fill_empty_only` have no effect.
+- Apply takes no lock on the part, so sales go on. It refuses a row whose stored values changed since the dry run, or whose part or site is gone (`IMPORT_ROW_STALE`). It writes no `external_id_mappings`, so a removed value can be imported again.
+- The audit log has the import job (created, applied) but no entry per row. Undo is not supported; a wrong value is replaced or removed with another file.
+- 100,000 months are only about 3 MB, so these two types also have a row limit for the check inside the upload request. Apply writes one row per transaction like the other types.
 
 ### Legacy service order and invoice history (`LEGACY_INVOICE`, `LEGACY_SERVICE_ORDER`)
 

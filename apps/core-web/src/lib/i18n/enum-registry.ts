@@ -20,6 +20,8 @@ const IMPORT_FIELD_SEGMENTS = {
   VENDOR: 'vendor',
   PART: 'part',
   PART_SITE_SETTING: 'partSiteSetting',
+  PART_SITE_HISTORY: 'partSiteHistory',
+  PART_SITE_MONTHLY_QUANTITY: 'partSiteMonthlyQuantity',
   TYRE_SET: 'tyreSet',
   LEGACY_OPEN_ITEM: 'legacyOpenItem',
   VEHICLE_STOCK_OPENING: 'vehicleStockOpening',

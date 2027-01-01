@@ -465,7 +465,7 @@ export const LEGACY_OPEN_ITEM_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'legal_hold', required: false, headerAliases: ['legal_hold'] },
 ]
 
-const PART_SITE_SETTING_IMPORT_FIELDS: ImportFieldDefinition[] = [
+const PART_AND_SITE_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'part_number',
     required: true,
@@ -476,6 +476,10 @@ const PART_SITE_SETTING_IMPORT_FIELDS: ImportFieldDefinition[] = [
     required: true,
     headerAliases: ['site_code', 'standort-code', 'site code', 'standort'],
   },
+]
+
+const PART_SITE_SETTING_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  ...PART_AND_SITE_IMPORT_FIELDS,
   {
     key: 'min_stock',
     required: false,
@@ -486,6 +490,31 @@ const PART_SITE_SETTING_IMPORT_FIELDS: ImportFieldDefinition[] = [
     required: false,
     headerAliases: ['auffüllen auf', 'refill up to', 'refill_to', 'auffüllmenge'],
   },
+]
+
+const PART_SITE_HISTORY_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  ...PART_AND_SITE_IMPORT_FIELDS,
+  {
+    key: 'last_issue_date',
+    required: false,
+    headerAliases: ['letzter abgang', 'last issue', 'last_issue_date', 'letzter verkauf'],
+  },
+  {
+    key: 'last_receipt_date',
+    required: false,
+    headerAliases: ['letzter zugang', 'last receipt', 'last_receipt_date'],
+  },
+  {
+    key: 'first_receipt_date',
+    required: false,
+    headerAliases: ['erster zugang', 'first receipt', 'first_receipt_date'],
+  },
+]
+
+const PART_SITE_MONTHLY_QUANTITY_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  ...PART_AND_SITE_IMPORT_FIELDS,
+  { key: 'month', required: true, headerAliases: ['monat', 'month'] },
+  { key: 'quantity', required: true, headerAliases: ['abgang', 'issued', 'quantity', 'menge'] },
 ]
 
 export const VEHICLE_STOCK_OPENING_IMPORT_FIELDS: ImportFieldDefinition[] = [
@@ -519,6 +548,8 @@ const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[
   VENDOR: VENDOR_IMPORT_FIELDS,
   PART: PART_IMPORT_FIELDS,
   PART_SITE_SETTING: PART_SITE_SETTING_IMPORT_FIELDS,
+  PART_SITE_HISTORY: PART_SITE_HISTORY_IMPORT_FIELDS,
+  PART_SITE_MONTHLY_QUANTITY: PART_SITE_MONTHLY_QUANTITY_IMPORT_FIELDS,
   TYRE_SET: TYRE_SET_IMPORT_FIELDS,
   LEGACY_OPEN_ITEM: LEGACY_OPEN_ITEM_IMPORT_FIELDS,
   VEHICLE_STOCK_OPENING: VEHICLE_STOCK_OPENING_IMPORT_FIELDS,

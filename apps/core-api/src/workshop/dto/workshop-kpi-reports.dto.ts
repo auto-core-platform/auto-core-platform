@@ -152,9 +152,25 @@ export class WorkshopKpiSlowMoverDto {
   @ApiProperty() name!: string;
   @ApiProperty() quantity_on_hand!: string;
   @ApiProperty({ type: String, nullable: true }) stock_value!: string | null;
-  @ApiProperty({ type: Number, nullable: true }) days_since_last_issue!:
-    number | null;
-  @ApiProperty() last_receipt_date!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Null when the part was never issued, or when last_issue_unknown is true.',
+  })
+  days_since_last_issue!: number | null;
+  @ApiProperty({
+    description:
+      'True when no issue is known but the part was already there before ACP.',
+  })
+  last_issue_unknown!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Last receipt (YYYY-MM-DD) in ACP or taken over; opening stock is no receipt. Null when unknown.',
+  })
+  last_receipt_date!: string | null;
 }
 
 export class WorkshopKpiPartsTurnoverDto {

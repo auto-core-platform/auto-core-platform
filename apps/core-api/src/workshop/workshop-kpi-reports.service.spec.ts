@@ -61,6 +61,8 @@ function serviceForEmployeeSchedules(
     attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
     workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const service = new WorkshopKpiReportsService(
@@ -484,6 +486,8 @@ describe('WorkshopKpiReportsService', () => {
             { id: 'part-1', sku: 'PART-1', name: 'Mixed cost part' },
           ]),
       },
+      catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
     };
     const tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -537,6 +541,7 @@ describe('WorkshopKpiReportsService', () => {
           quantity_on_hand: '2.000',
           stock_value: '30.00',
           days_since_last_issue: null,
+          last_issue_unknown: false,
           last_receipt_date: '2025-09-02',
         },
       ],
@@ -919,6 +924,8 @@ function reportService(fixture: ReportFixture) {
     },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
       findMany: jest
         .fn()
@@ -1640,6 +1647,66 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           tenant_id: 'tenant-1',
           site_id: 'site-1',
         }),
+      }),
+    );
+  });
+
+  it('reads the history from before ACP of this site only (AUT-4904)', async () => {
+    const { service, prisma } = reportService({});
+    prisma.inventoryTransaction.findMany.mockResolvedValue([
+      ledgerTx('months', '2025-01-02T08:00:00.000Z', 1n),
+      ledgerTx('old', '2026-01-02T08:00:00.000Z', 2n, {
+        type: 'INITIAL_BALANCE',
+      }),
+    ]);
+    prisma.catalogItem.findMany.mockResolvedValue([
+      { id: 'old', sku: 'OLD', name: 'Old stock' },
+      { id: 'months', sku: 'MONTHS', name: 'Months only' },
+    ]);
+    prisma.catalogItemMonthlyHistory.groupBy.mockResolvedValue([
+      { catalog_item_id: 'months' },
+    ]);
+    prisma.catalogItemSiteHistory.findMany.mockResolvedValue([
+      {
+        catalog_item_id: 'old',
+        last_issue_date: new Date('2025-01-03T00:00:00.000Z'),
+        last_receipt_date: null,
+        first_receipt_date: null,
+      },
+    ]);
+
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-03',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
+
+    expect(report.parts_turnover!.slow_movers).toEqual([
+      expect.objectContaining({
+        sku: 'OLD',
+        quantity_on_hand: '1.000',
+        stock_value: '10.00',
+        days_since_last_issue: 365,
+        last_issue_unknown: false,
+        last_receipt_date: null,
+      }),
+      expect.objectContaining({
+        sku: 'MONTHS',
+        days_since_last_issue: null,
+        last_issue_unknown: true,
+      }),
+    ]);
+    expect(prisma.catalogItemMonthlyHistory.groupBy).toHaveBeenCalledWith({
+      by: ['catalog_item_id'],
+      where: { tenant_id: 'tenant-1', site_id: 'site-1' },
+    });
+    expect(prisma.catalogItemSiteHistory.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', site_id: 'site-1' },
       }),
     );
   });
@@ -3853,12 +3920,12 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
             date: new Date('2026-03-03T10:00:00.000Z'),
             total_net: new Prisma.Decimal(net),
             workshop_order: { id: `order-${id}`, mechanic_id: null, tasks },
-            items: [
-              invoiceItem('1', net, net, lineId('LABOR', 'LABOR')),
-            ].map((item) => ({
-              ...item,
-              quantity: new Prisma.Decimal(quantity),
-            })),
+            items: [invoiceItem('1', net, net, lineId('LABOR', 'LABOR'))].map(
+              (item) => ({
+                ...item,
+                quantity: new Prisma.Decimal(quantity),
+              }),
+            ),
           },
         };
       });
@@ -3873,7 +3940,12 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
 
     it.each([
       ['a free operation (hours, no revenue)', '0.5', '0.00', '400.00'],
-      ['a fixed price without hours (revenue, no hours)', '0', '50.00', '500.00'],
+      [
+        'a fixed price without hours (revenue, no hours)',
+        '0',
+        '50.00',
+        '500.00',
+      ],
     ])(
       'hides the figures when two of three mechanics only have %s',
       async (_name, quantity, net, total) => {

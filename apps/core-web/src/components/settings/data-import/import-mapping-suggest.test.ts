@@ -10,6 +10,7 @@ import {
   TYRE_SET_IMPORT_FIELDS,
   VEHICLE_IMPORT_FIELDS,
   VENDOR_IMPORT_FIELDS,
+  getImportFieldsForEntity,
 } from './import-field-labels'
 import {
   constrainMappingToCsvHeaders,
@@ -197,6 +198,18 @@ describe('AUT-3481: German template headers and old English ones', () => {
       TYRE_SET_IMPORT_FIELDS,
       'Reifensatz-Nr;Kunden-Nr;Fahrzeug-Nr;Standort-Code;Lagerplatz-Code;Lagerplatz-Bezeichnung;Bezeichnung;Saison;Anzahl;Felgentyp;Marke;Modell;Reifendimension;Profiltiefe VL;Profiltiefe VR;Profiltiefe HL;Profiltiefe HR;DOT VL;DOT VR;DOT HL;DOT HR;Zustandshinweise;Lagerstatus;Eingelagert seit;Letzte Änderung;Geplanter Wechsel',
       'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
+    ],
+    [
+      'PART_SITE_HISTORY',
+      getImportFieldsForEntity('PART_SITE_HISTORY'),
+      'Artikelnummer;Standort-Code;Letzter Abgang;Letzter Zugang;Erster Zugang',
+      'part_number;site_code;last_issue_date;last_receipt_date;first_receipt_date',
+    ],
+    [
+      'PART_SITE_MONTHLY_QUANTITY',
+      getImportFieldsForEntity('PART_SITE_MONTHLY_QUANTITY'),
+      'Artikelnummer;Standort-Code;Monat;Abgang',
+      'part_number;site_code;month;quantity',
     ],
   ] as const
 

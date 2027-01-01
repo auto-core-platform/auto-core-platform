@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 import { KPI_UNASSIGNED_ROW_KEY, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { ThroughputCard } from './workshop-kpi-throughput-card'
-import { KpiFilters, PartsTurnoverCard, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { KpiFilters, PartsTurnoverCard, slowMoverIssueText, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { KpiLaborSection } from './workshop-kpi-matrix-card'
 import { buildKpiMatrix, isMatrixReport, matrixMetricValue, matrixRowSums, type KpiMatrixMetric, type KpiPeriodMode } from './workshop-kpi-matrix'
 import { KpiCompareRangeNote, useKpiComparison, type KpiCompareMode } from './workshop-kpi-compare'
@@ -139,7 +139,7 @@ export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: Repor
       part.name,
       csvDecimal(part.quantity_on_hand),
       csvDecimal(part.stock_value),
-      part.days_since_last_issue === null ? t('workshopKpi.never') : String(part.days_since_last_issue),
+      slowMoverIssueText(part, t),
     ]),
   ]
   return serializeCsv([...turnoverBlock, [], ...slowMoverBlock])

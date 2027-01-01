@@ -3133,6 +3133,26 @@
         "brand"
       ]
     },
+    "IMPORT_PART_HISTORY_AFTER_CUTOVER": {
+      "public": true,
+      "params": [
+        "last"
+      ]
+    },
+    "IMPORT_PART_HISTORY_NO_CUTOVER": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_MONTH_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_MONTH_TOO_OLD": {
+      "public": true,
+      "params": [
+        "first"
+      ]
+    },
     "IMPORT_PART_NAME_REQUIRED": {
       "public": true,
       "params": []

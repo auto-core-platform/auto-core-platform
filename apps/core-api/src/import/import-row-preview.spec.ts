@@ -304,6 +304,37 @@ describe('buildImportRowPreviews', () => {
     ]);
   });
 
+  it('WHEN a taken over date changes THEN only that date is listed (AUT-4904)', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_HISTORY,
+      row(ImportRowAction.UPDATE, {
+        last_issue_date: '2021-03-14',
+        last_receipt_date: null,
+        first_receipt_date: '2018-06-05',
+        existing_last_issue_date: '2020-01-02',
+        existing_last_receipt_date: null,
+        existing_first_receipt_date: '2018-06-05',
+      }),
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'last_issue_date', old: '2020-01-02', new: '2021-03-14' },
+    ]);
+  });
+
+  it('WHEN a taken over month is removed THEN the old quantity is shown (AUT-4904)', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_MONTHLY_QUANTITY,
+      row(ImportRowAction.UPDATE, {
+        month: '2026-10',
+        quantity: null,
+        existing_quantity: 12,
+      }),
+    );
+
+    expect(result.changes).toEqual([{ field: 'quantity', old: 12, new: null }]);
+  });
+
   it('WHEN only the deposit of a part differs THEN the deposit fields are listed', async () => {
     const planned = row(ImportRowAction.UPDATE, {
       name: 'Starter',

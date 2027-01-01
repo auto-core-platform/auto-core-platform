@@ -560,6 +560,28 @@
     "public": true,
     "params": ["brand"]
   },
+  "IMPORT_PART_HISTORY_AFTER_CUTOVER": {
+    "en": "After the cutover of the site. Allowed up to {{last}}; after that ACP counts itself.",
+    "de": "Liegt nach der Übernahme des Standorts. Erlaubt ist bis {{last}}, danach zählt ACP selbst.",
+    "public": true,
+    "params": ["last"]
+  },
+  "IMPORT_PART_HISTORY_NO_CUTOVER": {
+    "en": "The site has no opening stock yet. Import the opening stock first.",
+    "de": "Der Standort hat noch keinen Anfangsbestand. Importieren Sie zuerst den Anfangsbestand.",
+    "public": true
+  },
+  "IMPORT_PART_MONTH_DUPLICATE": {
+    "en": "Part, site and month appear more than once in the file. Only the first row counts.",
+    "de": "Teil, Standort und Monat kommen in der Datei mehrfach vor. Nur die erste Zeile zählt.",
+    "public": true
+  },
+  "IMPORT_PART_MONTH_TOO_OLD": {
+    "en": "At most 36 months before the cutover are allowed, here from {{first}}.",
+    "de": "Erlaubt sind höchstens 36 Monate vor der Übernahme, hier ab {{first}}.",
+    "public": true,
+    "params": ["first"]
+  },
   "IMPORT_PART_NAME_REQUIRED": {
     "en": "The item name is missing. Enter a name for this row.",
     "de": "Die Bezeichnung fehlt. Bitte ergänzen Sie sie in dieser Zeile.",

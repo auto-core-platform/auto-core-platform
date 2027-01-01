@@ -6,6 +6,7 @@ import {
   TransactionType,
 } from '@prisma/client';
 import { InventoryCostSummaryDto } from './inventory-cost-summary.dto.js';
+import { InventoryMovementSummaryDto } from './inventory-movement-summary.dto.js';
 
 export class AvailabilityCheckResultDto {
   @ApiProperty()
@@ -302,6 +303,14 @@ export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
       'Purchase figures of the active legal entity; only with vehicle_stock.cost.read',
   })
   cost_summary?: InventoryCostSummaryDto;
+
+  @ApiProperty({
+    type: InventoryMovementSummaryDto,
+    required: false,
+    description:
+      'Issues and receipts at the active site beside the figures from before ACP; only when such figures were taken over',
+  })
+  movement_summary?: InventoryMovementSummaryDto;
 }
 
 export class InventoryTransactionItemDto {
