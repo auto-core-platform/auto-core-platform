@@ -332,8 +332,8 @@ describe('service adviser of an order (AUT-4906)', () => {
       tx,
       'tenant-1',
       'site-1',
-      { vehicleId: 'v-1', scheduledOrderId: 'wo-1' } as any,
-      { appendInTx: jest.fn() } as any,
+      { vehicleId: 'v-1', scheduledOrderId: 'wo-1' },
+      { appendInTx: jest.fn() },
       receivingAdvisorId,
     );
     return updateMany;
