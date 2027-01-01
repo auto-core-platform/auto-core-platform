@@ -9057,6 +9057,14 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_BEARER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []

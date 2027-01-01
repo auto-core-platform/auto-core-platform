@@ -2092,6 +2092,8 @@
     "WARRANTY_APPROVAL_NO_DONE_LINES": "Finish the repair task before the claim.",
     "WARRANTY_APPROVAL_ORDER_CLOSED": "The order is billed or cancelled.",
     "WARRANTY_APPROVAL_REPLACED": "A newer approval replaced this request.",
+    "WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID": "Promised amount: above 0, at most the claimed amount.",
+    "WARRANTY_CLAIM_BEARER_INVALID": "This party cannot bear the difference.",
     "WARRANTY_CLAIM_CLOSED": "Warranty claim closed.",
     "WARRANTY_CLAIM_DATA_INVALID": "A claim field value is not valid for this brand.",
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": "Warranty claim decision date required.",

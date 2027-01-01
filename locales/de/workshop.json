@@ -1649,7 +1649,8 @@
       "rejectPlaceholder": "Vom Hersteller genannte Begründung",
       "cancel": "Abbrechen",
       "approve": "Als freigegeben markieren",
-      "reject": "Als abgelehnt markieren"
+      "reject": "Als abgelehnt markieren",
+      "dateMissing": "Entscheidungsdatum fehlt"
     },
     "editor": {
       "invoices": "Rechnungen",
@@ -1710,7 +1711,8 @@
       "decisionSaving": "Entscheidung wird noch gespeichert.",
       "closeTitle": "Diesen Antrag schließen?",
       "closeDescription": "Ein geschlossener Antrag kann nur gelesen werden. Legen Sie für weitere Ansprüche einen neuen Antrag an.",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "statusPartlyApproved": "teilweise genehmigt"
     },
     "billing": {
       "approvedTitle": "Kostenträger anpassen",
@@ -1774,7 +1776,6 @@
       "heading": "Herstellerfelder",
       "missing": "Für den Garantieantrag fehlt: {{fields}}",
       "choose": "Wählen",
-      "approvedAmount": "Genehmigter Betrag (netto)",
       "portalHeading": "Fürs Portal",
       "copy": "{{name}} kopieren",
       "copied": "{{name}} kopiert",
@@ -1797,7 +1798,8 @@
         "AMBIGUOUS": "Nummer mehrfach vergeben",
         "NOT_OPEN": "Schon anders entschieden",
         "BAD_AMOUNT": "Betrag nicht lesbar",
-        "CONFLICTING_ROWS": "Zeilen widersprechen sich"
+        "CONFLICTING_ROWS": "Zeilen widersprechen sich",
+        "AMOUNT_NOT_POSSIBLE": "Zusage passt nicht zum Antrag"
       },
       "warning": {
         "parts": "Teile über dem Höchstbetrag: {{amount}} statt {{limit}}",
@@ -1873,6 +1875,27 @@
         "needValidUntil": "Gültigkeit eingeben.",
         "needShares": "Anteile 0 bis 100 eingeben.",
         "badMaximum": "Höchstbetrag korrigieren."
+      }
+    },
+    "difference": {
+      "promisedLabel": "Zugesagter Betrag (netto)",
+      "amounts": "Zugesagt {{approved}} von {{claimed}}",
+      "amount": "Differenz {{amount}}",
+      "borneBy": "Differenz {{amount}}: {{bearer}}",
+      "bearerOpen": "Träger offen",
+      "bearerLabel": "Wer trägt die Differenz?",
+      "bearerMissing": "Wählen, wer die Differenz trägt",
+      "notSplit": "Rechnung teilt die Differenz nicht auf",
+      "bearer": {
+        "CUSTOMER": "Kunde",
+        "GOODWILL": "Kulanz",
+        "INTERNAL": "Betrieb"
+      },
+      "issue": {
+        "unreadable": "Betrag nicht lesbar",
+        "missing": "Zugesagten Betrag eingeben",
+        "zero": "Bei 0 € Ablehnung erfassen",
+        "above": "Höchstens {{amount}}"
       }
     }
   },

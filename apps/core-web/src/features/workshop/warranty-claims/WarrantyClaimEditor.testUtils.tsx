@@ -22,6 +22,7 @@ vi.mock("@/api/warranty-brands", async (importOriginal) => ({
 export const we = deWorkshop.warranty.editor;
 export const wd = deWorkshop.warranty.decisionDialog;
 export const wt = deWorkshop.warranty.type;
+export const wdiff = deWorkshop.warranty.difference;
 /** Production builds line-claim labels as `${typeLabel} claim`. */
 export const kulanzLineClaimLabel = `${wt.KULANZ} claim`;
 

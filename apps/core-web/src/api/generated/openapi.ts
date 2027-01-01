@@ -34486,6 +34486,11 @@ export interface components {
             /** @description EUR, net */
             approvedAmountNet: string | null;
             /**
+             * @description Who bears the part the manufacturer does not pay
+             * @enum {string|null}
+             */
+            differenceBearer: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
+            /**
              * @description EUR, net; sum of the affected lines
              * @example 1250.00
              */
@@ -34548,6 +34553,11 @@ export interface components {
             mainLabourLineItemId?: string | null;
             /** @description Amount the manufacturer approved, EUR net. */
             approvedAmountNet?: number | null;
+            /**
+             * @description Who bears the difference when less than claimed is approved. Dropped without a difference.
+             * @enum {string|null}
+             */
+            differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
@@ -34717,7 +34727,7 @@ export interface components {
         WarrantyAnswerSkippedDto: {
             number: string;
             /** @enum {string} */
-            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "CONFLICTING_ROWS";
+            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "AMOUNT_NOT_POSSIBLE" | "CONFLICTING_ROWS";
         };
         WarrantyAnswerImportResponseDto: {
             updated: number;

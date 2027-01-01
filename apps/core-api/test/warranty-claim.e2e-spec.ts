@@ -790,6 +790,89 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       expect(backwards.body.code).toBe('WARRANTY_CLAIM_INVALID_TRANSITION');
     });
 
+    it('records a partial approval with who bears the difference (AUT-4229)', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId, {
+        ...completeClaimBody(fixture),
+        type: 'KULANZ',
+        claimedAmountNet: 1200,
+      });
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
+      const approval = {
+        status: 'APPROVED',
+        decisionDate: '2026-10-10',
+        approvedAmountNet: 840,
+      };
+      for (const [body, code] of [
+        [
+          { ...approval, approvedAmountNet: 1200.01 },
+          'WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID',
+        ],
+        [
+          { ...approval, approvedAmountNet: 0 },
+          'WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID',
+        ],
+        [
+          { ...approval, differenceBearer: 'GOODWILL' },
+          'WARRANTY_CLAIM_BEARER_INVALID',
+        ],
+      ] as const) {
+        const refused = await patchClaim(fixture.orderId, claimId, body, 422);
+        expect(refused.body.code).toBe(code);
+      }
+
+      const approved = await patchClaim(fixture.orderId, claimId, {
+        ...approval,
+        differenceBearer: 'CUSTOMER',
+      });
+      expect(approved.body).toMatchObject({
+        claimedAmountNet: '1200.00',
+        approvedAmountNet: '840.00',
+        differenceBearer: 'CUSTOMER',
+      });
+
+      const closed = await patchClaim(fixture.orderId, claimId, {
+        status: 'CLOSED',
+      });
+      expect(closed.body.differenceBearer).toBe('CUSTOMER');
+      const frozen = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { differenceBearer: 'INTERNAL' },
+        409,
+      );
+      expect(frozen.body.code).toBe('WARRANTY_CLAIM_CLOSED');
+    });
+
+    it('drops the bearer when the whole amount is approved after all (AUT-4229)', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId, {
+        ...completeClaimBody(fixture),
+        type: 'GARANTIE',
+        claimedAmountNet: 1200,
+      });
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'APPROVED',
+        decisionDate: '2026-10-10',
+        approvedAmountNet: 840,
+        differenceBearer: 'GOODWILL',
+      });
+
+      const full = await patchClaim(fixture.orderId, claimId, {
+        approvedAmountNet: 1200,
+      });
+
+      expect(full.body).toMatchObject({
+        approvedAmountNet: '1200.00',
+        differenceBearer: null,
+      });
+    });
+
     it('closes a claim, after which it is read-only, and audits every status change', async () => {
       const fixture = await seedOrder();
       const claimId = await createClaim(

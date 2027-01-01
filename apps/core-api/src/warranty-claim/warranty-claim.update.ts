@@ -13,6 +13,10 @@ import {
   normalizeWarrantyData,
 } from './warranty-claim.data.js';
 import {
+  assertPromisedAmount,
+  nextDifferenceBearer,
+} from './warranty-claim.partial.js';
+import {
   WARRANTY_CLAIM_ERROR_CODES,
   isWarrantyClaimContentEditable,
 } from './warranty-claim.rules.js';
@@ -30,6 +34,71 @@ function sorted(data: unknown): string {
 
 function changed(next: string | null | undefined, current: string | null) {
   return next !== undefined && next !== current;
+}
+
+function decimalOr(
+  value: number | null | undefined,
+  current: Prisma.Decimal | null,
+): Prisma.Decimal | null {
+  if (value === undefined) return current;
+  return value === null ? null : new Prisma.Decimal(value);
+}
+
+function sameAmount(a: Prisma.Decimal | null, b: Prisma.Decimal | null) {
+  return (a?.toFixed(2) ?? null) === (b?.toFixed(2) ?? null);
+}
+
+/** AUT-4229: the promised amount and who bears the difference, as far as this save changes them. */
+function promisedAmountData(
+  current: WarrantyClaimRow,
+  dto: UpdateWarrantyClaimDto,
+): Prisma.WarrantyClaimUpdateManyMutationInput {
+  const status = dto.status ?? current.status;
+  const next = {
+    type: dto.type ?? current.type,
+    status,
+    claimed: decimalOr(dto.claimedAmountNet, current.claimed_amount_net),
+    approved: decimalOr(dto.approvedAmountNet, current.approved_amount_net),
+  };
+  const approvedChanged = !sameAmount(
+    next.approved,
+    current.approved_amount_net,
+  );
+  // Stored rows are only checked when this save touches an amount or approves the claim.
+  const approving =
+    status === WarrantyClaimStatus.APPROVED && current.status !== status;
+  const claimedChanged =
+    isWarrantyClaimContentEditable(current.status) &&
+    !sameAmount(next.claimed, current.claimed_amount_net);
+  if (approvedChanged || claimedChanged || approving) {
+    assertPromisedAmount(next);
+  }
+  const closingApproved =
+    status === WarrantyClaimStatus.CLOSED &&
+    current.decision_outcome === WarrantyClaimStatus.APPROVED;
+  const bearer = nextDifferenceBearer(
+    {
+      ...next,
+      approvedOutcome:
+        status === WarrantyClaimStatus.APPROVED || closingApproved,
+    },
+    dto.differenceBearer,
+    current.difference_bearer,
+  );
+  const bearerChanged = bearer !== (current.difference_bearer ?? null);
+  if (
+    (approvedChanged || bearerChanged) &&
+    current.status === WarrantyClaimStatus.CLOSED
+  ) {
+    throw new ConflictException({
+      code: WARRANTY_CLAIM_ERROR_CODES.CLOSED,
+      message: 'A closed warranty claim is read-only.',
+    });
+  }
+  return {
+    ...(approvedChanged ? { approved_amount_net: next.approved } : {}),
+    ...(bearerChanged ? { difference_bearer: bearer } : {}),
+  };
 }
 
 export interface NextClaimFields {
@@ -67,21 +136,7 @@ export async function nextClaimFields(
     );
     data.claim_data = normalizeWarrantyData(dto.data ?? {}, config);
   }
-  const approved = dto.approvedAmountNet;
-  const approvedChanged =
-    approved !== undefined &&
-    (approved?.toFixed(2) ?? null) !==
-      (current.approved_amount_net?.toFixed(2) ?? null);
-  if (approvedChanged) {
-    if (current.status === WarrantyClaimStatus.CLOSED) {
-      throw new ConflictException({
-        code: WARRANTY_CLAIM_ERROR_CODES.CLOSED,
-        message: 'A closed warranty claim is read-only.',
-      });
-    }
-    data.approved_amount_net =
-      approved === null ? null : new Prisma.Decimal(approved);
-  }
+  Object.assign(data, promisedAmountData(current, dto));
   return {
     contentChanged:
       linesChanged ||
