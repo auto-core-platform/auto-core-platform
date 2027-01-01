@@ -9,14 +9,15 @@ export type { StartupBundleMetrics }
  * Fallback budget used only for local runs and when no main baseline artifact is available in CI.
  * In CI the guard compares against main's measured startup bundle (published as the
  * `main-startup-baseline-*` artifacts), so this constant no longer gates main or PRs day to day.
- * Recorded on origin/main (967c27f20, startup gzip re-based after main exceeded 536_000 in CI at 536_030).
+ * Recorded from the artifact of main at 7e75a2600 (2027-01-01). When it is older than main, every PR that loses the
+ * artifact lookup fails here.
  */
 export const ORIGIN_MAIN_STARTUP_BASELINE = {
-  startupFiles: 44,
-  startupRawBytes: 1_749_448,
-  startupGzipBytes: 536_500,
-  entryRawBytes: 1_134_785,
-  entryGzipBytes: 348_005,
+  startupFiles: 26,
+  startupRawBytes: 1_975_110,
+  startupGzipBytes: 570_876,
+  entryRawBytes: 393_864,
+  entryGzipBytes: 107_689,
 } as const
 
 /** Absorbs build nondeterminism and routine library updates (Radix 1.10 adds about 4.3 kB); a PR may not grow the startup bundle beyond main by more than this. */
