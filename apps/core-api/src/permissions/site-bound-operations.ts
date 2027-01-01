@@ -61,7 +61,6 @@ export const SITE_BOUND_OPERATIONS: ReadonlySet<string> = new Set<string>([
   'WorkshopOrderServiceAdvisorController.assign',
   'WorkshopOrderPdfController.generatePdf',
   'WorkshopOrderPdfController.getPdf',
-  'WorkshopOrdersController.payerProposal',
   'WorkshopOrdersController.pickList',
   'WorkshopOrdersController.lastOdometer',
   'WorkshopOrdersController.vehicleOpenOrders',

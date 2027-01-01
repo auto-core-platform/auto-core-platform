@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { InvoicesController } from '../invoices/invoices.controller.js';
 import { FinanceController } from '../finance/finance.controller.js';
+import { WorkshopOrdersController } from '../workshop/workshop-orders.controller.js';
 import { memberRow } from './member-row.spec.support.js';
 import { loadSiteAccess, PermissionResolver } from './permission-resolver.js';
 import { PermissionGuard } from './permission.guard.js';
@@ -16,7 +17,10 @@ const assignment = (key: string, siteId: string | null) => ({
     system_key: null,
     is_active: true,
     version: 1,
-    permission_ids: key === 'manager' ? ['invoice.issue'] : ['invoice.read'],
+    permission_ids:
+      key === 'manager'
+        ? ['invoice.issue', 'workshop.order.create']
+        : ['invoice.read'],
   },
 });
 
@@ -122,6 +126,12 @@ describe('permission guard with site-bound assignments (AUT-4917)', () => {
     ).rejects.toThrow(ForbiddenException);
     await expect(
       guardDecision(siteMember(), FinanceController, 'updateSettings'),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('refuses the payer proposal, which reads master data without a site', async () => {
+    await expect(
+      guardDecision(siteMember(), WorkshopOrdersController, 'payerProposal'),
     ).rejects.toThrow(ForbiddenException);
   });
 

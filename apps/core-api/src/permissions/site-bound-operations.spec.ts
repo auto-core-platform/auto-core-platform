@@ -41,5 +41,7 @@ describe('site-bound operations (AUT-4917)', () => {
   it('add only permissions of listed operations', () => {
     expect(siteBoundPermissions().has('invoice.issue')).toBe(true);
     expect(siteBoundPermissions().has('finance.settings.update')).toBe(false);
+    // Its operations have no site lookup, so the permission answer must not offer it.
+    expect(siteBoundPermissions().has('workshop.order.create')).toBe(false);
   });
 });
