@@ -1243,7 +1243,9 @@ describe('InvoiceSnapshotCommitService', () => {
       await expect(issueAs('SALES')).rejects.toMatchObject({
         response: { code: 'FISCAL_PERIOD_IN_CLOSING' },
       });
-      await expect(issueAs('ACCOUNTING')).resolves.toBeDefined();
+      await expect(issueAs('ACCOUNTING')).resolves.toMatchObject({
+        snapshot: { date: calendarDateInTimeZone(new Date()) },
+      });
     });
 
     it('still rejects when today is inside the lock too', async () => {

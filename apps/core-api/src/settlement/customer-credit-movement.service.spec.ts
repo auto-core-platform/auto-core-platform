@@ -345,7 +345,9 @@ describe('CustomerCreditMovementService (AUT-2945)', () => {
       expect(tx.payment.create).not.toHaveBeenCalled();
 
       await asMember('ACCOUNTING', book);
-      expect(tx.payment.create).toHaveBeenCalled();
+      expect(tx.payment.create.mock.calls[0][0].data).toMatchObject({
+        transfer_date: new Date(`${day}T00:00:00.000Z`),
+      });
     },
   );
 });

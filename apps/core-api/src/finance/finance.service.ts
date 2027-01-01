@@ -58,7 +58,6 @@ import {
 } from '../sales/helpers/invoice-number.helpers.js';
 import {
   assertNotInLockedFiscalPeriod,
-  isOnOrBeforeDay,
   loadFiscalLock,
   lockFinanceSettings,
 } from './fiscal-lock.helpers.js';
@@ -413,7 +412,7 @@ function closingDateMovedAlong(
 }
 
 const isPastDay = (date: Date): boolean =>
-  isOnOrBeforeDay(date, new Date(Date.now() - 86_400_000));
+  calendarDateInTimeZone(date) < calendarDateInTimeZone(new Date());
 
 /** Validates and applies prefix, next number and lock date of one legal entity (and mirrors the primary one). */
 async function updateEntitySettings(

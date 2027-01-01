@@ -75,28 +75,104 @@ const siteContext = {
   tryGetSite: () => Promise.resolve({ id: 'site-1' }),
 };
 
-/** The method of a service whose other dependencies the booking does not reach before its first write. */
-const bare = <T extends object>(
-  type: { prototype: T },
-  fields: object = {},
-): any => Object.assign(Object.create(type.prototype) as T, fields);
+const none = {} as never;
 
-const payable = (db: object, purchase: object) => {
-  const service = bare(VehiclePayableService, {
-    prisma: db,
-    tenantContext,
-    siteContext,
-  });
-  service.lock = () => Promise.resolve({ site_id: 'site-1', ...purchase });
-  return service;
+/** A car bought with an open loan; `payments` are those already made. */
+const carPurchase = (payments: object[]) => ({
+  findMany: jest.fn().mockResolvedValue([
+    {
+      id: 'p-1',
+      site_id: 'site-1',
+      customer_id: null,
+      payable_cancelled_at: null,
+      loan: { amount: new Prisma.Decimal(5), bank: 'B', contract_number: '1' },
+      payments,
+    },
+  ]),
+  updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+});
+
+const payables = (db: object, recordTenantMutation: jest.Mock = jest.fn()) =>
+  new VehiclePayableService(
+    db as never,
+    tenantContext as never,
+    siteContext as never,
+    { recordTenantMutation } as never,
+  );
+
+/** The least an issued invoice keeps; the credit only reads its date and lines. */
+const issuedSnapshot = {
+  schema_version: 2,
+  document_kind: 'INVOICE',
+  site_id: 'site-1',
+  legal_entity_id: 'le-1',
+  currency: 'EUR',
+  seller: { name: 'Erste GmbH' },
+  items: [{ id: 'item-1', quantity: '1', net: '10', tax: '2', gross: '12' }],
+  tax_breakdown: [],
+  total_net: '10',
+  total_tax: '2',
+  total_gross: '12',
+  snapshot_created_at: '2026-12-01T10:00:00.000Z',
 };
 
-const transfer = {
+const draftCredit = {
+  id: 'cn-1',
+  status: 'DRAFT',
+  version: 1,
+  site_id: 'site-1',
+  legal_entity_id: 'le-1',
+  original_invoice_id: 'inv-1',
+  date: DAY,
+  reason: 'x',
+  items: [],
+};
+
+const bankRows = (transfer: object): Record<string, Table> => ({
+  financeSettings: {
+    findFirst: jest.fn().mockResolvedValue({
+      lock_date: null,
+      bank_reconciliation_enabled: true,
+    }),
+  },
+  tenantMember: { findFirst: jest.fn().mockResolvedValue({ user_id: 'u-1' }) },
+  siteMembership: {
+    findMany: jest
+      .fn()
+      .mockResolvedValue([
+        { site_id: 'site-1', site: { legal_entity_id: 'le-1' } },
+      ]),
+  },
+  bankTransaction: { findFirst: jest.fn().mockResolvedValue(transfer) },
+  payment: { findMany: jest.fn().mockResolvedValue([]) },
+  invoice: { findMany: jest.fn().mockResolvedValue([]) },
+});
+
+/** The bank service over the two services that write the payments of supplier bills. */
+const bank = (db: object, written: jest.Mock) =>
+  new BankAllocationService(
+    db as never,
+    tenantContext as never,
+    {
+      allocations: jest.fn().mockResolvedValue([]),
+      confirm: written,
+      reverse: written,
+    } as never,
+    {
+      resolve: () => Promise.resolve({ permissions: new Set<string>() }),
+    } as never,
+    { isBooked: () => Promise.resolve(false), book: written } as never,
+  );
+
+const debit = {
+  id: 'bt-1',
+  is_credit: false,
+  is_return_debit: false,
   tenant_id: 'tenant-1',
   legal_entity_id: 'le-1',
   booking_date: DAY,
   currency: 'EUR',
-  amount: new Prisma.Decimal(-100),
+  amount: new Prisma.Decimal(100),
   status: 'UNMATCHED',
   version: 1,
 };
@@ -106,25 +182,36 @@ type Caller = {
   write: [string, string];
   rows?: Record<string, Table>;
   closingUntil?: string;
-  book: (db: Record<string, any>, written: jest.Mock) => Promise<unknown>;
+  book: (db: object, written: jest.Mock) => Promise<unknown>;
   code?: string;
 };
 
 const callers: Caller[] = [
   {
     name: 'customer credit note',
-    write: ['creditNote', 'create'],
-    book: async (_db, written) => {
-      await bare(CreditNotesService).assertCreditDatesAllowed(
-        _db,
-        'tenant-1',
-        DAY,
-        '2026-12-01',
-        'Europe/Vienna',
-        'le-1',
-      );
-      await written();
+    write: ['creditNote', 'updateMany'],
+    rows: {
+      creditNote: {
+        findFirst: jest.fn().mockResolvedValue(draftCredit),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      invoice: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'inv-1',
+          items: [],
+          snapshot: { ...issuedSnapshot, date: '2026-12-01' },
+        }),
+      },
     },
+    book: (db) =>
+      new CreditNotesService(
+        db as never,
+        tenantContext as never,
+        none,
+        none,
+        none,
+        none,
+      ).updateDraft('cn-1', { expectedVersion: 1, date: IN_CLOSING }),
   },
   {
     name: 'bank transfer of a customer for several invoices',
@@ -161,31 +248,20 @@ const callers: Caller[] = [
   {
     name: 'payment of the bank loan of a car',
     write: ['vehiclePurchasePayment', 'create'],
-    book: (db) =>
-      payable(db, {
-        loan: {
-          amount: new Prisma.Decimal(5),
-          bank: 'B',
-          contract_number: '1',
-        },
-        payments: [],
-      }).payBank('p-1', IN_CLOSING, NOW),
+    rows: { vehiclePurchase: carPurchase([]) },
+    book: (db) => payables(db).payBank('p-1', IN_CLOSING, NOW),
   },
   {
     name: 'cancelled payment of a car',
     write: ['auditLog', 'create'],
     rows: {
+      vehiclePurchase: carPurchase([{ id: 'pay-1', paid_at: DAY }]),
       vehiclePurchasePayment: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     },
-    book: (db, written) => {
-      const service = payable(db, {
-        payments: [{ id: 'pay-1', paid_at: DAY }],
-      });
-      service.recordAudit = written;
-      return service.cancelPayment('p-1', 'pay-1', 'x', NOW);
-    },
+    book: (db, written) =>
+      payables(db, written).cancelPayment('p-1', 'pay-1', 'Irrtum', NOW),
   },
   {
     name: 'vehicle cost',
@@ -211,28 +287,31 @@ const callers: Caller[] = [
       }),
   },
   {
-    name: 'bank matching of a collective debit',
-    write: ['bankTransaction', 'updateMany'],
+    name: 'bank matching of a supplier bill',
+    write: ['purchaseInvoicePayment', 'create'],
+    rows: bankRows(debit),
     book: (db, written) =>
-      bare(BankAllocationService, {
-        collective: { isBooked: () => Promise.resolve(false), book: written },
-      }).bookCollective(
-        { tx: db, transfer, access: { tenantId: 'tenant-1' }, payments: [] },
-        { expectedVersion: 1 },
-        false,
-      ),
+      bank(db, written).confirm('bt-1', {
+        expectedVersion: 1,
+        invoiceId: 'bill-1',
+      }),
+  },
+  {
+    name: 'bank matching of a collective debit',
+    write: ['purchaseInvoicePayment', 'create'],
+    rows: bankRows(debit),
+    book: (db, written) =>
+      bank(db, written).confirmCollective('bt-1', {
+        expectedVersion: 1,
+      } as never),
   },
   {
     name: 'undone bank matching',
-    write: ['bankTransaction', 'updateMany'],
+    write: ['purchaseInvoicePayment', 'updateMany'],
+    rows: bankRows({ ...debit, status: 'MATCHED' }),
     code: 'BANK_PERIOD_LOCKED',
     book: (db, written) =>
-      bare(BankAllocationService, {
-        payables: { reverse: written },
-      }).reverseDebit(
-        { tx: db, transfer, access: { tenantId: 'tenant-1' }, payments: [] },
-        {},
-      ),
+      bank(db, written).undo('bt-1', { expectedVersion: 1 }),
   },
   // These book today: the day is closed only when the closing date is set while they wait for the lock.
   {
@@ -240,11 +319,18 @@ const callers: Caller[] = [
     write: ['cashMovement', 'updateMany'],
     closingUntil: '2027-01-10',
     book: (db) =>
-      bare(RegisterPaymentService).lockMovement(
-        db,
-        { tenantId: 'tenant-1' },
-        { site_id: 'site-1', legal_entity_id: 'le-1' },
-        { id: 'move-1' },
+      new RegisterPaymentService(
+        db as never,
+        none,
+        none,
+        none,
+        none,
+        none,
+      ).lockMovement(
+        db as never,
+        { tenantId: 'tenant-1' } as never,
+        { site_id: 'site-1', legal_entity_id: 'le-1' } as never,
+        { id: 'move-1' } as never,
       ),
   },
   {
@@ -264,7 +350,7 @@ const callers: Caller[] = [
       },
     },
     book: (db) =>
-      bare(CustomerAdvancesService, { prisma: db, tenantContext }).payBack(
+      new CustomerAdvancesService(db as never, tenantContext as never).payBack(
         'a-1',
         { reference: 'x' },
       ),

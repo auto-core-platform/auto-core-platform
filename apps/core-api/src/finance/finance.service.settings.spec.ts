@@ -187,6 +187,22 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
       await expect(book('ACCOUNTING', LE_SALES)).resolves.toBeUndefined();
     });
 
+    it('takes the row lock for yesterday right after midnight in Vienna (AUT-4900)', async () => {
+      const { service, tx, mocks } = build();
+      jest.setSystemTime(new Date('2026-12-07T23:30:00.000Z'));
+      const book = (day: string) =>
+        service.validateTransactionDate(
+          new Date(`${day}T00:00:00.000Z`),
+          tx,
+          LE_SALES,
+        );
+
+      await book('2026-12-08');
+      expect(mocks.$queryRaw).not.toHaveBeenCalled();
+      await book('2026-12-07');
+      expect(mocks.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+
     it('validates against an explicit legal entity regardless of the site', async () => {
       const { service, tx } = build({
         workshopLock: new Date('2026-11-30T00:00:00.000Z'),
@@ -345,9 +361,9 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
         entities: [],
         activeSite: null,
       });
-      await expect(service.advanceLockDate('2026-11-30')).rejects.toMatchObject(
-        { status: 404 },
-      );
+      await expect(
+        service.advanceLockDate('2026-11-30'),
+      ).rejects.toMatchObject({ status: 404 });
     });
   });
 
