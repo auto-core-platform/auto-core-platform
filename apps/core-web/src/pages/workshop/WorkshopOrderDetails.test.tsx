@@ -4036,7 +4036,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
   describe("repair order (AUT-4909)", () => {
     const state = (over: object) => ({
-      requirement: "REMIND", isInternal: false, needed: false, signed: true, approvedEstimate: false, waiver: null,
+      requirement: "REMIND", isInternal: false, needed: false, blocksWorkStart: false, signed: true, approvedEstimate: false, waiver: null,
       documents: [], unsignedTaskIds: [] as string[], draft: null, ...over,
     });
     const answer = (over: object) =>

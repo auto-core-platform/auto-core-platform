@@ -33,6 +33,8 @@ export function useRepairOrderSubmit({
   const { t, i18n } = useTranslation('workshop')
   const [form, setForm] = useState(() => initialRepairOrderForm(draft, i18n.language))
   const [hasInk, setHasInk] = useState(false)
+  // Longer than the request: the signature image before it and the PDF after it count too.
+  const [working, setWorking] = useState(false)
   const padRef = useRef<CheckInSignaturePadHandle | null>(null)
   const sign = useSignRepairOrder(orderId)
   const print = usePrintRepairOrder(orderId)
@@ -45,6 +47,15 @@ export function useRepairOrderSubmit({
     padRef.current?.clear()
     setHasInk(false)
   }, [draft.contentSha256])
+
+  async function whileWorking(run: () => Promise<void>) {
+    setWorking(true)
+    try {
+      await run()
+    } finally {
+      setWorking(false)
+    }
+  }
 
   async function submit() {
     const blob = await padRef.current?.toPngBlob()
@@ -84,8 +95,8 @@ export function useRepairOrderSubmit({
     setHasInk,
     reason: missing ? t(`repairOrder.missing.${missing}`) : null,
     canPrint: priceBlocker(form) === null,
-    busy: sign.isPending || print.isPending,
-    submit,
-    printSheet,
+    busy: working || sign.isPending || print.isPending,
+    submit: () => whileWorking(submit),
+    printSheet: () => whileWorking(printSheet),
   }
 }

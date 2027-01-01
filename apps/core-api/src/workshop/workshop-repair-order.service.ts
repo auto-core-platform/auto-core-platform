@@ -7,6 +7,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import {
+  AuditLogAction,
   Prisma,
   RepairOrderRequirement,
   WorkshopOrderPurpose,
@@ -15,6 +16,7 @@ import {
   WorkshopRepairOrderPriceMode,
   WorkshopRepairOrderStatus,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
 import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { statutoryRetainUntil } from '../common/retention/statutory-retention.js';
@@ -48,6 +50,11 @@ import {
   resolveEstimateScope,
   type EstimateScope,
 } from './workshop-estimate-scope.js';
+import {
+  INTAKE_VALUES_AUDIT_ENTITY,
+  INTAKE_VALUES_AUDIT_SOURCE,
+} from './workshop-intake-values.helpers.js';
+import { isOrderEditable } from './workshop-order.helpers.js';
 import { lockWorkshopRows } from './workshop-task.helpers.js';
 import { WorkshopPdfRenderer } from './workshop-pdf.renderer.js';
 import {
@@ -69,7 +76,10 @@ import {
   repairOrderSignatureInvalidException,
   REPAIR_ORDER_ERROR_CODES,
 } from './workshop-repair-order.errors.js';
-import { hasApprovedEstimate } from './workshop-repair-order.gate.js';
+import {
+  hasApprovedEstimate,
+  hasStartedWork,
+} from './workshop-repair-order.gate.js';
 import {
   buildRepairOrderState,
   REPAIR_ORDER_ROW_SELECT,
@@ -141,6 +151,7 @@ export class WorkshopRepairOrderService {
     private readonly siteContext: SiteContextService,
     private readonly renderer: WorkshopPdfRenderer,
     private readonly storage: PdfStorage,
+    private readonly auditService: AuditService,
     @Inject(PermissionResolver)
     private readonly permissionResolver?: PermissionResolver,
     @Optional() private readonly brandingStorage?: DocumentBrandingAssetStorage,
@@ -150,27 +161,30 @@ export class WorkshopRepairOrderService {
     const scope = await this.scope(orderId);
     const order = await loadRepairOrderOrder(this.prisma, scope);
     const ref = { tenantId: scope.tenantId, orderId };
-    const [entity, rows, approvedEstimate, waiver] = await Promise.all([
-      order.legalEntityId
-        ? this.prisma.legalEntity.findFirst({
-            where: { tenant_id: scope.tenantId, id: order.legalEntityId },
-            select: { repair_order_requirement: true },
-          })
-        : null,
-      this.prisma.workshopRepairOrder.findMany({
-        where: { tenant_id: scope.tenantId, workshop_order_id: orderId },
-        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-        select: REPAIR_ORDER_ROW_SELECT,
-      }),
-      hasApprovedEstimate(this.prisma, ref),
-      this.loadWaiver(scope),
-    ]);
+    const [entity, rows, approvedEstimate, workStarted, waiver] =
+      await Promise.all([
+        order.legalEntityId
+          ? this.prisma.legalEntity.findFirst({
+              where: { tenant_id: scope.tenantId, id: order.legalEntityId },
+              select: { repair_order_requirement: true },
+            })
+          : null,
+        this.prisma.workshopRepairOrder.findMany({
+          where: { tenant_id: scope.tenantId, workshop_order_id: orderId },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+          select: REPAIR_ORDER_ROW_SELECT,
+        }),
+        hasApprovedEstimate(this.prisma, ref),
+        hasStartedWork(this.prisma, ref),
+        this.loadWaiver(scope),
+      ]);
     return buildRepairOrderState({
       order,
       requirement:
         entity?.repair_order_requirement ?? RepairOrderRequirement.REMIND,
       rows,
       approvedEstimate,
+      workStarted,
       waiver,
       canReadCustomer: await this.canReadCustomer(),
     });
@@ -205,7 +219,12 @@ export class WorkshopRepairOrderService {
         signed_at: signedAt,
         retain_until: retainUntil,
       });
-      await this.writeLimit(tx, scope, snapshot.price.upper_limit_cents);
+      await this.writeLimit(
+        tx,
+        scope,
+        current,
+        snapshot.price.upper_limit_cents,
+      );
       return row;
     });
   }
@@ -239,6 +258,8 @@ export class WorkshopRepairOrderService {
     const row = await this.findRow(scope, id, {
       status: true,
       upper_limit_cents: true,
+      created_at: true,
+      snapshot_json: true,
     });
     if (row.status === WorkshopRepairOrderStatus.SIGNED) {
       throw repairOrderAlreadySignedException();
@@ -248,7 +269,7 @@ export class WorkshopRepairOrderService {
     const signedAt = new Date();
     const retainUntil = await this.retainUntil(scope.tenantId, order, signedAt);
     await this.prisma.$transaction(async (tx) => {
-      await this.lockOrder(tx, scope);
+      const current = await this.lockOrder(tx, scope);
       const moved = await tx.workshopRepairOrder.updateMany({
         where: {
           tenant_id: scope.tenantId,
@@ -265,7 +286,9 @@ export class WorkshopRepairOrderService {
         },
       });
       if (moved.count === 0) throw repairOrderAlreadySignedException();
-      await this.writeLimit(tx, scope, row.upper_limit_cents);
+      // The sheet is filed as evidence either way; an outdated one leaves the limit alone.
+      if (await this.isSheetOutdated(tx, scope, id, row, current)) return;
+      await this.writeLimit(tx, scope, current, row.upper_limit_cents);
     });
     return { id };
   }
@@ -414,13 +437,51 @@ export class WorkshopRepairOrderService {
     });
   }
 
-  /** The signed upper limit is the order's approval limit; there is no second one. */
+  /**
+   * True when something was agreed after the sheet was printed: a newer repair order is signed, or the limit was
+   * changed by anything but an older sheet's scan.
+   */
+  private async isSheetOutdated(
+    tx: Prisma.TransactionClient,
+    scope: Scope,
+    id: string,
+    sheet: { created_at: Date; snapshot_json: Prisma.JsonValue },
+    order: RepairOrderOrder,
+  ): Promise<boolean> {
+    const others = await tx.workshopRepairOrder.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        workshop_order_id: scope.orderId,
+        status: WorkshopRepairOrderStatus.SIGNED,
+        id: { not: id },
+      },
+      select: { created_at: true, signed_at: true, upper_limit_cents: true },
+    });
+    if (others.some((other) => other.created_at > sheet.created_at)) {
+      return true;
+    }
+    const printed = sheet.snapshot_json as unknown as RepairOrderSnapshot;
+    if (order.approvalLimitCents === printed.order_limit_cents) return false;
+    return !others.some(
+      (other) =>
+        other.upper_limit_cents === order.approvalLimitCents &&
+        other.signed_at !== null &&
+        other.signed_at > sheet.created_at,
+    );
+  }
+
+  /**
+   * The signed upper limit is the order's approval limit; there is no second one. The change goes into the order's
+   * intake value history, and an order whose values are locked keeps its limit.
+   */
   private async writeLimit(
     tx: Prisma.TransactionClient,
     scope: Scope,
+    order: RepairOrderOrder,
     limitCents: number | null,
   ): Promise<void> {
-    if (limitCents === null) return;
+    if (limitCents === null || limitCents === order.approvalLimitCents) return;
+    if (!isOrderEditable(order)) return;
     await tx.workshopOrder.updateMany({
       where: {
         id: scope.orderId,
@@ -429,6 +490,17 @@ export class WorkshopRepairOrderService {
       },
       data: { approval_limit_cents: limitCents },
     });
+    await this.auditService.recordTenantMutation(
+      {
+        entityType: INTAKE_VALUES_AUDIT_ENTITY,
+        entityId: scope.orderId,
+        action: AuditLogAction.UPDATE,
+        source: INTAKE_VALUES_AUDIT_SOURCE,
+        before: { approval_limit_cents: order.approvalLimitCents },
+        after: { approval_limit_cents: limitCents },
+      },
+      tx,
+    );
   }
 
   private async findRow<S extends Prisma.WorkshopRepairOrderSelect>(

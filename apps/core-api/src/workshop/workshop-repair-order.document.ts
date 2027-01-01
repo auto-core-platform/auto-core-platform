@@ -10,7 +10,6 @@ import {
   type TypstDocument,
 } from '../pdf-typst/typst-document.js';
 import type { RepairOrderSnapshot } from './workshop-repair-order.content.js';
-import { workshopOdometerText } from './workshop-pdf.content.js';
 
 export type RepairOrderDocumentInput = {
   tenantId: string;
@@ -71,6 +70,10 @@ const COPY = {
 } as const;
 
 type Copy = (typeof COPY)[keyof typeof COPY];
+
+/** Dates and numbers follow the language of the document. */
+const intlLocale = ({ locale }: RepairOrderSnapshot) =>
+  locale === 'de' ? 'de-AT' : 'en-GB';
 type Party = NonNullable<RepairOrderSnapshot['customer']>;
 
 function lines(values: (string | null | undefined)[]): TypstBlock[] {
@@ -94,9 +97,10 @@ function partyBlocks(title: string, party: Party | null): TypstBlock[] {
 }
 
 function vehicleBlocks(
-  { vehicle }: RepairOrderSnapshot,
+  snapshot: RepairOrderSnapshot,
   copy: Copy,
 ): TypstBlock[] {
+  const { vehicle } = snapshot;
   return [
     { type: 'section', text: copy.vehicle },
     {
@@ -109,7 +113,7 @@ function vehicleBlocks(
       vehicle.vin && `${copy.vin}: ${vehicle.vin}`,
       vehicle.mileage === null
         ? null
-        : `${copy.mileage}: ${workshopOdometerText(vehicle.mileage)}`,
+        : `${copy.mileage}: ${new Intl.NumberFormat(intlLocale(snapshot)).format(vehicle.mileage)} km`,
     ]),
   ];
 }
@@ -118,10 +122,10 @@ function headBlocks(
   { snapshot, issuedAt }: RepairOrderDocumentInput,
   copy: Copy,
 ): TypstBlock[] {
-  const date = new Intl.DateTimeFormat(
-    snapshot.locale === 'de' ? 'de-AT' : 'en-GB',
-    { dateStyle: 'medium', timeZone: snapshot.time_zone },
-  ).format(issuedAt);
+  const date = new Intl.DateTimeFormat(intlLocale(snapshot), {
+    dateStyle: 'medium',
+    timeZone: snapshot.time_zone,
+  }).format(issuedAt);
   const { company } = snapshot;
   return [
     { type: 'title', text: copy.title },
@@ -164,7 +168,11 @@ function workBlocks(
 ): TypstBlock[] {
   const blocks: TypstBlock[] = [];
   if (snapshot.wished_date) {
-    const value = snapshot.wished_date.split('-').reverse().join('.');
+    // A calendar day, not an instant: read and written in UTC.
+    const value = new Intl.DateTimeFormat(intlLocale(snapshot), {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    }).format(new Date(`${snapshot.wished_date}T00:00:00.000Z`));
     blocks.push({
       type: 'fields',
       rows: [{ label: copy.wishedDate, value }],
@@ -217,10 +225,11 @@ function signatureBlock(
   if (!signature) {
     return { type: 'signature', image: null, caption: copy.blank };
   }
-  const at = new Intl.DateTimeFormat(
-    snapshot.locale === 'de' ? 'de-AT' : 'en-GB',
-    { dateStyle: 'medium', timeStyle: 'short', timeZone: snapshot.time_zone },
-  ).format(issuedAt);
+  const at = new Intl.DateTimeFormat(intlLocale(snapshot), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: snapshot.time_zone,
+  }).format(issuedAt);
   return {
     type: 'signature',
     image: 'signature.png',

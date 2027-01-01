@@ -42,8 +42,9 @@ export async function hasApprovedEstimate(
   return Boolean(row);
 }
 
-async function hasStartedWork(
-  tx: Prisma.TransactionClient,
+/** A task beyond "not started" or any labor time: such an order is never held back. */
+export async function hasStartedWork(
+  tx: Pick<Prisma.TransactionClient, 'workshopTask' | 'laborEntry'>,
   { tenantId, orderId }: OrderRef,
 ): Promise<boolean> {
   const task = await tx.workshopTask.findFirst({

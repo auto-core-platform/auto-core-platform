@@ -11,6 +11,7 @@ import { DocumentNotices } from '@/components/document/DocumentNotices'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { WorkshopOrderHeader } from '@/pages/workshop/components/WorkshopOrderHeader'
+import { triggerBlobDownload } from '@/lib/download'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { openMoreMenu } from '@/test/more-menu'
 import { renderWithQueryClient } from '@/test/render-with-query-client'
@@ -22,6 +23,7 @@ import { useRepairOrderNotice } from './use-repair-order-notice'
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), role: 'ADMIN' as FixtureRole }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetch }))
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role) }))
 vi.mock('@/pages/workshop/components/OrderStatusMenu', () => ({ OrderStatusMenu: () => null }))
 
@@ -127,7 +129,7 @@ describe('repair order on the order page (AUT-4909)', () => {
   })
 
   it('records the reason to continue without a signature when it is required', async () => {
-    state = repairOrderState({ requirement: 'REQUIRED' })
+    state = repairOrderState({ requirement: 'REQUIRED', blocksWorkStart: true })
     page(<Notices />)
     fireEvent.click(await screen.findByRole('button', { name: text.waiver.open }))
     const confirm = await screen.findByRole('button', { name: text.waiver.confirm })
@@ -141,6 +143,29 @@ describe('repair order on the order page (AUT-4909)', () => {
       expect(posts).toEqual([{ url: '/api/workshop/orders/order-1/repair-orders/waiver', body: { reason: 'Schlüsselbox' } }]),
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('only reminds on a required order that is already in work', async () => {
+    state = repairOrderState({ requirement: 'REQUIRED', blocksWorkStart: false })
+    page(<Notices />)
+
+    expect(await screen.findByTestId('order-repair-order-open')).toHaveTextContent(text.notice.open)
+    expect(screen.queryByRole('button', { name: text.waiver.open })).not.toBeInTheDocument()
+  })
+
+  it('downloads a photographed sheet under its own file type when the tab is blocked', async () => {
+    state = repairOrderState({ needed: false, signed: true, documents: [document({ hasScan: true })] })
+    mocks.fetch.mockImplementation(async (url: string) =>
+      url.endsWith('/scan') ? new Response('jpg', { headers: { 'Content-Type': 'image/jpeg' } }) : json(200, state),
+    )
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    page(<RepairOrderCard order={ORDER} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: text.openScan }))
+
+    await waitFor(() =>
+      expect(triggerBlobDownload).toHaveBeenCalledWith(expect.anything(), `${text.fileName}-WO-SYNTH-1.jpg`),
+    )
   })
 
   it('shows no reminder when nothing is needed', async () => {

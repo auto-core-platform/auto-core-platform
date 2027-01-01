@@ -62,7 +62,7 @@ export function useRepairOrderNotice(order: Pick<WorkshopOrder, 'id' | 'status'>
   const { t } = useTranslation('workshop')
   const { data } = useOrderRepairOrder(order.id)
   if (!data?.needed) return []
-  const required = data.requirement === 'REQUIRED'
+  const required = data.blocksWorkStart
   return [
     {
       id: REPAIR_ORDER_NOTICE_ID,

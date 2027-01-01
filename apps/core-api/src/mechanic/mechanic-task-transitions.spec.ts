@@ -807,3 +807,59 @@ describe('completeLaborAndTask estimate gate (AUT-2405)', () => {
     },
   );
 });
+
+describe('completeLaborAndTask with a required repair order (AUT-4909)', () => {
+  it.each([
+    ['refuses to complete a task that was never started', 'NOT_STARTED', true],
+    ['completes a task that was already started', 'IN_PROGRESS', false],
+  ])('%s', async (_name, status, refused) => {
+    const none = { findFirst: jest.fn().mockResolvedValue(null) };
+    const taskUpdate = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ status }]),
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+      partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTask: {
+        ...none,
+        updateMany: taskUpdate,
+        count: jest.fn().mockResolvedValue(1),
+      },
+      workshopRepairOrder: none,
+      workshopEstimateVersion: none,
+      laborEntry: none,
+      workshopOrder: {
+        findFirst: jest.fn().mockResolvedValue({
+          status: WorkshopOrderStatus.INTAKE,
+          purpose: 'CUSTOMER_REPAIR',
+          repair_order_waived_at: null,
+          site: { legal_entity: { repair_order_requirement: 'REQUIRED' } },
+        }),
+      },
+    } as unknown as Prisma.TransactionClient;
+
+    const attempt = completeLaborAndTask(
+      tx,
+      {} as VehicleLedgerService,
+      { appendInTx: jest.fn() },
+      {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        taskId: 'task-1',
+        orderId: 'order-1',
+        openEntryId: null,
+      },
+    );
+
+    if (refused) {
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_REPAIR_ORDER_REQUIRED' },
+      });
+      expect(taskUpdate).not.toHaveBeenCalled();
+    } else {
+      await attempt;
+      expect(taskUpdate).toHaveBeenCalled();
+    }
+  });
+});

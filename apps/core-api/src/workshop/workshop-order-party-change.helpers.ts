@@ -7,6 +7,7 @@ import {
   WorkshopCheckInStatus,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
+  WorkshopRepairOrderStatus,
 } from '@prisma/client';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import { orderPayerOf } from '../invoices/payer/order-payer.js';
@@ -543,6 +544,14 @@ async function writeParties(
   await tx.workshopOrder.updateMany({
     where: { id, tenant_id: tenantId, site_id: siteId },
     data,
+  });
+  // AUT-4909: a printed, unsigned repair order names the old customer or car; signed ones block the change above.
+  await tx.workshopRepairOrder.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: id,
+      status: WorkshopRepairOrderStatus.PRINTED,
+    },
   });
   await services.auditService?.recordTenantMutation(
     {

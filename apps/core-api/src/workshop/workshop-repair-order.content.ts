@@ -13,6 +13,7 @@ import {
 import {
   buildWorkshopEstimateLines,
   buildWorkshopEstimateTotals,
+  collectEstimateCustomerSendBlockers,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
@@ -38,7 +39,7 @@ export type RepairOrderContent = {
   };
   reportedIssue: string | null;
   tasks: { id: string; title: string }[];
-  /** Customer share of the entered lines including VAT; null without lines. */
+  /** Customer share of the entered lines including VAT; null without lines or while one has no price. */
   linesTotalGrossCents: number | null;
   terms: RepairOrderTerms | null;
 };
@@ -100,6 +101,11 @@ async function linesTotalCents(
 ): Promise<number | null> {
   const sources = collectEstimateSourceLines(tasks);
   if (sources.length === 0) return null;
+  // A line still without a price would understate what the customer signs.
+  const unpriced = collectEstimateCustomerSendBlockers(sources).some(
+    (blocker) => blocker.code === 'ZERO_UNIT_PRICE',
+  );
+  if (unpriced) return null;
   const pricing = await loadEstimatePricing(db, scope.tenantId, scope.siteId);
   const totals = buildWorkshopEstimateTotals(
     buildWorkshopEstimateLines(sources, pricing),
@@ -183,6 +189,8 @@ export type RepairOrderSnapshot = {
   };
   wished_date: string | null;
   terms: { version: number; body: string } | null;
+  /** The order's approval limit when the document was created; not printed. */
+  order_limit_cents: number | null;
 };
 
 export function buildRepairOrderSnapshot(
@@ -198,6 +206,7 @@ export function buildRepairOrderSnapshot(
   const body = content.terms?.[choice.locale] ?? '';
   return {
     schema_version: 1,
+    order_limit_cents: order.approvalLimitCents,
     locale: choice.locale,
     time_zone: order.timeZone,
     order_number: content.orderNumber,

@@ -1390,6 +1390,8 @@
       "WarrantyClaim": "Warranty claim",
       "WebhookEndpoint": "Webhook",
       "WorkshopCheckIn": "Workshop check-in",
+      "WorkshopRepairOrder": "Repair order",
+      "RepairOrderTermsVersion": "Repair order terms",
       "WorkshopEstimate": "Estimate",
       "WorkshopEstimateApproval": "Estimate approval",
       "WorkshopEstimateOverrun": "Estimate overrun",

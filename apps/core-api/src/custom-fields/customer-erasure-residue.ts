@@ -150,7 +150,10 @@ export async function clearUnsignedRepairOrders(
     where: {
       tenant_id: tenantId,
       status: WorkshopRepairOrderStatus.PRINTED,
-      workshop_order: { customer_id: customerId },
+      // The sheet names the payer too.
+      workshop_order: {
+        OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
+      },
     },
   });
   // site-scope-exempt: an erasure covers the records of every site

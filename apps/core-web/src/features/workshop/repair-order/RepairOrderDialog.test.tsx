@@ -169,8 +169,11 @@ describe('RepairOrderDialog (AUT-4909)', () => {
     expect(mocks.fetch).toHaveBeenCalledWith('/api/workshop/orders/order-1/repair-orders/ro-2/pdf')
   })
 
-  it('stays open and says why when signing is refused', async () => {
-    signAnswer = () => json(409, { code: 'WORKSHOP_REPAIR_ORDER_CONTENT_CHANGED' })
+  it('reads the order again when signing is refused, so the next signature counts', async () => {
+    signAnswer = () => {
+      state = repairOrderState({ draft: draft({ contentSha256: 'b'.repeat(64) }) })
+      return json(409, { code: 'WORKSHOP_REPAIR_ORDER_CONTENT_CHANGED' })
+    }
     open()
     await screen.findByRole('dialog')
     fireEvent.click(radio(text.price.byEffort))
@@ -178,7 +181,23 @@ describe('RepairOrderDialog (AUT-4909)', () => {
     fireEvent.click(button(text.sign))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.missing.signature))
+    signAnswer = () => json(201, { id: 'ro-1' })
+    draw()
+    fireEvent.click(button(text.sign))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(text.signed))
+    expect(sent.at(-1)?.body.contentSha256).toBe('b'.repeat(64))
+  })
+
+  it('offers no second print while the sheet is still loading', async () => {
+    mocks.printPdf.mockImplementation(() => new Promise(() => undefined))
+    open()
+    await screen.findByRole('dialog')
+    fireEvent.click(radio(text.price.byEffort))
+    fireEvent.click(button(text.print))
+
+    await waitFor(() => expect(button(text.print)).toBeDisabled())
   })
 
   it('does not open after the check-in when no signature is needed', async () => {

@@ -49,7 +49,8 @@ export function useSignRepairOrder(orderId: string) {
     mutationKey: ['workshop', 'repair-order', 'sign'],
     mutationFn: (payload: SignRepairOrderPayload) =>
       fetchJsonWithAuth<{ id: string }>(`${ordersApi(orderId)}/sign`, i18n.t('workshop:repairOrder.signFailed'), jsonBody(payload)),
-    onSuccess: useRefreshOrder(orderId),
+    // Also after a refusal: when the order changed, the dialog has to show what it says now.
+    onSettled: useRefreshOrder(orderId),
   })
 }
 
@@ -58,7 +59,8 @@ export function usePrintRepairOrder(orderId: string) {
     mutationKey: ['workshop', 'repair-order', 'print'],
     mutationFn: (payload: PrintRepairOrderPayload) =>
       fetchJsonWithAuth<{ id: string }>(`${ordersApi(orderId)}/print`, i18n.t('workshop:repairOrder.printFailed'), jsonBody(payload)),
-    onSuccess: useRefreshOrder(orderId),
+    // Also after a refusal: when the order changed, the dialog has to show what it says now.
+    onSettled: useRefreshOrder(orderId),
   })
 }
 

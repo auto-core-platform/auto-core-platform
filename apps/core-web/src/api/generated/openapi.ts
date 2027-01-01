@@ -32198,6 +32198,8 @@ export interface components {
             isInternal: boolean;
             /** @description Ask the customer to sign now. */
             needed: boolean;
+            /** @description Work cannot start until it is signed or a reason is recorded. */
+            blocksWorkStart: boolean;
             signed: boolean;
             approvedEstimate: boolean;
             waiver: components["schemas"]["RepairOrderWaiverStateDto"] | null;

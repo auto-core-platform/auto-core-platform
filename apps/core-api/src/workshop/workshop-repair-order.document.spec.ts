@@ -41,6 +41,7 @@ const snapshot: RepairOrderSnapshot = {
   },
   wished_date: '2026-03-05',
   terms: { version: 2, body: 'Eigene Bedingungen' },
+  order_limit_cents: null,
 };
 
 const build = (
@@ -88,6 +89,12 @@ describe('buildRepairOrderDocument (AUT-4909)', () => {
     expect(
       text({ payer: { ...snapshot.customer!, name: 'Fuhrpark GmbH' } }),
     ).toContain('Rechnung an');
+  });
+
+  it('formats the wished date and the mileage in the language of the document', () => {
+    const out = text({ locale: 'en' });
+    expect(out).toContain('5 Mar 2026');
+    expect(out).toContain('Mileage: 12,000 km');
   });
 
   it('leaves the signature line blank on the sheet for paper', () => {

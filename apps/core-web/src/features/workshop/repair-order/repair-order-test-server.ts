@@ -26,6 +26,7 @@ export const repairOrderState = (over: Partial<RepairOrderState> = {}): RepairOr
   requirement: 'REMIND',
   isInternal: false,
   needed: true,
+  blocksWorkStart: false,
   signed: false,
   approvedEstimate: false,
   waiver: null,

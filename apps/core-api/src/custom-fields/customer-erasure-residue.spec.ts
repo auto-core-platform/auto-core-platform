@@ -89,7 +89,9 @@ describe('customer erasure residue (AUT-2818)', () => {
       where: {
         tenant_id: 't1',
         status: 'PRINTED',
-        workshop_order: { customer_id: 'c1' },
+        workshop_order: {
+          OR: [{ customer_id: 'c1' }, { bill_to_customer_id: 'c1' }],
+        },
       },
     });
     expect(updateMany).toHaveBeenCalledWith({

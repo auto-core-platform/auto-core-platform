@@ -286,6 +286,12 @@ export class RepairOrderStateDto {
   @ApiProperty({ description: 'Ask the customer to sign now.' })
   needed!: boolean;
 
+  @ApiProperty({
+    description:
+      'Work cannot start until it is signed or a reason is recorded.',
+  })
+  blocksWorkStart!: boolean;
+
   @ApiProperty()
   signed!: boolean;
 

@@ -1390,6 +1390,8 @@
       "WarrantyClaim": "Garantiefall",
       "WebhookEndpoint": "Webhook",
       "WorkshopCheckIn": "Werkstatt-Check-in",
+      "WorkshopRepairOrder": "Reparaturauftrag",
+      "RepairOrderTermsVersion": "Bedingungen Reparaturauftrag",
       "WorkshopEstimate": "Kostenvoranschlag",
       "WorkshopEstimateApproval": "Kostenvoranschlag-Freigabe",
       "WorkshopEstimateOverrun": "Kostenvoranschlag-Überschreitung",

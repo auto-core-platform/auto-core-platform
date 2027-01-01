@@ -100387,6 +100387,10 @@
             "type": "boolean",
             "description": "Ask the customer to sign now."
           },
+          "blocksWorkStart": {
+            "type": "boolean",
+            "description": "Work cannot start until it is signed or a reason is recorded."
+          },
           "signed": {
             "type": "boolean"
           },
@@ -100430,6 +100434,7 @@
           "requirement",
           "isInternal",
           "needed",
+          "blocksWorkStart",
           "signed",
           "approvedEstimate",
           "waiver",

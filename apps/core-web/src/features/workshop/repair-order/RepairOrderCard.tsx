@@ -22,6 +22,8 @@ import { RepairOrderScanDialog } from './RepairOrderScanDialog'
 import { useRepairOrderParam } from './repair-order-param'
 import { canSignRepairOrder, useOrderRepairOrder } from './use-order-repair-order'
 
+const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png' }
+
 type RowProps = {
   orderId: string
   orderNumber: string
@@ -64,7 +66,8 @@ function DocumentRow({ orderId, orderNumber, document, access, readable, onUploa
     try {
       await openDocumentInNewTab(
         () => fetchRepairOrderFile(orderId, document.id, kind),
-        `${t('repairOrder.fileName')}-${orderNumber}.pdf`,
+        // A scan may be a photo: the file name follows its type.
+        (blob) => `${t('repairOrder.fileName')}-${orderNumber}.${EXTENSIONS[blob.type] ?? 'pdf'}`,
       )
     } catch (error) {
       toast.error(getErrorMessage(error, t('repairOrder.fileFailed')))

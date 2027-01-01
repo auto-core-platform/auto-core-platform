@@ -15,7 +15,21 @@ type World = {
   role?: string;
   blind?: boolean;
   inSite?: boolean;
+  limit?: number;
+  unpriced?: boolean;
+  priced?: boolean;
+  startedTask?: boolean;
 };
+
+const line = (id: string, unitPrice: number) => ({
+  id,
+  type: 'PART',
+  item_no: id,
+  description: id,
+  quantity: 1,
+  unit_price: unitPrice,
+  cost_bearer: null,
+});
 
 function setup(world: World = {}) {
   const tasks = () =>
@@ -23,7 +37,10 @@ function setup(world: World = {}) {
       id,
       title: `Task ${id}`,
       cost_bearer: 'CUSTOMER',
-      line_items: [],
+      line_items: [
+        ...(world.priced ? [line(`${id}-p`, 50)] : []),
+        ...(world.unpriced ? [line(`${id}-u`, 0)] : []),
+      ],
     }));
   const order = () => ({
     order_number: 'WO-1',
@@ -33,7 +50,7 @@ function setup(world: World = {}) {
     customer_id: 'c1',
     bill_to_customer_id: null,
     bill_to_customer: null,
-    approval_limit_cents: null,
+    approval_limit_cents: world.limit ?? null,
     reported_issue: 'Noise',
     pickup_promised_at: null,
     callback_phone: null,
@@ -109,17 +126,28 @@ function setup(world: World = {}) {
     workshopRepairOrder: {
       create,
       updateMany: updateRow,
-      findMany: () => Promise.resolve(world.rows ?? []),
+      findMany: ({ where }: { where: { status?: string } }) =>
+        Promise.resolve(
+          (world.rows ?? []).filter(
+            (row) => !where.status || row.status === where.status,
+          ),
+        ),
       findFirst: () => Promise.resolve(world.rows?.[0] ?? null),
     },
     workshopEstimateVersion: {
       findFirst: () => Promise.resolve(world.approved ? { id: 'v' } : null),
     },
+    workshopTask: {
+      findFirst: () => Promise.resolve(world.startedTask ? { id: 'k1' } : null),
+    },
+    laborEntry: { findFirst: () => Promise.resolve(null) },
+    taxRate: { findMany: () => Promise.resolve([]) },
     documentBrandProfile: { findFirst: () => Promise.resolve(null) },
     $queryRaw: () => Promise.resolve([{ id: 's1', is_active: true }]),
     $transaction: (work: (tx: unknown) => unknown) =>
       Promise.resolve(work(prisma)),
   };
+  const audit = jest.fn((_entry: object, _tx: unknown) => Promise.resolve());
   const renderer = {
     renderRepairOrder: jest.fn(() => Promise.resolve(Buffer.from('%PDF-1'))),
   };
@@ -145,9 +173,10 @@ function setup(world: World = {}) {
     { getSiteId: () => Promise.resolve('s1') } as never,
     renderer as never,
     storage as never,
+    { recordTenantMutation: audit } as never,
     resolver as never,
   );
-  return { service, create, updateRow, updateOrder, renderer, storage };
+  return { service, create, updateRow, updateOrder, audit, renderer, storage };
 }
 
 jest.setTimeout(30_000);
@@ -275,6 +304,37 @@ describe('WorkshopRepairOrderService (AUT-4909)', () => {
     });
   });
 
+  it('puts the signed limit into the history of the intake values', async () => {
+    const { service, audit } = setup({ limit: 30_000 });
+    const dto = await signDto(service, {
+      priceMode: 'UPPER_LIMIT',
+      upperLimitCents: 80_000,
+    });
+    await service.sign(ORDER, dto);
+    expect(audit).toHaveBeenCalledWith(
+      {
+        entityType: 'WorkshopOrder',
+        entityId: ORDER,
+        action: 'UPDATE',
+        source: 'workshop-order-intake-values',
+        before: { approval_limit_cents: 30_000 },
+        after: { approval_limit_cents: 80_000 },
+      },
+      expect.anything(),
+    );
+  });
+
+  it('keeps the signature but not the limit on an invoiced order', async () => {
+    const { service, create, updateOrder } = setup({ status: 'INVOICED' });
+    const dto = await signDto(service, {
+      priceMode: 'UPPER_LIMIT',
+      upperLimitCents: 100,
+    });
+    await service.sign(ORDER, dto);
+    expect(create).toHaveBeenCalled();
+    expect(updateOrder).not.toHaveBeenCalled();
+  });
+
   it('leaves the order limit alone for "by effort"', async () => {
     const { service, updateOrder } = setup();
     await service.sign(ORDER, await signDto(service));
@@ -333,8 +393,81 @@ describe('WorkshopRepairOrderService (AUT-4909)', () => {
     expect(updateOrder).not.toHaveBeenCalled();
   });
 
-  const printed = { status: 'PRINTED', upper_limit_cents: 5000 };
+  const day = (n: number) => new Date(Date.UTC(2000, 0, n));
+  const printed = {
+    status: 'PRINTED',
+    upper_limit_cents: 5000,
+    created_at: day(2),
+    snapshot_json: { order_limit_cents: null },
+  };
+  const otherSigned = (patch: Record<string, unknown>) => ({
+    ...signedRow([]),
+    created_at: day(1),
+    signed_at: day(1),
+    ...patch,
+  });
   const pdfFile = { originalname: 'scan.pdf', buffer: Buffer.from('%PDF-1.7') };
+
+  it.each<[string, World]>([
+    ['the order is cancelled', { status: 'CANCELLED', rows: [printed] }],
+    [
+      'a newer repair order is signed',
+      { rows: [printed, otherSigned({ created_at: day(3) })] },
+    ],
+    [
+      'the limit was changed after printing',
+      { limit: 80_000, rows: [printed] },
+    ],
+  ])('files a scan but leaves the limit when %s', async (_name, world) => {
+    const { service, updateRow, updateOrder } = setup(world);
+    await service.uploadScan(ORDER, 'ro1', { signedByName: 'Eva' }, pdfFile);
+    expect(updateRow.mock.calls[0][0].data).toMatchObject({ status: 'SIGNED' });
+    expect(updateOrder).not.toHaveBeenCalled();
+  });
+
+  it('writes the limit of a later sheet over the one an older sheet set', async () => {
+    const { service, updateOrder } = setup({
+      limit: 3000,
+      rows: [
+        printed,
+        otherSigned({ upper_limit_cents: 3000, signed_at: day(4) }),
+      ],
+    });
+    await service.uploadScan(ORDER, 'ro1', { signedByName: 'Eva' }, pdfFile);
+    expect(updateOrder.mock.calls[0][0].data).toEqual({
+      approval_limit_cents: 5000,
+    });
+  });
+
+  it.each<[string, World]>([
+    ['alone', { unpriced: true }],
+    ['among priced ones', { unpriced: true, priced: true }],
+  ])('offers no price of the lines with an unpriced line %s', async (_n, w) => {
+    const state = await setup(w).service.getState(ORDER);
+    expect(state.draft!.linesTotalGrossCents).toBeNull();
+  });
+
+  it.each(['COMPLETED', 'INVOICED'])(
+    'does not ask on a %s order',
+    async (status) => {
+      const { service } = setup({ status, requirement: 'REQUIRED' });
+      await expect(service.getState(ORDER)).resolves.toMatchObject({
+        needed: false,
+        blocksWorkStart: false,
+      });
+    },
+  );
+
+  it('blocks the work start only while required and nothing has started', async () => {
+    const state = (world: World) => setup(world).service.getState(ORDER);
+    await expect(state({ requirement: 'REQUIRED' })).resolves.toMatchObject({
+      blocksWorkStart: true,
+    });
+    await expect(
+      state({ requirement: 'REQUIRED', startedTask: true }),
+    ).resolves.toMatchObject({ needed: true, blocksWorkStart: false });
+    await expect(state({})).resolves.toMatchObject({ blocksWorkStart: false });
+  });
 
   it('counts an uploaded scan as signed and writes the limit then', async () => {
     const { service, updateRow, updateOrder, storage } = setup({

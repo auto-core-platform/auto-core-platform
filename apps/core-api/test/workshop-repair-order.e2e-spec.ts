@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
+import { MechanicMediaStorage } from '../src/mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
 import { createE2eApp, deleteDocumentBrandRows } from './helpers/e2e-suite.js';
@@ -41,6 +42,20 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
   let signaturePng: string;
   const archive = createInMemoryPdfArchive('aut4909-repair-order');
   const previousBucket = process.env.INVOICE_PDF_BUCKET;
+  const previousMediaBucket = process.env.WORKSHOP_MEDIA_BUCKET;
+  const previousSecretKey = process.env.SECRET_ENCRYPTION_KEY;
+  /** The condition signature is read back and checked against its digest. */
+  const storedSignatures = new Map<string, Buffer>();
+  const media: Partial<MechanicMediaStorage> = {
+    uploadCheckInSignature: async ({ bytes, objectId }) => {
+      const storageKey = `tenants/t/check-in/${objectId}.png`;
+      storedSignatures.set(storageKey, bytes);
+      return { storageBucket: 'aut4909-media', storageKey };
+    },
+    readObjectBytes: async (_bucket, key) => storedSignatures.get(key)!,
+    generateSignedReadUrl: async () => 'https://example.test/signature.png',
+    deleteObjectIfExists: async () => undefined,
+  };
 
   const http = () => request(app.getHttpServer());
   const auth = (authorization = `Bearer ${token}`) => ({
@@ -172,12 +187,16 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
 
   beforeAll(async () => {
     process.env.INVOICE_PDF_BUCKET = 'aut4909-repair-order';
+    process.env.WORKSHOP_MEDIA_BUCKET = 'aut4909-media';
+    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     restoreEstimateSend = enableEstimateSend();
     app = await createE2eApp(
       (builder) =>
         builder
           .overrideProvider(PdfStorage)
           .useValue(archive)
+          .overrideProvider(MechanicMediaStorage)
+          .useValue(media)
           .overrideProvider(WorkshopEstimatePdfRenderer)
           .useValue({
             render: async () => Buffer.from('%PDF-1.4 estimate stub'),
@@ -241,6 +260,8 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
   afterAll(async () => {
     restoreEstimateSend?.();
     restoreEnv('INVOICE_PDF_BUCKET', previousBucket);
+    restoreEnv('WORKSHOP_MEDIA_BUCKET', previousMediaBucket);
+    restoreEnv('SECRET_ENCRYPTION_KEY', previousSecretKey);
     await prisma.laborEntry.updateMany({
       where: { tenant_id: tenantId, ended_at: null },
       data: { ended_at: new Date() },
@@ -290,6 +311,11 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
       where: { tenant_id: tenantId, id: orderId },
     });
     expect(order.approval_limit_cents).toBe(45_000);
+    const changes = await http()
+      .get(`/api/workshop/orders/${orderId}/intake-changes`)
+      .set(auth())
+      .expect(200);
+    expect(JSON.stringify(changes.body)).toContain('45000');
 
     const added = await http()
       .post(`/api/workshop/orders/${orderId}/tasks`)
@@ -300,6 +326,76 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
     expect(after.unsignedTaskIds).toEqual([added.body.id]);
     expect(after.unsignedTaskIds).not.toContain(taskId);
     expect(await download(`${base(orderId)}/${id}/pdf`)).toEqual(before);
+  });
+
+  it('WHEN the check-in is signed and then the repair order THEN the order holds both documents', async () => {
+    const { orderId } = await newOrder();
+    // Check-in uploads are recorded against the advisor's employee.
+    const advisor = await basePrisma.user.findUniqueOrThrow({
+      where: { firebaseUid: tenant.firebaseUid },
+      select: { id: true },
+    });
+    await prisma.employee.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Synthetic Advisor',
+        role: 'SERVICE_ADVISOR',
+        user_id: advisor.id,
+      },
+    });
+    const checkIn = `/api/workshop/orders/${orderId}/check-in`;
+    const draft = await http()
+      .post(checkIn)
+      .set(auth())
+      .send({ id: randomUUID() })
+      .expect(201);
+    const signatureId = randomUUID();
+    await http()
+      .post(`${checkIn}/media`)
+      .set(auth())
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', String(draft.body.revision))
+      .attach('file', Buffer.from(signaturePng.split(',')[1], 'base64'), {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const uploaded = await http().get(checkIn).set(auth()).expect(200);
+    await http()
+      .post(`${checkIn}/complete`)
+      .set(auth())
+      .send({
+        expected_revision: uploaded.body.revision,
+        signature_media_id: signatureId,
+        signed_by_name: 'Synthetic Signer',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'de',
+        acknowledged: true,
+      })
+      .expect(200);
+
+    expect((await sign(orderId, { channel: 'CHECK_IN' })).status).toBe(201);
+    await download(`${checkIn}/protocol/pdf`);
+    expect((await state(orderId)).documents).toMatchObject([
+      { status: 'SIGNED', channel: 'CHECK_IN' },
+    ]);
+  });
+
+  it('WHEN the customer of the order changes THEN the printed unsigned sheet is gone', async () => {
+    const { orderId } = await newOrder();
+    await http()
+      .post(`${base(orderId)}/print`)
+      .set(auth())
+      .send({ locale: 'de', priceMode: 'BY_EFFORT' })
+      .expect(201);
+    const other = await newCustomer();
+    await http()
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set(auth())
+      .send({ customerId: other.id })
+      .expect(200);
+    expect((await state(orderId)).documents).toEqual([]);
   });
 
   it('WHEN new terms are saved THEN the older signed document keeps its text', async () => {
@@ -353,6 +449,11 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
       .set(auth(techToken));
     expect(mechanic.status).toBe(409);
     expect(mechanic.body.code).toBe('WORKSHOP_REPAIR_ORDER_REQUIRED');
+    const completed = await http()
+      .post(`/api/mechanic/tasks/${taskId}/complete`)
+      .set(auth(techToken));
+    expect(completed.status).toBe(409);
+    expect(completed.body.code).toBe('WORKSHOP_REPAIR_ORDER_REQUIRED');
     expect(
       await prisma.laborEntry.count({
         where: { tenant_id: tenantId, workshop_task_id: taskId },

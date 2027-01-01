@@ -33,6 +33,13 @@ export type RepairOrderRow = Prisma.WorkshopRepairOrderGetPayload<{
   select: typeof REPAIR_ORDER_ROW_SELECT;
 }>;
 
+/** Nobody is asked any more once the work is over or the order is gone. */
+const FINISHED_STATUSES: ReadonlySet<WorkshopOrderStatus> = new Set([
+  WorkshopOrderStatus.COMPLETED,
+  WorkshopOrderStatus.INVOICED,
+  WorkshopOrderStatus.CANCELLED,
+]);
+
 function toDocument(
   row: RepairOrderRow,
   canReadCustomer: boolean,
@@ -70,6 +77,7 @@ export function buildRepairOrderState(input: {
   requirement: RepairOrderRequirement;
   rows: RepairOrderRow[];
   approvedEstimate: boolean;
+  workStarted: boolean;
   waiver: RepairOrderStateDto['waiver'];
   canReadCustomer: boolean;
 }): RepairOrderStateDto {
@@ -80,16 +88,21 @@ export function buildRepairOrderState(input: {
     (row) => row.status === WorkshopRepairOrderStatus.SIGNED,
   );
   const signed = signedRows.length > 0;
+  const needed =
+    requirement !== RepairOrderRequirement.OFF &&
+    !isInternal &&
+    !FINISHED_STATUSES.has(order.status) &&
+    !signed &&
+    !approvedEstimate &&
+    !waiver;
   return {
     requirement,
     isInternal,
-    needed:
-      requirement !== RepairOrderRequirement.OFF &&
-      !isInternal &&
-      order.status !== WorkshopOrderStatus.CANCELLED &&
-      !signed &&
-      !approvedEstimate &&
-      !waiver,
+    needed,
+    blocksWorkStart:
+      needed &&
+      requirement === RepairOrderRequirement.REQUIRED &&
+      !input.workStarted,
     signed,
     approvedEstimate,
     waiver,

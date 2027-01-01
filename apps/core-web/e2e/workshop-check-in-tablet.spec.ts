@@ -644,6 +644,7 @@ test.describe('AUT-4909: condition and repair order signed one after the other (
           requirement: 'REMIND',
           isInternal: false,
           needed: !signed,
+          blocksWorkStart: false,
           signed: Boolean(signed),
           approvedEstimate: false,
           waiver: null,
