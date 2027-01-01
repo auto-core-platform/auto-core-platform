@@ -32,14 +32,17 @@ describe('inventory price-operations system fence & retention job (e2e)', () => 
   let authTokenAdmin: string;
   let testTenant: Awaited<ReturnType<typeof createTestTenant>>;
 
+  beforeAll(async () => {
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    prisma = app.get(PrismaService);
+    jobService = app.get(GuardedPriceOpsJobService);
+  });
+
   beforeEach(async () => {
     guardedPriceTestHooks.failTxEAfterJournalLock = false;
     guardedPriceTestHooks.holdTxEOpenAfterJournalLock = false;
     guardedPriceTestHooks.onTxEJournalLocked = null;
 
-    app = await createE2eApp(undefined, { productionErrorFilter: true });
-    prisma = app.get(PrismaService);
-    jobService = app.get(GuardedPriceOpsJobService);
     testTenant = await createTestTenant(prisma, 'price-ops-job');
     tenantId = testTenant.tenantId;
     authTokenAdmin = createTestAuthToken(app.get(AuthService), testTenant);
@@ -55,6 +58,9 @@ describe('inventory price-operations system fence & retention job (e2e)', () => 
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 
