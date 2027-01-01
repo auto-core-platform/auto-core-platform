@@ -127,6 +127,13 @@ while it starts. It is set explicitly because `gcloud run deploy` enables it by
 default only for new services. The `listeningMs` field of the `runtime_start`
 log line shows the effect.
 
+**Node compile cache (core-api and PDF worker, AUT-4955):** both images contain
+compiled code in `/opt/node-compile-cache` (`NODE_COMPILE_CACHE`), written while
+the image is built (`apps/core-api/scripts/image-compile-cache.mjs`). Node
+selects it by Node version, V8 flags, user id and file path. Starting the
+container with other Node flags or another user still works, but without the
+cache. `modulesLoadedMs` of the `runtime_start` log line shows the effect.
+
 For branded invoice issuance, **Cloud Build remains the deploy-time source of
 truth** for `INVOICE_BRANDING_WRITER_ENABLED` on the services it deploys. The
 tfvars examples set `invoice_branding_writer_enabled = true` so Terraform
