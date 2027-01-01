@@ -239,10 +239,10 @@ describe('a month in closing (AUT-4900)', () => {
     },
   );
 
-  it('names a locked day as locked for everyone', async () => {
+  it('names a locked day as locked for everyone, with the lock date', async () => {
     await expect(
       asMember('SALES', () => book(both, '2026-11-15')),
-    ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
+    ).rejects.toMatchObject(refused('FISCAL_PERIOD_LOCKED', '2026-11-30'));
   });
 
   it('refuses a call without member permissions: job, API key, connector, MCP', async () => {

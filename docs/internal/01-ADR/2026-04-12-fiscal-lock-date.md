@@ -83,7 +83,7 @@ Accounting still books the last documents of a month when everyone else should a
 | Rule | Detail |
 |------|--------|
 | **One check** | `loadFiscalLock` in `fiscal-lock.helpers.ts` decides for every booking: the lock date applies to everyone, the later of both dates to a caller without the permission. Services never read the two dates themselves. |
-| **Refusal** | HTTP 422 `FISCAL_PERIOD_IN_CLOSING` with the last closed day; on a day up to `lock_date` it stays `FISCAL_PERIOD_LOCKED`. Code that reacts to one reacts to both. |
+| **Refusal** | HTTP 422 `FISCAL_PERIOD_IN_CLOSING` with the closing date; on a day up to `lock_date` it stays `FISCAL_PERIOD_LOCKED` with the lock date. Code that reacts to one reacts to both. |
 | **Who counts as a person** | A member admitted by `PermissionGuard`. Jobs (also an import that runs later for a user), API keys, connectors and MCP agents never hold the permission, so the stricter date applies. |
 | **Permission** | `finance.closing.post` gives no right to a document and never lifts `lock_date`. |
 | **Setting it** | `PATCH /finance/settings/closing-date` with `finance.lock_date.advance`. It must be before today and after `lock_date`. The same people may move it back or remove it, because nothing was exported yet; that needs a reason. |

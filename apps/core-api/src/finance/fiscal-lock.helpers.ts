@@ -63,6 +63,8 @@ export function assertNotInLockedFiscalPeriod(
   if (!lock || !isInLockedFiscalPeriod(date, lock, timeZone)) return;
   const isLockedForAll =
     lock.lockDate !== null && isOnOrBeforeDay(date, lock.lockDate, timeZone);
+  // The date the refusal names: a locked day is never explained with the closing date.
+  const lastDay = (isLockedForAll && lock.lockDate) || lock.day;
   const code: FiscalPeriodClosedCode = isLockedForAll
     ? 'FISCAL_PERIOD_LOCKED'
     : 'FISCAL_PERIOD_IN_CLOSING';
@@ -71,9 +73,9 @@ export function assertNotInLockedFiscalPeriod(
     message: isLockedForAll
       ? `Transaction date ${date.toISOString()} is in a locked fiscal period.`
       : `Transaction date ${date.toISOString()} is in a month in closing; only accounting may book there.`,
-    lockDate: lock.day.toISOString(),
-    // Last closed calendar day for the client copy (DE/EN): booking is possible from the next day on.
-    lockDay: lock.day.toISOString().slice(0, 10),
+    lockDate: lastDay.toISOString(),
+    // Calendar day for the client copy (DE/EN), so the message can name the lock or closing date.
+    lockDay: lastDay.toISOString().slice(0, 10),
   });
 }
 
