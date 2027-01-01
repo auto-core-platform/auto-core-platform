@@ -301,7 +301,7 @@ export class TenantMemberService {
       tenantId,
       userId: membership.user_id,
       email: membership.user.email,
-      role: membership.role,
+      role: primaryRoleOf(membership) ?? 'TECH',
       inviterEmail,
       idempotencyKey: `tenant-invite:${membership.id}:${randomUUID()}`,
     });
