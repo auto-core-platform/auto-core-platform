@@ -210,6 +210,41 @@ describe('mechanic-task-transitions', () => {
     );
   });
 
+  describe('lockOrderForWorkStart with a required repair order (AUT-4909)', () => {
+    it('refuses the clock-in without a signature or recorded reason', async () => {
+      const none = { findFirst: jest.fn().mockResolvedValue(null) };
+      const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({
+            status: WorkshopOrderStatus.INTAKE,
+            purpose: 'CUSTOMER_REPAIR',
+            car_with_customer_since: null,
+            repair_order_waived_at: null,
+            site: {
+              legal_entity: { repair_order_requirement: 'REQUIRED' },
+            },
+          }),
+        },
+        workshopRepairOrder: none,
+        workshopEstimateVersion: none,
+        workshopTask: none,
+        laborEntry: none,
+      } as unknown as Prisma.TransactionClient;
+
+      await expect(
+        lockOrderForWorkStart(tx, {
+          tenantId,
+          siteId: 'site-1',
+          orderId: 'order-1',
+          taskIds: [taskId],
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_REPAIR_ORDER_REQUIRED' },
+      });
+    });
+  });
+
   describe('ensureOrderInProgress', () => {
     function txWith(
       order: { status: WorkshopOrderStatus; site_id: string } | null,

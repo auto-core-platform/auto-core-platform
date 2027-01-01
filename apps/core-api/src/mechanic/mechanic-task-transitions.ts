@@ -22,6 +22,7 @@ import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-
 import { lockWorkshopRows } from '../workshop/workshop-task.helpers.js';
 import { assertCarNotWithCustomer } from '../workshop/workshop-car-away.guard.js';
 import { assertOrderTakesWork } from './mechanic-task-access.js';
+import { assertRepairOrderAllowsWorkStart } from '../workshop/workshop-repair-order.gate.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
 
@@ -211,6 +212,7 @@ export async function lockOrderForWorkStart(
   });
   assertOrderTakesWork(order?.status);
   await assertCarNotWithCustomer(tx, ref);
+  await assertRepairOrderAllowsWorkStart(tx, { tenantId, orderId });
 }
 
 /** A cancelled or stopped order takes no work: a start, switch or completion rolls back. */

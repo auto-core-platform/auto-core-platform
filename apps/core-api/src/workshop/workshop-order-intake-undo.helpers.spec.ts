@@ -68,6 +68,7 @@ function build(overrides: Record<string, unknown> = {}) {
       findFirst: found(null),
       updateMany: found({ count: 1 }),
     },
+    workshopRepairOrder: { findFirst: found(null) },
     signatureRequest: { findFirst: found(null) },
     invoice: { findFirst: found(null) },
     partsReservation: {
@@ -223,6 +224,11 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
   it.each([
     ['a started task', 'workshopTask', 'WORKSHOP_INTAKE_UNDO_WORK_STARTED'],
     ['a signed check-in', 'workshopCheckIn', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
+    [
+      'a signed repair order',
+      'workshopRepairOrder',
+      'WORKSHOP_INTAKE_UNDO_SIGNED',
+    ],
     ['a signature', 'signatureRequest', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
     ['an invoice', 'invoice', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
   ] as const)('is locked by %s', async (_name, model, code) => {

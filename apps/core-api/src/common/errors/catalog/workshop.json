@@ -1316,5 +1316,71 @@
     "de": "Das Fach hat nicht weniger als das.",
     "public": true,
     "params": []
+  },
+  "WORKSHOP_REPAIR_ORDER_REQUIRED": {
+    "en": "Work starts only with a signed repair order. The office can record why it continues without one.",
+    "de": "Die Arbeit beginnt erst mit unterschriebenem Reparaturauftrag. Das Büro kann festhalten, warum ohne Unterschrift weitergearbeitet wird.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_CONTENT_CHANGED": {
+    "en": "The order changed. Check the content and sign again.",
+    "de": "Der Auftrag wurde geändert. Bitte prüfen Sie den Inhalt und unterschreiben Sie erneut.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_INTERNAL": {
+    "en": "Internal orders have no repair order.",
+    "de": "Interne Aufträge haben keinen Reparaturauftrag.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_CANCELLED": {
+    "en": "A cancelled order takes no repair order.",
+    "de": "Für einen stornierten Auftrag gibt es keinen Reparaturauftrag.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_NO_LINES": {
+    "en": "The order has no lines with a price.",
+    "de": "Der Auftrag hat keine Positionen mit Preis.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_LIMIT_REQUIRED": {
+    "en": "Enter an upper limit above zero.",
+    "de": "Bitte geben Sie eine Obergrenze über null ein.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_ALREADY_SIGNED": {
+    "en": "This repair order is already signed.",
+    "de": "Dieser Reparaturauftrag ist bereits unterschrieben.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_SIGNATURE_INVALID": {
+    "en": "The signature image is not valid. Please sign again.",
+    "de": "Das Unterschriftsbild ist ungültig. Bitte unterschreiben Sie erneut.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_SCAN_TYPE": {
+    "en": "Only PDF, JPG and PNG files are allowed.",
+    "de": "Nur PDF-, JPG- und PNG-Dateien sind erlaubt.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_FORBIDDEN": {
+    "en": "The repair order shows customer data you may not read.",
+    "de": "Der Reparaturauftrag enthält Kundendaten, die Sie nicht sehen dürfen.",
+    "public": true,
+    "note": "AUT-4909: repair order."
+  },
+  "WORKSHOP_REPAIR_ORDER_TERMS_CONFLICT": {
+    "en": "Someone else saved new terms. Reload and save again.",
+    "de": "Jemand anderes hat neue Bedingungen gespeichert. Bitte laden Sie neu und speichern Sie erneut.",
+    "public": true,
+    "note": "AUT-4909: repair order."
   }
 }

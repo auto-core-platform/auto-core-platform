@@ -395,6 +395,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'loaner_terms_versions',
     clean: (p) => p.loanerTermsVersion.deleteMany(),
   },
+  {
+    table: 'repair_order_terms_versions',
+    clean: (p) => p.repairOrderTermsVersion.deleteMany(),
+  },
   { table: 'loaner_bookings', clean: (p) => p.loanerBooking.deleteMany() },
   { table: 'loaner_vehicles', clean: (p) => p.loanerVehicle.deleteMany() },
   { table: 'agent_action_logs', clean: (p) => p.agentActionLog.deleteMany() },
@@ -1101,6 +1105,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopCheckInAddendum.deleteMany(),
   },
   { table: 'workshop_check_ins', clean: (p) => p.workshopCheckIn.deleteMany() },
+  {
+    table: 'workshop_repair_orders',
+    clean: (p) => p.workshopRepairOrder.deleteMany(),
+  },
   {
     table: 'workshop_inspections',
     clean: (p) => p.workshopInspection.deleteMany(),

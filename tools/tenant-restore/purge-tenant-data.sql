@@ -126,6 +126,7 @@ VALUES
   ('parts_price_rules'),
   ('parts_requisitions'),
   ('privacy_declaration_templates'),
+  ('repair_order_terms_versions'),
   ('scanner_installations'),
   ('scanner_user_links'),
   ('sites'),
@@ -271,6 +272,7 @@ VALUES
   ('warranty_approval_requests'),
   ('workshop_estimates'),
   ('workshop_order_visits'),
+  ('workshop_repair_orders'),
   ('workshop_safety_defects'),
   ('inspection_measurement_imports'),
   ('purchase_order_items'),
@@ -1003,6 +1005,8 @@ VALUES
   ('registration_document_intakes', 'workshop_orders', 'applied_workshop_order_id', 'id', 'SET NULL', 'CASCADE'),
   ('registration_intake_byte_purges', 'registration_document_intakes', 'tenant_id,intake_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('registration_intake_byte_purges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('repair_order_terms_versions', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('repair_order_terms_versions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('revenue_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_deliveries', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('sales_deliveries', 'customers', 'tenant_id,recipient_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1440,6 +1444,8 @@ VALUES
   ('workshop_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'vehicles', 'vehicle_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'workshop_booking_requests', 'tenant_id,online_booking_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_repair_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_repair_orders', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_safety_defects', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_safety_defects', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_task_line_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1879,6 +1885,8 @@ DELETE FROM public."inspection_measurement_imports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_safety_defects"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_repair_orders"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_order_visits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimates"
@@ -2168,6 +2176,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_user_links"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_installations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."repair_order_terms_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."privacy_declaration_templates"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

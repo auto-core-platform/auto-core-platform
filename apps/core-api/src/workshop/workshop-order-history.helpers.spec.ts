@@ -245,3 +245,19 @@ describe('loadOrderHistory (AUT-4037)', () => {
     expect(missing.findRows).not.toHaveBeenCalled();
   });
 });
+
+describe('loadOrderHistory: repair order (AUT-4909)', () => {
+  it('shows why work went on without a signed repair order', async () => {
+    const { services } = setup({
+      updates: [
+        row('w', {
+          repair_order_waiver_reason: { before: null, after: 'Key box' },
+        }),
+      ],
+    });
+    const history = await loadOrderHistory(services, 'o1');
+    expect(history.data[0].changes).toEqual([
+      { field: 'repairOrderWaiver', before: null, after: 'Key box' },
+    ]);
+  });
+});

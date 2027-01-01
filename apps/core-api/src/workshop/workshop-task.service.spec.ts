@@ -492,6 +492,8 @@ describe('WorkshopTaskService', () => {
       { status: WorkshopTaskStatus.NOT_STARTED },
     ]);
     mockPrisma.workshopOrder.findFirst
+      // AUT-4909: the repair order gate reads the order first; no requirement set.
+      .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ status: WorkshopOrderStatus.INTAKE })
       .mockResolvedValueOnce({ status: WorkshopOrderStatus.IN_PROGRESS });
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 0 });

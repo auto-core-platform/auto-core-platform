@@ -25,6 +25,8 @@ const HISTORY_COLUMNS: Record<string, WorkshopOrderHistoryField> = {
   service_advisor_id: 'serviceAdvisor',
   reported_issue: 'reportedIssue',
   vehicle_handed_over_at: 'handover',
+  // AUT-4909: "work continues without a signed repair order", with the reason.
+  repair_order_waiver_reason: 'repairOrderWaiver',
 };
 
 /** Fields that hold an employee id; the history shows the name. */

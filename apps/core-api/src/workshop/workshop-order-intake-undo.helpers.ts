@@ -20,6 +20,7 @@ import {
   hasStartedWork,
   loadActiveSiteOrderForCancel,
 } from './workshop-order-cancel.helpers.js';
+import { hasSignedRepairOrder } from './workshop-repair-order.gate.js';
 import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { parseAppointmentSlot } from './workshop-schedule.service.js';
@@ -62,6 +63,7 @@ async function isSigned(
     select: { id: true },
   });
   if (checkIn) return true;
+  if (await hasSignedRepairOrder(tx, { tenantId, orderId })) return true;
   const signature = await tx.signatureRequest.findFirst({
     where: {
       tenant_id: tenantId,

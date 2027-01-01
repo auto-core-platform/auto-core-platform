@@ -23,6 +23,7 @@ import { OrderOpenFindings } from './OrderAdvisorPanels'
 import { hasOpenLoanerAtClosing, OrderOpenLoanerNotice } from './OrderOpenLoanerNotice'
 import { OrderDamageReleaseButton } from './OrderDamageReleaseButton'
 import { useOrderDamageRepair, type OrderDamageRepair } from './use-order-damage-repair'
+import { REPAIR_ORDER_NOTICE_ID, useRepairOrderNotice } from '@/features/workshop/repair-order/use-repair-order-notice'
 import { NOT_INFORMED_NOTICE_ID, useNotInformedNotice } from './use-not-informed-notice'
 
 const STOPPED_STATUSES = ['COMPLETED', 'INVOICED', 'CANCELLED']
@@ -104,6 +105,7 @@ function useOrderNotices(order: WorkshopOrder, checkInHref: string | null, notIn
   const findings = useOpenFindingCount(order.id)
   const checkInOpen = useCheckInOpen(order, checkInHref)
   const damageRepair = useOrderDamageRepair(order)
+  const repairOrder = useRepairOrderNotice(order)
   const readiness = useWarrantyReadiness(can(access, 'warranty_claim.read') ? order.id : '')
   const vehicleNotices = selectIntakeNotices(useVehicleNotices(order.vehicle.id, 'OPEN').data?.data ?? [])
   return [
@@ -112,6 +114,7 @@ function useOrderNotices(order: WorkshopOrder, checkInHref: string | null, notIn
     ...notInformed,
     ...countNotice('findings', findings, (count) => t('orderPage.notice.findings', { count })),
     ...checkInNotice(t, checkInOpen ? checkInHref : null),
+    ...repairOrder,
     ...loanerNotice(t, order),
     ...damageRepairNotice(t, damageRepair),
     ...countNotice('warranty', readiness.data?.data?.length ?? 0, (count) => t('orderPage.notice.warranty', { count })),
@@ -128,9 +131,9 @@ export function WorkshopOrderNotices({ order, checkInHref }: { order: WorkshopOr
   const notInformed = useNotInformedNotice(order)
   const notices = useOrderNotices(order, checkInHref, notInformed.notices)
   // These two say everything in their line.
-  const lineOnly = notices.length === 1 && ['check-in', NOT_INFORMED_NOTICE_ID].includes(notices[0].id)
+  const lineOnly = notices.length === 1 && ['check-in', REPAIR_ORDER_NOTICE_ID, NOT_INFORMED_NOTICE_ID].includes(notices[0].id)
   // Behind a more serious notice its line and its step stand with the details.
-  const behind = notices.slice(1).filter(({ id }) => ['check-in', 'damage-repair', NOT_INFORMED_NOTICE_ID].includes(id))
+  const behind = notices.slice(1).filter(({ id }) => ['check-in', REPAIR_ORDER_NOTICE_ID, 'damage-repair', NOT_INFORMED_NOTICE_ID].includes(id))
   const details = (
     <>
       {behind.map((notice) => (

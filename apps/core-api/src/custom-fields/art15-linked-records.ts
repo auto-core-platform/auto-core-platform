@@ -443,6 +443,70 @@ function fetchEstimates({ prisma, tenantId, customerId }: Scope) {
   });
 }
 
+function withoutPayer(snapshot: unknown): Record<string, unknown> {
+  const content = { ...(snapshot as Record<string, unknown>) };
+  delete content.payer;
+  return content;
+}
+
+/**
+ * AUT-4909: the repair orders of the customer's own workshop orders. A differing payer is another person, so the
+ * payer block is left out (Art. 15(4)); a payer gets the order link only (`workshop_orders_billed_to`).
+ */
+async function fetchRepairOrders({
+  prisma,
+  tenantId,
+  customerId,
+  siteIds,
+}: Scope) {
+  const orders = await prisma.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      AND: [
+        { OR: [{ site_id: { in: siteIds } }, { site_id: null }] },
+        {
+          OR: [
+            { repair_orders: { some: { tenant_id: tenantId } } },
+            { repair_order_waived_at: { not: null } },
+          ],
+        },
+      ],
+    },
+    select: {
+      order_number: true,
+      repair_order_waiver_reason: true,
+      repair_order_waived_at: true,
+      repair_orders: {
+        where: { tenant_id: tenantId },
+        select: {
+          status: true,
+          channel: true,
+          locale: true,
+          price_mode: true,
+          upper_limit_cents: true,
+          terms_version: true,
+          signed_by_name: true,
+          signed_at: true,
+          retain_until: true,
+          created_at: true,
+          scan_filename: true,
+          snapshot_json: true,
+        },
+        orderBy: { created_at: 'asc' },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  return orders.map(({ repair_orders: documents, ...order }) => ({
+    ...order,
+    documents: documents.map(({ snapshot_json, ...document }) => ({
+      ...document,
+      content: withoutPayer(snapshot_json),
+    })),
+  }));
+}
+
 function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
   return prisma.loanerBooking.findMany({
     where: { tenant_id: tenantId, customer_id: customerId },
@@ -820,6 +884,7 @@ export async function fetchArt15LinkedRecords(
     vehicleOrders,
     estimates,
     loanerBookings,
+    repairOrders,
     testDrives,
     ordersBilledTo,
     ordersApprovedBy,
@@ -846,6 +911,7 @@ export async function fetchArt15LinkedRecords(
     fetchArt15VehicleOrders(scope),
     fetchEstimates(scope),
     fetchLoanerBookings(scope),
+    fetchRepairOrders(scope),
     fetchTestDrives(scope),
     fetchLinkedOrders(scope, { bill_to_customer_id: scope.customerId }),
     fetchLinkedOrders(scope, { approver_customer_id: scope.customerId }),
@@ -884,6 +950,7 @@ export async function fetchArt15LinkedRecords(
     vehicle_documents: vehicleDocuments,
     estimates,
     loaner_bookings: loanerBookings,
+    repair_orders: repairOrders,
     test_drives: testDrives,
     workshop_orders_billed_to: ordersBilledTo,
     workshop_orders_approved_by: ordersApprovedBy,

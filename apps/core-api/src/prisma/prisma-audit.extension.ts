@@ -130,6 +130,8 @@ export const AUDITED_MODELS = new Set([
   'InvoiceItem',
   'WorkshopOrder',
   'WorkshopCheckIn',
+  'WorkshopRepairOrder',
+  'RepairOrderTermsVersion',
   'WorkshopEstimate',
   'WorkshopEstimateVersion',
   'WorkshopEstimateOverrun',

@@ -19,6 +19,7 @@ import type { FixtureRole } from "@/access/role-permissions";
 import { accessForRole } from "@/access/test-access";
 import * as authSessionApi from "@/api/auth-session";
 import * as estimateApi from "@/api/workshop-estimates";
+import * as repairOrderApi from "@/api/workshop-repair-order";
 import { EntityActionConfirmHost } from "@/features/actions/action-confirm-host";
 import * as vehiclesApi from "@/api/vehicles";
 import * as catalogSettingsApi from "@/api/useCatalogProviderSettings";
@@ -106,6 +107,11 @@ vi.mock("@/components/workshop/FitmentSearchModal", () => ({
   },
 }));
 vi.mock("@/api/sales");
+// The repair order has its own component tests; here the blanket fetch mocks would answer it with a foreign shape.
+vi.mock("@/api/workshop-repair-order", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/workshop-repair-order")>()),
+  useRepairOrder: vi.fn(() => ({ data: undefined, isFetchedAfterMount: false })),
+}));
 vi.mock("@/api/invoices");
 vi.mock("@/api/vehicle-inspection-records");
 vi.mock("@/api/auth-session");
@@ -4025,6 +4031,36 @@ describe("WorkshopOrderDetails Characterization", () => {
       const billing = within(document.getElementById("order-checkout") as HTMLElement);
       expect(await billing.findByTestId("open-findings-hint")).toHaveTextContent("Hitzeschild lose");
       expect(billing.getByRole("button", { name: deWorkshop.checkoutSummary.createDraft })).toBeEnabled();
+    });
+  });
+
+  describe("repair order (AUT-4909)", () => {
+    const state = (over: object) => ({
+      requirement: "REMIND", isInternal: false, needed: false, signed: true, approvedEstimate: false, waiver: null,
+      documents: [], unsignedTaskIds: [] as string[], draft: null, ...over,
+    });
+    const answer = (over: object) =>
+      asMock(repairOrderApi.useRepairOrder).mockReturnValue({ data: state(over), isFetchedAfterMount: true });
+
+    afterEach(() => {
+      asMock(repairOrderApi.useRepairOrder).mockReturnValue({ data: undefined, isFetchedAfterMount: false });
+    });
+
+    it("GIVEN a task added after the signature THEN only that task is marked as not signed", () => {
+      answer({ unsignedTaskIds: ["task-1"] });
+      setupDefaultMocks();
+      renderComponent();
+
+      expect(screen.getByText(deWorkshop.repairOrder.taskNotSigned)).toBeInTheDocument();
+    });
+
+    it("GIVEN everything signed or an approved estimate THEN no reminder and no badge", () => {
+      answer({ signed: false, approvedEstimate: true });
+      setupDefaultMocks();
+      renderComponent();
+
+      expect(screen.queryByTestId("order-repair-order-open")).not.toBeInTheDocument();
+      expect(screen.queryByText(deWorkshop.repairOrder.taskNotSigned)).not.toBeInTheDocument();
     });
   });
 });
