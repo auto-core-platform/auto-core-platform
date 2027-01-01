@@ -13,6 +13,9 @@ import { claimFixture, jsonResponse } from "./claim-fixtures.testUtils";
 
 export { claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtils";
 
+// The files of AUT-4232 have their own tests (ClaimDocuments.test.tsx).
+vi.mock("./ClaimDocuments", () => ({ ClaimDocuments: () => null }));
+
 // The brand fields of AUT-4583 have their own tests; these editor tests count the claim's own requests.
 vi.mock("@/api/warranty-brands", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/warranty-brands")>()),
