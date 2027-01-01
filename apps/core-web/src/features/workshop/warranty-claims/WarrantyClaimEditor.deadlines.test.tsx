@@ -25,8 +25,10 @@ describe('WarrantyClaimEditor deadlines (AUT-4231)', () => {
   })
 
   it('marks a passed follow-up day, and "submit by" only while the claim is a draft', () => {
-    renderEditor(claimFixture({ status: 'SUBMITTED_EXTERNALLY', submitByDate: '2000-01-01' }))
-    expect(screen.queryByText(overdue)).not.toBeInTheDocument()
+    renderEditor(
+      claimFixture({ status: 'SUBMITTED_EXTERNALLY', submitByDate: '2000-01-01', followUpDate: '2000-01-02' }),
+    )
+    expect(screen.getAllByText(overdue)).toHaveLength(1)
   })
 
   it('marks a draft that should have been submitted', () => {
