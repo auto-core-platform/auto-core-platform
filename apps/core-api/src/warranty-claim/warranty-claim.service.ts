@@ -446,7 +446,7 @@ export class WarrantyClaimService {
 
   /**
    * AUT-4234: deleting the draft a rejected claim was filed again as takes that step back. The claim stays closed
-   * when one of its lines is on another open claim by now.
+   * when one of its lines is on another open claim by now, or on a later claim that was submitted or invoiced.
    */
   private async reopenRefiledClaim(
     tx: Prisma.TransactionClient,
@@ -466,6 +466,11 @@ export class WarrantyClaimService {
     );
     if (source.status !== WarrantyClaimStatus.CLOSED) return;
     const lineIds = source.lines.map((line) => line.workshop_task_line_item_id);
+    // A later claim that went out keeps its lines even once it is closed.
+    const usedSince: Prisma.WarrantyClaimWhereInput = {
+      createdAt: { gt: source.createdAt },
+      OR: [{ submitted_at: { not: null } }, { invoice_items: { some: {} } }],
+    };
     // The same line lock as attaching takes, so no other claim picks one up meanwhile.
     await lockWorkshopTaskLineItems(tx, tenantId, lineIds);
     const taken = await tx.warrantyClaimLine.findFirst({
@@ -475,7 +480,7 @@ export class WarrantyClaimService {
         warranty_claim: {
           tenant_id: tenantId,
           id: { not: claimId },
-          status: { not: WarrantyClaimStatus.CLOSED },
+          OR: [{ status: { not: WarrantyClaimStatus.CLOSED } }, usedSince],
         },
       },
       select: { id: true },

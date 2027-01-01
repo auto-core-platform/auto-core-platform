@@ -1725,6 +1725,26 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       expect(old.status).toBe('CLOSED');
     });
 
+    it('keeps the claim closed when its lines were settled on a later claim', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+        .id as string;
+      await patchClaim(fixture.orderId, copyId, { lineItemIds: [] });
+      const laterId = await decidedClaim(fixture);
+      await patchClaim(fixture.orderId, laterId, { status: 'CLOSED' });
+
+      await request(app.getHttpServer())
+        .delete(claimsPath(fixture.orderId, copyId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(204);
+
+      const old = await prisma.warrantyClaim.findFirstOrThrow({
+        where: { id: claimId, tenant_id: tenant.tenantId },
+      });
+      expect(old.status).toBe('CLOSED');
+    });
+
     it('files only a rejected claim again', async () => {
       const fixture = await seedOrder();
       const claimId = await createClaim(

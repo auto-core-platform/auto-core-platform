@@ -1724,7 +1724,7 @@
       "refiledAs": "Neu eingereicht als: {{claim}}",
       "deleteTitle": "Diesen Entwurf löschen?",
       "deleteDescription": "Der Entwurf wird endgültig gelöscht.",
-      "deleteRefiledDescription": "Der Entwurf wird gelöscht und der abgelehnte Antrag wieder geöffnet.",
+      "deleteRefiledDescription": "Der Entwurf wird gelöscht. Sind die Positionen noch frei, öffnet der alte Antrag wieder.",
       "draftDeleted": "Entwurf gelöscht",
       "deleteFailed": "Entwurf nicht gelöscht",
       "claimType": "Antragstyp",
