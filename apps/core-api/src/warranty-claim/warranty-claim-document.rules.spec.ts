@@ -5,6 +5,7 @@ import {
   WARRANTY_CLAIM_MAX_DOCUMENTS,
   assertClaimAcceptsDocuments,
   assertClaimDocumentLimits,
+  claimDocumentFileName,
   isClaimDocumentRemovable,
   zipEntryNames,
 } from './warranty-claim-document.rules.js';
