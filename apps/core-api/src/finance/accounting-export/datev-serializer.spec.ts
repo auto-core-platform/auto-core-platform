@@ -321,6 +321,21 @@ describe('datev-serializer', () => {
     isEnabled: true,
   };
 
+  it.each(['documentNumber', 'bookingText', 'buKey'])(
+    'refuses the replacement character U+FFFD in %s (AUT-4949)',
+    (field) => {
+      expect(() =>
+        serializeDatevBuchungsstapel({
+          profile: stockProfile,
+          dateFrom: '2026-01-01',
+          dateTo: '2026-01-31',
+          createdAt: new Date('2026-01-15T10:04:04.000Z'),
+          rows: [stockRow({ [field]: 'M\uFFFDller' })],
+        }),
+      ).toThrow('DATEV field is not encodable in Windows-1252');
+    },
+  );
+
   it('AUT-1049: serializes plus stock correction with mapped account and empty BU-Schlüssel (Scenario 2, Anti-criterion 1)', () => {
     const result = serializeDatevBuchungsstapel({
       profile: stockProfile,
