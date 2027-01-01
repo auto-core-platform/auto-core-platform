@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -11,9 +11,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+
+/** This host is part of the startup bundle; the few confirmations with a required reason load the line on demand. */
+const DisabledReason = lazy(() => import('@/components/ui/disabled-reason').then((module) => ({ default: module.DisabledReason })))
 
 export type EntityActionConfirmRequest = {
   title: string
@@ -128,18 +130,22 @@ export function EntityActionConfirmHost() {
               {pending.cancelLabel ?? t('actions.cancel')}
             </AlertDialogCancel>
             {/* Stacked on a phone it stands between both buttons, else in a row of its own below them. */}
-            <DisabledReason
-              id="entity-action-confirm-missing"
-              reason={missingReason}
-              className="pt-1 max-sm:text-center sm:order-last sm:basis-full sm:text-right"
-            />
+            {missingReason ? (
+              <Suspense fallback={null}>
+                <DisabledReason
+                  id="entity-action-confirm-missing"
+                  reason={missingReason}
+                  className="pt-1 max-sm:text-center sm:order-last sm:basis-full sm:text-right"
+                />
+              </Suspense>
+            ) : null}
             <AlertDialogAction
               className={cn(
                 'max-sm:min-h-11',
                 pending.destructive && buttonVariants({ variant: 'destructive' }),
               )}
               disabled={Boolean(pending.reason?.required) && !reason.trim()}
-              aria-describedby={disabledReasonDescribedBy('entity-action-confirm-missing', missingReason)}
+              aria-describedby={missingReason ? 'entity-action-confirm-missing' : undefined}
               onClick={handleConfirm}
             >
               {pending.confirmLabel ?? t('actions.confirm')}

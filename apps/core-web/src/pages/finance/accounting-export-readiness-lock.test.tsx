@@ -124,7 +124,7 @@ describe('ReadinessLockActions (AUT-2891, AUT-4901)', () => {
     expect(await confirmDialog()).toHaveTextContent('Oktober 2026 – November 2026')
     const confirm = screen.getByRole('button', { name: monthEnd.reopen.confirmButton })
     expect(confirm).toBeDisabled()
-    expect(confirm).toHaveAccessibleDescription(monthEnd.reopen.reasonMissing)
+    await waitFor(() => expect(confirm).toHaveAccessibleDescription(monthEnd.reopen.reasonMissing))
 
     fireEvent.change(screen.getByLabelText(monthEnd.reopen.reason), { target: { value: ' Rechnung fehlt ' } })
     expect(screen.queryByText(monthEnd.reopen.reasonMissing)).not.toBeInTheDocument()

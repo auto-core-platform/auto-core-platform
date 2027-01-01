@@ -1,5 +1,5 @@
 import { i18n } from '@/lib/i18n'
-import { addLocalDays, formatCurrency, formatDayMonth, formatIsoDateOnlyLocalized, formatMonthName, formatNumber, formatQuantityLocalized } from '@/lib/format'
+import { formatCurrency, formatDayMonth, formatIsoDateOnlyLocalized, formatMonthName, formatNumber, formatQuantityLocalized } from '@/lib/format'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
 import { isRequestTimeoutError } from './request-timeout'
@@ -105,9 +105,11 @@ function pickAllowedParams(
 /** AUT-4901: a month in closing is named with its month and the first day after it, not with a lock date. */
 function closingParams(code: string, lockDay: string | undefined): Record<string, string> {
   if (code !== 'FISCAL_PERIOD_IN_CLOSING' || !lockDay || !/^\d{4}-\d{2}-\d{2}$/.test(lockDay)) return {}
+  // Not `addLocalDays`: its module is not in the startup bundle, this one is.
+  const nextDay = new Date(Date.parse(`${lockDay}T00:00:00.000Z`) + 86_400_000).toISOString()
   return {
     month: formatMonthName(lockDay, i18n.language),
-    firstOpenDay: formatDayMonth(addLocalDays(lockDay, 1), i18n.language),
+    firstOpenDay: formatDayMonth(nextDay, i18n.language),
   }
 }
 
