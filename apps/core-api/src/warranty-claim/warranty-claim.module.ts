@@ -10,6 +10,9 @@ import { WarrantyAnswerService } from './warranty-answer.service.js';
 import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
 import { WarrantyFieldsController } from './warranty-fields.controller.js';
 import { WarrantySettingService } from './warranty-setting.service.js';
+import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
+import { WarrantyClaimDocumentController } from './warranty-claim-document.controller.js';
+import { WarrantyClaimDocumentService } from './warranty-claim-document.service.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
 import { WarrantyClaimPdfRenderer } from './warranty-claim-pdf.renderer.js';
 import { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
@@ -20,6 +23,7 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
   imports: [PrismaModule, AuditModule, CommonModule, DocumentBrandingModule],
   controllers: [
     WarrantyClaimController,
+    WarrantyClaimDocumentController,
     WarrantyApprovalController,
     WarrantyFieldsController,
   ],
@@ -27,6 +31,8 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
     CustomerCreateIdempotencyService,
     WarrantyApprovalService,
     WarrantyClaimService,
+    WarrantyClaimDocumentService,
+    VehicleDocumentStorage,
     WarrantyClaimSiteListService,
     WarrantyClaimPdfService,
     WarrantyClaimPdfRenderer,
