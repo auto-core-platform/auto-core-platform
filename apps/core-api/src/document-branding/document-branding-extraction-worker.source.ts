@@ -1,5 +1,6 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { ExtractionFailure } from './document-branding-extraction-worker.errors.js';
+import { memberRoleWhere } from '../permissions/member-roles.js';
 
 type ClaimedExtraction = {
   id: string;
@@ -26,7 +27,7 @@ export async function readAuthorizedExtractionSource(
         tenant_id: tenantId,
         user_id: extraction.requested_by_user_id,
         is_active: true,
-        role: { in: ['OWNER', 'ADMIN'] },
+        ...memberRoleWhere(['OWNER', 'ADMIN']),
       },
       select: { id: true },
     }),

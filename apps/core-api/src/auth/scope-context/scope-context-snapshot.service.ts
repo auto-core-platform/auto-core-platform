@@ -6,12 +6,14 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { Prisma, TenantMemberRole } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { OPERATION_TABLE } from '../../permissions/operation-table.js';
 import {
   isMemberAllowed,
-  legacyAccess,
+  accessOfMember,
+  memberAccessSelect,
+  type EffectiveAccess,
 } from '../../permissions/permission-resolver.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { TenantAuthenticatedUser } from '../types/authenticated-user.js';
@@ -78,12 +80,12 @@ type SnapshotOperation = {
 
 function assertSnapshotPermission(
   operation: SnapshotOperation['id'],
-  role: TenantMemberRole,
+  access: EffectiveAccess,
 ): void {
   const entry = OPERATION_TABLE[operation];
   if (
     entry?.kind !== 'protected' ||
-    !isMemberAllowed(entry, legacyAccess(role), { method: 'GET', path: '' })
+    !isMemberAllowed(entry, access, { method: 'GET', path: '' })
   ) {
     throw new ForbiddenException('Missing permission for this operation.');
   }
@@ -210,7 +212,11 @@ async function readSnapshotComponents(
         user: { firebaseUid: user.userId },
         is_active: true,
       },
-      select: { scope_epoch: true, role: true, demo_access_expires_at: true },
+      select: {
+        scope_epoch: true,
+        demo_access_expires_at: true,
+        ...memberAccessSelect(tenantId),
+      },
     }),
     tx.tenant.findFirst({
       where: { id: tenantId, is_active: true },
@@ -229,7 +235,7 @@ async function readSnapshotComponents(
   if (!member || !tenant || !isMembershipCurrentlyValid(member)) {
     throw new UnauthorizedException('Tenant membership is not active.');
   }
-  assertSnapshotPermission(operation.id, member.role);
+  assertSnapshotPermission(operation.id, accessOfMember(member));
   if (siteId === null) {
     throw new UnprocessableEntityException({
       statusCode: 422,

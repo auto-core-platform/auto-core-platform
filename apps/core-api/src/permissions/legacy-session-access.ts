@@ -2,15 +2,28 @@ import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 import { forbiddenPermission } from './forbidden-permission.js';
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
+import type { OperationEntry } from './operation-types.js';
+
+/** Session routes a member without a role keeps; protected routes are decided by PermissionGuard. */
+function isOpenWithoutRole(operation: OperationEntry | undefined): boolean {
+  return operation?.kind === 'session' ? operation.withoutRole === true : true;
+}
 
 export const DEMO_ACTION_FORBIDDEN_CODE = 'DEMO_ACTION_FORBIDDEN';
 
-/** Applies the legacy session restrictions while backend routes move to PermissionGuard. */
+/**
+ * Applies the session restrictions that hold also where no PermissionGuard runs. A member without any role
+ * (an empty role string) reaches only the own-session and context routes flagged `withoutRole`.
+ */
 export function assertLegacySessionAccess(
   role: string | undefined,
   request: Pick<Request, 'method' | 'path' | 'url' | 'originalUrl'>,
   hasMechanicRouteAuthorization: () => boolean,
+  operation: () => OperationEntry | undefined,
 ): void {
+  if (role === '' && !isOpenWithoutRole(operation())) {
+    throw forbiddenPermission();
+  }
   if (role === 'DEMO') {
     const path =
       request.path ??

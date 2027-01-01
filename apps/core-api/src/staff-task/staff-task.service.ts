@@ -59,6 +59,7 @@ import {
   siteClock,
   toDayString,
 } from './staff-task.time.js';
+import { MEMBER_ROLE_SELECT, primaryRoleOf } from '../permissions/member-roles.js';
 
 type Viewer = LinkViewer & {
   userId: string;
@@ -342,19 +343,20 @@ export class StaffTaskService {
           is_active: true,
           user: { firebaseUid: user?.userId ?? '' },
         },
-        select: { id: true, role: true },
+        select: { id: true, ...MEMBER_ROLE_SELECT },
       }),
       this.siteContext.getSite(),
       this.siteContext.listAuthorizedSiteIds(),
     ]);
-    if (!user || !access || !member) {
+    const role = member && primaryRoleOf(member);
+    if (!user || !access || !member || !role) {
       throw new ForbiddenException('Active tenant membership is required.');
     }
     return {
       tenantId,
       userId: user.userId,
       memberId: member.id,
-      role: member.role,
+      role,
       siteId: site.id,
       timeZone: site.timezone,
       siteIds,

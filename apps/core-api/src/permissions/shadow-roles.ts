@@ -1,20 +1,17 @@
 import type { Prisma, TenantMemberRole } from '@prisma/client';
-import { isPermissionId, type PermissionId } from './permission-catalogue.js';
-import {
-  grantedPermissions,
-  isPartsClerk,
-  legacyAccess,
-  memberGrantSelect,
-  type MemberGrants,
-} from './permission-resolver.js';
+import type { PermissionId } from './permission-catalogue.js';
+import type { LegacyRole } from './operation-types.js';
+import { accessOfMember, memberAccessSelect } from './permission-resolver.js';
 import { acquireTenantAuthorizationLock } from './authorization-lock.js';
 import {
-  SYSTEM_ROLE_KEYS,
   ensureSystemRoles,
   type SystemRoleKey,
 } from './system-roles.js';
 
-/** ADR-0034 rollout 2 shadow data. Authorization still reads the legacy role; nothing here grants access. */
+/**
+ * ADR-0034: writers still take the legacy role as input and mirror it into flags and assignments, which are the
+ * only source of authorization (rollout 3). A writer that skips the mirror gives the member no access.
+ */
 
 export type ShadowTx = Pick<
   Prisma.TransactionClient,
@@ -140,28 +137,17 @@ export async function syncActivatedMemberShadow(
 export type ShadowAccess = {
   isOwner: boolean;
   isDemo: boolean;
+  /** The strongest role held, as the resolver sees it. */
+  role: LegacyRole | null;
   roleKeys: readonly string[];
   permissions: ReadonlySet<PermissionId>;
 };
 
-/** The stored permissions of an assigned role, plus the member's own grants if it is a system role. */
-function permissionsOfAssignedRole(
-  role: { system_key: string | null; permission_ids: string[] },
-  grants: Omit<MemberGrants, 'role'>,
-): PermissionId[] {
-  const key = SYSTEM_ROLE_KEYS.find((known) => known === role.system_key);
-  return [
-    ...role.permission_ids.filter(isPermissionId),
-    ...(key ? grantedPermissions({ role: key, ...grants }) : []),
-  ];
-}
-
 type ShadowReadTx = Pick<Prisma.TransactionClient, 'tenantMember'>;
 
 /**
- * Shadow resolver for comparison against the legacy adapter: the union of active assigned roles with the
- * member's own grants for them, plus the OWNER and DEMO baselines. The DEMO request mask stays the caller's job
- * (`isDemo`). Not used for decisions.
+ * The parity report's read of one member by id, through the production access builder (`accessOfMember`). Unlike
+ * the resolver it also reads inactive and expired memberships; an inactive one holds nothing.
  */
 export async function resolveShadowAccess(
   db: ShadowReadTx,
@@ -170,44 +156,19 @@ export async function resolveShadowAccess(
 ): Promise<ShadowAccess | null> {
   const member = await db.tenantMember.findFirst({
     where: { id: memberId, tenant_id: tenantId },
-    select: {
-      is_active: true,
-      is_owner: true,
-      is_demo: true,
-      ...memberGrantSelect(tenantId),
-      roleAssignments: {
-        select: {
-          role: {
-            select: { is_active: true, system_key: true, permission_ids: true },
-          },
-        },
-      },
-    },
+    select: { is_active: true, ...memberAccessSelect(tenantId) },
   });
   if (!member) return null;
-  const permissions = new Set<PermissionId>();
-  const roleKeys: string[] = [];
-  if (member.is_active) {
-    for (const { role } of member.roleAssignments) {
-      if (!role.is_active) continue;
-      if (role.system_key) roleKeys.push(role.system_key);
-      permissionsOfAssignedRole(role, {
-        can_collect_payment: member.can_collect_payment,
-        can_approve_dunning: member.can_approve_dunning,
-        is_parts_clerk: isPartsClerk(member),
-      }).forEach((id) => permissions.add(id));
-    }
-    if (member.is_owner) {
-      legacyAccess('OWNER').permissions.forEach((id) => permissions.add(id));
-    }
-    if (member.is_demo) {
-      legacyAccess('DEMO').permissions.forEach((id) => permissions.add(id));
-    }
-  }
+  const access = member.is_active ? accessOfMember(member) : null;
   return {
     isOwner: member.is_owner,
     isDemo: member.is_demo,
-    roleKeys,
-    permissions,
+    role: access?.role ?? null,
+    roleKeys: member.is_active
+      ? member.roleAssignments.flatMap(({ role }) =>
+          role.is_active && role.system_key ? [role.system_key] : [],
+        )
+      : [],
+    permissions: access?.permissions ?? new Set<PermissionId>(),
   };
 }

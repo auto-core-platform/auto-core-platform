@@ -33,7 +33,8 @@ export class MechanicTechMcpAccessService {
     const access = await this.permissions.resolveUser(
       this.tenantContext.getAuthenticatedUser(),
     );
-    return access?.permissions.has('mechanic.queue.read') ?? false;
+    // Only a member who holds nothing but TECH is narrowed to the mechanic view.
+    return access?.role === 'TECH';
   }
 
   /** A TECH proposal must target a task assigned to the mechanic at a member site; otherwise 404 like REST. */
