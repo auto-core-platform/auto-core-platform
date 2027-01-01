@@ -32,6 +32,8 @@ import {
   SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
 } from './sales-order-detail-sections'
+import { isOrderNumberOpen, useSaveOrderNumber } from './customer-order-number'
+import { CustomerOrderNumberCard } from './CustomerOrderNumberCard'
 import { saveOfUnsavedOrder } from './sales-order-edit-flush'
 import { salesOrderMainAction, withCheckout, type Outstanding, type SalesOrderMainAction } from './sales-order-main-action'
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
@@ -214,6 +216,7 @@ function useSalesOrderSide(
 ): ReactNode[] {
   const access = useAccess()
   const { saveNotes } = useSalesOrderActions()
+  const saveOrderNumber = useSaveOrderNumber(order.id)
   const isQuote = isSalesQuoteStatus(order.status)
   return [
     isQuote ? null : <SalesOrderCounterParts orderId={order.id} ordering={ordering} orderIsMainAction={orderIsMain} />,
@@ -227,6 +230,11 @@ function useSalesOrderSide(
       />
     ),
     <SalesOrderLinkedOrdersCard order={order} />,
+    <CustomerOrderNumberCard
+      value={order.payer_order_number}
+      readOnly={!canUpdateSalesOrder(access) || !isOrderNumberOpen(order)}
+      onSave={saveOrderNumber}
+    />,
     <SalesOrderNotesCard
       notes={order.notes}
       readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}

@@ -77,6 +77,7 @@ describe('InvoiceFinalizationService span', () => {
     },
     salesOrder: {
       findFirst: asyncMock(),
+      findMany: jest.fn(async () => []),
       updateMany: asyncMock(),
     },
     salesOrderItem: {

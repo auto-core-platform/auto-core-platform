@@ -14,7 +14,9 @@ export type EInvoiceFactSource = {
   vehicle_sale_id: string | null;
   /** AUT-4588: the workshop order whose payer numbers are the order reference. */
   workshop_order_id?: string | null;
-  /** The invoice's site, which is the site of its workshop order. */
+  /** AUT-4910: the sales order whose customer order number is the order reference. */
+  sales_order_id?: string | null;
+  /** The invoice's site, which is the site of its source order. */
   site_id?: string | null;
   cost_bearer?: CostBearer | null;
   global_discount_type: DiscountType | null;
@@ -27,6 +29,8 @@ export type EInvoiceFactSource = {
   }[];
   /** By line id: units frozen in a collective snapshot, used instead of the stored lines. */
   frozenUnits?: Readonly<Record<string, EInvoiceSourceUnit>>;
+  /** AUT-4910: the one customer order number a collective snapshot's delivery notes share. */
+  frozenOrderReference?: string;
 };
 
 /** Units of a snapshot with deliveries; undefined for every other one. A line without a unit is left out and refused. */
@@ -94,6 +98,24 @@ function buyerEndpoint(override: Endpoint | null, recipient: Endpoint | null) {
     electronicAddress: source?.electronic_address ?? null,
     electronicAddressScheme: source?.electronic_address_scheme ?? null,
   };
+}
+
+/** AUT-4910: the customer's order number of the sales order. */
+async function salesOrderReference(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: EInvoiceFactSource,
+): Promise<string | null> {
+  if (!invoice.sales_order_id) return null;
+  const order = await tx.salesOrder.findFirst({
+    where: {
+      id: invoice.sales_order_id,
+      tenant_id: tenantId,
+      site_id: invoice.site_id ?? undefined,
+    },
+    select: { payer_order_number: true },
+  });
+  return order?.payer_order_number ?? null;
 }
 
 /** AUT-4588: the payer's order number, or else the approval number, of the workshop order. */
@@ -235,7 +257,9 @@ export async function loadEInvoiceFacts(
     override,
     purchaseOrderReference:
       override?.purchase_order_reference ??
-      (await payerOrderReference(tx, tenantId, invoice)),
+      invoice.frozenOrderReference ??
+      (await payerOrderReference(tx, tenantId, invoice)) ??
+      (await salesOrderReference(tx, tenantId, invoice)),
     lineUnits: await lineUnits(tx, tenantId, invoice),
   });
 }

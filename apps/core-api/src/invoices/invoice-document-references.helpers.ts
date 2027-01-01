@@ -11,6 +11,8 @@ import {
  */
 export type InvoiceDocumentReferences = {
   order_number?: string;
+  /** AUT-4910: the customer's order number of a sales order. */
+  customer_order_number?: string;
   /** Mileage in km; 0 is a value. */
   mileage?: number;
   /** Calendar day, YYYY-MM-DD; vehicle sales only. */
@@ -103,12 +105,22 @@ export async function loadInvoiceDocumentReferences(
       tenant_id: tenantId,
       site_id: siteScope,
     },
-    select: { order_number: true, invoice_only: true },
+    select: {
+      order_number: true,
+      invoice_only: true,
+      payer_order_number: true,
+    },
   });
-  // AUT-3333: the hidden order of an invoice without an order is not printed.
-  return order?.order_number && !order.invoice_only
-    ? { order_number: order.order_number }
-    : {};
+  return {
+    // AUT-3333: the hidden order of an invoice without an order is not printed.
+    ...(order?.order_number && !order.invoice_only
+      ? { order_number: order.order_number }
+      : {}),
+    // AUT-4910: the customer's number is theirs, so the hidden order prints it too.
+    ...(order?.payer_order_number
+      ? { customer_order_number: order.payer_order_number }
+      : {}),
+  };
 }
 
 type ReferenceArticle = { sku?: string | null; unit?: string | null };
@@ -240,11 +252,13 @@ export function invoiceLineReferences(
 /** Copies the frozen header references of a snapshot; nothing for a value it does not have. */
 export function pickDocumentReferences({
   order_number,
+  customer_order_number,
   mileage,
   first_registration_date,
 }: InvoiceDocumentReferences): InvoiceDocumentReferences {
   return {
     ...(order_number ? { order_number } : {}),
+    ...(customer_order_number ? { customer_order_number } : {}),
     ...(mileage != null ? { mileage } : {}),
     ...(first_registration_date ? { first_registration_date } : {}),
   };

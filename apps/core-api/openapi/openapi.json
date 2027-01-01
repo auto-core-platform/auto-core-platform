@@ -71146,6 +71146,11 @@
                 "$ref": "#/components/schemas/InvoiceOrderingCustomerDto"
               }
             ]
+          },
+          "payer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number (detail only)."
           }
         },
         "required": [
@@ -71224,6 +71229,10 @@
           "order_number": {
             "type": "string",
             "example": "SO-2026-1001"
+          },
+          "customer_order_number": {
+            "type": "string",
+            "description": "AUT-4910: the customer's order number of that order."
           },
           "ordering_customer": {
             "description": "Set when it is not the invoice recipient.",
@@ -71944,6 +71953,11 @@
           "confirmUnusualDates": {
             "type": "boolean",
             "description": "Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED."
+          },
+          "payerReferenceOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4910: owner and admin issue without the customer's order number, with this reason."
           }
         }
       },
@@ -83593,6 +83607,12 @@
             "nullable": true,
             "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
           },
+          "payerOrderNumber": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "AUT-4910: the customer's order number. It can be changed until the invoice is issued."
+          },
           "notes": {
             "type": "string"
           },
@@ -84021,6 +84041,11 @@
             "type": "string",
             "nullable": true
           },
+          "payer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number."
+          },
           "cancel_reason": {
             "type": "string",
             "nullable": true
@@ -84264,6 +84289,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
+          "payerOrderNumber": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "AUT-4910: the customer's order number. It can be changed until the invoice is issued."
           },
           "notes": {
             "type": "string"
@@ -135537,6 +135568,10 @@
             ],
             "nullable": true
           },
+          "orderNumberMissing": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and the order has none. Only an owner or admin with a reason can issue then."
+          },
           "invoice": {
             "nullable": true,
             "type": "object",
@@ -135556,6 +135591,7 @@
           "paymentWay",
           "registers",
           "blocker",
+          "orderNumberMissing",
           "invoice"
         ]
       },
@@ -135780,6 +135816,10 @@
               "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
             }
           },
+          "missing_order_number": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then."
+          },
           "problems": {
             "description": "Empty when the invoice can be issued.",
             "type": "array",
@@ -135826,6 +135866,7 @@
           "total_gross",
           "vat",
           "blocked_customers",
+          "missing_order_number",
           "problems",
           "recipient",
           "site",
@@ -135954,6 +135995,11 @@
           "order_number": {
             "type": "string"
           },
+          "customer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number of that order."
+          },
           "ordering_customer_name": {
             "type": "string",
             "nullable": true,
@@ -135981,6 +136027,7 @@
           "delivery_date",
           "sales_order_id",
           "order_number",
+          "customer_order_number",
           "ordering_customer_name",
           "picked_up_by",
           "net",
@@ -136025,6 +136072,10 @@
               "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
             }
           },
+          "missing_order_number": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then."
+          },
           "problems": {
             "description": "Empty when the invoice can be issued.",
             "type": "array",
@@ -136049,6 +136100,7 @@
           "total_gross",
           "vat",
           "blocked_customers",
+          "missing_order_number",
           "problems",
           "deliveries"
         ]
@@ -136118,6 +136170,11 @@
           "fingerprint": {
             "type": "string",
             "description": "Fingerprint of the part as the preview showed it. When the deliveries changed since, the answer is 409 COLLECTIVE_PREVIEW_STALE."
+          },
+          "payerReferenceOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4910: owner and admin issue without the customer's order number, with this reason."
           }
         },
         "required": [

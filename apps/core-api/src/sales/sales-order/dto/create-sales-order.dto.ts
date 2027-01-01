@@ -6,12 +6,13 @@ import {
   IsEnum,
   IsNotEmpty,
   IsNumber,
-  IsPositive,
-  Min,
   IsOptional,
+  IsPositive,
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -124,6 +125,17 @@ export class CreateSalesOrderDto extends CustomerBlockOverrideDto {
   @IsUUID()
   @IsOptional()
   billToCustomerId?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 100,
+    description:
+      "AUT-4910: the customer's order number. It can be changed until the invoice is issued.",
+  })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  payerOrderNumber?: string | null;
 
   @ApiPropertyOptional()
   @IsString()

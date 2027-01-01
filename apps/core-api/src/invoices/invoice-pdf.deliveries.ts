@@ -29,7 +29,12 @@ type Column = Omit<TypstTableColumn, 'label'> & {
 
 function headingRow(
   { copy, formatDate }: DeliveriesTableInput,
-  { number, date, ordering_customer: ordering }: Delivery,
+  {
+    number,
+    date,
+    ordering_customer: ordering,
+    customer_order_number: customerOrderNumber,
+  }: Delivery,
 ): TypstTableRow {
   const heading = copy.t('invoice.deliveryHeading', {
     number,
@@ -38,8 +43,11 @@ function headingRow(
   const orderedBy =
     ordering &&
     `${copy.t('invoice.orderedByLabel')}: ${buildOrderingCustomerName(ordering)}`;
+  const customerNumber =
+    customerOrderNumber &&
+    `${copy.t('invoice.customerOrderNumberLabel')}: ${customerOrderNumber}`;
   return {
-    cells: [orderedBy ? `${heading} · ${orderedBy}` : heading],
+    cells: [[heading, orderedBy, customerNumber].filter(Boolean).join(' · ')],
     style: 'group',
   };
 }

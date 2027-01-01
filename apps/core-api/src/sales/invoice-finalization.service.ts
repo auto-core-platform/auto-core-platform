@@ -43,6 +43,7 @@ import {
   assertUnbilledQuantityConfirmed,
   recordDroppedQuantity,
 } from './helpers/invoice-unbilled-quantity.helpers.js';
+import { assertSalesOrderNumbersPresent } from '../invoices/invoice-payer-reference.helpers.js';
 import { transitionLinkedSalesOrderToInvoiced } from './helpers/invoice-sales-order-transition.helpers.js';
 
 type InvoiceWithItems = Invoice & { items: InvoiceItem[] };
@@ -55,6 +56,8 @@ export interface FinalizeBlockContext {
   dropUnbilledQuantity?: boolean;
   /** AUT-3328: the user confirmed unusual supply or due dates. */
   confirmUnusualDates?: boolean;
+  /** AUT-4910: why owner or admin issue without the customer's order number. */
+  payerReferenceOverrideReason?: string;
 }
 
 /** The request principal's internal user id (the ledger's `created_by_user_id`), or null without a user. */
@@ -161,6 +164,18 @@ export class InvoiceFinalizationService {
             tx,
             targetEntityType: 'Invoice',
             targetEntityId: invoice.id,
+          });
+
+          await assertSalesOrderNumbersPresent(tx, {
+            tenantId,
+            recipient: fullInvoice.customer,
+            orders: await tx.salesOrder.findMany({
+              where: { id: invoice.sales_order_id, tenant_id: tenantId },
+              select: { id: true, payer_order_number: true },
+            }),
+            overrideReason: blockContext?.payerReferenceOverrideReason,
+            userId: blockContext?.userId,
+            role: blockContext?.userRole,
           });
 
           assertInvoiceDatesIssuable(fullInvoice, blockContext);

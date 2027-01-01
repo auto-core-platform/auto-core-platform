@@ -305,6 +305,7 @@ async function createFollowUpOrder(
       bill_to_customer_id: order.bill_to_customer_id,
       vehicle_id: order.vehicle_id,
       notes: order.notes,
+      payer_order_number: order.payer_order_number,
       show_parts_discount: order.show_parts_discount,
       status: SalesOrderStatus.CONFIRMED,
       total_amount: missing.reduce(

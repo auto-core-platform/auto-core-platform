@@ -175,6 +175,13 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: "AUT-4910: the customer's order number.",
+  })
+  payer_order_number?: string | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   cancel_reason?: string | null;
 

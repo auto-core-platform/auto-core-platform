@@ -147,3 +147,65 @@ export async function assertPayerReferencesPresent(
     },
   });
 }
+
+export const SALES_ORDER_NUMBER_MISSING_CODE = 'SALES_ORDER_NUMBER_MISSING';
+export const SALES_ORDER_NUMBER_OVERRIDE_AUDIT_SOURCE =
+  'sales-order-number-override';
+
+/** The sales orders of an invoice that lack the number its recipient asks for (AUT-4910). */
+export function salesOrdersMissingNumber<
+  Order extends { payer_order_number?: string | null },
+>(
+  recipient: { requires_order_number?: boolean } | null | undefined,
+  orders: readonly Order[],
+): Order[] {
+  if (!recipient?.requires_order_number) return [];
+  return orders.filter((order) => !order.payer_order_number);
+}
+
+/**
+ * AUT-4910: the workshop rule for sales invoices. The mark of the invoice recipient decides. Owner and admin can go
+ * on with a reason, which is kept in the audit trail of every order without a number.
+ */
+export async function assertSalesOrderNumbersPresent(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    recipient: { requires_order_number?: boolean } | null | undefined;
+    orders: readonly { id: string; payer_order_number?: string | null }[];
+    overrideReason?: string | null;
+    userId?: string | null;
+    role?: string | null;
+  },
+): Promise<void> {
+  const missing = salesOrdersMissingNumber(params.recipient, params.orders);
+  if (missing.length === 0) return;
+  const reason = params.overrideReason?.trim();
+  if (!reason) {
+    throw new ConflictException({
+      code: SALES_ORDER_NUMBER_MISSING_CODE,
+      message:
+        'The invoice recipient requires an order number that is not on the order.',
+      missingOrderNumber: true,
+    });
+  }
+  if (!params.role || !OVERRIDE_ROLES.has(params.role)) {
+    throw new ForbiddenException({
+      code: 'SALES_ORDER_NUMBER_OVERRIDE_FORBIDDEN',
+      message: 'Only owner or admin can issue without the order number.',
+    });
+  }
+  await tx.auditLog.createMany({
+    data: [...new Set(missing.map((order) => order.id))].map((id) => ({
+      tenant_id: params.tenantId,
+      entity_type: 'SalesOrder',
+      entity_id: id,
+      action: AuditLogAction.UPDATE,
+      actor_user_id: params.userId ?? null,
+      actor_role: params.role,
+      actor_type: AuditActorType.USER,
+      source: SALES_ORDER_NUMBER_OVERRIDE_AUDIT_SOURCE,
+      after: { reason, missingOrderNumber: true },
+    })),
+  });
+}

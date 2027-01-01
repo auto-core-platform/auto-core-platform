@@ -197,6 +197,11 @@ export class InvoiceCollectiveDeliveryDto {
   order_number!: string;
 
   @ApiPropertyOptional({
+    description: "AUT-4910: the customer's order number of that order.",
+  })
+  customer_order_number?: string;
+
+  @ApiPropertyOptional({
     type: () => InvoiceDeliveryCustomerDto,
     description: 'Set when it is not the invoice recipient.',
   })
@@ -209,6 +214,13 @@ export class InvoiceSalesOrderRefDto extends InvoiceOrderRefDto {
     description: 'Ordering customer of the sales order (detail only).',
   })
   customer?: InvoiceOrderingCustomerDto;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: "AUT-4910: the customer's order number (detail only).",
+  })
+  payer_order_number?: string | null;
 }
 
 export class InvoiceSiteRefDto {

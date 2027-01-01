@@ -48,6 +48,7 @@ import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 import type { Invoice } from "@/api/types"
 import { isFreeInvoice } from "./free-invoice"
+import { isDraftOrderNumberMissing } from "./InvoiceDraftOrderNumber"
 
 /** The draft with its linked sales order and the editor state. */
 function useInvoiceDraftRecord(invoice: Invoice) {
@@ -204,6 +205,7 @@ function InvoiceDraftEditor({ invoice }: { invoice: Invoice }) {
     autosave,
     buildPayload,
     updateInvoiceMutation,
+    orderNumberMissing: isDraftOrderNumberMissing(invoice, editor.customer),
   })
   const refusePreview = React.useCallback(() => toast.error(t("invoices.draft.previewUnsaved")), [t])
   const preview = useInvoiceDraftPreview(invoiceId, autosave.saveNow, refusePreview)
@@ -264,6 +266,8 @@ function InvoiceDraftEditor({ invoice }: { invoice: Invoice }) {
         onOverrideEnabledChange={finalize.setOverrideEnabled}
         overrideReason={finalize.overrideReason}
         onOverrideReasonChange={finalize.setOverrideReason}
+        notice={finalize.orderNumber.notice}
+        blockedReason={finalize.orderNumber.blockedReason}
       />
 
       <InvoicePartSearchDialog

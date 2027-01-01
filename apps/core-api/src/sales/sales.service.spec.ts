@@ -61,6 +61,7 @@ describe('SalesService', () => {
     },
     salesOrder: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
     salesOrderItem: {

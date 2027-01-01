@@ -48,6 +48,7 @@ type Opened = {
   summary: CheckoutSummary
   draftId: string | null
   issuedInvoice: IssuedInvoice | null
+  orderNumberMissing: boolean
 }
 
 function openedFrom(offer: NonNullable<ReturnType<typeof offerOf>>): Opened {
@@ -55,6 +56,7 @@ function openedFrom(offer: NonNullable<ReturnType<typeof offerOf>>): Opened {
   const isDraft = invoice?.status === 'DRAFT'
   return {
     summary: offer,
+    orderNumberMissing: offer.orderNumberMissing && (!invoice || isDraft),
     draftId: invoice && isDraft ? invoice.id : null,
     issuedInvoice:
       invoice && !isDraft ? { id: invoice.id, number: invoice.number ?? '', outstanding: offer.amountToPay } : null,

@@ -238,6 +238,8 @@ export class SalesService {
               override: options,
               confirmUnusualDates: options?.confirmUnusualDates,
               dropUnbilledQuantity: options?.dropUnbilledQuantity,
+              payerReferenceOverrideReason:
+                options?.payerReferenceOverrideReason,
               userRole: authUser?.role,
               userId: authUser?.userId,
             },
@@ -322,6 +324,7 @@ export class SalesService {
           select: {
             order_number: true,
             invoice_only: true,
+            payer_order_number: true,
             customer: {
               select: {
                 id: true,

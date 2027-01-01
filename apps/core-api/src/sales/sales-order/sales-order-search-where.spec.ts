@@ -58,6 +58,12 @@ describe('sales order list search (AUT-3365)', () => {
     expect(conditions.filter((condition) => condition.id)).toEqual([]);
   });
 
+  it("WHEN the customer's order number is searched THEN the list finds it (AUT-4910)", () => {
+    expect(salesOrderSearchConditions('tenant-1', ' PO-4910 ')).toContainEqual({
+      payer_order_number: { contains: 'PO-4910', mode: 'insensitive' },
+    });
+  });
+
   it('WHEN the offset list is searched THEN the search is added to its filters', () => {
     const args = { where: { status: 'DRAFT' as const }, take: 10 };
 

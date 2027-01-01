@@ -23179,6 +23179,8 @@ export interface components {
             invoice_only?: boolean;
             /** @description Ordering customer of the sales order (detail only). */
             customer?: components["schemas"]["InvoiceOrderingCustomerDto"];
+            /** @description AUT-4910: the customer's order number (detail only). */
+            payer_order_number?: string | null;
         };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
@@ -23208,6 +23210,8 @@ export interface components {
             sales_order_id: string;
             /** @example SO-2026-1001 */
             order_number: string;
+            /** @description AUT-4910: the customer's order number of that order. */
+            customer_order_number?: string;
             /** @description Set when it is not the invoice recipient. */
             ordering_customer?: components["schemas"]["InvoiceDeliveryCustomerDto"];
         };
@@ -23484,6 +23488,8 @@ export interface components {
             dropUnbilledQuantity?: boolean;
             /** @description Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED. */
             confirmUnusualDates?: boolean;
+            /** @description AUT-4910: owner and admin issue without the customer's order number, with this reason. */
+            payerReferenceOverrideReason?: string;
         };
         BillableOrderDto: {
             id: string;
@@ -26955,6 +26961,8 @@ export interface components {
              * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
              */
             billToCustomerId?: Record<string, never> | null;
+            /** @description AUT-4910: the customer's order number. It can be changed until the invoice is issued. */
+            payerOrderNumber?: Record<string, never> | null;
             notes?: string;
             /**
              * Format: date
@@ -27100,6 +27108,8 @@ export interface components {
             /** @example 100.00 */
             total_amount: string;
             notes?: string | null;
+            /** @description AUT-4910: the customer's order number. */
+            payer_order_number?: string | null;
             cancel_reason?: string | null;
             /** Format: date-time */
             cancelled_at?: string | null;
@@ -27188,6 +27198,8 @@ export interface components {
              * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
              */
             billToCustomerId?: Record<string, never> | null;
+            /** @description AUT-4910: the customer's order number. It can be changed until the invoice is issued. */
+            payerOrderNumber?: Record<string, never> | null;
             notes?: string;
             /**
              * Format: date
@@ -42865,6 +42877,8 @@ export interface components {
             registers: components["schemas"]["RegisterPaymentRegisterDto"][];
             /** @enum {string|null} */
             blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
+            /** @description AUT-4910: the recipient needs an order number and the order has none. Only an owner or admin with a reason can issue then. */
+            orderNumberMissing: boolean;
             invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
         };
         HandOverSalesOrderDto: {
@@ -42959,6 +42973,8 @@ export interface components {
             vat: components["schemas"]["CollectivePreviewVatDto"][];
             /** @description Only an owner with a reason can issue then. */
             blocked_customers: components["schemas"]["CollectivePreviewBlockedCustomerDto"][];
+            /** @description AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then. */
+            missing_order_number: boolean;
             /** @description Empty when the invoice can be issued. */
             problems: components["schemas"]["CollectivePreviewProblemDto"][];
             recipient: components["schemas"]["CollectivePreviewNamedDto"];
@@ -43027,6 +43043,8 @@ export interface components {
             delivery_date: string;
             sales_order_id: string;
             order_number: string;
+            /** @description AUT-4910: the customer's order number of that order. */
+            customer_order_number: string | null;
             /** @description Only set when somebody else ordered than the recipient. */
             ordering_customer_name: string | null;
             /** @description Who fetched the goods. Not printed on the invoice. */
@@ -43049,6 +43067,8 @@ export interface components {
             vat: components["schemas"]["CollectivePreviewVatDto"][];
             /** @description Only an owner with a reason can issue then. */
             blocked_customers: components["schemas"]["CollectivePreviewBlockedCustomerDto"][];
+            /** @description AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then. */
+            missing_order_number: boolean;
             /** @description Empty when the invoice can be issued. */
             problems: components["schemas"]["CollectivePreviewProblemDto"][];
             /** @description By date and number. */
@@ -43083,6 +43103,8 @@ export interface components {
             blockOverrideReason?: string;
             /** @description Fingerprint of the part as the preview showed it. When the deliveries changed since, the answer is 409 COLLECTIVE_PREVIEW_STALE. */
             fingerprint: string;
+            /** @description AUT-4910: owner and admin issue without the customer's order number, with this reason. */
+            payerReferenceOverrideReason?: string;
         };
         IssuedCollectiveInvoiceDto: {
             id: string;

@@ -41,7 +41,7 @@ export const DELIVERY_SELECT = {
   delivery_number: true,
   delivery_date: true,
   picked_up_by: true,
-  sales_order: { select: { order_number: true } },
+  sales_order: { select: { order_number: true, payer_order_number: true } },
   customer: {
     select: {
       id: true,

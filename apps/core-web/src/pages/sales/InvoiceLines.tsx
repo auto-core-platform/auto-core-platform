@@ -86,6 +86,7 @@ function DeliveryTitle({ delivery }: { delivery: InvoiceDelivery }) {
           {delivery.order_number}
         </Link>
       ) : delivery.order_number}
+      {delivery.customer_order_number ? <span className="font-normal"> · {t('orders.customerNumber.short', { number: delivery.customer_order_number })}</span> : null}
       {orderedBy ? <span className="font-normal"> · {t('invoices.collective.orderedBy', { name: orderedBy })}</span> : null}
     </>
   )

@@ -164,3 +164,43 @@ describe('e-invoice facts of a collective invoice (AUT-4542)', () => {
     );
   });
 });
+
+describe('e-invoice order reference of a sales order (AUT-4910)', () => {
+  const salesInvoice = {
+    ...invoice,
+    workshop_order_id: null,
+    sales_order_id: 'so-1',
+  };
+  const load = async (override: object | null = null) => {
+    const findFirst = jest
+      .fn()
+      .mockResolvedValue({ payer_order_number: 'PO-4910' });
+    const tx = Object.assign(buildTx(null, override), {
+      salesOrder: { findFirst },
+    });
+    const facts = await loadEInvoiceFacts(
+      tx,
+      'tenant-1',
+      'entity-1',
+      salesInvoice,
+    );
+    return { reference: facts.purchaseOrderReference, findFirst };
+  };
+
+  it("is the customer's order number of the sales order", async () => {
+    const { reference, findFirst } = await load();
+
+    expect(reference).toBe('PO-4910');
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'so-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      }),
+    );
+  });
+
+  it('gives way to the value typed on the draft', async () => {
+    const { reference } = await load({ purchase_order_reference: 'MANUAL-1' });
+
+    expect(reference).toBe('MANUAL-1');
+  });
+});

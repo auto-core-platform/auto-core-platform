@@ -8,6 +8,7 @@ import { deCommon } from '@/test/de-common'
 import { deSales } from '@/test/de-sales'
 import { chooseFromMoreMenu, openMoreMenu } from '@/test/more-menu'
 import deErrors from '../../../../../locales/de/errors.json'
+import deWorkshop from '../../../../../locales/de/workshop.json'
 
 import { invoiceKeys } from '@/api/sales'
 import { RecordPage } from '@/components/page/RecordPage'
@@ -43,6 +44,10 @@ vi.mock('@/components/page/RecordPage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/page/RecordPage')>()
   return { ...actual, RecordPage: vi.fn(actual.RecordPage) }
 })
+vi.mock('@/api/auth-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/auth-session')>()),
+  useAuthSession: () => ({ data: { activeRole: accessRef.role } }),
+}))
 vi.mock('@/api/sales')
 vi.mock('@/api/sales-orders')
 vi.mock('@/api/inventory')
@@ -650,6 +655,50 @@ describe('InvoiceDraftEditPage', () => {
       expect(toast.success).toHaveBeenCalledWith(draftCopy.finalizedSuccess)
     })
     expect(triggerBlobDownload).not.toHaveBeenCalled()
+  })
+
+  const numberCopy = deSales.orders.customerNumber
+  const fleetInvoice = (salesOrder: object = {}) => ({
+    ...mockInvoice,
+    customer: { ...mockInvoice.customer, requires_order_number: true },
+    sales_order: { order_number: 'SO-1', invoice_only: false, ...salesOrder },
+  })
+  const finalizeButton = () => within(screen.getByRole('alertdialog')).getByRole('button', { name: invoiceEditor.finalizeDialog.confirm })
+
+  it('AUT-4910: WHEN the recipient asks for a number and the order has none THEN issuing needs the reason and sends it', async () => {
+    invoiceRef.current = fleetInvoice() as typeof mockInvoice
+    const finalizeMutation = vi.fn().mockResolvedValue({ ...mockInvoice, status: 'FINALIZED', invoice_number: 'RE-1' })
+    asMock(salesApi.useFinalizeInvoice).mockReturnValue({ mutateAsync: finalizeMutation, isPending: false })
+    renderPage()
+    openFinalizeDialog()
+    expect(finalizeButton()).toBeDisabled()
+    expect(finalizeButton()).toHaveAccessibleDescription(numberCopy.reasonNeeded)
+    fireEvent.change(await screen.findByLabelText(deWorkshop.payerApproval.overrideReason), { target: { value: ' Folgt ' } })
+    confirmFinalize()
+    await waitFor(() => expect(finalizeMutation).toHaveBeenCalledWith({ invoiceId: 'inv-1', payerReferenceOverrideReason: 'Folgt' }))
+  })
+
+  it('AUT-4910: WHEN the order has the number THEN the dialog asks for nothing', () => {
+    invoiceRef.current = fleetInvoice({ payer_order_number: 'PO-1' }) as typeof mockInvoice
+    renderPage()
+    openFinalizeDialog()
+    expect(finalizeButton()).not.toBeDisabled()
+    expect(screen.queryByTestId('payer-issue-block')).toBeNull()
+  })
+
+  it('AUT-4910: WHEN the invoice is free THEN the draft saves the number on its order and reads the invoice again', async () => {
+    invoiceRef.current = { ...mockInvoice, sales_order: { order_number: 'SO-1', invoice_only: true } } as typeof mockInvoice
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync, isPending: false })
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    renderPage()
+    const card = within(screen.getByTestId('customer-order-number'))
+    fireEvent.click(card.getByRole('button', { name: numberCopy.empty }))
+    const field = card.getByRole('textbox', { name: numberCopy.label })
+    fireEvent.change(field, { target: { value: 'PO-5' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'so-1', data: { payerOrderNumber: 'PO-5' } }))
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: invoiceKeys.detail('inv-1') }))
   })
 
   it('labels the finalize action Finalize and offers no Print action', async () => {

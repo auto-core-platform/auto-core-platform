@@ -139,7 +139,8 @@
         "periodLocked": "Der Zeitraum ist für Buchungen gesperrt",
         "other": "Erst das genannte Problem beheben",
         "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann ausstellen",
-        "resendFirst": "Erst die unbeantwortete Rechnung erneut senden"
+        "resendFirst": "Erst die unbeantwortete Rechnung erneut senden",
+        "orderNumberMissing": "Bestellnummer fehlt: Nur Inhaber oder Admin kann ausstellen"
       },
       "oldMonth": {
         "text": "Älterer Monat: Die USt gehört vielleicht in den Liefermonat.",
@@ -185,7 +186,8 @@
         "leaveStay": "Hier bleiben",
         "page": "Seite {{page}} von {{pages}}",
         "empty": "In diesem Monat ist keine Lieferung offen.",
-        "loadFailed": "Sammelrechnungen konnten nicht geladen werden"
+        "loadFailed": "Sammelrechnungen konnten nicht geladen werden",
+        "orderNumberMissing": "Bestellnummer des Kunden fehlt: einzeln ausstellen"
       }
     },
     "detail": {
@@ -828,6 +830,13 @@
       "cashReceiptInfoAria": "Hinweis zum Kassenbeleg",
       "companyInvoice": "Rechnung mit Firmendaten",
       "failed": "Laufkundschaft nicht verfügbar"
+    },
+    "customerNumber": {
+      "label": "Bestellnummer des Kunden",
+      "empty": "Nummer eintragen",
+      "missing": "Bestellnummer des Kunden fehlt",
+      "reasonNeeded": "Nummer fehlt: Grund eingeben",
+      "short": "Best.-Nr. Kunde {{number}}"
     }
   },
   "invoiceEditor": {

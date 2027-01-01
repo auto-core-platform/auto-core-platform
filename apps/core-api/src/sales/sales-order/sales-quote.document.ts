@@ -12,6 +12,7 @@ const LABELS = {
     title: 'Angebot',
     date: 'Datum',
     validUntil: 'Gültig bis',
+    customerOrderNumber: 'Ihre Bestellnummer',
     pos: 'Pos.',
     description: 'Bezeichnung',
     qty: 'Menge',
@@ -26,6 +27,7 @@ const LABELS = {
     title: 'Quote',
     date: 'Date',
     validUntil: 'Valid until',
+    customerOrderNumber: 'Your order number',
     pos: 'No.',
     description: 'Description',
     qty: 'Qty',
@@ -40,6 +42,8 @@ const LABELS = {
 
 export interface SalesQuoteDocumentData {
   order_number: string;
+  /** AUT-4910 */
+  payer_order_number?: string | null;
   createdAt: Date;
   quote_valid_until: Date | null;
   show_parts_discount: boolean | null;
@@ -235,6 +239,14 @@ export function buildSalesQuoteDocument(
               ),
             },
             { label: t.validUntil, value: validUntil },
+            ...(data.payer_order_number
+              ? [
+                  {
+                    label: t.customerOrderNumber,
+                    value: data.payer_order_number,
+                  },
+                ]
+              : []),
           ],
         },
         linesTable(data, language),

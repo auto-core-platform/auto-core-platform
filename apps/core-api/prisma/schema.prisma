@@ -6629,6 +6629,8 @@ model SalesOrder {
   /// AUT-3337: invoice recipient when it is not the ordering customer (leasing company, firm).
   bill_to_customer_id String?
   bill_to_customer    Customer? @relation("SalesOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4910: the customer's order number; belongs to the invoice recipient.
+  payer_order_number String? @db.VarChar(100)
   vehicle_id   String?
   vehicle      Vehicle? @relation(fields: [vehicle_id], references: [id])
 
@@ -6674,6 +6676,7 @@ model SalesOrder {
   @@index([tenant_id, follow_up_of_id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
   @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
+  @@index([payer_order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_payer_order_number_trgm_idx")
   @@index([vehicle_id, tenant_id])
   @@map("sales_orders")
 }

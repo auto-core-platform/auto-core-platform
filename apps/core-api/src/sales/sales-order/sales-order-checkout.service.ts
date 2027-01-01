@@ -11,6 +11,7 @@ import {
   payerName,
   upcomingAmounts,
 } from '../../invoices/checkout/checkout-preview.helpers.js';
+import { salesOrdersMissingNumber } from '../../invoices/invoice-payer-reference.helpers.js';
 import { orderPayerRecordOf } from '../../invoices/payer/order-payer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -32,6 +33,7 @@ function orderSelect(tenantId: string) {
   return {
     status: true,
     site_id: true,
+    payer_order_number: true,
     items: true,
     loaner_fee_booking: { select: { fee_unit_price_cents: true } },
     customer: true,
@@ -93,6 +95,8 @@ export class SalesOrderCheckoutService {
       paymentWay: way,
       registers,
       blocker: money.blocker ?? blocker,
+      orderNumberMissing:
+        !issued && salesOrdersMissingNumber(payer, [order]).length > 0,
       invoice: invoice
         ? {
             id: invoice.id,
