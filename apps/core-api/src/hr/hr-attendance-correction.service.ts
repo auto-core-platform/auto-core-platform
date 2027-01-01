@@ -47,6 +47,10 @@ import {
 } from './hr-attendance-labor.js';
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import {
+  HrSiteScopeService,
+  type EmployeeIdFilter,
+} from './hr-site-scope.service.js';
 
 function apiError(status: HttpStatus, code: string, message: string) {
   return new HttpException({ statusCode: status, code, message }, status);
@@ -75,6 +79,7 @@ export class HrAttendanceCorrectionService {
     private readonly tenantContext: TenantContextService,
     private readonly audit: AuditService,
     private readonly realtime: DashboardRealtimeService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   async cancel(
@@ -128,11 +133,17 @@ export class HrAttendanceCorrectionService {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    const visible = await this.siteScope.employeeFilter();
 
     const employeeId = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          const original = await this.loadOriginal(tx, tenantId, eventId);
+          const original = await this.loadOriginal(
+            tx,
+            tenantId,
+            eventId,
+            visible,
+          );
           await this.confirmShift(tx, original, userId);
           return original.employee_id;
         },
@@ -231,6 +242,7 @@ export class HrAttendanceCorrectionService {
     inTx?: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    const visible = await this.siteScope.employeeFilter();
 
     let pausedTasks: PausedTaskWithSite[] = [];
     const done = await runSerializableWithRetry(() =>
@@ -243,6 +255,7 @@ export class HrAttendanceCorrectionService {
             tx,
             tenantId,
             eventId,
+            visible,
             replacement === null,
           );
           if (isCancelledOnly(original)) {
@@ -396,10 +409,16 @@ export class HrAttendanceCorrectionService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     eventId: string,
+    employees: EmployeeIdFilter,
     allowCancelled = false,
   ) {
     const original = await tx.attendanceEvent.findFirst({
-      where: { id: eventId, tenant_id: tenantId, voids_original: false },
+      where: {
+        id: eventId,
+        tenant_id: tenantId,
+        employee_id: employees,
+        voids_original: false,
+      },
       include: { corrections: { select: { id: true, voids_original: true } } },
     });
     if (!original) {
@@ -457,7 +476,9 @@ export class HrAttendanceCorrectionService {
         'The partner entry changed; reload the day and try again',
       );
     }
-    return partner ? this.loadOriginal(tx, tenantId, partner.id) : null;
+    return partner
+      ? this.loadOriginal(tx, tenantId, partner.id, original.employee_id)
+      : null;
   }
 
   /** Every cancel or correction leaves an audit entry with old value, new value, user (actor) and reason. */

@@ -1,11 +1,14 @@
 import { jest } from '@jest/globals';
 import { HrLeaveYearEndService } from './hr-leave-year-end.service.js';
 import { loadOpenReminder } from './hr-leave-ledger.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 type Row = Record<string, any>;
 
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, want]) => {
+    // Prisma ignores a filter that is undefined.
+    if (want === undefined) return true;
     const value = row[key];
     if (want === null || typeof want !== 'object') return value === want;
     if ('in' in want) return (want.in as unknown[]).includes(value);
@@ -135,6 +138,7 @@ function setup(
     {
       loadTenantCalendar: async () => ({ timezone: 'Europe/Vienna' }),
     } as never,
+    allSitesScope(),
   );
   const carry = (minutes?: number) =>
     service.applyCarryover({

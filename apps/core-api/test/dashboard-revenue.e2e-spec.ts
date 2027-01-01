@@ -41,7 +41,7 @@ describe('AUT-2862 dashboard revenue API (e2e)', () => {
   let owner: string;
   // Derived from the clock, so the suite never expires.
   const today = viennaToday();
-  const thisMonth = new Date();
+  const thisMonth = new Date(`${today}T00:00:00.000Z`);
   const previousMonth = new Date(`${today.slice(0, 7)}-01T12:00:00.000Z`);
   previousMonth.setUTCMonth(previousMonth.getUTCMonth() - 1);
 

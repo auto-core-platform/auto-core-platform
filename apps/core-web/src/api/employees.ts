@@ -40,6 +40,8 @@ export type DeleteEmployeeResponse = components['schemas']['EmployeeDeleteRespon
 
 export type ListEmployeesOptions = {
   includeInactive?: boolean
+  /** Only people whose HR data the user may see (own sites): for screens that show or change it (AUT-4928). */
+  ownSites?: boolean
   role?: EmployeeRole
   page?: number
   limit?: number
@@ -82,6 +84,7 @@ export function useEmployees(options?: ListEmployeesOptions) {
 function fetchEmployeePage(options: ListEmployeesOptions | undefined, page: number | undefined) {
   const params = new URLSearchParams()
   if (options?.includeInactive !== undefined) params.append('includeInactive', String(options.includeInactive))
+  if (options?.ownSites) params.append('ownSites', 'true')
   if (options?.role) params.append('role', options.role)
   if (page !== undefined) params.append('page', String(page))
   if (options?.limit !== undefined) params.append('limit', String(options.limit))

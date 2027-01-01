@@ -78,6 +78,15 @@ describe('employees api hooks', () => {
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/employees?includeInactive=true&role=MECHANIC')
   })
 
+  it('asks for the people of the own sites only when told to (AUT-4928)', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      createJsonResponse({ data: [], meta: { total: 0, page: 1, limit: 25, totalPages: 1 } }),
+    )
+    const { result } = renderHook(() => useEmployees({ ownSites: true }), { wrapper: createWrapper(createQueryClient()) })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/employees?ownSites=true')
+  })
+
   it('does not leak raw backend conflict message on delete', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       createJsonResponse({ message: 'Cannot delete employee with 1 linked workshop orders' }, false),

@@ -12,7 +12,6 @@ const TENANT_WIDE_PATHS = new Set([
   '/customers',
   '/vendors',
   '/vehicles/pickerl-due',
-  '/hr/leave',
   '/finance/payables',
   '/finance/bank-reconciliation',
 ])
@@ -24,6 +23,8 @@ export function siteReachOfHref(href: string, readsAllInvoiceSites: boolean): Si
   if (pathname === '/sales/invoices') return readsAllInvoiceSites ? 'tenant' : 'own-sites'
   // Open items are read for every site of the user, not for the active one.
   if (pathname === '/finance/receivables') return 'own-sites'
+  // Leave and its open requests are those of the user's sites (AUT-4928).
+  if (pathname === '/hr/leave') return 'own-sites'
   // Customer vehicles belong to the tenant; stock on a lot is read for the user's sites.
   if (pathname === '/vehicles') return parseVehicleKind(searchParams.get('kind')) === 'stock' ? 'own-sites' : 'tenant'
   return TENANT_WIDE_PATHS.has(pathname) ? 'tenant' : null

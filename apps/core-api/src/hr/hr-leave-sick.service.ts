@@ -20,6 +20,7 @@ import type {
   SickInterruptionUndoDto,
 } from './dto/hr-leave-sick.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import { recordLeaveNoticeInTx } from './hr-leave-notices.helper.js';
 import {
   isUndoable,
@@ -68,6 +69,7 @@ export class HrLeaveSickService {
     private readonly identityService: HrIdentityService,
     private readonly workdayService: HrWorkdayService,
     private readonly leaveService: HrLeaveService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   /** Books the sick leave over the vacation and, if credited, splits the vacation around it. All or nothing. */
@@ -139,6 +141,10 @@ export class HrLeaveSickService {
     if (!first) {
       throw new NotFoundException('Leave request not found');
     }
+    await this.siteScope.assertEmployee(
+      first.employee_id,
+      () => new NotFoundException('Leave request not found'),
+    );
     const booking: Booking = {
       tenantId,
       employee: first.employee,

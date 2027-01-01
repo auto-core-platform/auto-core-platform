@@ -47,6 +47,7 @@ import {
 } from './hr-attendance-sequence.js';
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
 
 export const ATTENDANCE_REQUEST_NOT_FOUND = 'ATTENDANCE_REQUEST_NOT_FOUND';
@@ -164,6 +165,7 @@ export class HrAttendanceRequestService {
     private readonly audit: AuditService,
     private readonly realtime: DashboardRealtimeService,
     private readonly correction: HrAttendanceCorrectionService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   /** Own effective entries of one local day, to pick the wrong one. */
@@ -206,6 +208,7 @@ export class HrAttendanceRequestService {
     const rows = await this.prisma.attendanceCorrectionRequest.findMany({
       where: {
         tenant_id: tenantId,
+        employee_id: await this.siteScope.employeeFilter(),
         status: AttendanceCorrectionRequestStatus.PENDING,
       },
       include: WITH_CONTEXT,
@@ -362,13 +365,14 @@ export class HrAttendanceRequestService {
     const request = await this.prisma.attendanceCorrectionRequest.findFirst({
       where: { id, tenant_id: tenantId },
     });
-    if (!request) {
-      throw apiError(
+    const notFound = () =>
+      apiError(
         HttpStatus.NOT_FOUND,
         ATTENDANCE_REQUEST_NOT_FOUND,
         `Request ${id} not found`,
       );
-    }
+    if (!request) throw notFound();
+    await this.siteScope.assertEmployee(request.employee_id, notFound);
     if (request.status !== AttendanceCorrectionRequestStatus.PENDING) {
       throw apiError(
         HttpStatus.CONFLICT,

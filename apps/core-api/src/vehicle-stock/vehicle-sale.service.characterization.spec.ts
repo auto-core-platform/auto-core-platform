@@ -30,6 +30,7 @@ import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/auto
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import type { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import type { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
+import { calendarYearInVienna } from '../workshop/workshop-estimate-number.helpers.js';
 import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 /**
@@ -43,6 +44,8 @@ describe('VehicleSaleService characterization', () => {
   const saleId = 'sale-1';
   const customerId = 'customer-1';
   const year = new Date().getFullYear();
+  // Invoices are numbered by the Vienna year, which starts an hour before the UTC year.
+  const invoiceYear = calendarYearInVienna(new Date());
 
   const makePrisma = () => ({
     employee: {
@@ -930,7 +933,7 @@ describe('VehicleSaleService characterization', () => {
       expect(result).toMatchObject({
         id: saleId,
         status: VehicleSaleStatus.INVOICED,
-        invoice: { invoice_number: `RE-${year}-0001` },
+        invoice: { invoice_number: `RE-${invoiceYear}-0001` },
       });
       expect(prisma.invoice.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
@@ -1104,7 +1107,7 @@ describe('VehicleSaleService characterization', () => {
 
       expect(result).toMatchObject({
         status: VehicleSaleStatus.INVOICED,
-        invoice: { invoice_number: `RE-${year}-0001` },
+        invoice: { invoice_number: `RE-${invoiceYear}-0001` },
       });
       const invoiceData = prisma.invoice.create.mock.calls[0][0].data;
       expect(invoiceData.total_gross.toFixed(2)).toBe('10000.00');
@@ -1132,7 +1135,7 @@ describe('VehicleSaleService characterization', () => {
           action: AuditLogAction.UPDATE,
           before: null,
           after: expect.objectContaining({
-            invoice_number: `RE-${year}-0001`,
+            invoice_number: `RE-${invoiceYear}-0001`,
             trade_in_purchase_id: 'purchase-1',
             sale_price: '10000.00',
             trade_in_allowance: '2000.00',

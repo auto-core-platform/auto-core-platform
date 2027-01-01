@@ -5,6 +5,8 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const at = (hhmm: string, day = '2026-12-09') =>
   new Date(`${day}T${hhmm}:00Z`).toISOString();
@@ -81,6 +83,7 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
     const module = await Test.createTestingModule({
       providers: [
         HrAttendanceShiftService,
+        { provide: HrSiteScopeService, useValue: allSitesScope() },
         { provide: PrismaService, useValue: prisma },
         {
           provide: HrIdentityService,

@@ -41043,6 +41043,15 @@
             }
           },
           {
+            "name": "ownSites",
+            "required": false,
+            "in": "query",
+            "description": "Only employees whose HR data the caller may see: those of the own sites, without a site, and the caller",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",

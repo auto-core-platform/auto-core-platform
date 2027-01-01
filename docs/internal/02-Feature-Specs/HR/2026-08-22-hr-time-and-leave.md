@@ -153,6 +153,15 @@ These are binding for implementation unless Product Owner overrides them in revi
 
 25. **Home site and site filter (AUT-3027, product decision 2026-12-20: every employee has a home site).** The home site is the **site assignment** of the employee's work schedule (`EmployeeWorkSchedule.site_id`), the one the workshop board already checks (`WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE`); no second field, no site per punch. New employees get it with the seeded schedule; it is changed in the work schedule editor. `GET /api/hr/attendance/home-sites?day=` (report readers) returns the active sites and each employee's site from the version in force on that day (before the first version: that one). **Tag** and **Monat** (table, hints, both CSVs) filter by it, with **Alle**; preselected is the active site, kept in `?site=`. Tag uses the shown day, Monat the last day of the month (the running month: today). Someone without an assignment counts for every site, as on the board. Companies with one site see no filter and no column in the UI; the CSVs always end with **Standort**.
 
+26. **HR data of the own sites only (AUT-4928, product decision 2026-12-31).** Lists of attendance, leave, leave notices, correction requests, hints, year-end leave and staff availability contain only employees of the caller's sites (active site membership); reading or changing one of another site answers `404`. This holds for every role, also OWNER, ADMIN and ACCOUNTING.
+    - The work schedule in force **today** decides the site of an employee (before the first version: that one), not the one of the day looked at. After a move the new site also sees the older times and leave, the old site no longer does.
+    - An employee without a schedule or without a site is visible to all managers. Everybody always sees their own data.
+    - A caller with access to all active sites has no limit; only they still see staff of a closed site.
+    - One shared check (`HrSiteScopeService`) is required in every HR service that reads or changes data of others.
+    - The leave calendar, time tracking and working time limits load their names with `GET /api/employees?ownSites=true`, which applies the same check.
+    - `PATCH /api/employees/:id` with `annualLeaveMinutes` answers `404` for another site; the other master data stays open.
+    - Not part: the employee administration (`GET /api/employees` without `ownSites`) still lists every site with its remaining-leave figures.
+
 ---
 
 ## Database Impact

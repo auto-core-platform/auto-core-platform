@@ -44,6 +44,7 @@ export class EmployeeController {
     enum: EmployeeRole,
   })
   @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
+  @ApiQuery({ name: 'ownSites', required: false, type: Boolean })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   findAll(@Query() query: ListEmployeesQueryDto) {

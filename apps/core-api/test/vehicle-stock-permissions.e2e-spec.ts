@@ -4,6 +4,7 @@ import { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { GlobalExceptionFilter } from '../src/common/index.js';
+import { calendarYearInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
   createVehicleStockSuite,
@@ -268,8 +269,8 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         }),
       );
       const { saleId, invoiceDate } = await sellOnMargin();
-      // The year of the invoice itself, so a run over New Year still finds the sale.
-      const year = invoiceDate.slice(0, 4);
+      // The Vienna year of the invoice itself, so a run over New Year still finds the sale.
+      const year = calendarYearInTimeZone(new Date(invoiceDate));
       const marginUrl = `${STOCK}/reports/margin?from=${year}-01-01&to=${year}-12-31`;
       const margin = await call('get', marginUrl, bearers.ACCOUNTING).expect(
         200,
