@@ -2,6 +2,8 @@
  * AUT-867 / ADR-0034 rollout 2: seeds `TenantRole` system roles, assignments and owner/demo flags from the
  * legacy `TenantMember.role`. Idempotent: a tenant is recorded as completed and skipped on every later run,
  * and members already touched by an authorization writer are never overwritten. Authorization is unchanged.
+ * AUT-4916: also gives existing ACCOUNTING members their assignment, once per tenant. Run it after the revision
+ * with that role serves all requests: an older revision writes accounting members without an assignment.
  *
  * Production runs only after explicit approval; run on QA first.
  *

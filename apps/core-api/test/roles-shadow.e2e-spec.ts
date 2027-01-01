@@ -85,11 +85,13 @@ describe('roles shadow data (AUT-867)', () => {
     expect(first).toEqual({
       tenantsCompleted: 1,
       membersSeeded: 5,
+      accountingAssigned: 0,
     });
     const roles = await db.tenantRole.findMany({
       where: { tenant_id: tenantId },
     });
     expect(roles.map((r) => r.system_key).sort()).toEqual([
+      'ACCOUNTING',
       'ADMIN',
       'SALES',
       'TECH',
@@ -98,7 +100,7 @@ describe('roles shadow data (AUT-867)', () => {
       await db.tenantMemberRoleAssignment.count({
         where: { tenant_id: tenantId },
       }),
-    ).toBe(2);
+    ).toBe(3);
     expect(
       (await db.tenantMember.findUniqueOrThrow({ where: { id: owner.id } }))
         .is_owner,
@@ -126,6 +128,7 @@ describe('roles shadow data (AUT-867)', () => {
     expect(second).toEqual({
       tenantsCompleted: 0,
       membersSeeded: 0,
+      accountingAssigned: 0,
     });
     expect(
       await db.tenantMemberRoleAssignment.count({
@@ -146,9 +149,79 @@ describe('roles shadow data (AUT-867)', () => {
     ).toEqual([...roles].sort((a, b) => a.id.localeCompare(b.id)));
   });
 
+  it('adds the missing assignment of existing accounting members once and never restores a removed one (AUT-4916)', async () => {
+    const tenantId = await createTenant();
+    const admin = await createMember(tenantId, 'ADMIN');
+    const first = await createMember(tenantId, 'ACCOUNTING');
+    const second = await createMember(tenantId, 'ACCOUNTING');
+    await backfillShadowRoles(system, { tenantId });
+    // The state before AUT-4916: backfill completed, accounting members seeded without role or assignment.
+    await db.tenantMemberRoleAssignment.deleteMany({
+      where: { member_id: { in: [first.id, second.id] } },
+    });
+    await db.tenantRole.deleteMany({
+      where: { tenant_id: tenantId, system_key: 'ACCOUNTING' },
+    });
+    await db.tenantMember.update({
+      where: { id: second.id },
+      data: { is_active: false },
+    });
+    await db.tenant.update({
+      where: { id: tenantId },
+      data: { roles_accounting_done_at: null },
+    });
+    const snapshot = () =>
+      db.tenantMember.findMany({
+        where: { tenant_id: tenantId },
+        include: { roleAssignments: { include: { role: true } } },
+        orderBy: { id: 'asc' },
+      });
+
+    expect(
+      await backfillShadowRoles(system, { tenantId, memberBatchSize: 1 }),
+    ).toEqual({ tenantsCompleted: 1, membersSeeded: 0, accountingAssigned: 2 });
+
+    const after = await snapshot();
+    const stateOf = (id: string) => {
+      const member = after.find((row) => row.id === id)!;
+      return {
+        version: member.authorization_version,
+        roles: member.roleAssignments.map(({ role }) => role.system_key),
+      };
+    };
+    expect(stateOf(first.id)).toEqual({ version: 2, roles: ['ACCOUNTING'] });
+    expect(stateOf(second.id)).toEqual({ version: 2, roles: ['ACCOUNTING'] });
+    expect(stateOf(admin.id)).toEqual({ version: 1, roles: ['ADMIN'] });
+
+    const rerun = {
+      tenantsCompleted: 0,
+      membersSeeded: 0,
+      accountingAssigned: 0,
+    };
+    expect(await backfillShadowRoles(system, { tenantId })).toEqual(rerun);
+    expect(await snapshot()).toEqual(after);
+
+    await db.tenantMemberRoleAssignment.deleteMany({
+      where: { member_id: first.id },
+    });
+    expect(await backfillShadowRoles(system, { tenantId })).toEqual(rerun);
+    expect(
+      await db.tenantMemberRoleAssignment.count({
+        where: { member_id: first.id },
+      }),
+    ).toBe(0);
+  });
+
   it('resolves the same permissions from the shadow as the legacy adapter for every backfilled role', async () => {
     const tenantId = await createTenant();
-    const roles = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO'] as const;
+    const roles = [
+      'OWNER',
+      'ADMIN',
+      'TECH',
+      'SALES',
+      'DEMO',
+      'ACCOUNTING',
+    ] as const;
     const members = await Promise.all(
       roles.map((role) => createMember(tenantId, role)),
     );

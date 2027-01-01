@@ -41,6 +41,8 @@ model Tenant {
   authorization_epoch       BigInt                       @default(0)
   /// ADR-0034 rollout 2: set once the shadow-role backfill finished for this tenant; later runs skip the tenant.
   roles_shadow_done_at      DateTime?
+  /// AUT-4916: null until the backfill gave existing ACCOUNTING members their assignment; new tenants need no backfill.
+  roles_accounting_done_at  DateTime?                    @default(now())
   /// AUT-3782: null while retention of booking requests only counts (tenants with data from before the job).
   booking_retention_approved_at DateTime?                @default(now())
   roles                     TenantRole[]
