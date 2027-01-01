@@ -3,9 +3,12 @@
 // cycle" unless the two Nest packages it requires are already loaded.
 import '@nestjs/common';
 import '@nestjs/core';
-import { beforeAll, expect, jest } from '@jest/globals';
+import { afterAll, beforeAll, expect, jest } from '@jest/globals';
 import { registerVehicleMediaPurgeStorage } from '../src/vehicle-stock/vehicle-media/vehicle-media-purge.registry.js';
-import { installMemberRoleMirror } from './support/e2e-member-role-mirror.js';
+import {
+  dropMemberRoleMirror,
+  installMemberRoleMirror,
+} from './support/e2e-member-role-mirror.js';
 import { e2eVehicleMediaPurgeStorage } from './support/e2e-vehicle-media-purge-storage.js';
 
 Object.assign(globalThis, { jest });
@@ -22,6 +25,8 @@ registerVehicleMediaPurgeStorage(e2eVehicleMediaPurgeStorage);
 // `tenant_members.role` directly get the matching role assignments and flags (AUT-869).
 if (expect.getState().testPath?.endsWith('.e2e-spec.ts')) {
   beforeAll(installMemberRoleMirror);
+  // The database outlives the spec, e.g. as the seeded database of the full-stack run: leave no trigger behind.
+  afterAll(dropMemberRoleMirror);
 }
 
 // The tests call the jobs themselves. The real every-minute timers would run in the middle of a test and
