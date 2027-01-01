@@ -5,6 +5,7 @@ import {
   isPartsClerk,
   legacyAccess,
   memberGrantSelect,
+  type MemberGrants,
 } from './permission-resolver.js';
 import { acquireTenantAuthorizationLock } from './authorization-lock.js';
 import {
@@ -143,6 +144,18 @@ export type ShadowAccess = {
   permissions: ReadonlySet<PermissionId>;
 };
 
+/** The stored permissions of an assigned role, plus the member's own grants if it is a system role. */
+function permissionsOfAssignedRole(
+  role: { system_key: string | null; permission_ids: string[] },
+  grants: Omit<MemberGrants, 'role'>,
+): PermissionId[] {
+  const key = SYSTEM_ROLE_KEYS.find((known) => known === role.system_key);
+  return [
+    ...role.permission_ids.filter(isPermissionId),
+    ...(key ? grantedPermissions({ role: key, ...grants }) : []),
+  ];
+}
+
 type ShadowReadTx = Pick<Prisma.TransactionClient, 'tenantMember'>;
 
 /**
@@ -178,18 +191,11 @@ export async function resolveShadowAccess(
     for (const { role } of member.roleAssignments) {
       if (!role.is_active) continue;
       if (role.system_key) roleKeys.push(role.system_key);
-      role.permission_ids
-        .filter(isPermissionId)
-        .forEach((id) => permissions.add(id));
-      const key = SYSTEM_ROLE_KEYS.find((known) => known === role.system_key);
-      if (key) {
-        grantedPermissions({
-          role: key,
-          can_collect_payment: member.can_collect_payment,
-          can_approve_dunning: member.can_approve_dunning,
-          is_parts_clerk: isPartsClerk(member),
-        }).forEach((id) => permissions.add(id));
-      }
+      permissionsOfAssignedRole(role, {
+        can_collect_payment: member.can_collect_payment,
+        can_approve_dunning: member.can_approve_dunning,
+        is_parts_clerk: isPartsClerk(member),
+      }).forEach((id) => permissions.add(id));
     }
     if (member.is_owner) {
       legacyAccess('OWNER').permissions.forEach((id) => permissions.add(id));
