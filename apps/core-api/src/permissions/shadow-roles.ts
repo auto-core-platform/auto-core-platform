@@ -147,7 +147,8 @@ type ShadowReadTx = Pick<Prisma.TransactionClient, 'tenantMember'>;
 
 /**
  * Shadow resolver for comparison against the legacy adapter: the union of active assigned roles with the
- * member's own grants for them, plus the OWNER and DEMO baselines. The DEMO request mask stays the caller's job (`isDemo`). Not used for decisions.
+ * member's own grants for them, plus the OWNER and DEMO baselines. The DEMO request mask stays the caller's job
+ * (`isDemo`). Not used for decisions.
  */
 export async function resolveShadowAccess(
   db: ShadowReadTx,

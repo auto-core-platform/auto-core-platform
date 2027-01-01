@@ -7,7 +7,10 @@ import {
 } from '../src/permissions/authorization-lock.js';
 import { backfillShadowRoles } from '../src/permissions/shadow-backfill.js';
 import { legacyAccess } from '../src/permissions/permission-resolver.js';
-import { resolveShadowAccess } from '../src/permissions/shadow-roles.js';
+import {
+  resolveShadowAccess,
+  syncActivatedMemberShadow,
+} from '../src/permissions/shadow-roles.js';
 import { getSharedRuntimePool } from '../src/prisma/shared-pg-pool.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 
@@ -210,6 +213,25 @@ describe('roles shadow data (AUT-867)', () => {
         where: { member_id: first.id },
       }),
     ).toBe(0);
+  });
+
+  it('gives a new accounting member the system role without a backfill (AUT-4916)', async () => {
+    const tenantId = await createTenant();
+    const member = await createMember(tenantId, 'ACCOUNTING');
+
+    await db.$transaction((tx) =>
+      syncActivatedMemberShadow(tx, tenantId, member.user_id),
+    );
+
+    const shadow = await resolveShadowAccess(db, tenantId, member.id);
+    expect(shadow?.roleKeys).toEqual(['ACCOUNTING']);
+    expect([...shadow!.permissions].sort()).toEqual(
+      [...legacyAccess('ACCOUNTING').permissions].sort(),
+    );
+    const tenant = await db.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+    });
+    expect(tenant.roles_accounting_done_at).not.toBeNull();
   });
 
   it('resolves the same permissions from the shadow as the legacy adapter for every backfilled role', async () => {
