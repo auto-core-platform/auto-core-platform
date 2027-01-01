@@ -5,7 +5,7 @@ description: "Create the part, see on-hand, and read the ledger instead of guess
 
 **Inventory** lists parts: status, SKU + brand, description, price. Scrolling loads more rows (up to **2,000** loaded). Search: **Search parts...** Top-right: **+ Item**. Click the row to open the **item ledger** for that SKU. A link with only the item id (`/inventory/…` without `/ledger`) also redirects to the ledger. Purchase prices (**Cost** and **Value** in the stock ledger, unit values and value totals in stocktakes including the CSV) are visible only to OWNER, ADMIN, ACCOUNTING and employees with the **Parts clerk** function. ACCOUNTING reads the values in stocktakes only.
 
-Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price** (**OWNER**/**ADMIN**) or the same action from **Ctrl+K** when rows are selected. After a confirmed price change, the parts list updates without manually refreshing. The **Recent price changes** panel groups several changes of the same SKU.
+Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price** (at most 100 parts) and **Change stock limits** (at most 500 parts, both **OWNER**/**ADMIN**) or the same action from **Ctrl+K** when rows are selected. After a confirmed price change, the parts list updates without manually refreshing. The **Recent price changes** panel groups several changes of the same SKU.
 
 <Steps>
   <Step title="Add a part">
@@ -40,6 +40,8 @@ On the item ledger, the item info also shows OWNER/ADMIN users (permission **Vie
 ## Parts list
 
 The **Available** column shows free quantity (**… pcs**). After a stock posting the row updates. The **Storage location** filter (**All storage locations**) lists warehouses; the quantity includes the bins under the chosen warehouse. A correction past on-hand reports **Only … pcs at …**. A new article replaces the placeholder row once creation is confirmed (toast **Inventory item created**). Until then the row shows only the name.
+
+**Minimum stock** and **Refill up to** apply per part and site. A part below its minimum appears in the filter **Below minimum** and in **Parts demand** under **Refill stock**; **Refill up to** sets the proposed quantity. You maintain both values on the part, by [data import](/en/settings/data-import) or for several parts: select rows, **Change stock limits**, choose the site, **Set values** or **Remove values**, **Review preview**, **Confirm changes**. Other sites stay as they are. If **Refill up to** is empty, each part keeps its own value. Parts that cannot take the values are listed in the preview with the reason and stay selected afterwards. A deactivated part takes no new values; removing them still works.
 
 Under **More numbers**, when creating or editing a part, you enter the **EAN** (also by scanner), **OE numbers** and **Replaced by**. An EAN can belong to one part only.
 

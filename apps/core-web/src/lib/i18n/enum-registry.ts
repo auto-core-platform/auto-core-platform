@@ -19,6 +19,7 @@ const IMPORT_FIELD_SEGMENTS = {
   LABOR_OPERATION: 'laborOperation',
   VENDOR: 'vendor',
   PART: 'part',
+  PART_SITE_SETTING: 'partSiteSetting',
   TYRE_SET: 'tyreSet',
   LEGACY_OPEN_ITEM: 'legacyOpenItem',
   VEHICLE_STOCK_OPENING: 'vehicleStockOpening',

@@ -57,6 +57,30 @@ function ImportOptionCheckbox(props: ImportOptionCheckboxProps) {
   )
 }
 
+/** How rows treat existing records; stock limits per site always write what the file holds. */
+function ExistingRecordOptions(
+  props: Pick<DataImportMappingStepProps, 'entityType' | 'options' | 'onOptionsChange'>,
+) {
+  const { t } = useTranslation('settings')
+  if (props.entityType === 'PART_SITE_SETTING') return null
+  return (
+    <>
+      <ImportOptionCheckbox
+        id="import-opt-update-existing"
+        label={t('dataImport.mapping.options.updateExisting')}
+        checked={props.options.update_existing}
+        onCheckedChange={(checked) => props.onOptionsChange({ update_existing: checked })}
+      />
+      <ImportOptionCheckbox
+        id="import-opt-fill-empty"
+        label={t('dataImport.mapping.options.fillEmptyOnly')}
+        checked={props.options.fill_empty_only}
+        onCheckedChange={(checked) => props.onOptionsChange({ fill_empty_only: checked })}
+      />
+    </>
+  )
+}
+
 export type DataImportMappingStepProps = {
   entityType: ImportEntityTypeUi
   fields: ImportFieldDefinition[]
@@ -183,18 +207,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
       ) : null}
 
       <div className="grid gap-3 md:grid-cols-2 max-w-3xl">
-        <ImportOptionCheckbox
-          id="import-opt-update-existing"
-          label={t('dataImport.mapping.options.updateExisting')}
-          checked={props.options.update_existing}
-          onCheckedChange={(checked) => props.onOptionsChange({ update_existing: checked })}
-        />
-        <ImportOptionCheckbox
-          id="import-opt-fill-empty"
-          label={t('dataImport.mapping.options.fillEmptyOnly')}
-          checked={props.options.fill_empty_only}
-          onCheckedChange={(checked) => props.onOptionsChange({ fill_empty_only: checked })}
-        />
+        <ExistingRecordOptions {...props} />
         {props.entityType === 'VEHICLE' ? (
           <ImportOptionCheckbox
             id="import-opt-allow-missing-vin"

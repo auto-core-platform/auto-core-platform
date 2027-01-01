@@ -7,6 +7,7 @@
  * - Seeds/jobs: `prisma/fixtures/inventory.fixture.ts` (upsert/update); UI-audit seed EAN/OEM codes (updateMany, AUT-1448); `clean-db.ts` (deleteMany).
  * - Imports: supplier price list apply and part import apply (create/update); import undo (updateMany + deleteMany recreate path).
  * - Deactivate / reactivate / delete (AUT-3143): `updateMany` of `deactivated_at`, `deleteMany` of an unused part.
+ * - Stock limits by bulk change and import (AUT-4903): `updateMany` with the old `updatedAt`, only to raise the revision.
  * - Workshop JIT catalog line: `updateMany` + `create`.
  * - Part replacement (AUT-4581): `create` of the unknown new part; `updateMany` of `superseded_by_id`, undone by the undo.
  * - E2E/tests create parts directly via Prisma (not request-time writers).
@@ -20,6 +21,7 @@ export const REGISTERED_CATALOG_ITEM_WRITER_PATHS = [
   'import/part-import.apply.ts',
   'import/supplier-price-list-import.apply.ts',
   'inventory/catalog-item-lifecycle.service.ts',
+  'inventory/catalog-item-stock-level.ts',
   'inventory/guarded-price/guarded-price-txe.ts',
   'inventory/inventory-item-mutations.service.ts',
   'inventory/inventory.service.ts',

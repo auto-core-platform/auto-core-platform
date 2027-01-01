@@ -36,8 +36,18 @@ tags:
 | `CatalogItem` | Master definition of a salable/usable part. | Contains pricing, linked generic `Brand`, and `supersession` chains. |
 | `StorageLocation` | Physical or logical place where items live. | Supports a hierarchy (`parent_id`). |
 | `InventoryStock` | Materialized cache of stock levels. | Unique constraint on `[catalog_item_id, location_id]`. |
+| `CatalogItemStockLevel` | Minimum stock and refill quantity of a part at one site. | Unique constraint on `[tenant_id, site_id, catalog_item_id]`. No row without a minimum. |
 | `InventoryTransaction` | Immutable append-only ledger of stock movements. | The true source of stock levels. Tied to `TransactionType`. `cost_basis` is stored with 4 decimal places (`Decimal(12, 4)`). Manual `ADJUSTMENT` bookings require `reason` (`StockAdjustmentReason`), `value_source` (`AVG` \| `LAST_EK` \| `MANUAL`), `created_by_user_id`, and are reversed only via `reversal_of_transaction_id` (Gegenbuchung). A manual goods receipt without an entered price stores `value_source` (`AVG` \| `LAST_EK`); it does not count as last purchase price. |
 | `InventoryValuation` | Per-legal-entity moving-average unit cost (`gleitender Durchschnitt`) and valued quantity per article. | Unique constraint on `[tenant_id, legal_entity_id, catalog_item_id]`. Updated in the same DB transaction as `InventoryTransaction` with row locking. |
+
+### Stock limits per site (AUT-3142, AUT-4903)
+
+`CatalogItemStockLevel` holds minimum stock (`min_quantity`) and refill quantity (`refill_to`) per part and site. The refill proposal and the filter "Unter Mindestbestand" read it. There are three ways to write it: the part page, the bulk change in the parts list and the [import `PART_SITE_SETTING`](../Platform/legacy-import.md#stock-limits-per-site-part_site_setting-aut-4903).
+
+- **Shared rules** (`planStockLevel` in `catalog-item-stock-level.ts`): an omitted value keeps the stored one; `null` removes it, and removing the minimum removes both. A refill quantity needs a minimum and is not below it. Parts counted in pieces or sets take whole numbers only. A deactivated part takes no new or different number; unchanged values and removal stay possible.
+- **Bulk API:** `POST /api/inventory/stock-levels/bulk` (permission `stock.item.update`, OWNER/ADMIN) with `siteId`, 1 to 500 `itemIds`, `min_stock`, `refill_to` and `dryRun`. The user must be a member of the active site `siteId`; other sites are not touched. The answer counts `created`, `changed`, `removed` and `unchanged` parts and lists refused ones in `failed` with an error code; one refused part does not stop the others. `dryRun` writes nothing and feeds the preview. All changes of one request are written in one transaction.
+- **Revision:** bulk change and import also raise `CatalogItem.revision` of each changed part, so an edit page opened before gets `409 CATALOG_ITEM_CHANGED` instead of overwriting the values. `updatedAt` stays as it was. Unchanged parts keep their revision.
+- **Audit:** one `CATALOG_ITEM` entry per changed part with site, old and new values.
 
 ### Legacy unvalued corrections (AUT-1050, nachbewertet)
 

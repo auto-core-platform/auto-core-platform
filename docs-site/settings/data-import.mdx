@@ -15,7 +15,7 @@ Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
     Stellen Sie sicher, dass Ihre Importquelle (z. B. „Legacy-DMS") unter **Importquellen** angelegt ist. Eine Quelle kann als Standard markiert werden — sie ist dann im Assistenten vorausgewählt.
   </Step>
   <Step title="Entitätstyp wählen">
-    Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ`, `TT.MM.JJ` oder ISO-Tag; `MM/JJJJ` wird zum Monatsersten). Als **Baujahr** geht auch `MM/JJJJ`. Eine bekannte Marke oder deren Alias (z. B. „VW“) wird unter dem Markennamen gespeichert. Die FIN-Prüfziffer wird nur bei FIN aus Nordamerika (erste Stelle 1 bis 5) geprüft.
+    Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile**, **Bestandsgrenzen je Standort** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ`, `TT.MM.JJ` oder ISO-Tag; `MM/JJJJ` wird zum Monatsersten). Als **Baujahr** geht auch `MM/JJJJ`. Eine bekannte Marke oder deren Alias (z. B. „VW“) wird unter dem Markennamen gespeichert. Die FIN-Prüfziffer wird nur bei FIN aus Nordamerika (erste Stelle 1 bis 5) geprüft.
   </Step>
   <Step title="Hochladen und Probelauf">
     CSV hochladen. Zuerst einen **Probelauf** ausführen. Zeilen mit Fehlern lässt der Import aus; die **Fehlerzeilen CSV** listet sie zum Korrigieren.
@@ -44,6 +44,11 @@ Bei Fahrzeugen warnt der Testlauf, wenn ein Kennzeichen schon zu einem anderen F
   </Accordion>
   <Accordion title="Teile, Lieferanten und Reifensätze">
     **Teile** legt Katalogartikel an, **Lieferant** die Lieferantenstammdaten, **Reifensätze** eingelagerte Sätze. Weitere Typen (Preisgruppen, Vorgabezeiten, Eröffnungsbestand, Altbelege, Fahrzeughinweise) bietet der Assistent nicht an.
+  </Accordion>
+  <Accordion title="Bestandsgrenzen je Standort">
+    Eine Zeile je Teil und Standort mit **Artikelnummer**, **Standort-Code**, **Mindestbestand** und **Auffüllen auf**. Teil und Standort müssen schon angelegt sein; sonst ist die Zeile ein Fehler, die übrigen werden importiert. Es gelten die Regeln der Artikelseite: **Auffüllen auf** nicht unter dem Mindestbestand, ganze Zahlen bei Stück und Satz, keine neuen Werte für stillgelegte Teile.
+
+    Eine leere Zelle ändert nichts. Das Wort **löschen** (oder `delete`) entfernt den Wert; beim Mindestbestand entfällt damit auch **Auffüllen auf**. Dieselbe Datei können Sie erneut importieren: Gleiche Werte werden übersprungen, nur Unterschiede geändert. Diesen Import können Sie nicht rückgängig machen. Für ausgewählte Teile geht es auch in der [Teileliste](/workflows/inventory).
   </Accordion>
   <Accordion title="Verlustzeilen in Preislisten und Teileimporten">
     Der Testlauf markiert Zeilen mit **VK unter EK** oder **Ohne Aufschlag** (VK = EK); der **Zeilenfilter** zeigt nur diese. Angewendet wird erst, wenn Sie **Verlustzeilen bestätigen** oder je Zeile **Verlust bestätigen** wählen. Zusätzlich warnt der Testlauf bei EK 0, nicht lesbarer UVP, unbekannter Marke und einer EAN in Excel-Zahlenschreibweise.

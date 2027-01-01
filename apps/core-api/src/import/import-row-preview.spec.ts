@@ -268,6 +268,42 @@ describe('buildImportRowPreviews', () => {
     ]);
   });
 
+  it('WHEN stock limits are removed THEN both old values are shown with the part name', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_SETTING,
+      row(ImportRowAction.UPDATE, {
+        part_id: 'e1',
+        min_stock: null,
+        refill_to: null,
+        existing_min_stock: 4,
+        existing_refill_to: 10,
+      }),
+      { catalogItem: [{ id: 'e1', sku: 'MU-100', name: 'Ölfilter' }] },
+    );
+
+    expect(result.record_label).toBe('Ölfilter · MU-100');
+    expect(result.changes).toEqual([
+      { field: 'min_stock', old: 4, new: null },
+      { field: 'refill_to', old: 10, new: null },
+    ]);
+  });
+
+  it('WHEN only the refill quantity changes THEN the minimum is not listed', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_SETTING,
+      row(ImportRowAction.UPDATE, {
+        min_stock: 4,
+        refill_to: 12,
+        existing_min_stock: 4,
+        existing_refill_to: null,
+      }),
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'refill_to', old: null, new: 12 },
+    ]);
+  });
+
   it('WHEN only the deposit of a part differs THEN the deposit fields are listed', async () => {
     const planned = row(ImportRowAction.UPDATE, {
       name: 'Starter',

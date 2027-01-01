@@ -5,7 +5,7 @@ description: "Artikel anlegen, Bestand einsehen und das Bestandsbuch lesen — s
 
 **Lager** listet Teile: Status, SKU und Marke, Bezeichnung, Preis. Beim Scrollen lädt die Tabelle weitere Zeilen nach (bis höchstens **2.000** geladene Zeilen). Suche: **Teile suchen…** Oben rechts: **+ Artikel**. Klicken Sie auf die Zeile, um das **Bestandsbuch** für diese SKU zu öffnen. Ein Link nur mit Artikel-ID (`/inventory/…` ohne `/ledger`) leitet ebenfalls zum Bestandsbuch weiter. Einkaufspreise (**Kosten** und **Wert** im Bestandsbuch, Stückwerte und Wertsummen in der Inventur samt CSV) sehen nur OWNER, ADMIN, ACCOUNTING und Mitarbeiter mit der Funktion **Teiledienst**. ACCOUNTING liest die Werte nur in der Inventur.
 
-Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleiste **Preis ändern** (**OWNER**/**ADMIN**) oder dieselbe Aktion über **Strg+K**, wenn Zeilen ausgewählt sind. Nach bestätigter Preisänderung aktualisiert sich die Teileliste ohne manuelles Neuladen. Das Panel **Letzte Preisänderungen** fasst mehrere Änderungen derselben SKU zusammen.
+Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleiste **Preis ändern** (höchstens 100 Teile) und **Bestandsgrenzen ändern** (höchstens 500 Teile, beide **OWNER**/**ADMIN**) oder dieselbe Aktion über **Strg+K**, wenn Zeilen ausgewählt sind. Nach bestätigter Preisänderung aktualisiert sich die Teileliste ohne manuelles Neuladen. Das Panel **Letzte Preisänderungen** fasst mehrere Änderungen derselben SKU zusammen.
 
 <Steps>
   <Step title="Teil anlegen">
@@ -40,6 +40,8 @@ Die **Artikelinfo** im Bestandsbuch zeigt OWNER/ADMIN (Recht **Einkaufspreis und
 ## Teileliste
 
 Die Spalte **Verfügbar** zeigt die freie Menge (**… Stk.**). Nach einer Lagerbuchung aktualisiert sich die Zeile. Der Filter **Lagerort** (**Alle Lagerorte**) listet die Lager; die Menge umfasst die Fächer darunter. Eine Korrektur über den vorhandenen Bestand meldet **Am Platz … liegen nur … Stk.** Ein neuer Artikel ersetzt die Platzhalterzeile, sobald die Anlage bestätigt ist (Toast **Lagerartikel angelegt**). Bis dahin zeigt die Zeile nur den Namen.
+
+**Mindestbestand** und **Auffüllen auf** gelten je Teil und Standort. Liegt ein Teil unter dem Mindestbestand, erscheint es im Filter **Unter Mindestbestand** und im **Teilebedarf** unter **Lager auffüllen**; **Auffüllen auf** bestimmt die vorgeschlagene Menge. Sie pflegen beide Werte am Artikel, per [Datenimport](/settings/data-import) oder für mehrere Teile: Zeilen auswählen, **Bestandsgrenzen ändern**, Standort wählen, **Werte setzen** oder **Werte entfernen**, **Vorschau prüfen**, **Änderungen bestätigen**. Andere Standorte bleiben unverändert. Bleibt **Auffüllen auf** leer, behält jedes Teil seinen Wert. Teile, bei denen die Werte nicht möglich sind, nennt die Vorschau mit Grund; sie bleiben danach ausgewählt. Ein stillgelegtes Teil nimmt keine neuen Werte an, entfernen geht weiterhin.
 
 Unter **Weitere Nummern** erfassen Sie beim Anlegen und Bearbeiten **EAN** (auch per Scanner), **OE-Nummern** und **Ersetzt durch**. Eine EAN kann nur bei einem Artikel stehen.
 

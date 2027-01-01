@@ -243,6 +243,7 @@
     "TYRE_SET": "Reifensätze",
     "VENDOR": "Lieferant",
     "PART": "Teile",
+    "PART_SITE_SETTING": "Bestandsgrenzen je Standort",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PACKAGE": "Arbeitspakete",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
@@ -402,6 +403,12 @@
       "superseded_by_external_id": "Ersetzt durch",
       "core_charge_net": "Altteilpfand (netto)",
       "is_core_part": "Pfandteil"
+    },
+    "partSiteSetting": {
+      "part_number": "Artikelnummer",
+      "site_code": "Standort-Code",
+      "min_stock": "Mindestbestand",
+      "refill_to": "Auffüllen auf"
     },
     "vehicleStockOpening": {
       "external_id": "Bestandszeile-Nr",

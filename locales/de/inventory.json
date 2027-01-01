@@ -231,7 +231,7 @@
       "newPreview": "Neue Vorschau",
       "markNotApplied": "Als nicht angewendet markieren",
       "markingNotApplied": "Wird markiert…",
-      "limit": "Höchstens {{max}} Teile pro Aktion.",
+      "limit": "Preis ändern: höchstens {{max}} Teile.",
       "result": "{{updated}} von {{total}} geändert.",
       "forbiddenHint": "Preise ändern dürfen nur Inhaber und Administratoren.",
       "failedGroup_one": "{{reason}}: {{count}} Teil ({{skus}})",
@@ -265,6 +265,47 @@
         "earlierOperations": "Frühere ({{count}})",
         "unknownPart": "Artikel unbekannt"
       }
+    },
+    "stockLevel": {
+      "action": "Bestandsgrenzen ändern",
+      "paletteDescription_one": "Mindestbestand und „Auffüllen auf“ für {{count}} Teil",
+      "paletteDescription_other": "Mindestbestand und „Auffüllen auf“ für {{count}} Teile",
+      "limit": "Bestandsgrenzen ändern: höchstens {{max}} Teile.",
+      "title": "Bestandsgrenzen ändern",
+      "selected_one": "Gilt für {{count}} ausgewähltes Teil.",
+      "selected_other": "Gilt für {{count}} ausgewählte Teile.",
+      "info": "Gelten nur für den gewählten Standort. Ohne Eingabe bei „Auffüllen auf“ behält jedes Teil seinen Wert.",
+      "site": "Standort",
+      "sitePlaceholder": "Standort auswählen",
+      "siteName": "Standort: {{site}}",
+      "mode": "Änderung",
+      "modeSet": "Werte setzen",
+      "modeRemove": "Werte entfernen",
+      "removeNote": "Mindestbestand und „Auffüllen auf“ werden entfernt.",
+      "reasons": {
+        "siteMissing": "Standort auswählen",
+        "sitesFailed": "Standorte konnten nicht geladen werden",
+        "minMissing": "Mindestbestand eingeben",
+        "nothingToChange": "Nichts zu ändern"
+      },
+      "preview": "Vorschau prüfen",
+      "previewHeading": "Vorschau",
+      "resultHeading": "Ergebnis",
+      "confirm": "Änderungen bestätigen",
+      "back": "Zurück",
+      "close": "Schließen",
+      "counts": {
+        "created": "Neu",
+        "changed": "Geändert",
+        "removed": "Entfernt",
+        "unchanged": "Unverändert",
+        "failed": "Nicht möglich"
+      },
+      "failedGroup_one": "{{count}} Teil ({{skus}}): {{reason}}",
+      "failedGroup_other": "{{count}} Teile ({{skus}}): {{reason}}",
+      "requestFailed": "Bestandsgrenzen konnten nicht geändert werden.",
+      "success_one": "Bestandsgrenzen von {{count}} Teil geändert",
+      "success_other": "Bestandsgrenzen von {{count}} Teilen geändert"
     }
   },
   "stockByLocation": {

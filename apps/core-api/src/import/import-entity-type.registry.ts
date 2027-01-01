@@ -26,6 +26,7 @@ import {
   LABOR_PRICE_GROUP_TEMPLATE,
   LABOR_STANDARD_TIME_TEMPLATE,
   OPEN_WORKSHOP_ORDER_TEMPLATE,
+  PART_SITE_SETTING_TEMPLATE,
   PART_TEMPLATE,
   STOCK_OPENING_TEMPLATE,
   SUPPLIER_PRICE_LIST_TEMPLATE,
@@ -51,6 +52,7 @@ import { LaborStandardTimeImportHandler } from './labor-standard-time-import.han
 import { OpenWorkshopOrderImportHandler } from './open-workshop-order-import.handler.js';
 import { StockOpeningImportHandler } from './stock-opening-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
+import { PartSiteSettingImportHandler } from './part-site-setting-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
 import { SupplierPriceListImportHandler } from './supplier-price-list-import.handler.js';
 import { TyreSetImportHandler } from './tyre-set-import.handler.js';
@@ -214,6 +216,13 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: true,
     createHandler: (deps) =>
       new PartImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.PART_SITE_SETTING]: {
+    template: PART_SITE_SETTING_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new PartSiteSettingImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
   [ImportEntityType.STOCK_OPENING_BALANCE]: {
     template: STOCK_OPENING_TEMPLATE,

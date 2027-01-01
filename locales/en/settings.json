@@ -2945,6 +2945,7 @@
         "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",
         "VENDOR": "Country: name or code, e.g. Austria or AT. Brands with commas: VW, Audi.",
         "PART": "Amounts: 12,50, 1.200 or 1.234,56. Unit: pcs, l, m, kg, set. Core part: yes/no.",
+        "PART_SITE_SETTING": "One row per part and site. Empty cell = unchanged. “delete” removes the value; for the minimum stock also “Refill up to”.",
         "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY).",
         "VEHICLE_STOCK_OPENING": "Kind: USED, NEW, DEMO. Tax: PRIVATE_SELLER, VAT_SHOWN (gross price), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Price 0 = not known yet.",
         "VEHICLE_STOCK_OPENING_COST": "Cost type: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Amount net, negative for reductions."

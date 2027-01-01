@@ -467,7 +467,7 @@ const CHANGE_SOURCES: Partial<Record<ImportEntityType, ChangeSource>> = {
   },
 };
 
-/** Supplier price list and opening stock rows already carry the old values. */
+/** Supplier price list, opening stock and stock limit rows already carry the old values. */
 function changesFromRow(
   entityType: ImportEntityType,
   normalized: Record<string, unknown>,
@@ -476,6 +476,15 @@ function changesFromRow(
     return diff(
       { quantity: normalized.existing_quantity },
       { quantity: normalized.quantity },
+    );
+  }
+  if (entityType === ImportEntityType.PART_SITE_SETTING) {
+    return diff(
+      {
+        min_stock: normalized.existing_min_stock,
+        refill_to: normalized.existing_refill_to,
+      },
+      { min_stock: normalized.min_stock, refill_to: normalized.refill_to },
     );
   }
   if (entityType !== ImportEntityType.SUPPLIER_PRICE_LIST) return null;

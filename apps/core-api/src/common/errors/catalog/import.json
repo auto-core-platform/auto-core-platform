@@ -583,6 +583,16 @@
     "public": true,
     "params": ["brand"]
   },
+  "IMPORT_PART_SITE_DUPLICATE": {
+    "en": "Part and site appear more than once in the file. Only the first row counts.",
+    "de": "Teil und Standort kommen in der Datei mehrfach vor. Nur die erste Zeile zählt.",
+    "public": true
+  },
+  "IMPORT_PART_SITE_UNKNOWN_SITE": {
+    "en": "The specified site was not found or is inactive. Check the site code.",
+    "de": "Der angegebene Standort wurde nicht gefunden oder ist inaktiv. Bitte prüfen Sie den Standort-Code.",
+    "public": true
+  },
   "IMPORT_PLATE_IN_USE": {
     "en": "License plate {{plate}} already belongs to {{vehicle}} (VIN {{vin}}).",
     "de": "Kennzeichen {{plate}} gehört schon zu {{vehicle}} (FIN {{vin}}).",

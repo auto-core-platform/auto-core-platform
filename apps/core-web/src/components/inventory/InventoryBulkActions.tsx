@@ -22,31 +22,27 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { MAX_BULK_INVENTORY_ITEMS, createInventoryBulkActions } from '@/features/actions/inventory-bulk-actions'
+import {
+  MAX_BULK_INVENTORY_ITEMS,
+  MAX_BULK_STOCK_LEVEL_ITEMS,
+  createInventoryBulkActions,
+} from '@/features/actions/inventory-bulk-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { formatCurrency } from '@/lib/format'
+import { BulkStockLevelDialog } from './BulkStockLevelDialog'
+import { formatGroupedSkus } from './grouped-skus'
 import { GuardedPriceStateBadge } from './GuardedPriceStateBadge'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
 
 const MIN_PERCENT = -50
 const MAX_PERCENT = 100
-const SKUS_SHOWN = 3
 
 function parsePercent(raw: string): number | null {
   const value = Number(raw.replace(',', '.'))
   return raw.trim() !== '' && Number.isFinite(value) && value !== 0 && value >= MIN_PERCENT && value <= MAX_PERCENT ? value : null
-}
-
-function formatGroupedSkus(
-  skus: string[],
-  t: ReturnType<typeof useTranslation<'inventory'>>['t'],
-): string {
-  const shown = skus.slice(0, SKUS_SHOWN).join(', ')
-  return skus.length > SKUS_SHOWN
-    ? t('bulk.adjustPrice.skusMore', { skus: shown, rest: skus.length - SKUS_SHOWN })
-    : shown
 }
 
 function DefiniteFailureGroups({
@@ -505,15 +501,32 @@ export function BulkPriceDialog({ items, open, onOpenChange, onDone, onPartial }
   )
 }
 
+/** One line per action whose own limit is exceeded, only for members who may run it. */
+function BulkLimits({ count, allowed }: { count: number; allowed: boolean }) {
+  const { t } = useTranslation('inventory')
+  if (!allowed) return null
+  return (
+    <>
+      {count > MAX_BULK_INVENTORY_ITEMS ? (
+        <span className="px-2 text-sm text-muted-foreground">{t('bulk.adjustPrice.limit', { max: MAX_BULK_INVENTORY_ITEMS })}</span>
+      ) : null}
+      {count > MAX_BULK_STOCK_LEVEL_ITEMS ? (
+        <span className="px-2 text-sm text-muted-foreground">{t('bulk.stockLevel.limit', { max: MAX_BULK_STOCK_LEVEL_ITEMS })}</span>
+      ) : null}
+    </>
+  )
+}
+
 type InventoryBulkActionsProps = { items: InventoryItem[]; clearSelection: () => void; selectOnly: (ids: string[]) => void }
 
-/** Bulk actions of the parts list: the registry action as a bar button, the same entry in Cmd+K, and its dialog. */
+/** Bulk actions of the parts list: the registry actions as bar buttons, the same entries in Cmd+K, and their dialogs. */
 export function InventoryBulkActions({ items, clearSelection, selectOnly }: InventoryBulkActionsProps) {
   const { t } = useTranslation('inventory')
   const access = useActionAccess()
   const [open, setOpen] = useState(false)
-  // A new key per opening: a closed dialog never shows the percent or the failures of the last run.
+  // A new key per opening: a closed dialog never shows the entries or the failures of the last run.
   const [openings, setOpenings] = useState(0)
+  const [stockLevelOpen, setStockLevelOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
   const actions = useMemo(() => createInventoryBulkActions(t), [t])
   const runContext = useMemo(
@@ -522,40 +535,50 @@ export function InventoryBulkActions({ items, clearSelection, selectOnly }: Inve
         setOpenings((count) => count + 1)
         setOpen(true)
       },
+      openStockLevelDialog: () => {
+        setOpenings((count) => count + 1)
+        setStockLevelOpen(true)
+      },
       openMoveDialog: () => setMoveOpen(true),
     }),
     [],
   )
 
   useEffect(() => {
-    const entries = mapRegistryActionsToPalette(actions, access, items, runContext, (definition) =>
-      definition.id === ENTITY_ACTION_IDS.inventoryItemMove
-        ? t('moveStock.paletteDescription')
-        : t('bulk.adjustPrice.paletteDescription', { count: items.length }),
-    )
+    const entries = mapRegistryActionsToPalette(actions, access, items, runContext, (definition) => {
+      if (definition.id === ENTITY_ACTION_IDS.inventoryItemMove) return t('moveStock.paletteDescription')
+      return definition.id === ENTITY_ACTION_IDS.inventoryItemBulkStockLevel
+        ? t('bulk.stockLevel.paletteDescription', { count: items.length })
+        : t('bulk.adjustPrice.paletteDescription', { count: items.length })
+    })
     publishSelectionPaletteSection(entries.length > 0 ? { heading: t('bulk.heading'), items: entries } : null)
     return () => publishSelectionPaletteSection(null)
   }, [actions, items, access, runContext, t])
 
   return (
     <>
-      {items.length > MAX_BULK_INVENTORY_ITEMS ? (
-        <span className="px-2 text-sm text-muted-foreground">{t('bulk.adjustPrice.limit', { max: MAX_BULK_INVENTORY_ITEMS })}</span>
-      ) : (
-        actions.map((action) => (
-          <RegistryActionButton
-            key={action.id}
-            action={action}
-            record={items}
-            runContext={runContext}
-            access={access}
-            variant="outline"
-            size="sm"
-            className="min-h-11 md:min-h-8"
-          />
-        ))
-      )}
-      <BulkPriceDialog key={openings} items={items} open={open} onOpenChange={setOpen} onDone={clearSelection} onPartial={selectOnly} />
+      <BulkLimits count={items.length} allowed={canEditInventoryItems(access)} />
+      {actions.map((action) => (
+        <RegistryActionButton
+          key={action.id}
+          action={action}
+          record={items}
+          runContext={runContext}
+          access={access}
+          variant="outline"
+          size="sm"
+          className="min-h-11 md:min-h-8"
+        />
+      ))}
+      <BulkPriceDialog key={`price-${openings}`} items={items} open={open} onOpenChange={setOpen} onDone={clearSelection} onPartial={selectOnly} />
+      <BulkStockLevelDialog
+        key={`stock-level-${openings}`}
+        items={items}
+        open={stockLevelOpen}
+        onOpenChange={setStockLevelOpen}
+        onDone={clearSelection}
+        onPartial={selectOnly}
+      />
       {moveOpen && items.length === 1 ? (
         <MoveInventoryStockDialog item={items[0]} open={moveOpen} onOpenChange={setMoveOpen} onDone={clearSelection} />
       ) : null}

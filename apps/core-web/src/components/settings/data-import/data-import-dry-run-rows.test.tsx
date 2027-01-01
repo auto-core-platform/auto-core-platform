@@ -454,6 +454,8 @@ describe('DataImportDryRunRows read values of other types (AUT-3482 review)', ()
     ['LEGACY_OPEN_ITEM', { original_amount: '1200.50' }, '€ 1.200,50'],
     ['VEHICLE_STOCK_OPENING', { net_value: '10416.67' }, '€ 10.416,67'],
     ['CUSTOMER', { quantity: '4.000' }, 'Menge4'],
+    ['PART_SITE_SETTING', { min_stock: '4.000', refill_to: null }, 'Mindestbestand4'],
+    ['PART_SITE_SETTING', { min_stock: 2, refill_to: 2.5 }, 'Auffüllen auf2,5'],
     ['CUSTOMER', { name: '1987-43-2123' }, '1987-43-2123'],
   ] as const)('WHEN a %s row sends %j THEN it reads %s', (type, normalized, expected) => {
     expect(readValues(type, normalized)).toContain(expected)

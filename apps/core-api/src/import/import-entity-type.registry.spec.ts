@@ -68,6 +68,7 @@ describe('import entity type registry', () => {
       ImportEntityType.LABOR_OPERATION,
       ImportEntityType.LEGACY_OPEN_ITEM,
       ImportEntityType.PART,
+      ImportEntityType.PART_SITE_SETTING,
       ImportEntityType.SUPPLIER_PRICE_LIST,
       ImportEntityType.TYRE_SET,
       ImportEntityType.VEHICLE,

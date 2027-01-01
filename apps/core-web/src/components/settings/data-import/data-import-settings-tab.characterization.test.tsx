@@ -199,6 +199,7 @@ describe('DataImportSettingsTab characterization', () => {
         entityLabels.LABOR_OPERATION,
         entityLabels.VENDOR,
         entityLabels.PART,
+        entityLabels.PART_SITE_SETTING,
         entityLabels.VEHICLE_STOCK_OPENING,
         entityLabels.VEHICLE_STOCK_OPENING_COST,
         entityLabels.TYRE_SET,

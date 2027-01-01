@@ -10,6 +10,7 @@ import {
 } from './helpers/list-scope-context.js';
 import {
   cleanupTestTenantGraph,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -29,6 +30,7 @@ describe('Minimum stock and refill proposals (e2e, AUT-3142)', () => {
   let basePrisma: PrismaService;
   let prisma: PrismaService;
   let token: string;
+  let tenant: Awaited<ReturnType<typeof createTestTenant>>;
   let tenantId: string;
   let otherTenantId: string;
   let otherToken: string;
@@ -39,7 +41,7 @@ describe('Minimum stock and refill proposals (e2e, AUT-3142)', () => {
   beforeAll(async () => {
     app = await createE2eApp();
     basePrisma = app.get<PrismaService>(PrismaService);
-    const tenant = await createTestTenant(basePrisma);
+    tenant = await createTestTenant(basePrisma);
     tenantId = tenant.tenantId;
     token = createTestAuthToken(app.get(AuthService), tenant);
     const other = await createTestTenant(basePrisma);
@@ -86,6 +88,35 @@ describe('Minimum stock and refill proposals (e2e, AUT-3142)', () => {
   /** Switches the user's active site, as the site switcher of the app does. */
   const activate = (site: string) =>
     api().patch('/api/me/active-site', { siteId: site }).expect(200);
+
+  /** Another site of the tenant; the test admin works there unless told otherwise. */
+  const createBranch = async (code: string, name: string, member = true) => {
+    const main = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, id: siteId },
+    });
+    const branch = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: main.legal_entity_id,
+        code,
+        name,
+        is_active: true,
+      },
+    });
+    if (member) {
+      const admin = await prisma.tenantMember.findFirstOrThrow({
+        where: { tenant_id: tenantId, role: 'ADMIN' },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: admin.user_id,
+          site_id: branch.id,
+        },
+      });
+    }
+    return branch;
+  };
 
   const createItem = async (sku: string, levels: object, onHand = 0) => {
     const res = await api()
@@ -201,28 +232,7 @@ describe('Minimum stock and refill proposals (e2e, AUT-3142)', () => {
   });
 
   it('keeps values and supply of another site of the same tenant apart', async () => {
-    const main = await prisma.site.findFirstOrThrow({
-      where: { tenant_id: tenantId, id: siteId },
-    });
-    const branch = await prisma.site.create({
-      data: {
-        tenant_id: tenantId,
-        legal_entity_id: main.legal_entity_id,
-        code: 'BRANCH-2',
-        name: 'Branch 2',
-        is_active: true,
-      },
-    });
-    const member = await prisma.tenantMember.findFirstOrThrow({
-      where: { tenant_id: tenantId },
-    });
-    await prisma.siteMembership.create({
-      data: {
-        tenant_id: tenantId,
-        user_id: member.user_id,
-        site_id: branch.id,
-      },
-    });
+    const branch = await createBranch('BRANCH-2', 'Branch 2');
     const branchBin = await prisma.storageLocation.create({
       data: {
         tenant_id: tenantId,
@@ -332,5 +342,137 @@ describe('Minimum stock and refill proposals (e2e, AUT-3142)', () => {
   it('shows another tenant neither the values nor the proposals', async () => {
     expect(await belowMinSkus(otherToken)).toEqual([]);
     expect(await proposals(otherToken)).toEqual([]);
+  });
+
+  describe('bulk change (AUT-4903)', () => {
+    const BULK_URL = '/api/inventory/stock-levels/bulk';
+
+    it('changes 200 parts at one site and leaves the other site alone', async () => {
+      const branch = await createBranch('BRANCH-3', 'Branch 3');
+      const closed = await createBranch('BRANCH-4', 'Branch 4', false);
+      await prisma.catalogItem.createMany({
+        data: Array.from({ length: 200 }, (_, index) => ({
+          tenant_id: tenantId,
+          sku: `RF-BULK-${index}`,
+          name: `Bulk part ${index}`,
+          cost_price: 4,
+          retail_price: 10,
+        })),
+      });
+      const parts = await prisma.catalogItem.findMany({
+        where: { tenant_id: tenantId, sku: { startsWith: 'RF-BULK-' } },
+        select: { id: true },
+      });
+      const itemIds = parts.map((part) => part.id);
+      await prisma.catalogItemStockLevel.createMany({
+        data: itemIds.map((id) => ({
+          tenant_id: tenantId,
+          site_id: branch.id,
+          catalog_item_id: id,
+          min_quantity: 20,
+          refill_to: 50,
+        })),
+      });
+      const levelsAt = (site: string) =>
+        prisma.catalogItemStockLevel.findMany({
+          where: {
+            tenant_id: tenantId,
+            site_id: site,
+            catalog_item_id: { in: itemIds },
+          },
+          orderBy: { id: 'asc' },
+        });
+      const branchBefore = await levelsAt(branch.id);
+      expect(branchBefore).toHaveLength(200);
+      const body = { siteId, itemIds, min_stock: 4, refill_to: 10 };
+      const counts = {
+        created: 200,
+        changed: 0,
+        removed: 0,
+        unchanged: 0,
+        failed: [],
+      };
+
+      const preview = await api()
+        .post(BULK_URL, { ...body, dryRun: true })
+        .expect(200);
+      expect(preview.body).toEqual({ applied: false, ...counts });
+      expect(await levelsAt(siteId)).toEqual([]);
+
+      // No access to the site, then no right to change parts.
+      const refused = await api()
+        .post(BULK_URL, { ...body, siteId: closed.id })
+        .expect(422);
+      expect(refused.body.code).toBe('ACTIVE_SITE_REQUIRED');
+      const sales = await createSiteMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        tenant,
+        'SALES',
+        siteId,
+      );
+      await api(sales.replace('Bearer ', '')).post(BULK_URL, body).expect(403);
+      expect(await levelsAt(siteId)).toEqual([]);
+      expect(await levelsAt(closed.id)).toEqual([]);
+
+      const applied = await api().post(BULK_URL, body).expect(200);
+      expect(applied.body).toEqual({ applied: true, ...counts });
+      const levels = await levelsAt(siteId);
+      expect(levels).toHaveLength(200);
+      expect(
+        levels.every(
+          (level) =>
+            Number(level.min_quantity) === 4 && Number(level.refill_to) === 10,
+        ),
+      ).toBe(true);
+      expect(await levelsAt(branch.id)).toEqual(branchBefore);
+
+      const audits = await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'CATALOG_ITEM',
+          entity_id: { in: itemIds },
+        },
+        select: { entity_id: true, before: true, after: true },
+      });
+      expect(new Set(audits.map((audit) => audit.entity_id)).size).toBe(200);
+      expect(audits).toHaveLength(200);
+      expect(audits[0]).toMatchObject({
+        before: { site_id: siteId, min_stock: null, refill_to: null },
+        after: { site_id: siteId, min_stock: 4, refill_to: 10 },
+      });
+
+      const repeated = await api().post(BULK_URL, body).expect(200);
+      expect(repeated.body).toMatchObject({ created: 0, unchanged: 200 });
+    });
+
+    it('refuses a part page opened before the bulk change and keeps the bulk values', async () => {
+      const id = await createItem('RF-STALE', { min_stock: 1, refill_to: 2 });
+      const read = async () =>
+        (await api().get(`/api/inventory/${id}`).expect(200)).body as {
+          revision: number;
+          min_stock?: number | null;
+          refill_to?: number | null;
+        };
+      const { revision } = await read();
+
+      await api()
+        .post(BULK_URL, { siteId, itemIds: [id], min_stock: 4, refill_to: 10 })
+        .expect(200);
+      const refused = await api()
+        .patch(`/api/inventory/${id}`, {
+          sku: 'RF-STALE',
+          name: 'Part RF-STALE',
+          cost_price: 4,
+          retail_price: 10,
+          min_stock: 1,
+          refill_to: 3,
+          revision,
+        })
+        .expect(409);
+
+      expect(refused.body.code).toBe('CATALOG_ITEM_CHANGED');
+      expect(await read()).toMatchObject({ min_stock: 4, refill_to: 10 });
+    });
   });
 });

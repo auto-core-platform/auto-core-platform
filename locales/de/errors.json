@@ -743,6 +743,8 @@
     "IMPORT_PART_NAME_TOO_LONG": "Die Bezeichnung ist zu lang (max. 200 Zeichen). Bitte kürzen Sie sie in dieser Zeile.",
     "IMPORT_PART_NUMBER_TAKEN": "Teilenummer {{sku}} ist bereits vergeben.",
     "IMPORT_PART_OTHER_BRAND": "Teil gehört zu Marke {{brand}}. Es wurde nichts geändert.",
+    "IMPORT_PART_SITE_DUPLICATE": "Teil und Standort kommen in der Datei mehrfach vor. Nur die erste Zeile zählt.",
+    "IMPORT_PART_SITE_UNKNOWN_SITE": "Der angegebene Standort wurde nicht gefunden oder ist inaktiv. Bitte prüfen Sie den Standort-Code.",
     "IMPORT_PLATE_IN_USE": "Kennzeichen {{plate}} gehört schon zu {{vehicle}} (FIN {{vin}}).",
     "IMPORT_PLATE_IN_USE_NO_VIN": "Kennzeichen {{plate}} gehört schon zu {{vehicle}} (ohne FIN).",
     "IMPORT_POSSIBLE_DUPLICATE": "Ein Datensatz mit diesem Namen ist möglicherweise bereits vorhanden. Bitte prüfen Sie mögliche Duplikate.",

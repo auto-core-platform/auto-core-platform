@@ -34,7 +34,13 @@ const MONEY_FIELDS = new Set([
 ]);
 
 /** The planners send these as decimal strings ("4.000"). */
-const QUANTITY_FIELDS = new Set(["quantity", "existing_quantity", "delta"]);
+const QUANTITY_FIELDS = new Set([
+  "quantity",
+  "existing_quantity",
+  "delta",
+  "min_stock",
+  "refill_to",
+]);
 
 /** Internal ids: the names behind them show in the changes of an update row. */
 const ID_FIELDS = new Set(["brand_id", "revenue_group_id", "category_id"]);

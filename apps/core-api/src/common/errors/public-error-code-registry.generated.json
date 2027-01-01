@@ -3153,6 +3153,14 @@
         "brand"
       ]
     },
+    "IMPORT_PART_SITE_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_SITE_UNKNOWN_SITE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_PLATE_IN_USE": {
       "public": true,
       "params": [

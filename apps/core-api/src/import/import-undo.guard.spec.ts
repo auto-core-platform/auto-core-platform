@@ -403,6 +403,53 @@ describe('import-undo.guard', () => {
     });
   });
 
+  describe('Stock limit changes after a price list (AUT-4903)', () => {
+    const limits = { site_id: 'site-1', min_stock: 4, refill_to: 10 };
+
+    async function checkPart(
+      after: Record<string, unknown>,
+      skipReferences: boolean,
+    ) {
+      mockRows(client, 'catalogItem', [entity({ id: 'ci-1' })]);
+      mockRows(client, 'auditLog', [
+        {
+          entity_id: 'ci-1',
+          occurred_at: new Date(APPLIED_AT.getTime() + 5000),
+          after,
+        },
+      ]);
+      const results = await checkEntitiesUndoEligibility(
+        client,
+        TENANT_ID,
+        'CATALOG_ITEM',
+        ['ci-1'],
+        APPLIED_AT,
+        { skipReferences },
+      );
+      return results.get('ci-1')?.status;
+    }
+
+    it.each([
+      ['the bulk change', limits],
+      ['the import', { ...limits, importJobId: 'job-2' }],
+    ])(
+      'keeps a price restore possible after limits from %s',
+      async (_source, after) => {
+        expect(await checkPart(after, true)).toBe('ELIGIBLE');
+      },
+    );
+
+    it('still reports an edit of the part itself', async () => {
+      expect(await checkPart({ ...limits, retail_price: 12 }, true)).toBe(
+        'CONFLICT',
+      );
+    });
+
+    it('still reports the limits when the undo removes the part', async () => {
+      expect(await checkPart(limits, false)).toBe('CONFLICT');
+    });
+  });
+
   describe('Vehicle notice entity', () => {
     it('returns BLOCKED when the notice is resolved by a workshop order', async () => {
       mockRows(client, 'vehicleNotice', [

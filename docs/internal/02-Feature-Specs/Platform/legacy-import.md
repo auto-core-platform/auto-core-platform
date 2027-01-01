@@ -37,7 +37,7 @@ The shipped five-step wizard is available to users who can manage team settings:
 
 The wizard can download entity templates and error-row CSVs. Marketing-consent columns are ignored by the import engine and reported as warnings.
 
-**German export files (AUT-3481).** The wizard templates (customer, vehicle, price list, labor operation, supplier, part, tyre set, legacy open items) have German headers and example rows; delete or overwrite them before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
+**German export files (AUT-3481).** The wizard templates (customer, vehicle, price list, labor operation, supplier, part, stock limits per site, tyre set, legacy open items) have German headers and example rows; delete or overwrite them before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
 
 - Part amounts: `12,50`, `1.234,56`, at most 2 decimals. A value like `1.200` is read by the column or file format, or the user is asked (AUT-3475); it is never read as thousands on its own.
 - Units: `Stk`, `Liter`, `Meter`, `kg`, `Satz`; a stored `Stk` counts as `pcs` and is not rewritten on re-import. Countries (customer, supplier): `Österreich`, `Deutschland`, `Schweiz` and other European names.
@@ -75,6 +75,7 @@ Tenant admins (`OWNER`/`ADMIN`) can undo a completed or failed import job with a
   - **Updated records:** Restored to their pre-import state using the per-row `before_snapshot_json` captured during the apply run. Supplier price lists revert via `CatalogPriceHistory`.
   - **Downstream reference guard:** Records that have since been referenced by downstream operational models (work orders, estimates, invoices, credit notes, stock movements, purchase orders) are strictly **blocked** and never deleted or modified. Finalized invoices, credit notes, and booked financial/accounting data are completely immutable.
   - **Conflict guard:** Records modified by users after the import (`updated_at > applied_at` or subsequent audit entries) are flagged as conflicts and skipped unless explicitly provided in `confirmedEntityIds`.
+  - **Stock limits (AUT-4903):** a later change of only minimum stock and refill quantity does not make a price list undo a conflict for parts the import did not create; limits do not touch prices. Parts the import created stay a conflict, because undo deletes them with their limits.
   - **Idempotency & resilience:** Batch execution runs transactionally with the lease/worker pattern; jobs survive interrupted workers and resume without duplicate work. Calling undo on an already undone job is a safe no-op.
   - **Terminal statuses:** The job transitions to `UNDONE` when all eligible records are reverted, or `PARTIALLY_UNDONE` when blocked or unconfirmed conflict records remain.
   - **Audit trail:** Records a job-level `UNDO` audit entry plus per-entity audit entries for each reverted record.
@@ -106,6 +107,16 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 - Matches by `external_id` -> `sku` -> `ean`; duplicate `sku` in the file errors. Unknown `vendor_external_id` raises a warning and still creates the `CatalogItem` without a `VendorArticle`.
 - A unit outside `pcs`, `l`, `m`, `kg`, `set` (after the German aliases) raises a warning. An update that would change the unit of a part with stock, movements, orders or reservations errors in the dry run, like on apply.
 - Supersession (`superseded_by_external_id`) is validated for cycles in dry-run and linked in a second pass after apply. Core/deposit parts (`is_core_part`, `core_charge_net`) are stored on `CatalogItem.specs` with a dry-run warning (no tax/invoice behavior).
+
+### Stock limits per site (`PART_SITE_SETTING`, AUT-4903)
+
+- One row per part and site. Template columns: `Artikelnummer`, `Standort-Code` (both required), `Mindestbestand`, `Auffüllen auf`.
+- The part is found by part number, the active site by its exact code. An unknown part, an unknown or inactive site, or a second row for the same part and site is a row error; the other rows are imported.
+- An empty cell keeps the stored value. `löschen` or `delete` (any case) removes it; removing the minimum also removes the refill quantity. `-` cannot be the mark, because the CSV reader escapes cells that start with it.
+- Values follow the rules of the part page ([inventory spec](../Inventory/inventory-and-catalog.md#stock-limits-per-site-aut-3142-aut-4903)): 0 to 1,000,000 with at most 3 decimals.
+- `update_existing` and `fill_empty_only` have no effect and are not offered in the wizard. Equal values are skipped, so a repeated file writes only differences.
+- Apply locks the part, checks the values again and refuses a row whose stored values changed since the dry run (`IMPORT_ROW_STALE`). It writes no `external_id_mappings`, so a level that was removed by hand can be imported again. Each change is in the audit log of the part, with the site.
+- Undo is not supported for this type.
 
 ### Legacy service order and invoice history (`LEGACY_INVOICE`, `LEGACY_SERVICE_ORDER`)
 
