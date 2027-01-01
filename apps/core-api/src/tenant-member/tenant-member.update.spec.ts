@@ -7,6 +7,7 @@ import {
   buildMembershipUpdateData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
+import { membershipAuditSnapshot } from './tenant-member.audit.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
@@ -128,6 +129,14 @@ describe('isSecuritySensitiveChange', () => {
       isSecuritySensitiveChange(TenantMemberRole.TECH, { isActive: true }),
     ).toBe(false);
     expect(isSecuritySensitiveChange(TenantMemberRole.TECH, {})).toBe(false);
+  });
+});
+
+describe('membershipAuditSnapshot', () => {
+  it('keeps the role assignments include out of the history row (AUT-869)', () => {
+    expect(
+      membershipAuditSnapshot(memberRow('SALES', { user: { id: 'user-1' } })),
+    ).not.toHaveProperty('roleAssignments');
   });
 });
 

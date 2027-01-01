@@ -139,6 +139,28 @@ describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
   });
 });
 
+describe('JwtAuthGuard — member without any role (AUT-869)', () => {
+  function run(controller: string, handler: string) {
+    const { guard, context } = buildGuard({ ...ADMIN_USER, role: '' });
+    const target = { [controller]: class {} }[controller];
+    Object.assign(context, {
+      getClass: () => target,
+      getHandler: () => ({ name: handler }),
+    });
+    return guard.canActivate(context);
+  }
+
+  it('refuses a session route that is not open without a role', async () => {
+    await expect(run('SavedViewsController', 'list')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('lets the member read the own session', async () => {
+    await expect(run('AuthController', 'getMe')).resolves.toBe(true);
+  });
+});
+
 describe('JwtAuthGuard — tenant pinning (AUT-3220)', () => {
   function run(method: string, url = '/api/customers') {
     return buildGuard(ADMIN_USER, {}, { method, url });
@@ -149,9 +171,12 @@ describe('JwtAuthGuard — tenant pinning (AUT-3220)', () => {
     async (method) => {
       const { guard, context, authenticateBearerToken } = run(method);
       await guard.canActivate(context);
-      expect(authenticateBearerToken).toHaveBeenCalledWith('Bearer test-token', {
-        pinActiveTenant: true,
-      });
+      expect(authenticateBearerToken).toHaveBeenCalledWith(
+        'Bearer test-token',
+        {
+          pinActiveTenant: true,
+        },
+      );
     },
   );
 
@@ -163,14 +188,21 @@ describe('JwtAuthGuard — tenant pinning (AUT-3220)', () => {
     });
   });
 
-  it.each(['/api/auth/logout', '/api/auth/switch-tenant', '/api/auth/scope-context'])(
+  it.each([
+    '/api/auth/logout',
+    '/api/auth/switch-tenant',
+    '/api/auth/scope-context',
+  ])(
     'does not pin POST %s, so a locked tenant cannot block recovery',
     async (url) => {
       const { guard, context, authenticateBearerToken } = run('POST', url);
       await guard.canActivate(context);
-      expect(authenticateBearerToken).toHaveBeenCalledWith('Bearer test-token', {
-        pinActiveTenant: false,
-      });
+      expect(authenticateBearerToken).toHaveBeenCalledWith(
+        'Bearer test-token',
+        {
+          pinActiveTenant: false,
+        },
+      );
     },
   );
 });

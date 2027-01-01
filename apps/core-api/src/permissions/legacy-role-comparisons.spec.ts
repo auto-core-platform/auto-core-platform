@@ -268,16 +268,47 @@ function propertyName(node: ts.ObjectLiteralElementLike): string | null {
     : null;
 }
 
-/** The roots of a member read: a `tenantMember` query, a member relation, or a member select constant. */
+function isMemberQuery(node: ts.Node): node is ts.CallExpression {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    ts.isPropertyAccessExpression(node.expression.expression) &&
+    node.expression.expression.name.text === 'tenantMember'
+  );
+}
+
+/** Lines that read `.role` from a variable holding a `tenantMember` query result of the same file. */
+function rowPropertyReads(tree: ts.SourceFile): ts.Node[] {
+  const rows = new Set<string>();
+  const reads: ts.Node[] = [];
+  visitTree(tree, (node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer &&
+      ts.isAwaitExpression(node.initializer) &&
+      isMemberQuery(node.initializer.expression)
+    ) {
+      rows.add(node.name.getText(tree));
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === 'role' &&
+      rows.has(node.expression.getText(tree))
+    ) {
+      reads.push(node);
+    }
+  });
+  return reads;
+}
+
+/**
+ * The roots of a member read: a `tenantMember` query, a member relation, or a member select constant, with the
+ * same-file constants they use as `select` or `include`. A syntax scan: a row handed to another function is
+ * not followed.
+ */
 function memberReadRoots(tree: ts.SourceFile): ts.Node[] {
   const roots: ts.Node[] = [];
   visitTree(tree, (node) => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ts.isPropertyAccessExpression(node.expression.expression) &&
-      node.expression.expression.name.text === 'tenantMember'
-    ) {
+    if (isMemberQuery(node)) {
       roots.push(...node.arguments);
     } else if (
       ts.isPropertyAssignment(node) &&
@@ -292,7 +323,26 @@ function memberReadRoots(tree: ts.SourceFile): ts.Node[] {
       roots.push(node);
     }
   });
-  return roots;
+  const constants = new Map<string, ts.Node>();
+  visitTree(tree, (node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer) {
+      constants.set(node.name.getText(tree), node.initializer);
+    }
+  });
+  const used = new Set<ts.Node>();
+  const follow = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      /^(select|include)$/.test(propertyName(node) ?? '') &&
+      ts.isIdentifier(node.initializer)
+    ) {
+      const constant = constants.get(node.initializer.text);
+      if (constant) used.add(constant);
+    }
+    node.forEachChild(follow);
+  };
+  roots.forEach(follow);
+  return [...roots, ...used];
 }
 
 function findLegacyColumnReads(source: string): number[] {
@@ -303,6 +353,9 @@ function findLegacyColumnReads(source: string): number[] {
     true,
   );
   const lines = new Set<number>();
+  const addLine = (node: ts.Node): void => {
+    lines.add(tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1);
+  };
   const search = (node: ts.Node): void => {
     if (
       (ts.isPropertyAssignment(node) ||
@@ -311,15 +364,12 @@ function findLegacyColumnReads(source: string): number[] {
     ) {
       const name = propertyName(node);
       if (name && NOT_THE_MEMBER_ROW.has(name)) return;
-      if (name === 'role') {
-        lines.add(
-          tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1,
-        );
-      }
+      if (name === 'role') addLine(node);
     }
     node.forEachChild(search);
   };
   memberReadRoots(tree).forEach(search);
+  rowPropertyReads(tree).forEach(addLine);
   return [...lines].sort((a, b) => a - b);
 }
 
@@ -337,9 +387,11 @@ describe('legacy role column (AUT-869)', () => {
           'db.tenantMember.upsert({ where, update: {}, create: { role } });',
           'db.tenantMember.findMany({ select: { user: { select: { employees: { where: { role: 1 } } } } } });',
           'db.employee.findMany({ where: { role: 1 } });',
+          'const COLUMNS = { role: true }; db.tenantMember.findMany({ select: COLUMNS });',
+          'const row = await db.tenantMember.findFirst({ where }); row.role;',
         ].join('\n'),
       ),
-    ).toEqual([1, 2, 3, 4, 5]);
+    ).toEqual([1, 2, 3, 4, 5, 10, 11]);
   });
 
   it('fails CI on a production read of the column outside the listed readers', () => {

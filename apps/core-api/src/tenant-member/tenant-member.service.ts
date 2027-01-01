@@ -548,9 +548,11 @@ export class TenantMemberService {
       { role: dto.role, isActive: dto.isActive },
       caller,
     );
+    // The role the member holds by flags and assignments, not the stored column (AUT-869).
+    const currentRole = primaryRoleOf(existingMembership);
     const row = await tx.tenantMember.update({
       where: { id, tenant_id: tenantId },
-      data: buildMembershipUpdateData(dto, existingMembership.role),
+      data: buildMembershipUpdateData(dto, currentRole ?? 'TECH'),
       include: { user: true },
     });
     await advanceScopeEpoch(tx, {
@@ -577,10 +579,7 @@ export class TenantMemberService {
     return {
       existingMembership,
       updatedMembership,
-      securitySensitive: isSecuritySensitiveChange(
-        existingMembership.role,
-        dto,
-      ),
+      securitySensitive: isSecuritySensitiveChange(currentRole, dto),
       deactivated: dto.isActive === false,
     };
   }
