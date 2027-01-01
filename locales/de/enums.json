@@ -722,6 +722,7 @@
     "original_invoice_id": "Originalrechnung",
     "lines": "Positionen",
     "lock_date": "Sperrdatum",
+    "closing_date": "Abschlussdatum",
     "next_invoice_number": "Nächste Rechnungsnummer",
     "invoice_prefix": "Rechnungspräfix",
     "dunning_enabled": "Mahnwesen aktiv",
@@ -993,6 +994,7 @@
       "customer_share_pct": "Kundenanteil (%)"
     },
     "financesettings": {
+      "closing_reason": "Begründung des Abschlusses",
       "unlock_reason": "Begründung der Entsperrung",
       "legal_entity_name": "Rechtsträger"
     }

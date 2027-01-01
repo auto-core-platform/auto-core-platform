@@ -6,6 +6,7 @@
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
+    "FISCAL_PERIOD_IN_CLOSING": "The month is being closed (until {{lockDay}}). Use a later date or ask accounting.",
     "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period."
   },
   "taxCaseAccountMissing": {
@@ -544,12 +545,16 @@
     "FINANZONLINE_LOGIN_REJECTED": "FinanzOnline did not accept this register user.",
     "FINANZONLINE_USER_MISSING": "Enter the FinanzOnline register user first.",
     "FIRST_REGISTRATION_MISSING": "First registration missing and no inspection recorded — due date cannot be calculated.",
+    "FISCAL_CLOSING_DATE_MUST_BE_PAST": "The closing date must be before today.",
+    "FISCAL_CLOSING_DATE_NOT_AFTER_LOCK": "The closing date must be after the lock date.",
+    "FISCAL_CLOSING_REASON_REQUIRED": "Enter a reason to open the month again.",
     "FISCAL_LOCK_DATE_CANNOT_REWIND": "An earlier date is only possible via “Unlock period”.",
     "FISCAL_LOCK_DATE_MUST_BE_PAST": "The fiscal lock date must be before today.",
     "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": "This fiscal mode is not available for this country.",
     "FISCAL_MODE_NOT_AVAILABLE_FOR_TAXATION": "ACP cannot be the register of a company taxed on payments received (§ 20 UStG).",
     "FISCAL_MODE_TAXATION_REQUIRED": "First state how the company is taxed.",
     "FISCAL_PATH_DISABLED": "Fiscal path disabled.",
+    "FISCAL_PERIOD_IN_CLOSING": "The month is being closed. Use a later date or ask accounting.",
     "FISCAL_PERIOD_LOCKED": "Fiscal period locked.",
     "FISCAL_PERIOD_UNLOCK_FORBIDDEN": "Only the owner or an admin may unlock a period.",
     "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": "The new date must be earlier than the lock date.",

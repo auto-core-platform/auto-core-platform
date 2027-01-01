@@ -2,6 +2,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { FiscalLock } from '../../finance/fiscal-lock.helpers.js';
 import {
   CustomerType,
   Prisma,
@@ -133,9 +134,12 @@ export function resultEffect(input: {
   return net(input.price.plus(input.difference)).minus(net(input.price));
 }
 
-/** The bill day, or the first open day when the bill lies in a locked period. */
-export function billBookingDay(billDay: string, lockDate: Date | null): string {
-  const lockDay = lockDate?.toISOString().slice(0, 10);
+/** The bill day, or the first open day when that day is closed for the caller. */
+export function billBookingDay(
+  billDay: string,
+  lock: FiscalLock | null,
+): string {
+  const lockDay = lock?.day.toISOString().slice(0, 10);
   if (!lockDay || billDay > lockDay) return billDay;
   const next = new Date(`${lockDay}T00:00:00.000Z`);
   next.setUTCDate(next.getUTCDate() + 1);

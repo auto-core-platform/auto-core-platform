@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { AuditLogAction, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -12,6 +12,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import type { UnlockFiscalPeriodDto } from './dto/fiscal-period-unlock.dto.js';
 import { FinanceService } from './finance.service.js';
+import { recordPeriodChange } from './finance-lock-date-audit.js';
 import { lockFinanceSettings } from './fiscal-lock.helpers.js';
 import {
   ensureLegalEntityFinanceSettings,
@@ -113,9 +114,15 @@ export class FiscalPeriodUnlockService {
       const lockDate = data.new_lock_date
         ? startOfDay(data.new_lock_date)
         : null;
+      // AUT-4900: the month opens for accounting only; everyone else waits for the closing to end.
+      const oldClosingDate = current.closing_date;
+      const closingDate =
+        oldClosingDate && oldClosingDate > oldLockDate
+          ? oldClosingDate
+          : oldLockDate;
       await tx.legalEntityFinanceSettings.update({
         where: { id: current.id, tenant_id: tenantId },
-        data: { lock_date: lockDate },
+        data: { lock_date: lockDate, closing_date: closingDate },
       });
       await mirrorPrimaryUnlockToTenantSettings(
         tx,
@@ -123,54 +130,18 @@ export class FiscalPeriodUnlockService {
         entityId,
         lockDate,
       );
-      await this.recordUnlock(tx, tenantId, entityId, {
+      await recordPeriodChange(tx, this.audit, {
+        tenantId,
+        legalEntityId: entityId,
         settingsId: tenantSettings.id,
-        before: oldLockDate,
-        after: lockDate,
-        reason: data.reason,
+        dates: {
+          lock_date: { before: oldLockDate, after: lockDate },
+          closing_date: { before: oldClosingDate, after: closingDate },
+        },
+        reason: { unlock_reason: data.reason },
       });
       return { lockDate: data.new_lock_date };
     });
-  }
-
-  /** History entry: person and time come from the request, the rest is written here. */
-  private async recordUnlock(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    legalEntityId: string,
-    change: {
-      settingsId: string;
-      before: Date;
-      after: Date | null;
-      reason: string;
-    },
-  ): Promise<void> {
-    const entity = await tx.legalEntity.findFirstOrThrow({
-      where: { id: legalEntityId, tenant_id: tenantId },
-      select: { name: true },
-    });
-    const before = { lock_date: change.before.toISOString() };
-    const after = {
-      lock_date: change.after?.toISOString() ?? null,
-      unlock_reason: change.reason,
-      legal_entity_name: entity.name,
-    };
-    await this.audit.recordTenantMutation(
-      {
-        entityType: 'FinanceSettings',
-        entityId: change.settingsId,
-        action: AuditLogAction.UPDATE,
-        before,
-        after,
-        changedFields: Object.keys(after).sort(),
-        diff: {
-          lock_date: { before: before.lock_date, after: after.lock_date },
-          unlock_reason: { before: null, after: after.unlock_reason },
-          legal_entity_name: { before: null, after: entity.name },
-        },
-      },
-      tx,
-    );
   }
 
   private async resolveEntity(

@@ -193,7 +193,7 @@ async function checkCollectiveInvoice(
 
   // The issue has checked it under the lock already; the preview learns it only here.
   await attempt(problems, async () =>
-    assertNotInLockedFiscalPeriod(input.issueDate, await reads.lockDate()),
+    assertNotInLockedFiscalPeriod(input.issueDate, await reads.fiscalLock()),
   );
   await attempt(problems, assertBrandingWriterEnabled);
   // Also checks the payment terms.

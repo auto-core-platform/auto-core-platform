@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
+import {
+  asMember,
+  inClosingUntil,
+  refusedInClosing,
+} from '../finance/closing-permission.spec.support.js';
 
 describe('PurchaseInvoiceLifecycleService', () => {
   let service: PurchaseInvoiceLifecycleService;
@@ -511,10 +516,14 @@ describe('PurchaseInvoiceLifecycleService', () => {
   describe('fiscal lock & counter-entry (AUT-2878)', () => {
     const lockDate = new Date('2026-11-30T00:00:00.000Z');
 
-    function postDraft(invoiceDate: string, postingDate?: string) {
-      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({
-        lock_date: lockDate,
-      });
+    function postDraft(
+      invoiceDate: string,
+      postingDate?: string,
+      settings: object = { lock_date: lockDate },
+    ) {
+      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue(
+        settings,
+      );
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.DRAFT,
@@ -592,6 +601,27 @@ describe('PurchaseInvoiceLifecycleService', () => {
         );
       },
     );
+
+    it('a bill of a month in closing: sales is refused or moved on, accounting books it there (AUT-4900)', async () => {
+      const settings = inClosingUntil('2026-12-31');
+      const post = (role: string, chosen?: string) =>
+        asMember(role, () => postDraft('2026-12-15', chosen, settings));
+      const bookedDay = () =>
+        mockPrisma.purchaseInvoice.updateMany.mock.lastCall?.[0].data
+          .posting_date;
+
+      await expect(post('SALES', '2026-12-31')).rejects.toMatchObject(
+        refusedInClosing('2026-12-31'),
+      );
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+
+      await post('SALES');
+      expect(bookedDay()).toEqual(new Date('2027-01-01T00:00:00.000Z'));
+      await post('ACCOUNTING', '2026-12-31');
+      expect(bookedDay()).toEqual(new Date('2026-12-31T00:00:00.000Z'));
+      await post('ACCOUNTING');
+      expect(bookedDay()).toEqual(new Date('2026-12-15T00:00:00.000Z'));
+    });
 
     it('cancel goes by the posting date, not the bill date (AUT-4613)', async () => {
       mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({

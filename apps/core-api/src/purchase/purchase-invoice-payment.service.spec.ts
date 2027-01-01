@@ -2,6 +2,11 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
+import {
+  asMember,
+  inClosingUntil,
+  refusedInClosing,
+} from '../finance/closing-permission.spec.support.js';
 
 const NOW = new Date('2026-12-06T10:00:00.000Z');
 
@@ -563,6 +568,31 @@ describe('PurchaseInvoicePaymentService', () => {
         expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
       },
     );
+
+    it('takes and cancels a payment of a month in closing only with the permission (AUT-4900)', async () => {
+      prisma.purchaseInvoice.findFirst.mockResolvedValue({
+        legal_entity_id: 'le-1',
+      });
+      prisma.legalEntityFinanceSettings.findFirst.mockResolvedValue(
+        inClosingUntil('2027-01-31'),
+      );
+
+      for (const attempt of [
+        () => pay('2027-01-31'),
+        () => cancel('2027-01-31'),
+      ]) {
+        await expect(asMember('SALES', attempt)).rejects.toMatchObject(
+          refusedInClosing('2027-01-31'),
+        );
+      }
+      expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
+      expect(prisma.purchaseInvoicePayment.updateMany).not.toHaveBeenCalled();
+
+      await asMember('ACCOUNTING', () => pay('2027-01-31'));
+      await asMember('ACCOUNTING', () => cancel('2027-01-31'));
+      expect(prisma.purchaseInvoicePayment.create).toHaveBeenCalledTimes(1);
+      expect(prisma.purchaseInvoicePayment.updateMany).toHaveBeenCalledTimes(1);
+    });
 
     it('accepts the day after the lock day', async () => {
       await pay('2027-02-01');

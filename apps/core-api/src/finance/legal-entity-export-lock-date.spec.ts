@@ -1,3 +1,5 @@
+import { assertClosedExportPeriod } from './accounting-export/accounting-export-period.js';
+import { asMember } from './closing-permission.spec.support.js';
 import { createFinanceFakeTx } from './legal-entity-finance-settings.spec.support.js';
 import { loadExportLockDate } from './legal-entity-finance-settings.helpers.js';
 
@@ -97,5 +99,34 @@ describe('loadExportLockDate (AUT-2881)', () => {
         );
       }
     });
+  });
+
+  it('AUT-4900: a month in closing stays closed for the export file, also for accounting', async () => {
+    const { tx } = createFinanceFakeTx({
+      tenantId: 't-1',
+      entities: ENTITIES,
+      entityRows: [
+        {
+          legal_entity_id: 'entity-a',
+          invoice_prefix: 'RE-',
+          lock_date: NOV_30,
+          closing_date: new Date('2026-12-31T00:00:00.000Z'),
+        },
+      ],
+    });
+    const lockDate = await asMember('ACCOUNTING', () =>
+      loadExportLockDate(tx, 't-1', 'entity-a'),
+    );
+
+    expect(() =>
+      assertClosedExportPeriod(new Date('2026-12-31'), lockDate),
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ code: 'EXPORT_PERIOD_NOT_CLOSED' }),
+      }),
+    );
+    expect(() =>
+      assertClosedExportPeriod(new Date('2026-11-30'), lockDate),
+    ).not.toThrow();
   });
 });

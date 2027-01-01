@@ -1,4 +1,4 @@
-import { getErrorBody } from '@/lib/error-utils'
+import { getErrorBody, isFiscalPeriodClosed } from '@/lib/error-utils'
 import { formatLocalDateInZone } from '@/lib/format/timezone'
 
 /** Site time zone assumed when the invoice view has none (the platform default site). */
@@ -13,10 +13,10 @@ export function defaultCreditNoteDate(invoiceDate: string, siteTimezone: string,
   return invoiceDate > today ? invoiceDate : today
 }
 
-/** Lock day (`YYYY-MM-DD`, last locked day) of a `FISCAL_PERIOD_LOCKED` error, or null for any other error. */
+/** Lock day (`YYYY-MM-DD`, last locked day) of the error of a closed booking day, or null for any other error. */
 export function readFiscalLockDay(error: unknown): string | null {
   const body = getErrorBody(error)
-  if (body?.code !== 'FISCAL_PERIOD_LOCKED') return null
+  if (!body || !isFiscalPeriodClosed(error)) return null
   const day = body.lockDay ?? body.params?.lockDay
   return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null
 }

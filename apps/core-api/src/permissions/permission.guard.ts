@@ -9,6 +9,7 @@ import {
   isApiKeyPrincipal,
   type AuthenticatedUser,
 } from '../auth/types/authenticated-user.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { OPERATION_TABLE } from './operation-table.js';
 import type { OperationEntry } from './operation-types.js';
 import {
@@ -75,6 +76,7 @@ export class PermissionGuard implements CanActivate {
     if (!isMemberAllowed(operation, access, requestOf(request))) {
       throw forbiddenPermission();
     }
+    TenantContextStorage.setMemberPermissions(access.permissions);
     return true;
   }
 

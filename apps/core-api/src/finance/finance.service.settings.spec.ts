@@ -4,6 +4,7 @@ import {
   calendarYearInTimeZone,
   generateInvoiceNumber,
 } from '../sales/helpers/invoice-number.helpers.js';
+import { asMember } from './closing-permission.spec.support.js';
 import { createFinanceFakeTx } from './legal-entity-finance-settings.spec.support.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
@@ -165,6 +166,27 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
       });
     });
 
+    it('goes by the closing date of the company of the booking (AUT-4900)', async () => {
+      const { service, tx, row, mocks } = build();
+      row(LE_SALES)!.closing_date = new Date('2026-11-30T00:00:00.000Z');
+      const book = (role: string, entity: string) =>
+        asMember(role, () =>
+          service.validateTransactionDate(
+            new Date('2026-11-15T10:00:00.000Z'),
+            tx,
+            entity,
+          ),
+        );
+
+      await expect(book('SALES', LE_SALES)).rejects.toMatchObject({
+        response: { code: 'FISCAL_PERIOD_IN_CLOSING', lockDay: '2026-11-30' },
+      });
+      // Under the row lock the closing date is set with.
+      expect(mocks.$queryRaw).toHaveBeenCalledTimes(1);
+      await expect(book('SALES', LE_WORKSHOP)).resolves.toBeUndefined();
+      await expect(book('ACCOUNTING', LE_SALES)).resolves.toBeUndefined();
+    });
+
     it('validates against an explicit legal entity regardless of the site', async () => {
       const { service, tx } = build({
         workshopLock: new Date('2026-11-30T00:00:00.000Z'),
@@ -281,6 +303,21 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
     });
 
     it.each([
+      ['moves an earlier closing date along', '2026-10-31', '2026-11-30'],
+      ['keeps a later closing date', '2026-12-05', '2026-12-05'],
+    ])('the final lock %s (AUT-4900)', async (_name, before, after) => {
+      const { service, row } = build({ role: 'ACCOUNTING' });
+      row(LE_SALES)!.closing_date = new Date(`${before}T00:00:00.000Z`);
+
+      await service.advanceLockDate('2026-11-30');
+
+      expect(row(LE_SALES)?.closing_date).toEqual(
+        new Date(`${after}T00:00:00.000Z`),
+      );
+      expect(row(LE_WORKSHOP)?.closing_date).toBeNull();
+    });
+
+    it.each([
       { next: '2026-09-30', code: 'FISCAL_LOCK_DATE_CANNOT_REWIND' },
       { next: '2026-12-07', code: 'FISCAL_LOCK_DATE_MUST_BE_PAST' },
     ])('rejects $next with 422 $code', async ({ next, code }) => {
@@ -308,9 +345,9 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
         entities: [],
         activeSite: null,
       });
-      await expect(
-        service.advanceLockDate('2026-11-30'),
-      ).rejects.toMatchObject({ status: 404 });
+      await expect(service.advanceLockDate('2026-11-30')).rejects.toMatchObject(
+        { status: 404 },
+      );
     });
   });
 

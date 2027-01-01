@@ -33,6 +33,7 @@ function codeText(t: TFunction<'finance'>, code: TradeIn['returnBlockedCode']): 
     case 'VEHICLE_PURCHASE_REVERSAL_RESERVED':
       return t('creditNotes.detail.vehicleReturn.tradeIn.blocked.reserved')
     case 'FISCAL_PERIOD_LOCKED':
+    case 'FISCAL_PERIOD_IN_CLOSING':
       return t('creditNotes.detail.vehicleReturn.tradeIn.blocked.periodLocked')
     case 'VEHICLE_SALE_TRADE_IN_CREDIT_USED':
       return t('creditNotes.detail.vehicleReturn.tradeIn.blocked.creditUsed')

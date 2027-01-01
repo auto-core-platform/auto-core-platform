@@ -25,6 +25,8 @@ export type RequestMeta = {
 
 type TenantRequestContext = {
   user?: AuthenticatedUser;
+  /** What the signed-in member of this request may do. Absent in jobs, for API keys and over MCP. */
+  memberPermissions?: ReadonlySet<string>;
   requestMeta?: RequestMeta;
 };
 
@@ -39,11 +41,24 @@ export class TenantContextStorage {
     const store = tenantContextStorage.getStore();
     if (store) {
       store.user = user;
+      store.memberPermissions = undefined;
     }
   }
 
   static getUser(): AuthenticatedUser | undefined {
     return tenantContextStorage.getStore()?.user;
+  }
+
+  /** Only `PermissionGuard` sets them, after it admitted a member (AUT-4900). */
+  static setMemberPermissions(permissions: ReadonlySet<string>): void {
+    const store = tenantContextStorage.getStore();
+    if (store) {
+      store.memberPermissions = permissions;
+    }
+  }
+
+  static getMemberPermissions(): ReadonlySet<string> | undefined {
+    return tenantContextStorage.getStore()?.memberPermissions;
   }
 
   static setRequestMeta(meta: RequestMeta): void {

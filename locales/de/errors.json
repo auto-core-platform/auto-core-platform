@@ -6,6 +6,7 @@
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
+    "FISCAL_PERIOD_IN_CLOSING": "Der Monat ist im Abschluss (bis {{lockDay}}). Bitte ein späteres Datum wählen oder an die Buchhaltung wenden.",
     "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
   },
   "taxCaseAccountMissing": {
@@ -544,12 +545,16 @@
     "FINANZONLINE_LOGIN_REJECTED": "FinanzOnline hat diesen Registrierkassen-Benutzer nicht angenommen.",
     "FINANZONLINE_USER_MISSING": "Zuerst den FinanzOnline-Registrierkassen-Benutzer eingeben.",
     "FIRST_REGISTRATION_MISSING": "Erstzulassung fehlt und keine Begutachtung erfasst — Fälligkeit nicht berechenbar.",
+    "FISCAL_CLOSING_DATE_MUST_BE_PAST": "Das Abschlussdatum muss vor dem heutigen Tag liegen.",
+    "FISCAL_CLOSING_DATE_NOT_AFTER_LOCK": "Das Abschlussdatum muss nach dem Sperrdatum liegen.",
+    "FISCAL_CLOSING_REASON_REQUIRED": "Bitte begründen, warum der Monat wieder geöffnet wird.",
     "FISCAL_LOCK_DATE_CANNOT_REWIND": "Ein früheres Datum ist nur über „Periode entsperren“ möglich.",
     "FISCAL_LOCK_DATE_MUST_BE_PAST": "Das Sperrdatum muss vor dem heutigen Tag liegen.",
     "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": "Diese Betriebsart gibt es für dieses Land nicht.",
     "FISCAL_MODE_NOT_AVAILABLE_FOR_TAXATION": "Bei Ist-Versteuerung (§ 20 UStG) kann ACP nicht die Kasse sein.",
     "FISCAL_MODE_TAXATION_REQUIRED": "Bitte zuerst die Versteuerungsart angeben.",
     "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",
+    "FISCAL_PERIOD_IN_CLOSING": "Der Monat ist im Abschluss. Bitte ein späteres Datum wählen oder an die Buchhaltung wenden.",
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt.",
     "FISCAL_PERIOD_UNLOCK_FORBIDDEN": "Nur Inhaber oder Admin dürfen eine Periode entsperren.",
     "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": "Das neue Datum muss vor dem Sperrdatum liegen.",

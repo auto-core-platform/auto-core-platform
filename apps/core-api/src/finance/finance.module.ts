@@ -3,6 +3,8 @@ import { FinanceService } from './finance.service.js';
 import { RevenueStatementService } from './revenue-statement.service.js';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 import { FinanceController } from './finance.controller.js';
+import { FiscalClosingController } from './fiscal-closing.controller.js';
+import { FiscalClosingService } from './fiscal-closing.service.js';
 import { FiscalPeriodUnlockController } from './fiscal-period-unlock.controller.js';
 import { FiscalPeriodUnlockService } from './fiscal-period-unlock.service.js';
 import { AuditModule } from '../audit/audit.module.js';
@@ -49,6 +51,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
   ],
   controllers: [
     FinanceController,
+    FiscalClosingController,
     FiscalPeriodUnlockController,
     DunningSettingsController,
     DunningProposalController,
@@ -64,6 +67,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
   ],
   providers: [
     FinanceService,
+    FiscalClosingService,
     FiscalPeriodUnlockService,
     RevenueStatementService,
     CostBearerPayerService,

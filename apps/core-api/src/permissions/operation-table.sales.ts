@@ -647,6 +647,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['fiscal_lock'],
   ),
+  // AUT-4900: starts the closing of a month or opens it again; the lock date stays.
+  'FiscalClosingController.setClosingDate': op(
+    'finance.lock_date.advance',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.listCostBearerPayers': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

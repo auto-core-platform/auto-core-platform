@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VehiclePurchaseStatus } from '@prisma/client';
+import { FISCAL_PERIOD_CLOSED_CODES } from '../../finance/fiscal-lock.helpers.js';
 import { VEHICLE_PURCHASE_REVERSAL_BLOCKED } from '../vehicle-purchase.reversal.js';
 import { VehicleBankPaymentDto } from './vehicle-bank-payment.dto.js';
 
 const BLOCKED_CODES = [
   ...Object.values(VEHICLE_PURCHASE_REVERSAL_BLOCKED),
-  'FISCAL_PERIOD_LOCKED' as const,
+  ...FISCAL_PERIOD_CLOSED_CODES,
 ];
 
 export class VehiclePurchaseReversalStatusDto {

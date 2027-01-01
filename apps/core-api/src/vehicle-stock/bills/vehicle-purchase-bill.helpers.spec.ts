@@ -73,7 +73,8 @@ describe('vehicle purchase bill (AUT-4605)', () => {
   });
 
   it('books a bill of a locked month on the first open day', () => {
-    const lock = new Date('2026-01-31T00:00:00.000Z');
+    const day = new Date('2026-01-31T00:00:00.000Z');
+    const lock = { day, lockDate: day };
     expect(billBookingDay('2026-01-15', lock)).toBe('2026-02-01');
     expect(billBookingDay('2026-02-03', lock)).toBe('2026-02-03');
     expect(billBookingDay('2026-01-15', null)).toBe('2026-01-15');

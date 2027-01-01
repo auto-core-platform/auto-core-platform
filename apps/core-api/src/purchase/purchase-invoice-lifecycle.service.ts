@@ -46,7 +46,7 @@ import { reverseBillRevaluation } from '../inventory/inventory-revaluation.js';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import {
   assertBillPeriodOpen,
-  lockBillLockDate,
+  lockBillFiscalLock,
 } from './purchase-invoice-period.js';
 import { VehicleBillLineService } from '../vehicle-stock/bills/vehicle-bill-line.service.js';
 import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
@@ -271,7 +271,7 @@ export class PurchaseInvoiceLifecycleService {
       const postingDate = resolvePostingDate(
         invoice.invoice_date,
         invoice.posting_date,
-        await lockBillLockDate(tx, tenantId, id),
+        await lockBillFiscalLock(tx, tenantId, id),
       );
       // After the finance settings lock, which the accounting export takes too.
       await assertNotSettledVehiclePurchase(

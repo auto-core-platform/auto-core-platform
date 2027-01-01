@@ -722,6 +722,7 @@
     "original_invoice_id": "Original invoice",
     "lines": "Lines",
     "lock_date": "Lock date",
+    "closing_date": "Closing date",
     "next_invoice_number": "Next invoice number",
     "invoice_prefix": "Invoice prefix",
     "dunning_enabled": "Dunning enabled",
@@ -993,6 +994,7 @@
       "customer_share_pct": "Customer share (%)"
     },
     "financesettings": {
+      "closing_reason": "Closing reason",
       "unlock_reason": "Unlock reason",
       "legal_entity_name": "Legal entity"
     }

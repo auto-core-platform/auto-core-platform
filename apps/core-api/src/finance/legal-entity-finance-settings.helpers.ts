@@ -27,6 +27,7 @@ export type LegalEntityFinanceSettingsRow = {
   credit_note_prefix: string;
   delivery_note_prefix: string;
   lock_date: Date | null;
+  closing_date: Date | null;
 };
 
 /** The oldest legal entity of the tenant: it carries the pre-AUT-1651 tenant-wide state. */
@@ -182,17 +183,41 @@ export async function ensureLegalEntityFinanceSettings(
   );
 }
 
-/** Lock date of one legal entity; null when the entity has no settings yet. */
-export async function loadLegalEntityLockDate(
+export type PeriodDates = { lockDate: Date | null; closingDate: Date | null };
+
+/** Lock and closing date of one legal entity. Bookings never read them directly: use `loadFiscalLock`. */
+export async function loadLegalEntityPeriodDates(
   db: Pick<Db, 'legalEntityFinanceSettings'>,
   tenantId: string,
   legalEntityId: string,
-): Promise<Date | null> {
+): Promise<PeriodDates> {
   const row = await db.legalEntityFinanceSettings.findFirst({
     where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: { lock_date: true, closing_date: true },
+  });
+  return {
+    lockDate: row?.lock_date ?? null,
+    closingDate: row?.closing_date ?? null,
+  };
+}
+
+/** For a booking without a company: the lock date mirrored to the tenant and the closing date of the primary entity. */
+export async function loadPrimaryPeriodDates(
+  db: Pick<
+    Db,
+    'financeSettings' | 'legalEntity' | 'legalEntityFinanceSettings'
+  >,
+  tenantId: string,
+): Promise<PeriodDates> {
+  const settings = await db.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
     select: { lock_date: true },
   });
-  return row?.lock_date ?? null;
+  const primaryId = await primaryLegalEntityId(db, tenantId);
+  const closingDate = primaryId
+    ? (await loadLegalEntityPeriodDates(db, tenantId, primaryId)).closingDate
+    : null;
+  return { lockDate: settings?.lock_date ?? null, closingDate };
 }
 
 /**
