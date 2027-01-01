@@ -1,6 +1,7 @@
 import type { CanActivate, ExecutionContext, Type } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ApiKeyAuthGuard } from '../public-api/api-keys/api-key.guard.js';
 import { toApiKeyTenantUser } from '../public-api/api-keys/api-key-principal.js';
 import { PUBLIC_API_SCOPES } from '../public-api/public-api-scopes.js';
@@ -220,6 +221,8 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
     ),
   ];
   const moduleRef = await Test.createTestingModule({
+    // Rate limits are no permission decision: the throttling route guards run without any limit.
+    imports: [ThrottlerModule.forRoot([])],
     providers: [
       ...routeGuardTypes,
       { provide: Reflector, useValue: reflector },

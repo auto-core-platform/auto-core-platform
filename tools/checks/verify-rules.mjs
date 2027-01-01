@@ -149,6 +149,6 @@ export const FOLDER_READERS_WITHOUT_RULE = {
 /** Changed files here are used by most of the app. Their related tests are nearly the whole suite, which CI runs. */
 export const WIDELY_USED = {
   api: /^src\/(common|prisma|config|auth|permissions)\/|^src\/(app|api-root)\.module\.ts$/,
-  apiTestSetup: /^test\/(jest-esm-setup\.ts|support\/throttler\.shim\.ts|typst-global-setup\.mjs)$/,
+  apiTestSetup: /^test\/(jest-esm-setup\.ts|typst-global-setup\.mjs)$/,
   web: /^src\/(components\/ui|lib|api|app|access|auth|test|features\/(actions|interaction))\//,
 }

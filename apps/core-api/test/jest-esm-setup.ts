@@ -1,3 +1,8 @@
+// Loaded before every test file. Jest runs CommonJS packages before the ES modules of the same import graph
+// (Node does not), so the CommonJS package @nestjs/throttler fails with "Cannot require() ES Module ... in a
+// cycle" unless the two Nest packages it requires are already loaded.
+import '@nestjs/common';
+import '@nestjs/core';
 import { jest } from '@jest/globals';
 import { registerVehicleMediaPurgeStorage } from '../src/vehicle-stock/vehicle-media/vehicle-media-purge.registry.js';
 import { e2eVehicleMediaPurgeStorage } from './support/e2e-vehicle-media-purge-storage.js';

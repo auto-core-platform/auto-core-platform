@@ -26,7 +26,7 @@ import {
   runWithTenantContext,
   type TestTenantResult,
 } from './tenant-test-utils.js';
-import { ThrottlerStorageService } from './support/throttler.shim.js';
+import { resetRateLimits } from './support/reset-rate-limits.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const CODE = '123456';
@@ -200,7 +200,7 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
 
   beforeEach(() => {
     // The public verify route allows 20 calls per hour and IP; this spec makes more across its scenarios.
-    app.get(ThrottlerStorageService).reset();
+    resetRateLimits(app);
   });
 
   afterAll(async () => {

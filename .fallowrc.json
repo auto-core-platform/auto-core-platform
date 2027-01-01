@@ -8,7 +8,6 @@
     "apps/core-api/test/**/*.e2e-spec.ts",
     "apps/core-api/test/jest-esm-setup.ts",
     "apps/core-api/test/mcp-e2e-legacy-env.aut605.ts",
-    "apps/core-api/test/support/throttler.shim.ts",
     "apps/core-api/prisma/*.ts",
     "apps/core-api/scripts/**/*.{mjs,ts}",
     "apps/core-web/playwright.fullstack.config.ts",
