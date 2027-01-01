@@ -56,7 +56,7 @@ export class InventoryMovementSummaryService {
         select: { timezone: true },
       }),
       this.prisma.inventoryTransaction.findMany({
-        where: { ...scope, item_id: itemId },
+        where: { tenant_id: tenantId, site_id: siteId, item_id: itemId },
         select: {
           item_id: true,
           quantity: true,
