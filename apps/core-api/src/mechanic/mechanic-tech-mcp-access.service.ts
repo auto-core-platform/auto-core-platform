@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveActiveEmployeeIdForAuthUser } from '../employee/resolve-active-employee-for-auth-user.js';
-import { PermissionResolver } from '../permissions/permission-resolver.js';
+import {
+  PermissionResolver,
+  isMechanicOnly,
+} from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import {
@@ -34,7 +37,7 @@ export class MechanicTechMcpAccessService {
       this.tenantContext.getAuthenticatedUser(),
     );
     // Only a member who holds nothing but TECH is narrowed to the mechanic view.
-    return access?.role === 'TECH';
+    return isMechanicOnly(access);
   }
 
   /** A TECH proposal must target a task assigned to the mechanic at a member site; otherwise 404 like REST. */

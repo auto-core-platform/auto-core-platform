@@ -113,6 +113,11 @@ for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('vendor.bank.manage');
 }
 
+/** TECH is the strongest role only for a member who holds no other one. */
+export function isMechanicOnly(access: EffectiveAccess | null): boolean {
+  return access?.role === 'TECH';
+}
+
 /**
  * A member who holds only TECH, or nothing, or whose membership is no longer valid (fails closed): the audience
  * of the TECH allowlist.
@@ -120,7 +125,7 @@ for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
 export function isRestrictedRealtimeAccess(
   access: EffectiveAccess | null,
 ): boolean {
-  return !access || access.role === 'TECH' || holdsNothing(access);
+  return !access || isMechanicOnly(access) || holdsNothing(access);
 }
 
 export function legacyAccess(role: LegacyRole | null): EffectiveAccess {
@@ -411,9 +416,7 @@ export function accessOfMember(member: MemberAccessRow): EffectiveAccess {
       authorizationVersion: member.authorization_version ?? 0,
       isOwner: member.is_owner,
       isDemo: member.is_demo,
-      roleVersions: active
-        .map((role) => `${role.id}:${role.version}`)
-        .sort(),
+      roleVersions: active.map((role) => `${role.id}:${role.version}`).sort(),
     },
   };
 }

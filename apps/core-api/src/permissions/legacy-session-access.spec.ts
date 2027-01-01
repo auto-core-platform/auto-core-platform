@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { assertLegacySessionAccess } from './legacy-session-access.js';
+import { OPERATION_TABLE } from './operation-table.js';
 
 function bodyOf(fn: () => void): { code: string; message: string } {
   try {
@@ -20,6 +21,7 @@ describe('assertLegacySessionAccess', () => {
         'TECH',
         { method: 'GET', path: '/api/customers', url: '', originalUrl: '' },
         () => false,
+        () => undefined,
       ),
     );
     expect(body.code).toBe('FORBIDDEN_PERMISSION');
@@ -30,8 +32,14 @@ describe('assertLegacySessionAccess', () => {
     expect(() =>
       assertLegacySessionAccess(
         'TECH',
-        { method: 'GET', path: '/api/mechanic/tasks', url: '', originalUrl: '' },
+        {
+          method: 'GET',
+          path: '/api/mechanic/tasks',
+          url: '',
+          originalUrl: '',
+        },
         () => true,
+        () => undefined,
       ),
     ).not.toThrow();
   });
@@ -40,10 +48,34 @@ describe('assertLegacySessionAccess', () => {
     const body = bodyOf(() =>
       assertLegacySessionAccess(
         'DEMO',
-        { method: 'DELETE', path: '/api/customers/1', url: '', originalUrl: '' },
+        {
+          method: 'DELETE',
+          path: '/api/customers/1',
+          url: '',
+          originalUrl: '',
+        },
         () => false,
+        () => undefined,
       ),
     );
     expect(body.code).toBe('DEMO_ACTION_FORBIDDEN');
+  });
+
+  it('leaves a member without any role only the own-session routes open to it (AUT-869)', () => {
+    const visit = (operation: string) => () =>
+      assertLegacySessionAccess(
+        '',
+        { method: 'GET', path: '/api/x', url: '', originalUrl: '' },
+        () => true,
+        () => OPERATION_TABLE[operation],
+      );
+
+    expect(visit('AuthController.getMe')).not.toThrow();
+    expect(visit('MePermissionsController.getPermissions')).not.toThrow();
+    // These session routes run without PermissionGuard, so only this check refuses them.
+    expect(visit('SavedViewsController.list')).toThrow(ForbiddenException);
+    expect(visit('DashboardWidgetsController.list')).toThrow(
+      ForbiddenException,
+    );
   });
 });
