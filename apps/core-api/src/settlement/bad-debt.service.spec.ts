@@ -466,7 +466,11 @@ describe('BadDebtService.reverse (AUT-4237)', () => {
     });
     const { service, db } = build({ found, existing: row });
     await service.reverse('inv-1', 'w1', {});
-    expect(db.invoiceWriteOff.updateMany).toHaveBeenCalled();
+    expect(db.invoiceWriteOff.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { reversed_on: expect.any(Date) },
+      }),
+    );
   });
 
   it('refuses a second reversal', async () => {

@@ -340,6 +340,10 @@ describe('TransferPaymentService (AUT-2640)', () => {
   it('AUT-4237: reverses a recovery without a later credit note', async () => {
     const { service, tx } = recovered(false);
     await service.reverse('inv-1', 'pay-1', { reason: 'Falsch gebucht' });
-    expect(tx.invoiceWriteOff.updateMany).toHaveBeenCalled();
+    expect(tx.invoiceWriteOff.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { reversed_on: expect.any(Date) },
+      }),
+    );
   });
 });
