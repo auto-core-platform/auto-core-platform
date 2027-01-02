@@ -4,7 +4,6 @@ import {
   AUDIT_FIELD_ALLOWLIST,
   AUTOMATIC_AUDIT_TABLES,
   AUDIT_OMITTED_MARKER,
-  AUTOMATIC_AUDIT_TABLES,
   applyAuditFieldPolicy,
   applyAuditFieldPolicyToDiff,
   isAuditFieldAllowed,
