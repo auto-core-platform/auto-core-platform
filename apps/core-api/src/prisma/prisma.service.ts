@@ -161,6 +161,7 @@ export class PrismaService
           custom_fields: true,
           vehicle_owner_change_count: true,
         },
+        vehicle: { owner_change_count: true },
       },
     });
 

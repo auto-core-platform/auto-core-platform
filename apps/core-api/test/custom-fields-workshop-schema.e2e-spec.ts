@@ -184,6 +184,7 @@ describe('Custom fields schema for workshop orders (AUT-4280, e2e)', () => {
 
     const storedOrder = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: order.id },
+      select: { custom_fields: true },
     });
     expect(storedOrder.custom_fields).toEqual({ lane: 'Silber' });
     const storedVehicle = await prisma.vehicle.findFirstOrThrow({

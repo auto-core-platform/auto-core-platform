@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { vehicleKeys } from '@/api/vehicles'
+
 import { VehicleInfoCard } from './VehicleInfoCard'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 
@@ -39,7 +41,27 @@ const vehicle = {
 afterEach(cleanup)
 
 describe('custom field in the Akte (AUT-4283)', () => {
+  it('WHEN a field is saved THEN the sent value is the one a following edit starts from', () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(vehicleKeys.detail('veh-1'), { ...vehicle, custom_fields: { stellplatz: 'B4', flottennummer: 'FL-1' } })
+    mocks.mutateAsync.mockResolvedValue({})
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <VehicleInfoCard vehicle={vehicle} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'save field' }))
+
+    expect(queryClient.getQueryData(vehicleKeys.detail('veh-1'))).toMatchObject({
+      custom_fields: { stellplatz: 'C1', flottennummer: 'FL-1' },
+    })
+  })
+
   it('WHEN a field is saved inline THEN the value the editor saw goes with it', () => {
+    mocks.mutateAsync.mockResolvedValue({})
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>

@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import {
   CustomFieldEntity,
   CustomFieldType,
+  ImportRowAction,
   VehiclePartyRole,
   VehicleRecordSource,
   WorkshopOrderStatus,
@@ -9,6 +10,7 @@ import {
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { restoreUpdatedEntity } from '../src/import/import-undo-writer.js';
+import { applyVehicleImportRow } from '../src/import/vehicle-import-apply.row.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
 import {
@@ -350,6 +352,10 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
     const order = await createOrder({
       custom_fields: { auftrag_text: 'Nur-intern' },
     });
+    await prisma.customer.updateMany({
+      where: { id: order.customerId },
+      data: { custom_fields: { kunde: 'Nur-intern' } },
+    });
     const key = await api()
       .post('/api/tenant-api-keys')
       .set(auth())
@@ -364,6 +370,8 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
       `/api/public/v1/workshop-orders/${order.id}`,
       '/api/public/v1/vehicles',
       `/api/public/v1/vehicles/${order.vehicleId}`,
+      '/api/public/v1/customers',
+      `/api/public/v1/customers/${order.customerId}`,
     ]) {
       const res = await api()
         .get(path)
@@ -581,6 +589,68 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
       });
     });
 
+    it('keeps the value of a vehicle imported with its first owner', async () => {
+      const owner = await createCustomer('Import');
+      const job = await prisma.importJob.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          source_system: 'legacy-dms',
+          entity_type: 'VEHICLE',
+          file_name: 'vehicles.csv',
+          file_sha256: 'aut4283',
+          mapping_json: {},
+          options_json: {},
+          status: 'APPLYING',
+          totals_json: {},
+          created_by: tenant.firebaseUid,
+          rows: {
+            create: {
+              tenant_id: tenant.tenantId,
+              row_no: 1,
+              action: ImportRowAction.CREATE,
+              external_id: 'V-1',
+              normalized_json: {},
+              errors_json: [],
+            },
+          },
+        },
+      });
+
+      await tx((client) =>
+        applyVehicleImportRow(
+          client,
+          {
+            tenantId: tenant.tenantId,
+            job,
+            actorUserId: tenant.firebaseUid,
+            audit: { writeEntityAudit: async () => {} } as never,
+          },
+          {
+            row_no: 1,
+            action: ImportRowAction.CREATE,
+            entity_id: null,
+            external_id: 'V-1',
+            normalized_json: {
+              make: 'VW',
+              model: 'Golf',
+              year: 2022,
+              customer_id: owner.id,
+              custom_fields: { flottennummer: 'FL-9' },
+            },
+          },
+        ),
+      );
+
+      const vehicle = await prisma.vehicle.findFirstOrThrow({
+        where: { customer_id: owner.id },
+        select: { custom_fields: true, owner_change_count: true },
+      });
+      expect(vehicle).toEqual({
+        custom_fields: { flottennummer: 'FL-9' },
+        owner_change_count: 0,
+      });
+    });
+
     it('stores the count of the moment on the order when its vehicle is set', async () => {
       const first = await createCustomer('Erst');
       const next = await createCustomer('Neu');
@@ -610,8 +680,34 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
       where: { id: order.id },
       data: { status: WorkshopOrderStatus.CANCELLED },
     });
-    const invoices = await prisma.invoice.findMany({
-      where: { customer_id: order.customerId },
+    const site = await prisma.site.findFirstOrThrow({ where: { id: siteId } });
+    const issued = await prisma.invoice.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: site.id,
+        legal_entity_id: site.legal_entity_id,
+        customer_id: order.customerId,
+        status: 'PAID',
+        invoice_number: `RE-4283-${unique()}`,
+        due_date: new Date(),
+        total_net: 100,
+        total_tax: 20,
+        total_gross: 120,
+      },
+    });
+    await prisma.payment.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: site.id,
+        legal_entity_id: site.legal_entity_id,
+        invoice_id: issued.id,
+        status: 'SETTLED',
+        amount: 120,
+        method: 'CASH',
+        currency: 'EUR',
+        idempotency_key: `4283-${unique()}`,
+        request_hash: '4283',
+      },
     });
 
     const report = await api()
@@ -638,9 +734,7 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
     const log = JSON.stringify(await prisma.auditLog.findMany());
     expect(log).not.toContain('Ausweis-77');
     expect(
-      await prisma.invoice.findMany({
-        where: { customer_id: order.customerId },
-      }),
-    ).toEqual(invoices);
+      await prisma.invoice.findFirstOrThrow({ where: { id: issued.id } }),
+    ).toEqual(issued);
   });
 });
