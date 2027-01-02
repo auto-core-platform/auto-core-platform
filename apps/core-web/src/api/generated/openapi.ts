@@ -25165,6 +25165,13 @@ export interface components {
             /** @description The key is reserved by the system: values are no longer saved, create a replacement field. */
             reserved_key: boolean;
             sort_order: number;
+            print_on_invoice: boolean;
+            label_en: string | null;
+            option_labels_en: {
+                [key: string]: string;
+            } | null;
+            /** @description Send it back with every change. */
+            version: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -25179,6 +25186,13 @@ export interface components {
             values: components["schemas"]["CustomFieldValueUsageDto"][];
         };
         CreateCustomFieldDefinitionDto: {
+            /** @description Print the value on invoices and credit notes. At most 5 fields per entity. */
+            print_on_invoice?: boolean;
+            label_en?: string | null;
+            /** @description English label per SELECT option, keyed by the option text. Replaces the labels of the current options. */
+            option_labels_en?: {
+                [key: string]: string;
+            } | null;
             entity: components["schemas"]["CustomFieldEntity"];
             /** @description Slug key; derived from label when omitted. */
             key?: string;
@@ -25202,6 +25216,20 @@ export interface components {
             to: string;
         };
         UpdateCustomFieldDefinitionDto: {
+            /** @description Print the value on invoices and credit notes. At most 5 fields per entity. */
+            print_on_invoice?: boolean;
+            label_en?: string | null;
+            /** @description English label per SELECT option, keyed by the option text. Replaces the labels of the current options. */
+            option_labels_en?: {
+                [key: string]: string;
+            } | null;
+            /** @description Version the change is based on. An older version gets 409 and changes nothing. */
+            version: number;
+            /**
+             * @description Required when a vehicle field with stored values is made printable: keep the values or clear them all.
+             * @enum {string}
+             */
+            print_existing_values?: "KEEP" | "CLEAR";
             label?: string;
             options?: string[];
             /** @description Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records. */

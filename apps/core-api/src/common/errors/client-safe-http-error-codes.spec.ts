@@ -545,6 +545,16 @@ describe('client-safe HTTP error codes', () => {
     ).toEqual({ position: 'FL' });
   });
 
+  it('AUT-4281: forwards only the record IDs and text names of an unprintable field', () => {
+    expect(
+      pickClientSafeHttpErrorStructuredDetails({
+        code: 'CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS',
+        printTexts: ['label_en'],
+        printRecords: [{ id: 'v-1', value: 'geheim' }, { value: 'x' }],
+      }),
+    ).toEqual({ printTexts: ['label_en'], printRecords: [{ id: 'v-1' }] });
+  });
+
   it('forwards no detail fields for codes outside the allowlist', () => {
     expect(
       pickClientSafeHttpErrorDetails({
@@ -807,11 +817,15 @@ describe('client-safe allowlist parity', () => {
       'CUSTOM_FIELD_LIMIT_EXCEEDED',
       'CUSTOM_FIELD_NOT_FOUND',
       'CUSTOM_FIELD_NUMBER_INVALID',
+      'CUSTOM_FIELD_PRINT_CHOICE_REQUIRED',
+      'CUSTOM_FIELD_PRINT_LIMIT_EXCEEDED',
+      'CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS',
       'CUSTOM_FIELD_PURPOSE_REQUIRED',
       'CUSTOM_FIELD_REORDER_INVALID',
       'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
       'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
       'CUSTOM_FIELD_VALUE_INVALID',
+      'CUSTOM_FIELD_VERSION_CONFLICT',
     ]);
     expect(allowlisted).toEqual(thrown);
     expect(thrown.filter((code) => !publicCodes.has(code))).toEqual([]);

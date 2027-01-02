@@ -40,7 +40,7 @@ export function CustomFieldsSettingsTab() {
     try {
       await updateMutation.mutateAsync({
         id: def.id,
-        data: { archived: !def.archived },
+        data: { archived: !def.archived, version: def.version },
       })
       toast.success(
         def.archived

@@ -64,6 +64,38 @@
     "public": true,
     "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
   },
+  "CUSTOM_FIELD_PRINT_CHOICE_REQUIRED": {
+    "en": "Vehicles with a value: {{count}}. Keep or clear the values.",
+    "de": "Fahrzeuge mit Wert: {{count}}. Werte behalten oder leeren.",
+    "public": true,
+    "params": [
+      "count"
+    ],
+    "note": "AUT-4281: print option on a vehicle field with stored values."
+  },
+  "CUSTOM_FIELD_PRINT_LIMIT_EXCEEDED": {
+    "en": "At most {{max}} fields per area can be printed.",
+    "de": "Höchstens {{max}} Felder pro Bereich können gedruckt werden.",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-4281"
+  },
+  "CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS": {
+    "en": "The PDF cannot show some characters of this field. Change them first.",
+    "de": "Das PDF kann einige Zeichen dieses Felds nicht darstellen. Bitte zuerst ändern.",
+    "public": true,
+    "params": [
+      "count",
+      "entity"
+    ],
+    "structuredParams": [
+      "printTexts",
+      "printRecords"
+    ],
+    "note": "AUT-4281"
+  },
   "CUSTOM_FIELD_PURPOSE_REQUIRED": {
     "en": "Custom field purpose required.",
     "de": "Für ein eigenes Feld muss ein Zweck angegeben werden.",
@@ -93,5 +125,11 @@
     "de": "Der Wert für dieses eigene Feld ist ungültig.",
     "public": true,
     "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_VERSION_CONFLICT": {
+    "en": "The field was changed in the meantime. Open it again.",
+    "de": "Das Feld wurde inzwischen geändert. Bitte erneut öffnen.",
+    "public": true,
+    "note": "AUT-4281, AUT-3532"
   }
 }

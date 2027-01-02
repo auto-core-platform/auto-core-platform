@@ -442,6 +442,7 @@ describe('CustomFieldsSettingsTab', () => {
     searchable: false,
     show_as_column: false,
     sort_order: 0,
+    version: 3,
   }
 
   function mockCardApi(usage: () => Promise<unknown>) {
@@ -497,7 +498,11 @@ describe('CustomFieldsSettingsTab', () => {
       if (url.endsWith('/usage')) return goldInUse()
       if (init?.method !== 'PATCH') return [selectDefinition]
       patchCount += 1
-      return { ...selectDefinition, options: patchCount < 3 ? ['Silber', 'Gold'] : ['Silber'] }
+      return {
+        ...selectDefinition,
+        version: 3 + patchCount,
+        options: patchCount < 3 ? ['Silber', 'Gold'] : ['Silber'],
+      }
     })
     await removeGold()
     fireEvent.change(await screen.findByRole('combobox', { name: 'Vorhandene Werte „Gold“' }), {
@@ -507,6 +512,55 @@ describe('CustomFieldsSettingsTab', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(patchBodies()).toHaveLength(3)
+    // Each further batch builds on the version the previous one returned.
+    expect(patchBodies().map((body) => body.version)).toEqual([3, 4, 5])
+  })
+
+  it('AUT-4281: a save retried after a failed batch builds on the version it already wrote', async () => {
+    let patchCount = 0
+    mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
+      if (url.endsWith('/usage')) return goldInUse()
+      if (init?.method !== 'PATCH') return [selectDefinition]
+      patchCount += 1
+      if (patchCount === 2) throw new Error('HTTP 500')
+      return {
+        ...selectDefinition,
+        version: 3 + patchCount,
+        options: patchCount === 1 ? ['Silber', 'Gold'] : ['Silber'],
+      }
+    })
+    await removeGold()
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Vorhandene Werte „Gold“' }), {
+      target: { value: 'Silber' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(patchBodies().map((body) => body.version)).toEqual([3, 4, 4])
+  })
+
+  it.each([
+    { language: 'de' as DialogLanguage, edit: 'Bearbeiten', expected: 'Das Feld wurde inzwischen geändert. Bitte erneut öffnen.' },
+    { language: 'en' as DialogLanguage, edit: 'Edit', expected: 'The field was changed in the meantime. Open it again.' },
+  ])('AUT-4281: a save based on an old version keeps the input and says why ($language)', async ({ language, edit, expected }) => {
+    if (language === 'en') await changeUiLanguage('en')
+    mockFetchJsonWithAuth.mockImplementation(async (_url: string, _fallback: unknown, init?: { method?: string }) => {
+      if (init?.method === 'PATCH') {
+        throw { status: 409, data: { statusCode: 409, code: 'CUSTOM_FIELD_VERSION_CONFLICT', message: 'Changed.' } }
+      }
+      return [selectDefinition]
+    })
+    renderTab()
+    const copy = dialogCopy[language]
+    fireEvent.click(await screen.findByRole('button', { name: edit }))
+    fireEvent.change(screen.getByLabelText(copy.label), { target: { value: 'Kartenart' } })
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected)
+    expect(screen.getByLabelText(copy.label)).toHaveValue('Kartenart')
+    expect(patchBodies()[0]).toMatchObject({ version: 3, label: 'Kartenart' })
   })
 
   it('AUT-3531: removing an unused option saves without a question', async () => {
@@ -538,7 +592,7 @@ describe('CustomFieldsSettingsTab', () => {
     expect(patchBodies()).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: 'Archivieren' }))
 
-    await waitFor(() => expect(patchBodies()).toEqual([{ archived: true }]))
+    await waitFor(() => expect(patchBodies()).toEqual([{ archived: true, version: 3 }]))
   })
 
   it('AUT-3531: archiving stays blocked with a reason when the count cannot be loaded', async () => {

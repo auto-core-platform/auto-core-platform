@@ -2,7 +2,7 @@ import { CustomFieldEntity, type Prisma } from '@prisma/client';
 
 type RecordWhere = {
   tenant_id: string;
-  id?: string | { in: string[] };
+  id?: string | { in: string[] } | { gt: string };
   custom_fields?: Prisma.JsonFilter;
 };
 

@@ -1619,6 +1619,29 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_PRINT_CHOICE_REQUIRED": {
+      "public": true,
+      "params": [
+        "count"
+      ]
+    },
+    "CUSTOM_FIELD_PRINT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS": {
+      "public": true,
+      "params": [
+        "count",
+        "entity"
+      ],
+      "structuredParams": [
+        "printTexts",
+        "printRecords"
+      ]
+    },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
       "params": []
@@ -1636,6 +1659,10 @@
       "params": []
     },
     "CUSTOM_FIELD_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOM_FIELD_VERSION_CONFLICT": {
       "public": true,
       "params": []
     },

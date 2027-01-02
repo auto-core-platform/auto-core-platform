@@ -77423,6 +77423,24 @@
           "sort_order": {
             "type": "number"
           },
+          "print_on_invoice": {
+            "type": "boolean"
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "version": {
+            "type": "number",
+            "description": "Send it back with every change."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -77446,6 +77464,10 @@
           "show_as_column",
           "reserved_key",
           "sort_order",
+          "print_on_invoice",
+          "label_en",
+          "option_labels_en",
+          "version",
           "createdAt",
           "updatedAt"
         ]
@@ -77486,6 +77508,23 @@
       "CreateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
+          "print_on_invoice": {
+            "type": "boolean",
+            "description": "Print the value on invoices and credit notes. At most 5 fields per entity."
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "description": "English label per SELECT option, keyed by the option text. Replaces the labels of the current options."
+          },
           "entity": {
             "allOf": [
               {
@@ -77569,6 +77608,36 @@
       "UpdateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
+          "print_on_invoice": {
+            "type": "boolean",
+            "description": "Print the value on invoices and credit notes. At most 5 fields per entity."
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "description": "English label per SELECT option, keyed by the option text. Replaces the labels of the current options."
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Version the change is based on. An older version gets 409 and changes nothing."
+          },
+          "print_existing_values": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "CLEAR"
+            ],
+            "description": "Required when a vehicle field with stored values is made printable: keep the values or clear them all."
+          },
           "label": {
             "type": "string",
             "maxLength": 60
@@ -77614,7 +77683,10 @@
           "confirmNoArt9": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "version"
+        ]
       },
       "ReorderCustomFieldDefinitionsDto": {
         "type": "object",
