@@ -60,6 +60,7 @@ import {
 } from './settlement-snapshot.validation.js';
 import { BANK_USER_NAME_SELECT } from '../bank-reconciliation/bank-user-display-name.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
+import { loadBadDebtHistory } from './bad-debt-history.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 import {
   mapPaymentHistoryItem,
@@ -241,6 +242,11 @@ export class SettlementService {
         siteTimezone: site?.timezone,
       }),
       outstanding: computeInvoiceBalance(invoice).outstanding.toFixed(2),
+      // AUT-4237: written off as bad debt; money for it is still accepted.
+      badDebtOpen: computeInvoiceBalance(invoice).badDebt.toFixed(2),
+      // An unpaid down payment invoice has no VAT booked yet, so nothing can be written off.
+      badDebtPossible: !invoice.down_payment,
+      badDebts: await loadBadDebtHistory(this.prisma, tenantId, invoiceId),
       // AUT-2945: credit of this invoice, the cap for a payout or offset.
       invoiceCredit: computeInvoiceCredit(
         computeInvoiceBalance(invoice),
@@ -864,6 +870,8 @@ export class SettlementService {
             mode: params.rksvMode,
             amount: amount.toFixed(2),
           }),
+          // Status to restore when the invoice is open again (AUT-4237: a write-off taken back).
+          bank_reopen_status: params.invoice.status,
         },
       });
       const fiscalReceipt = await tx.fiscalReceipt.create({
@@ -1288,7 +1296,12 @@ export class SettlementService {
       invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
       where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
-      include: { credit_notes, payments, write_offs },
+      include: {
+        credit_notes,
+        payments,
+        write_offs,
+        down_payment: { select: { id: true } },
+      },
     });
     if (!invoice) {
       throw new NotFoundException('Invoice not found');

@@ -1,6 +1,7 @@
 import {
   CostBearer,
   InvoiceStatus,
+  InvoiceTaxMode,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -9,6 +10,7 @@ import {
   type CreditNote,
   type Invoice,
 } from '@prisma/client';
+import { BAD_DEBT_LEDGER_REASONS } from '../finance/receivables/invoice-balance.js';
 import { hasCancelledDownPayment } from '../invoices/down-payment-settlement.js';
 import {
   billedInvoiceSelect,
@@ -36,6 +38,8 @@ export const CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES = {
     'The order has had its final invoice without this down payment.',
   CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED:
     'A down payment of this invoice is cancelled or unpaid. Reverse its credit note and pay it first.',
+  CREDIT_NOTE_REVERSAL_BAD_DEBT:
+    'Part of this invoice was written off after this credit note. Take the write-off back first.',
   ...DELIVERY_REVERSAL_BLOCK_MESSAGES,
 } as const;
 
@@ -162,11 +166,40 @@ async function findVehicleOrDownPaymentBlock(
     : null;
 }
 
+/**
+ * AUT-4237: a write-off on a margin car corrected only the margin VAT this credit note left, so it has to be
+ * taken back before the credit note.
+ */
+async function isMarginWrittenOffSince(
+  db: Prisma.TransactionClient,
+  creditNote: Pick<CreditNote, 'finalized_at'>,
+  invoice: Invoice,
+): Promise<boolean> {
+  const snapshot = invoice.snapshot as { tax_mode?: string } | null;
+  if (snapshot?.tax_mode !== InvoiceTaxMode.MARGIN_SCHEME) return false;
+  const later = await db.invoiceWriteOff.findFirst({
+    where: {
+      tenant_id: invoice.tenant_id,
+      invoice_id: invoice.id,
+      reason: { in: [...BAD_DEBT_LEDGER_REASONS] },
+      reversed_on: null,
+      createdAt: { gt: creditNote.finalized_at ?? undefined },
+    },
+    select: { id: true },
+  });
+  return later !== null;
+}
+
 export async function findCreditNoteReversalBlock(
   db: Prisma.TransactionClient,
   creditNote: Pick<
     CreditNote,
-    'id' | 'status' | 'snapshot' | 'credit_number' | 'billing_error'
+    | 'id'
+    | 'status'
+    | 'snapshot'
+    | 'credit_number'
+    | 'billing_error'
+    | 'finalized_at'
   > & {
     eInvoiceDocument: { id: string } | null;
   },
@@ -181,6 +214,9 @@ export async function findCreditNoteReversalBlock(
     (await findDeliveryReversalBlock(db, creditNote, invoice)) ??
     (await findVehicleOrDownPaymentBlock(db, invoice));
   if (block) return block;
+  if (await isMarginWrittenOffSince(db, creditNote, invoice)) {
+    return 'CREDIT_NOTE_REVERSAL_BAD_DEBT';
+  }
   if (await isOrderRebilled(db, invoice)) {
     return 'CREDIT_NOTE_REVERSAL_ORDER_REBILLED';
   }

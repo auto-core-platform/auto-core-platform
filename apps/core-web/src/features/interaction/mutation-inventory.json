@@ -2329,6 +2329,20 @@
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
     },
     {
+      "operationId": "invoice.bad-debt.record",
+      "owningHook": "useRecordBadDebt",
+      "sourceFile": "api/useBadDebts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A write-off corrects VAT. The server checks role, open amount, date and period lock and stores the evidence; the dialog closes only after it confirmed."
+    },
+    {
+      "operationId": "invoice.bad-debt.reverse",
+      "owningHook": "useReverseBadDebt",
+      "sourceFile": "api/useBadDebts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The counter booking reopens the invoice and writes an audit entry. The server checks payments received and the period lock; the card marks it only after the server confirmed it."
+    },
+    {
       "operationId": "invoice.credit.payout",
       "owningHook": "usePayoutCredit",
       "sourceFile": "api/useCreditMovements.ts",

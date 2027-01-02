@@ -114,6 +114,26 @@ async function fetchPayments({ prisma, tenantId, customerId }: Scope) {
   }));
 }
 
+/** AUT-4237: rests and bad debts written off on the customer's invoices; storage keys and staff stay out. */
+function fetchInvoiceWriteOffs({ prisma, tenantId, customerId }: Scope) {
+  return prisma.invoiceWriteOff.findMany({
+    where: { tenant_id: tenantId, invoice: { customer_id: customerId } },
+    select: {
+      invoice: { select: { id: true, invoice_number: true } },
+      reason: true,
+      amount: true,
+      net: true,
+      tax: true,
+      fee_amount: true,
+      booked_on: true,
+      uncollectible_on: true,
+      reversed_on: true,
+      evidence_file_name: true,
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
 function fetchTyreSets({ prisma, tenantId, customerId }: Scope) {
   return prisma.tyreSet.findMany({
     where: { tenant_id: tenantId, customer_id: customerId },
@@ -871,6 +891,7 @@ export async function fetchArt15LinkedRecords(
     legacyDocuments,
     creditNotes,
     payments,
+    invoiceWriteOffs,
     tyreSets,
     tyreSetOwnerChanges,
     tyreSetDisposals,
@@ -898,6 +919,7 @@ export async function fetchArt15LinkedRecords(
     fetchLegacyDocuments(scope),
     fetchCreditNotes(scope),
     fetchPayments(scope),
+    fetchInvoiceWriteOffs(scope),
     fetchTyreSets(scope),
     fetchTyreSetOwnerChanges(scope),
     fetchTyreSetDisposals(scope),
@@ -934,6 +956,7 @@ export async function fetchArt15LinkedRecords(
     legacy_documents: legacyDocuments,
     credit_notes: creditNotes,
     payments,
+    invoice_write_offs: invoiceWriteOffs,
     tyre_sets: tyreSets,
     tyre_set_owner_changes: tyreSetOwnerChanges,
     // The mail itself is in `emails`; its queue id is internal.

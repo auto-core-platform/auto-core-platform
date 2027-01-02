@@ -40,6 +40,25 @@ export type CustomerPaymentFormValues = {
 
 export type CostTypeAccountValues = Record<PurchaseCostType, string>
 
+/** AUT-4237: one VAT correction account per rate of AT and DE, and one for the VAT of a margin. */
+export const BAD_DEBT_TAX_ACCOUNT_KEYS = ['vat20', 'vat19', 'vat13', 'vat10', 'vat7', 'margin'] as const
+export type BadDebtTaxAccountKey = (typeof BAD_DEBT_TAX_ACCOUNT_KEYS)[number]
+export type BadDebtTaxAccountValues = Record<BadDebtTaxAccountKey, string>
+
+/** Margin-scheme documents are only exported to DATEV, so AT has no margin account. */
+export const BAD_DEBT_TAX_KEYS_BY_COUNTRY: Readonly<Record<'AT' | 'DE', readonly BadDebtTaxAccountKey[]>> = {
+  AT: ['vat20', 'vat13', 'vat10'],
+  DE: ['vat19', 'vat7', 'margin'],
+}
+
+function toBadDebtTaxAccountValues(
+  stored: AccountingSerializerParams['badDebtTaxAccounts'],
+): BadDebtTaxAccountValues {
+  return Object.fromEntries(
+    BAD_DEBT_TAX_ACCOUNT_KEYS.map((key) => [key, stored?.[key] ?? '']),
+  ) as BadDebtTaxAccountValues
+}
+
 function toCostTypeAccountValues(
   stored: AccountingSerializerParams['purchaseCostTypeAccounts'],
 ): CostTypeAccountValues {
@@ -81,6 +100,8 @@ export type ProfileFormState = CustomerPaymentFormValues & {
   roundingSteuercode: string
   passThroughAccount: string
   novaAccount: string
+  badDebtLossAccount: string
+  badDebtTaxAccounts: BadDebtTaxAccountValues
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
@@ -98,6 +119,7 @@ const ACCOUNT_PARAM_KEYS = [
   'roundingSteuercode',
   'passThroughAccount',
   'novaAccount',
+  'badDebtLossAccount',
   'customerPaymentSource',
   'customerPaymentAccount',
   'customerOffsetAccount',
@@ -110,6 +132,7 @@ function splitAccountParams(params: AccountingSerializerParams) {
   delete rest.datev
   delete rest.bookingRowsPerLine
   delete rest.purchaseCostTypeAccounts
+  delete rest.badDebtTaxAccounts
   const accounts = {
     purchaseExpenseAccount: '',
     vehiclePurchaseStockAccount: '',
@@ -123,6 +146,7 @@ function splitAccountParams(params: AccountingSerializerParams) {
     roundingSteuercode: '',
     passThroughAccount: '',
     novaAccount: '',
+    badDebtLossAccount: '',
     customerPaymentSource: '',
     customerPaymentAccount: '',
     customerOffsetAccount: '',
@@ -143,6 +167,7 @@ export function toProfileFormState(profile: AccountingProfileRecord): ProfileFor
   return {
     ...accounts,
     serializerParamsRest,
+    badDebtTaxAccounts: toBadDebtTaxAccountValues(profile.serializer_params.badDebtTaxAccounts),
     purchaseCostTypeAccounts: toCostTypeAccountValues(profile.serializer_params.purchaseCostTypeAccounts),
     advisorNumber: profile.advisor_number ?? '',
     clientNumber: profile.client_number ?? '',
@@ -215,6 +240,10 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     roundingSteuercode: blankToNull(form.roundingSteuercode),
     passThroughAccount: blankToNull(form.passThroughAccount),
     novaAccount: blankToNull(form.novaAccount),
+    badDebtLossAccount: blankToNull(form.badDebtLossAccount),
+    badDebtTaxAccounts: Object.fromEntries(
+      BAD_DEBT_TAX_ACCOUNT_KEYS.map((key) => [key, blankToNull(form.badDebtTaxAccounts[key])]),
+    ),
     customerPaymentSource: blankToNull(form.customerPaymentSource),
     customerPaymentAccount: blankToNull(form.customerPaymentAccount),
     customerOffsetAccount: blankToNull(form.customerOffsetAccount),

@@ -262,7 +262,7 @@ Applies to DATEV, RZL and BMD (ADR-0058 “Everything is delivered once”).
 - A counter booking mirrors the delivered file (AUT-4888, `accounting-export-mirror.ts`): same accounts, tax key and amounts on the opposite side, whatever the export profile or the supplier's account says today. This holds for cancelled invoices and supplier bills, counter-entries of delivered supplier bills, cancelled car purchases and offsets, and reversals of customer credit notes. The document is built with the profile snapshot of its run; accounts and tax keys are read from the stored file, so runs made before this rule are mirrored too. A file names no document id: rows are matched by document number, booking text and amount, and by the supplier's account when two suppliers use the same number.
 - A car purchase takes back its current price on the delivered accounts, because a value agreed anew has a booking of its own (AUT-4602).
 - When the rows are not clearly found, or the run has another file format, the counter booking uses today's settings and the preview names it (`counterBookingsOnCurrentSettings`). The same goes for a trade-in return (AUT-4883) whose row is not in the file.
-- Known limits: undone write-offs, counter entries of preparation costs, of costs of sale and of bill differences of a car purchase still use today's accounts. A value correction of a trade-in uses the trade-in account of its own day, the return takes the whole rest from the account in the invoice's file.
+- Known limits: undone cash discount and small-amount write-offs, counter entries of preparation costs, of costs of sale and of bill differences of a car purchase still use today's accounts. A value correction of a trade-in uses the trade-in account of its own day, the return takes the whole rest from the account in the invoice's file.
 - Generating takes the finance settings lock and checks the delivered set again; a parallel run that wrote the same booking answers `EXPORT_PREVIEW_STALE`.
 - `POST /api/finance/accounting-exports/:id/withdraw` (`reason`: `NOT_IMPORTED` or `DELETED_AT_TAX_ADVISER`; OWNER, ADMIN, ACCOUNTING with complete site scope) takes a run back: everything of the run counts as not delivered. Run, file and download stay unchanged and are marked. The action is audited.
 - A later run that holds a correction for a document of the run must be taken back first (`EXPORT_WITHDRAW_LATER_RUN_FIRST`).
@@ -300,6 +300,16 @@ Both use `TTMMJJJJ`. A later reduction is taxed in the period in which it happen
 - Read the field table of the official description and import one file with a December supply and a January invoice.
 - Check whether DATEV accepts a date of supply outside the period of the booking batch, and a date of supply after the invoice date (DATEV help document 1027399 assumes that the invoice is not dated before the supply).
 - Confirm the tax period of credit notes, above all of a cancellation that only corrects a wrong invoice.
+
+## Bad Debts (AUT-4237)
+
+Applies to DATEV, RZL and BMD (`accounting-export-bad-debt.ts`).
+
+- A written-off receivable credits the customer account twice: the net amount against `serializerParams.badDebtLossAccount`, the VAT of each rate against its own account in `serializerParams.badDebtTaxAccounts` (`vat20`, `vat19`, `vat13`, `vat10`, `vat7`, and `margin` for margin VAT). Neither row carries a tax key, so the account is what separates the rates. A 0 % line has the loss row only; a margin-scheme line has the loss net of margin VAT, and the margin VAT. No account has a default; a missing one, also for a single rate, blocks the entry (`ACCOUNTING_MAPPING_INCOMPLETE`). A counter booking takes the accounts of the delivered file. The profile form asks AT for 20, 13 and 10 % and DE for 19, 7 % and margin VAT (margin documents are only exported to DATEV).
+- The booking text names the rate (`Marge` for margin VAT) and the month of uncollectability (`Forderungsverlust RE-1 20% USt 03/2026`). With `datev.writeSupplyPeriod` on, field 116 holds the day of uncollectability.
+- A counter booking (`Storno ...`) is dated with the undo and mirrors the delivered file on the opposite side (AUT-4888).
+- Money received later is the opposite booking in the payment month (`Zahlungseingang ausgebucht RE-1 20%`). A run with a write-off cannot be taken back while a later run holds its counter booking or money received on it.
+- Dunning fees are not exported, because ACP never books them as a receivable.
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 

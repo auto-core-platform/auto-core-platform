@@ -77,7 +77,8 @@
     "paymentState": {
       "partiallyPaid": "Teilweise bezahlt",
       "open": "Offen",
-      "credited": "Gutgeschrieben"
+      "credited": "Gutgeschrieben",
+      "writtenOff": "Ausgebucht"
     },
     "picker": {
       "title": "Neue Rechnung",
@@ -260,6 +261,7 @@
         "total": "Brutto",
         "credited": "Gutgeschrieben",
         "paid": "Bezahlt",
+        "writtenOff": "Ausgebucht",
         "outstanding": "Offen",
         "nova": "NoVA (ohne USt)"
       },

@@ -71,6 +71,12 @@ import { loadVendorCreditNoteCandidates } from './accounting-export-vendor-credi
 import { withWritableSupplierNumber } from './accounting-export-supplier-numbers.js';
 import { withSupplyPeriod } from './accounting-export-supply-period.js';
 import {
+  badDebtAccountIssues,
+  isBadDebtReason,
+  mirrorBadDebtRows,
+  takenBackEntry,
+} from './accounting-export-bad-debt.js';
+import {
   buildWriteOffRows,
   loadWriteOffExportEntries,
   type WriteOffExportEntry,
@@ -762,14 +768,21 @@ function buildWriteOffCandidate(
   entry: WriteOffExportEntry,
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
-  const blockers = collectBlockersForCreditNote(
-    {
-      id: entry.id,
-      credit_number: entry.invoiceNumber,
-      snapshot: entry.snapshot,
-    },
-    rules,
-  ).map((blocker) => ({ ...blocker, documentKind: 'WRITE_OFF' as const }));
+  const blockers = [
+    ...collectBlockersForCreditNote(
+      {
+        id: entry.id,
+        credit_number: entry.invoiceNumber,
+        snapshot: entry.snapshot,
+      },
+      rules,
+    ),
+    ...badDebtAccountIssues(entry, rules).map((issue) => ({
+      ...issue,
+      documentId: entry.id,
+      documentNumber: entry.invoiceNumber,
+    })),
+  ].map((blocker) => ({ ...blocker, documentKind: 'WRITE_OFF' as const }));
 
   return withRowAmountBlocker(
     withRowTextBlocker(
@@ -790,6 +803,24 @@ function buildWriteOffCandidate(
     ),
     rules,
   );
+}
+
+/** AUT-4237: the counter booking of a bad debt takes the accounts of the file that holds the entry. */
+function writeOffCandidate(
+  entry: WriteOffExportEntry,
+  rules: AccountingExportAllocationRules,
+): CounterCandidate {
+  const candidate = buildWriteOffCandidate(entry, rules);
+  if (!entry.isReversal || !isBadDebtReason(entry.reason)) return candidate;
+  return counterBooking(rules, {
+    amountsFrom: 'file',
+    original: (fileRules) =>
+      buildWriteOffCandidate(takenBackEntry(entry), fileRules),
+    reverse: (original) => ({
+      ...candidate,
+      rows: mirrorBadDebtRows(original.rows, entry),
+    }),
+  });
 }
 
 type ExportCreditNote = {
@@ -1271,7 +1302,7 @@ export async function loadAccountingExportCandidates(
     });
 
   const writeOffCandidates = writeOffs.map((entry) =>
-    buildWriteOffCandidate(entry, rules),
+    writeOffCandidate(entry, rules),
   );
 
   const asDelivered = (candidates: CounterCandidate[]) =>
@@ -1283,7 +1314,11 @@ export async function loadAccountingExportCandidates(
       delivered,
     );
   const [customerDocuments, supplierDocuments] = await Promise.all([
-    asDelivered([...invoiceCounters, ...creditCandidates]),
+    asDelivered([
+      ...invoiceCounters,
+      ...creditCandidates,
+      ...writeOffCandidates,
+    ]),
     asDelivered([
       ...vehicleCandidates,
       ...purchaseCandidates,
@@ -1295,7 +1330,6 @@ export async function loadAccountingExportCandidates(
     ...invoiceCandidates,
     ...customerDocuments,
     ...downPaymentCandidates,
-    ...writeOffCandidates,
     ...[
       ...[
         ...supplierDocuments,

@@ -446,6 +446,11 @@ const DEFINITIONS = [
     'View invoices of all sites',
   ],
   ['invoice.send', 'Rechnung versenden', 'Send invoice'],
+  [
+    'invoice.bad_debt.write',
+    'Uneinbringliche Forderung ausbuchen',
+    'Write off bad debts',
+  ],
   ['invoice.transfer.record', 'Überweisung erfassen', 'Record bank transfer'],
   [
     'invoice.transfer.reverse',

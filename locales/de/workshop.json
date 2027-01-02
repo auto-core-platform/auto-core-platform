@@ -411,6 +411,7 @@
         "NONE": "Keine Rechnung",
         "DRAFT": "Entwurf",
         "OPEN": "Rechnung offen",
+        "WRITTEN_OFF": "Ausgebucht",
         "PAID": "Bezahlt"
       },
       "open": "Öffnen"
