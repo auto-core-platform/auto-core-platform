@@ -21,10 +21,21 @@ vi.mock('@/api/vehicles', async (importOriginal) => ({
 vi.mock('./useVehiclePlateInlineSave', () => ({ useVehiclePlateInlineSave: () => ({ savePlate: vi.fn(), notice: null }) }))
 vi.mock('@/components/vehicles/VehicleGewaehrleistungSection', () => ({ VehicleGewaehrleistungSection: () => null }))
 vi.mock('@/components/custom-fields/CustomFieldsSection', () => ({
-  CustomFieldsSection: ({ onSaveField }: { onSaveField: (key: string, value: string | null, seen: unknown) => Promise<unknown> }) => (
-    <button type="button" onClick={() => void onSaveField('stellplatz', 'C1', 'B4').catch(() => undefined)}>
-      save field
-    </button>
+  CustomFieldsSection: ({
+    onSaveField,
+    onReload,
+  }: {
+    onSaveField: (key: string, value: string | null, seen: unknown) => Promise<unknown>
+    onReload: () => Promise<unknown>
+  }) => (
+    <>
+      <button type="button" onClick={() => void onSaveField('stellplatz', 'C1', 'B4').catch(() => undefined)}>
+        save field
+      </button>
+      <button type="button" onClick={() => void onReload()}>
+        reload record
+      </button>
+    </>
   ),
 }))
 
@@ -95,5 +106,21 @@ describe('custom field in the Akte (AUT-4283)', () => {
       id: 'veh-1',
       data: { custom_fields: { stellplatz: 'C1' }, expected_values: { custom_fields: { stellplatz: 'B4' } } },
     })
+  })
+
+  it('WHEN a conflict asks to reload THEN the vehicle is read again (AUT-4284)', () => {
+    const queryClient = new QueryClient()
+    const refetch = vi.spyOn(queryClient, 'refetchQueries')
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <VehicleInfoCard vehicle={vehicle} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'reload record' }))
+
+    expect(refetch).toHaveBeenCalledWith({ queryKey: vehicleKeys.detail('veh-1'), exact: true }, { throwOnError: true })
   })
 })

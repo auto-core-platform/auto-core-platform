@@ -402,7 +402,7 @@
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": "Custom field select options required.",
     "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": "Custom field unknown or archived.",
     "CUSTOM_FIELD_VALUE_INVALID": "Custom field value invalid.",
-    "CUSTOM_FIELD_VERSION_CONFLICT": "The field was changed in the meantime. Open it again.",
+    "CUSTOM_FIELD_VERSION_CONFLICT": "The field was changed in the meantime.",
     "DASHBOARD_WIDGET_INVALID": "Invalid dashboard widget.",
     "DASHBOARD_WIDGET_LIMIT": "Maximum number of dashboard widgets reached.",
     "DATE_INVALID": "This date does not exist in the calendar.",

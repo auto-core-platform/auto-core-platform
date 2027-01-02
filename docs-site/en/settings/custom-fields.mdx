@@ -1,9 +1,9 @@
 ---
 title: "Custom fields"
-description: "Add extra fields for customers and vehicles, fill them on the record, and filter lists."
+description: "Add extra fields for customers, vehicles and orders, fill them on the record, and filter lists."
 ---
 
-**Custom fields** are extra values your workshop names itself — a fleet number, for example. They apply to **Customers** or **Vehicles**, not to orders or invoices.
+**Custom fields** are extra values your workshop names itself — a fleet number, for example. They apply to **Customers**, **Vehicles** or workshop **Orders**.
 
 <Info>
 The **Custom fields** card sits under **Settings** in the **System** group only when custom fields are enabled for the tenant, and only for **OWNER** and **ADMIN**. If the card is missing, the feature is off. Workshop screens have no switch for it.
@@ -18,10 +18,10 @@ The screen states that your workshop is the controller for these fields, needs a
     Gear → **Settings** overview. **Search settings…** or group **System** → **Custom fields**.
   </Step>
   <Step title="Create a field">
-    **Custom field**. **Label**, **Field type** (**Text**, **Number**, **Date**, **Select**, **Yes/No**), and **Purpose (required)**. The system builds the key from the label; under **For interfaces** you can set it yourself (a–z, 0–9, `_`, letter first). It stays fixed after creation. For **Select**, one option per line. Save confirms **Custom field created.** Keys the system uses for the advertising block (`mail_stop`, `privacy_objection`, and their history keys such as `mail_stop_at`) are reserved.
+    **Custom field**. **Label**, **Field type** (**Text**, **Number**, **Date**, **Select**, **Yes/No**), and **Purpose (required)**. The system builds the key from the label; under **For interfaces** you can set it yourself (a–z, 0–9, `_`, letter first). It stays fixed after creation. For **Select**, one option per line. Optional: an **English label** and an English text per option. Save confirms **Custom field created.** Keys the system uses for the advertising block (`mail_stop`, `privacy_objection`, and their history keys such as `mail_stop_at`) are reserved.
   </Step>
   <Step title="Fill it on the record">
-    The customer or vehicle detail card shows a **Custom fields** section. Empty values read **Not set**.
+    The customer or vehicle detail card and the workshop order show a **Custom fields** section once a field exists. Empty values read **Not set**. On invoiced and cancelled orders the values are read-only.
   </Step>
   <Step title="Use it in the list">
     On [Customers](/en/workflows/customers) and [Vehicles](/en/workflows/vehicles): filter **Custom fields**, then **Apply**. Show the fields under **Columns**. **Export CSV** includes the visible columns.
@@ -38,6 +38,12 @@ The screen states that your workshop is the controller for these fields, needs a
 <AccordionGroup>
   <Accordion title="Personal data">
     **Personal data (Art. 15 / erasure)** marks a field as personal data. Without the tick, the dialog still asks you to check whether a link remains (customer, plate, owner). The confirmation reads: *I explicitly confirm that no special-category personal data (GDPR Art. 9) will be stored in this field.*
+  </Accordion>
+  <Accordion title="Print on invoices">
+    **Print on invoices** marks a field for the invoice printout (at most five per area). Invoices do not print these values yet. If vehicles already hold a value, choose **Keep and print the values** or **Clear all values**. When a vehicle gets a new owner, ACP empties the marked fields and names them in the message.
+  </Accordion>
+  <Accordion title="Changes at the same time">
+    If someone else changed the value or the field meanwhile, your input stays. **Reload** fetches the stored state; then save again.
   </Accordion>
   <Accordion title="Removing a select option">
     If customers or vehicles hold the removed option, saving names how many. Choose **Keep, stop offering** or **Change to** another option, then save again. Kept values stay visible in the record, list, filter and export; the record and filter mark them **(no longer selectable)**.

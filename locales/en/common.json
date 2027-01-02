@@ -812,7 +812,15 @@
       "to": "To"
     },
     "retiredOption": "{{value}} (no longer selectable)",
-    "kept": "Not overwritten."
+    "kept": "Not overwritten.",
+    "cleared": "Cleared fields: {{fields}}",
+    "conflict": {
+      "changed": "Changed in the meantime.",
+      "yourInput": "Your input: {{value}}",
+      "reload": "Reload",
+      "stored": "Stored now: {{value}}. Saving again replaces it.",
+      "reloadFailed": "Reload failed."
+    }
   },
   "legacyHistory": {
     "banner": "Legacy document from previous system, not created in ACP",

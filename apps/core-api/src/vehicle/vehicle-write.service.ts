@@ -29,6 +29,7 @@ import {
   buildVehicleCreatePayload,
   buildVehicleUpdatePayload,
 } from './vehicle-write.mapper.js';
+import type { ClearedCustomFieldDto } from './dto/cleared-custom-field.dto.js';
 
 @Injectable()
 export class VehicleWriteService {
@@ -119,6 +120,7 @@ export class VehicleWriteService {
     expectedValues?: UpdateVehicleDto['expected_values'],
     keepPartyIds?: string[],
     keepCustomFieldKeys?: string[],
+    clearedCustomFields?: ClearedCustomFieldDto[],
   ) {
     const expectedWhere = buildExpectedValuesWhere(expectedValues, data);
     const updatedCount =
@@ -141,6 +143,7 @@ export class VehicleWriteService {
             ownerValidFrom,
             keepPartyIds,
             keepCustomFieldKeys,
+            clearedCustomFields,
             resolveCustomFields,
             expectedWhere,
           });

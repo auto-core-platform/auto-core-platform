@@ -23360,6 +23360,11 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        ClearedCustomFieldDto: {
+            key: string;
+            label: string;
+            label_en: string | null;
+        };
         OpenPickerlOrderDto: {
             id: string;
             order_number: string;
@@ -23533,6 +23538,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -28910,6 +28917,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -29021,6 +29030,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -29120,6 +29131,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -34274,6 +34287,8 @@ export interface components {
             /** @enum {string|null} */
             blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
             tradeIn: components["schemas"]["VehicleSaleTradeInReturnDto"] | null;
+            /** @description Only on a reversal that removed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
         };
         ReverseVehicleSaleDto: {
             /**
@@ -37607,6 +37622,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;

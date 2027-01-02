@@ -51,6 +51,8 @@ import {
 import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { clearRegistrationEvidenceForVehicle } from '../registration-intake/registration-intake-evidence-cleanup.js';
+import type { ClearedCustomFieldDto } from './dto/cleared-custom-field.dto.js';
+import { withClearedCustomFields } from './vehicle-cleared-fields.js';
 
 export { clearRegistrationEvidenceForVehicle };
 
@@ -370,6 +372,7 @@ export class VehicleService {
       tenantId,
     );
 
+    const cleared: ClearedCustomFieldDto[] = [];
     try {
       const updatedVehicle = await this.writes.applyUpdate(
         id,
@@ -381,12 +384,16 @@ export class VehicleService {
         updateVehicleDto.expected_values,
         updateVehicleDto.keep_party_ids,
         keptCustomFieldKeys(incomingCustomFields),
+        cleared,
       );
 
-      return withRegistrationWarnings(
-        await this.maskVehicleCustomFields(
-          stripVehicleIdentityResolutionState(updatedVehicle),
+      return withClearedCustomFields(
+        withRegistrationWarnings(
+          await this.maskVehicleCustomFields(
+            stripVehicleIdentityResolutionState(updatedVehicle),
+          ),
         ),
+        cleared,
       );
     } catch (error: unknown) {
       await throwIfVinDuplicate(

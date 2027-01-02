@@ -309,6 +309,18 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
     },
   );
 
+  it('AUT-4284: names the fields the take-back cleared from the former owner', async () => {
+    const cleared = { key: 'nr', label: 'Nummer', label_en: null };
+    setOwnerInTx.mockImplementationOnce(async (...args: unknown[]) => {
+      const context = args[1] as { clearedCustomFields?: unknown[] };
+      context.clearedCustomFields?.push(cleared);
+    });
+    const { service } = setup(buildSale());
+    await expect(service.reverse('sale-1')).resolves.toMatchObject({
+      cleared_custom_fields: [cleared],
+    });
+  });
+
   it('refuses when a concurrent sale took the vehicle in the meantime', async () => {
     const { service, tx } = setup(buildSale());
     tx.vehicle.updateMany.mockResolvedValue({ count: 0 });

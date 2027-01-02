@@ -4,7 +4,13 @@ import { applyOwnerChange } from './vehicle-owner-change.js';
 function buildTx(values: Record<string, unknown>, printable: string[]) {
   return {
     customFieldDefinition: {
-      findMany: jest.fn().mockResolvedValue(printable.map((key) => ({ key }))),
+      findMany: jest.fn().mockResolvedValue(
+        printable.map((key) => ({
+          key,
+          label: `Label ${key}`,
+          label_en: null,
+        })),
+      ),
     },
     vehicle: {
       findFirst: jest.fn().mockResolvedValue({ custom_fields: values }),
@@ -60,5 +66,22 @@ describe('applyOwnerChange (AUT-4283)', () => {
       data: { owner_change_count: { increment: 1 } },
     });
     expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4284: reports only the cleared fields, by key order, without their values', async () => {
+    const tx = buildTx({ zwei: '2', eins: '1', neu: 'x' }, [
+      'zwei',
+      'eins',
+      'neu',
+      'leer',
+    ]);
+    const cleared: unknown[] = [];
+
+    await change(tx, { keepKeys: ['neu'], cleared });
+
+    expect(cleared).toEqual([
+      { key: 'eins', label: 'Label eins', label_en: null },
+      { key: 'zwei', label: 'Label zwei', label_en: null },
+    ]);
   });
 });

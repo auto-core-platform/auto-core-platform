@@ -35,6 +35,7 @@ import { VehicleMileageSection } from './VehicleMileageSection'
 import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
+import { saveCustomFieldValue } from '@/components/custom-fields/save-custom-field'
 
 type VehicleInfoCardProps = {
   vehicle: VehicleDetailResponse
@@ -144,28 +145,19 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
   const queryClient = useQueryClient()
-  // AUT-4283: the sent value is shown at once, so a second edit does not compare against the old one and conflict with itself.
-  const saveCustomField = (key: string, value: string | number | boolean | null, seen: unknown) => {
-    const queryKey = vehicleKeys.detail(vehicle.id)
-    void queryClient.cancelQueries({ queryKey })
-    const previous = queryClient.getQueryData<VehicleDetailResponse>(queryKey)?.custom_fields?.[key] ?? null
-    const showValue = (shown: unknown) =>
-      queryClient.setQueryData<VehicleDetailResponse>(queryKey, (cached) =>
-        cached && { ...cached, custom_fields: { ...cached.custom_fields, [key]: shown } },
-      )
-    showValue(value)
-    return updateVehicle
-      .mutateAsync({
-        id: vehicle.id,
-        data: { custom_fields: { [key]: value }, expected_values: { custom_fields: { [key]: seen } } },
-      })
-      .catch((error: unknown) => {
-        // A refused save takes the value back at once, so a retry is sent again; a newer edit's value stays.
-        if (queryClient.getQueryData<VehicleDetailResponse>(queryKey)?.custom_fields?.[key] === value) showValue(previous)
-        void queryClient.invalidateQueries({ queryKey })
-        throw error
-      })
-  }
+  const vehicleKey = vehicleKeys.detail(vehicle.id)
+  const saveCustomField = (key: string, value: string | number | boolean | null, seen: unknown) =>
+    saveCustomFieldValue<VehicleDetailResponse>({
+      client: queryClient,
+      queryKey: vehicleKey,
+      key,
+      value,
+      send: () =>
+        updateVehicle.mutateAsync({
+          id: vehicle.id,
+          data: { custom_fields: { [key]: value }, expected_values: { custom_fields: { [key]: seen } } },
+        }),
+    })
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
   const plateSave = useVehiclePlateInlineSave({
     vehicleId: vehicle.id,
@@ -289,6 +281,7 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
           entity='VEHICLE'
           values={vehicle.custom_fields}
           onSaveField={saveCustomField}
+          onReload={() => queryClient.refetchQueries({ queryKey: vehicleKey, exact: true }, { throwOnError: true })}
         />
       </CardContent>
     </Card>

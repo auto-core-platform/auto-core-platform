@@ -143,7 +143,7 @@ export function useApplyRegistrationIntake() {
       if (!response.ok) {
         throw await parseWorkshopApiError(response, 'Failed to confirm registration intake')
       }
-      return response.json()
+      return response.json() as Promise<{ cleared_custom_fields?: components['schemas']['ClearedCustomFieldDto'][] }>
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: registrationIntakeKeys.detail(variables.id) })

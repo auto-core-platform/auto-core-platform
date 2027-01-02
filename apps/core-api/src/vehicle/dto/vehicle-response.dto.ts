@@ -22,6 +22,7 @@ import {
   type PhoneContactState,
 } from '../../customer-consent/phone-call-permission.js';
 import { VehicleMileageReadingDto } from './vehicle-mileage.dto.js';
+import { ClearedCustomFieldDto } from './cleared-custom-field.dto.js';
 
 export class OpenPickerlOrderDto {
   @ApiProperty()
@@ -73,6 +74,13 @@ export class VehicleOtherCustomerDto {
 }
 
 export class VehicleResponseDto extends DryRunMetaDto {
+  @ApiPropertyOptional({
+    type: () => [ClearedCustomFieldDto],
+    description:
+      'Only on an update that changed the owner: the custom fields it cleared.',
+  })
+  cleared_custom_fields?: ClearedCustomFieldDto[];
+
   @ApiProperty({ type: () => [LegacyIdDto], required: false, readOnly: true })
   legacy_ids?: LegacyIdDto[];
 

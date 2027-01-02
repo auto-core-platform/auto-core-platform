@@ -544,9 +544,17 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
       const next = await createCustomer('Neu');
       const vehicleId = await createOwnedVehicle(first.id);
 
-      await change(vehicleId, next.id);
+      const answer = (await change(vehicleId, next.id)) as {
+        body?: { cleared_custom_fields?: unknown };
+      };
 
       await expectCleared(vehicleId);
+      // AUT-4284: the PATCH names the cleared field, so the page can say it.
+      if (answer?.body) {
+        expect(answer.body.cleared_custom_fields).toEqual([
+          expect.objectContaining({ key: 'flottennummer' }),
+        ]);
+      }
     });
 
     it('is cleared when a party is added or its period changes on a vehicle with a contact but no owner row', async () => {

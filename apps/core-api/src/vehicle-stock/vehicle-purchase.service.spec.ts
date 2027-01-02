@@ -545,6 +545,38 @@ describe('VehiclePurchaseService', () => {
       });
     });
 
+    it('AUT-4284: names the fields cleared when the stock intake removes the owner', async () => {
+      const field = { key: 'nr', label: 'Nummer', label_en: null };
+      Object.assign(prisma, {
+        customFieldDefinition: {
+          findMany: jest.fn().mockResolvedValue([field]),
+        },
+        auditLog: { create: jest.fn().mockResolvedValue({}) },
+      });
+      prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
+      prisma.vehiclePurchase.findFirst.mockResolvedValue(defaultDraftPurchase);
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: vehicleId,
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        plate: 'NEW-1',
+        inventory_role: VehicleInventoryRole.CUSTOMER,
+        stock_status: VehicleStockStatus.IN_STOCK,
+        customer_id: 'cust-old',
+        custom_fields: { nr: 'FL-1' },
+      });
+      prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
+      prisma.vehiclePurchase.update.mockResolvedValue({
+        id: purchaseId,
+        vehicle_id: vehicleId,
+      });
+
+      await expect(service.receive(purchaseId, true)).resolves.toMatchObject({
+        cleared_custom_fields: [field],
+      });
+    });
+
     it('passes the overwrite confirmation through to the vehicle update', async () => {
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
       prisma.vehiclePurchase.findFirst.mockResolvedValue({

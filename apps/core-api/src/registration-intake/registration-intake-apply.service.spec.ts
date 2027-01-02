@@ -38,6 +38,7 @@ function buildTx(updateCount = 1) {
     },
     customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-new' }) },
     customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
     vehicleParty: {
       // The second read sees the ended OWNER, as it does in the database.
       findMany: jest
@@ -52,7 +53,11 @@ function buildTx(updateCount = 1) {
   };
 }
 
-function updateExistingVehicle(tx: ReturnType<typeof buildTx>, dto: object) {
+function updateExistingVehicle(
+  tx: ReturnType<typeof buildTx>,
+  dto: object,
+  cleared: unknown[] = [],
+) {
   const service = new RegistrationIntakeApplyService(
     {} as never,
     {} as never,
@@ -64,7 +69,7 @@ function updateExistingVehicle(tx: ReturnType<typeof buildTx>, dto: object) {
       updateExistingVehicle: (...args: unknown[]) => Promise<void>;
     }
   ).updateExistingVehicle.bind(service);
-  return run(tx, TENANT_ID, VEHICLE_ID, 'cust-new', dto);
+  return run(tx, TENANT_ID, VEHICLE_ID, 'cust-new', dto, cleared);
 }
 
 describe('RegistrationIntakeApplyService ownership correction', () => {
@@ -135,6 +140,24 @@ describe('RegistrationIntakeApplyService ownership correction', () => {
       ([args]) => args.data.role === 'BILL_TO',
     );
     expect(kept).toHaveLength(copies);
+  });
+
+  it('AUT-4284: collects the fields the correction cleared', async () => {
+    const tx = buildTx();
+    tx.customFieldDefinition.findMany.mockResolvedValue([
+      { key: 'nr', label: 'Nummer', label_en: 'Number' },
+    ]);
+    tx.vehicle.findFirst.mockResolvedValue({
+      ...vehicle,
+      custom_fields: { nr: 'FL-1' },
+    });
+    const cleared: unknown[] = [];
+
+    await updateExistingVehicle(tx, dto, cleared);
+
+    expect(cleared).toEqual([
+      { key: 'nr', label: 'Nummer', label_en: 'Number' },
+    ]);
   });
 
   it('writes no party when the holder changed under the guarded update', async () => {

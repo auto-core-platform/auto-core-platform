@@ -7,6 +7,7 @@ import {
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { RESERVED_CUSTOM_FIELD_KEYS } from '../custom-fields/custom-fields.constants.js';
 import { asPlainRecord } from '../custom-fields/custom-fields.validation.js';
+import type { ClearedCustomFieldDto } from './dto/cleared-custom-field.dto.js';
 
 export const VEHICLE_OWNER_CHANGE_SOURCE = 'vehicle.owner_change';
 
@@ -18,6 +19,8 @@ export type MainContactChange = {
   nextCustomerId: string | null;
   /** Values of these keys already belong to the new owner. */
   keepKeys?: readonly string[];
+  /** AUT-4284: receives the cleared fields, for the answer to the caller. */
+  cleared?: ClearedCustomFieldDto[];
 };
 
 /**
@@ -40,7 +43,7 @@ export async function applyOwnerChange(
       entity: CustomFieldEntity.VEHICLE,
       print_on_invoice: true,
     },
-    select: { key: true },
+    select: { key: true, label: true, label_en: true },
   });
   const vehicle = await tx.vehicle.findFirst({
     where,
@@ -70,6 +73,12 @@ export async function applyOwnerChange(
   });
   if (cleared.length > 0) {
     await writeClearedFieldsAudit(tx, tenantId, vehicleId, cleared);
+    change.cleared?.push(
+      ...printable
+        .filter((definition) => cleared.includes(definition.key))
+        .map(({ key, label, label_en }) => ({ key, label, label_en }))
+        .sort((left, right) => left.key.localeCompare(right.key)),
+    );
   }
 }
 
