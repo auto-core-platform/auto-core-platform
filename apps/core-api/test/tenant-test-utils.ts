@@ -552,7 +552,10 @@ type BulkSeededTable =
   | 'purchase_invoices'
   | 'purchase_orders'
   | 'workshop_orders'
+  | 'workshop_estimates'
+  | 'workshop_estimate_versions'
   | 'vehicles'
+  | 'vehicle_sales'
   | 'customers'
   | 'catalog_items'
   | 'vendors'
@@ -565,7 +568,7 @@ type BulkSeededTable =
  * audit log per row inside a 5 s transaction. With 2,000 rows on a busy runner
  * that expires, and the cleanup drops those audit logs again anyway.
  */
-async function deleteTenantRows(
+export async function deleteTenantRows(
   prisma: PrismaService,
   table: BulkSeededTable,
   tenantId: string,

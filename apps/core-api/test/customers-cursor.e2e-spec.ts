@@ -12,6 +12,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  deleteTenantRows,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -47,9 +48,7 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
   });
 
   beforeEach(async () => {
-    await prisma.customer.deleteMany({
-      where: { tenant_id: tenant.tenantId },
-    });
+    await deleteTenantRows(prisma, 'customers', tenant.tenantId);
   });
 
   afterAll(async () => {
