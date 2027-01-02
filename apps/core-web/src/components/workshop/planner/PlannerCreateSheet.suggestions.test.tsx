@@ -72,6 +72,8 @@ describe('PlannerCreateSheet next free times (AUT-4131)', () => {
     refetch.mockReset()
     answer()
     vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
+    // The automatic mock returns no query key, and a query without a key renders without end.
+    vi.mocked(workshopApi.workshopKeys.planner).mockImplementation((from, to) => ['workshop', 'planner', from, to] as never)
     vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({ data: { mechanics: [], bays: [] } } as never)
     for (const hook of [workshopApi.useWorkshopOrder, workshopApi.useWorkshopOrders, workshopApi.useWorkshopSearch, workshopApi.useWorkshopPlanner]) {
       vi.mocked(hook).mockReturnValue({ data: undefined, isLoading: false } as never)
