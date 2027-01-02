@@ -1,4 +1,4 @@
-import { isHuAuDue } from '@/hooks/useInspectionWording'
+import { isHuAuDue } from '@/lib/i18n/inspection-wording'
 import { VehicleHuAuStatus } from '@/components/vehicles/VehicleHuAuStatus'
 import { getErrorMessage } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'

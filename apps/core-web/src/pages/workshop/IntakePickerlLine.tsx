@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { isHuAuDue } from '@/hooks/useInspectionWording'
+import { isHuAuDue } from '@/lib/i18n/inspection-wording'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { PickerlDue } from '@/features/vehicle-stock/pickerl-month'
 import { intakePickerlMonth } from '@/features/workshop/pickerl-due-notice'

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { CapabilityGate } from '@/components/CapabilityGate'
-import { isHuAuDue } from '@/hooks/useInspectionWording'
+import { isHuAuDue } from '@/lib/i18n/inspection-wording'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { vehiclePickerl, type PickerlDue, type VehiclePickerl } from '@/features/vehicle-stock/pickerl-month'
 

@@ -1,4 +1,4 @@
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import type { TenantMember } from '@/api/tenant-members'
 import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'

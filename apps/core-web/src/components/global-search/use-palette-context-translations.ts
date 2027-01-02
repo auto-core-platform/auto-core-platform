@@ -1,4 +1,4 @@
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'

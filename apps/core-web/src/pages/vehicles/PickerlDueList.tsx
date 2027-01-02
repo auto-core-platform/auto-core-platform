@@ -1,6 +1,6 @@
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { HuAuConvertButton } from '@/components/vehicles/HuAuConvertButton'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'

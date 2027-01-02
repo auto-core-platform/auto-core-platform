@@ -1,4 +1,4 @@
-import { useInspectionTranslation } from "@/hooks/useInspectionWording";
+import { useInspectionTranslation } from "@/lib/i18n/inspection-wording";
 import { Link } from "react-router-dom";
 import type { AuditLog } from "@/api/audit";
 import {

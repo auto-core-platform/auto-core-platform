@@ -1,4 +1,4 @@
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { DueCaseSummary } from '@/components/follow-up/DueCaseSummary'
 import { formatIsoDateOnly } from '@/lib/format/display'
 import type { PickerlDueRow } from './pickerl-due-columns'

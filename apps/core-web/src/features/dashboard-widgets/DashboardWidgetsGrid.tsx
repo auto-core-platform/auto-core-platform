@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, useEffect, type ReactNode } from 'react'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
-import { hasInspectionDueList } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
+import { hasInspectionDueList } from '@/lib/i18n/inspection-wording'
 import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'

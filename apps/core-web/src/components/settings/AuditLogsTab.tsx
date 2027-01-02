@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Eye, ShieldAlert, User, Server, Terminal } from 'lucide-react'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import type { AuditLog } from '@/api/audit'
 import { useAuditEntityTypes, useAuditLogs } from '@/api/audit'
 import { useWorkshopSettings } from '@/api/workshop'

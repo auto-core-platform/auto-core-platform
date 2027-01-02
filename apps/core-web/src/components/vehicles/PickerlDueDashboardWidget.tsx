@@ -1,4 +1,4 @@
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { usePickerlDueList } from '@/api/vehicles'

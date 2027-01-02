@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { useFixedDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
 import { Button } from '@/components/ui/button'
 import {

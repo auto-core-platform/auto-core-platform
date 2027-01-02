@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { GrantConsentField, RevokeConsentField, grantConsentFields } from '@/components/customers/phone-consent-fields'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 
 /**
  * The consent line of the "Nachfassen" dialog, the same as in the Pickerl contact dialog: give it while there is

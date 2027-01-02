@@ -58,7 +58,7 @@ import {
 } from 'lucide-react'
 import { can, canAny, type Access, type PermissionId } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
-import { hasInspectionDueList } from '@/hooks/useInspectionWording'
+import { hasInspectionDueList } from '@/lib/i18n/inspection-wording'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canOpenHr, getHrLandingPath } from '@/lib/hr-tabs'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'

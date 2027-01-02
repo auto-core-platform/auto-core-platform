@@ -1,4 +1,4 @@
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { Badge } from '@/components/ui/badge'
 
 export function AuditEntityTypeBadge({ entityType, className }: { entityType: string; className: string }) {

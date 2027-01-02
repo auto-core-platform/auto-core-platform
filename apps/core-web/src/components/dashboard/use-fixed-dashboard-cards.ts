@@ -6,7 +6,7 @@ import { useHiddenDashboardCards, type DashboardFixedCard } from '@/api/dashboar
 import { useMySites } from '@/api/sites'
 import { useTyrePrepareEnabled } from '@/api/tyre-prepare'
 import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
-import { hasInspectionDueList } from '@/hooks/useInspectionWording'
+import { hasInspectionDueList } from '@/lib/i18n/inspection-wording'
 import { canReadReceivables } from '@/lib/receivables-access'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 

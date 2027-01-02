@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { InfoHint } from '@/components/ui/info-hint'

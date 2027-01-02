@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { useCreateVehicleCost, type VehicleCostCategory } from '@/api/vehicle-stock'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'

@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
-import { useInspectionContext } from '@/hooks/useInspectionWording'
+import { useInspectionContext } from '@/lib/i18n/inspection-wording'
 import { getRouteDocumentTitle, getRouteSectionTitle } from '@/lib/document-title'
 
 /**

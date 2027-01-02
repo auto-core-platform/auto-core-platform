@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { useAccess } from '@/access/use-access'
 import { canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
 import { buildPickerlPlanHref, type PickerlPlanReturnState } from '@/features/workshop/planner/planner-pickerl-plan'

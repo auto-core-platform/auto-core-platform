@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { buttonVariants } from '@/components/ui/button'

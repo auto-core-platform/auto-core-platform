@@ -1,5 +1,5 @@
 import type { ColumnFiltersState } from '@tanstack/react-table'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { Input } from '@/components/ui/input'
 import {
   Select,

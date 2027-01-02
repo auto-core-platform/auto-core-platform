@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { createDashboardWidgetRemoveAction } from '@/features/actions/page-control-actions'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'

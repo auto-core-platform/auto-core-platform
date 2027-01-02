@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { FollowUpOutcomeField } from '@/components/follow-up/FollowUpOutcomeField'
 import { useRequiredFields } from '@/components/follow-up/required-fields'
 import { NoConsentReasonField } from './NoConsentReasonField'

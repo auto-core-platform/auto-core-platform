@@ -1,4 +1,4 @@
-import { isHuAuDue } from '@/hooks/useInspectionWording'
+import { isHuAuDue } from '@/lib/i18n/inspection-wording'
 import type { components } from '@/api/generated/openapi'
 import type { PhoneContact } from '@/components/customers/phone-contact-badge'
 import type { PickerlHideReason } from '@/api/vehicles'

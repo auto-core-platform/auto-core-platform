@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { translateEnumWithGenericFallback } from "@/lib/i18n/enum-labels";
 import { setSessionInspectionContext } from "@/lib/i18n/inspection-wording";
 import { formatVehicleNoticeType } from "@/pages/vehicles/vehicle-notice-model";
-import deEnums from "../../../../locales/de/enums.json";
-import { useInspectionTranslation } from "./useInspectionWording";
+import deEnums from "../../../../../locales/de/enums.json";
+import { useInspectionTranslation } from "@/lib/i18n/inspection-wording";
 
 describe("HU/AU wording (AUT-4309)", () => {
   afterEach(() => {

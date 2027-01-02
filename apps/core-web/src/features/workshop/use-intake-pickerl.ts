@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { isHuAuDue } from '@/hooks/useInspectionWording'
+import { isHuAuDue } from '@/lib/i18n/inspection-wording'
 import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useVehicle } from '@/api/vehicles'

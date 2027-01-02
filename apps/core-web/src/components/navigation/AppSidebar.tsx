@@ -23,7 +23,7 @@ import { AppSidebarHeader } from './AppSidebarHeader'
 import { NavGroupMenu } from './NavGroupMenu'
 import { NavUser } from './NavUser'
 import { TeamSwitcher } from './TeamSwitcher'
-import { hasInspectionDueList } from '@/hooks/useInspectionWording'
+import { hasInspectionDueList } from '@/lib/i18n/inspection-wording'
 import { getVisibleNavGroups, type NavAccessContext } from './nav-config'
 import { useIdleMainListPrefetch } from '@/app/route-chunk-prefetch'
 
