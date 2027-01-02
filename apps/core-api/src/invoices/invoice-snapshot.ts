@@ -143,14 +143,14 @@ export type InvoiceSnapshot = {
     reason: string;
     snapshot_version: number;
   };
+  /** AUT-4285: frozen printable custom fields; absent on older documents. */
+  custom_field_blocks?: SnapshotCustomFieldBlock[];
 } & Partial<DocumentSnapshotLocaleFields>;
 
 type InvoiceForSnapshot = Invoice & {
   items: InvoiceItem[];
   customer: Customer;
   vehicle: Vehicle | null;
-  /** AUT-4285: frozen printable custom fields; absent on older documents. */
-  custom_field_blocks?: SnapshotCustomFieldBlock[];
 };
 
 type DecimalLike = Prisma.Decimal | number | string;
