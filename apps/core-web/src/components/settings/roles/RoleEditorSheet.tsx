@@ -93,10 +93,12 @@ function EditorActions({ editor, held, onCancel }: { editor: Editor; held: Reado
 function EditorForm({
   initial,
   onClose,
+  onCancel,
   guardRef,
 }: {
   initial: TenantRole | null
   onClose: () => void
+  onCancel: () => void
   guardRef: React.MutableRefObject<boolean>
 }) {
   const { t } = useTranslation(['settings', 'common'])
@@ -111,7 +113,8 @@ function EditorForm({
   }, [editor.dirty, guardRef])
 
   return (
-    <div className='space-y-4'>
+    // Off while a request runs: a reload would overwrite what is typed meanwhile.
+    <fieldset disabled={editor.busy} className='min-w-0 space-y-4'>
       {editor.conflict ? <ConflictHint onReload={() => void editor.reload()} isReloading={editor.busy} /> : null}
       <div className='space-y-2'>
         <Label htmlFor='role-name' className={protectedRole ? undefined : REQUIRED_LABEL_CLASS}>
@@ -134,7 +137,7 @@ function EditorForm({
         readOnly={protectedRole}
         onToggle={editor.togglePermission}
       />
-      {protectedRole ? null : <EditorActions editor={editor} held={held} onCancel={onClose} />}
+      {protectedRole ? null : <EditorActions editor={editor} held={held} onCancel={onCancel} />}
       <AffectedMembersDialog
         members={editor.holders}
         added={editor.changes.added}
@@ -142,7 +145,7 @@ function EditorForm({
         onClose={editor.closeConfirm}
         onConfirm={() => void editor.apply()}
       />
-    </div>
+    </fieldset>
   )
 }
 
@@ -174,7 +177,12 @@ export function RoleEditorSheet({
           <SheetDescription className='sr-only'>{title}</SheetDescription>
         </SheetHeader>
         {open ? (
-          <EditorForm initial={role} onClose={onClose} guardRef={dirty} />
+          <EditorForm
+            initial={role}
+            onClose={onClose}
+            onCancel={() => discard.requestOpenChange(false)}
+            guardRef={dirty}
+          />
         ) : null}
       </SheetContent>
       <DiscardChangesDialog {...discard.confirmProps} />

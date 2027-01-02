@@ -71,6 +71,14 @@ export class UpdateTenantMemberDto {
   @IsEnum(TenantMemberRole)
   role?: TenantMemberRole;
 
+  @ApiPropertyOptional({
+    description:
+      'With `role`: drop every other role of the member, also when `role` is the one already shown.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceRoles?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

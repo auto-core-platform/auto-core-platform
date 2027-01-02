@@ -22,7 +22,7 @@ type TeamMemberSheetContentProps = {
   access: TeamMemberAccess
   callerRole: string | undefined
   isPending: boolean
-  onRoleChange: (role: TenantMemberRole) => void
+  onRoleChange: (role: TenantMemberRole, replaceRoles?: boolean) => void
   onToggleActive: () => void
   onMemberSaved: (member: TenantMember) => void
   onRolesSaved: () => void

@@ -13,7 +13,14 @@ import {
 import { registerUnsavedGuard } from '@/lib/unsaved-input'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 
-import { isSameSelection, rebaseSelection, saveAssignments, selectionOf, type Selection } from './member-role-draft'
+import {
+  isSameSelection,
+  rebaseSelection,
+  saveAssignments,
+  selectionOf,
+  withoutGoneRoles,
+  type Selection,
+} from './member-role-draft'
 
 const CONFLICTS = new Set(['TENANT_MEMBER_ROLES_CONFLICT', 'TENANT_ROLE_VERSION_CONFLICT', 'TENANT_ROLE_ARCHIVED'])
 
@@ -69,7 +76,11 @@ export function useMemberRoleDraft(memberId: string, roles: readonly TenantRole[
       const { data } = await query.refetch({ throwOnError: true })
       if (!data || !state) return
       const current = selectionOf(data)
-      setState({ base: data, selection: rebaseSelection(selectionOf(state.base), state.selection, current) })
+      const rebased = rebaseSelection(selectionOf(state.base), state.selection, current)
+      const fresh = queryClient.getQueryData<TenantRole[]>(tenantRoleKeys.list())
+      const selection = fresh ? withoutGoneRoles(rebased, fresh) : rebased
+      if (selection.size < rebased.size) toast.info(t('team.roles.toast.gone'))
+      setState({ base: data, selection })
       setConflict(false)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('team.roles.loadFailed')))

@@ -1,10 +1,10 @@
-import type { Page } from "@playwright/test";
+import type { Page } from '@playwright/test'
 
 const json = (body: unknown) => ({
   status: 200,
-  contentType: "application/json",
+  contentType: 'application/json',
   body: JSON.stringify(body),
-});
+})
 
 export const mockRole = (
   id: string,
@@ -20,17 +20,17 @@ export const mockRole = (
   version: 1,
   isActive: true,
   memberCount,
-});
+})
 
 const SYSTEM_ROLES = [
-  mockRole("role-sales", "Verkauf", "SALES", ["customer.read"], 1),
-  mockRole("role-accounting", "Buchhaltung", "ACCOUNTING", ["invoice.read"]),
-];
+  mockRole('role-sales', 'Verkauf', 'SALES', ['customer.read'], 1),
+  mockRole('role-accounting', 'Buchhaltung', 'ACCOUNTING', ['invoice.read']),
+]
 
 /** The role reads of the team settings: the role list, each member's assignments and the rights preview. */
 export async function mockTenantRoleReads(page: Page, roles = SYSTEM_ROLES) {
   await page.route(/\/api\/tenant-roles(\?.*)?$/, (route) =>
-    route.request().method() === "GET"
+    route.request().method() === 'GET'
       ? route.fulfill(
           json({
             data: roles,
@@ -38,18 +38,18 @@ export async function mockTenantRoleReads(page: Page, roles = SYSTEM_ROLES) {
           }),
         )
       : route.fallback(),
-  );
+  )
   await page.route(/\/api\/tenant-members\/[^/]+\/roles$/, (route) =>
-    route.request().method() === "GET"
+    route.request().method() === 'GET'
       ? route.fulfill(
           json({
-            memberId: "member",
+            memberId: 'member',
             authorizationVersion: 1,
             assignments: [],
           }),
         )
       : route.fallback(),
-  );
+  )
   await page.route(/\/api\/tenant-members\/[^/]+\/roles\/preview$/, (route) =>
     route.fulfill(
       json({
@@ -57,5 +57,5 @@ export async function mockTenantRoleReads(page: Page, roles = SYSTEM_ROLES) {
         after: { permissionIds: [], sites: [] },
       }),
     ),
-  );
+  )
 }

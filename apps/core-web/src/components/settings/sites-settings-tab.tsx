@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { formatTenantMemberRole } from '@/lib/i18n'
+import { memberRoleLabel } from './member-role-label'
 import {
   Table,
   TableBody,
@@ -90,6 +91,12 @@ export function SitesSettingsTab() {
   )
 
   const noMembersLeft = Boolean(tenantMembers) && availableMembers.length === 0
+
+  // The membership row only carries the stored role column; the member list knows the assigned roles.
+  const roleLabelOf = (userId: string, role: string) => {
+    const member = tenantMembers?.data.find((entry) => entry.userId === userId)
+    return member ? memberRoleLabel(member, t) : formatTenantMemberRole(role)
+  }
 
   const handleAddMembership = async () => {
     if (!selectedSiteId || !userToAdd) return
@@ -155,7 +162,7 @@ export function SitesSettingsTab() {
                 <SelectContent>
                   {availableMembers.map((member) => (
                     <SelectItem key={member.userId} value={member.userId}>
-                      {memberLabel(member)} — {formatTenantMemberRole(member.role)}
+                      {memberLabel(member)} — {memberRoleLabel(member, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -193,9 +200,10 @@ export function SitesSettingsTab() {
                   firstName: membership.user.firstName,
                   lastName: membership.user.lastName,
                   role: membership.tenantMember.role,
+                  roleLabel: roleLabelOf(membership.user_id, membership.tenantMember.role),
                 }))}
                 disabled={removeMembership.isPending}
-                onRemove={(member) => setMemberToRemove({ userId: member.userId, email: member.email, name: memberLabel(member), role: member.role })}
+                onRemove={(member) => setMemberToRemove({ userId: member.userId, email: member.email, name: memberLabel(member), role: member.roleLabel ?? formatTenantMemberRole(member.role) })}
               />
               <div className="hidden md:block">
             <Table scrollCue>
@@ -210,7 +218,7 @@ export function SitesSettingsTab() {
                 {(memberships ?? []).map((membership) => (
                   <TableRow key={membership.id}>
                     <SiteMemberCell user={membership.user} />
-                    <TableCell>{formatTenantMemberRole(membership.tenantMember.role)}</TableCell>
+                    <TableCell>{roleLabelOf(membership.user_id, membership.tenantMember.role)}</TableCell>
                     <TableCell className="text-right">
                       <Button
                         type="button"
@@ -223,7 +231,7 @@ export function SitesSettingsTab() {
                             userId: membership.user_id,
                             email: membership.user.email,
                             name: memberLabel(membership.user),
-                            role: membership.tenantMember.role,
+                            role: roleLabelOf(membership.user_id, membership.tenantMember.role),
                           })
                         }
                       >

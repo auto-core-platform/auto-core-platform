@@ -94,9 +94,18 @@ describe('RolesPanel', () => {
     const sheet = await openRole('Teiledienst')
     grantStockReceive(sheet)
     fireEvent.click(within(sheet).getByRole('button', { name: deCommon.actions.cancel }))
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.discardChanges.confirm }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(api.writes()).toEqual([])
+  })
+
+  it('asks before Cancel throws the draft away', async () => {
+    const sheet = await openRole('Teiledienst')
+    grantStockReceive(sheet)
+    fireEvent.click(within(sheet).getByRole('button', { name: deCommon.actions.cancel }))
+
+    expect(await screen.findByText(deCommon.discardChanges.title)).toBeInTheDocument()
   })
 
   it('asks before Escape throws the draft away', async () => {

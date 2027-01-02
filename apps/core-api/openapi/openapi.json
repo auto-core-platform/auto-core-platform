@@ -126087,6 +126087,10 @@
               }
             ]
           },
+          "replaceRoles": {
+            "type": "boolean",
+            "description": "With `role`: drop every other role of the member, also when `role` is the one already shown."
+          },
           "isActive": {
             "type": "boolean"
           },

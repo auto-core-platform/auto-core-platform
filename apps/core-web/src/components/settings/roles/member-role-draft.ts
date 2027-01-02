@@ -70,6 +70,12 @@ export function rebaseSelection(base: Selection, draft: Selection, current: Sele
   return next
 }
 
+/** A role that was archived meanwhile has no checkbox left, so it must not stay in the draft. */
+export function withoutGoneRoles(selection: Selection, roles: readonly TenantRole[]): Selection {
+  const known = new Set(roles.map((role) => role.id))
+  return new Set([...selection].filter((key) => known.has(parts(key).roleId)))
+}
+
 /** Sorted, so the same selection asks the preview once. */
 export function previewAssignments(selection: Selection): PreviewAssignment[] {
   return [...selection].sort().map((key) => {

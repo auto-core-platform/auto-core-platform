@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { normalizeForSearch } from '@/lib/format'
 
 import { ConflictHint } from './ConflictHint'
 import {
@@ -23,6 +25,7 @@ import {
   isGrantable,
   lacksSystemRole,
   previewAssignments,
+  saveAssignments,
   toggleRole,
   toggleSite,
   type Selection,
@@ -34,6 +37,15 @@ import { useMemberRoleDraft } from './use-member-role-draft'
 type Site = { id: string; name: string }
 
 type Draft = ReturnType<typeof useMemberRoleDraft>
+
+/** A longer role list gets a search; ticked roles stay visible whatever is searched. */
+const SEARCH_FROM = 10
+
+function rolesShown(roles: readonly TenantRole[], search: string, selection: Selection) {
+  const term = normalizeForSearch(search.trim())
+  if (!term) return roles
+  return roles.filter((role) => hasRole(selection, role.id) || normalizeForSearch(roleName(role)).includes(term))
+}
 
 function CheckRow({
   label,
@@ -121,9 +133,25 @@ function saveBlocker(
   return null
 }
 
-function Comparison({ memberId, selection, sites }: { memberId: string; selection: Selection; sites: readonly Site[] }) {
+function Comparison({
+  memberId,
+  selection,
+  roles,
+  sites,
+}: {
+  memberId: string
+  selection: Selection
+  roles: readonly TenantRole[]
+  sites: readonly Site[]
+}) {
   const { t } = useTranslation('settings')
-  const preview = useMemberRolesPreview(memberId, previewAssignments(selection), true)
+  // The versions that Save will send: a changed role asks for a new comparison.
+  const preview = useMemberRolesPreview(
+    memberId,
+    previewAssignments(selection),
+    true,
+    saveAssignments(selection, roles).map((entry) => entry.expectedRoleVersion),
+  )
   if (preview.error) {
     return (
       <p role='alert' className='text-sm text-destructive'>
@@ -158,6 +186,7 @@ export function MemberRolesSection({
   const { permissions: held } = useAccess()
   const { sites: activeSites } = useAssignableSites()
   const draft = useMemberRoleDraft(member.id, roles, onSaved)
+  const [search, setSearch] = React.useState('')
   const { selection, dirty } = draft
 
   React.useEffect(() => {
@@ -177,7 +206,7 @@ export function MemberRolesSection({
   }
   if (!selection) return <p className='text-sm text-muted-foreground'>{t('team.roles.loading')}</p>
 
-  const disabled = locked || !member.isActive || draft.saving
+  const disabled = locked || draft.saving || draft.reloading
   const sites = sitesWithAssigned(activeSites, selection, t('team.roles.member.inactiveSite'))
   const reason = saveBlocker(t, draft, selection, roles, held, isOwnerMember(member))
 
@@ -188,8 +217,18 @@ export function MemberRolesSection({
         <InfoHint label={t('team.roles.member.infoAria')}>{t('team.roles.member.info')}</InfoHint>
       </div>
       {draft.conflict ? <ConflictHint onReload={() => void draft.reload()} isReloading={draft.reloading} /> : null}
+      {roles.length > SEARCH_FROM ? (
+        <Input
+          type='search'
+          className='min-h-11'
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t('team.roles.search')}
+          aria-label={t('team.roles.search')}
+        />
+      ) : null}
       <ul className='space-y-1'>
-        {roles.map((role) => {
+        {rolesShown(roles, search, selection).map((role) => {
           const checked = hasRole(selection, role.id)
           const grantable = isGrantable(role, held)
           return (
@@ -214,7 +253,7 @@ export function MemberRolesSection({
           )
         })}
       </ul>
-      <Comparison memberId={member.id} selection={selection} sites={sites} />
+      <Comparison memberId={member.id} selection={selection} roles={roles} sites={sites} />
       {locked ? null : (
         <div className='flex flex-col items-end gap-1'>
           <Button

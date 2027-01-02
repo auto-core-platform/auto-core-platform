@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import { tenantMemberKeys } from './tenant-members'
+import { TENANT_ROLES_KEY } from './tenant-role-key'
 import type { components } from './generated/openapi'
 
 export type TenantRole = components['schemas']['TenantRoleResponseDto']
@@ -12,7 +13,7 @@ export type RoleAssignment = components['schemas']['MemberRoleAssignmentDto']
 export type PreviewAssignment = components['schemas']['PreviewRoleAssignmentDto']
 
 export const tenantRoleKeys = {
-  all: ['tenant-roles'] as const,
+  all: TENANT_ROLES_KEY,
   list: () => [...tenantRoleKeys.all, 'list'] as const,
   members: (id: string) => [...tenantRoleKeys.all, 'members', id] as const,
 }
@@ -23,8 +24,7 @@ const memberRoleKeys = {
     [...tenantMemberKeys.all, 'roles-preview', id, assignments] as const,
 }
 
-const json = (method: string, body: unknown): RequestInit => ({
-  method,
+const jsonBody = (body: unknown) => ({
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 })
@@ -74,7 +74,7 @@ export function useCreateTenantRole() {
   return useMutation({
     mutationKey: [...tenantRoleKeys.all, 'create'],
     mutationFn: async (body: components['schemas']['CreateTenantRoleDto']) =>
-      fetchJsonWithAuth<TenantRole>('/api/tenant-roles', 'Failed to create role', json('POST', body)),
+      fetchJsonWithAuth<TenantRole>('/api/tenant-roles', 'Failed to create role', { method: 'POST', ...jsonBody(body) }),
     onSuccess,
   })
 }
@@ -84,7 +84,7 @@ export function useUpdateTenantRole() {
   return useMutation({
     mutationKey: [...tenantRoleKeys.all, 'update'],
     mutationFn: async ({ id, body }: { id: string; body: components['schemas']['UpdateTenantRoleDto'] }) =>
-      fetchJsonWithAuth<TenantRole>(`/api/tenant-roles/${id}`, 'Failed to save role', json('PATCH', body)),
+      fetchJsonWithAuth<TenantRole>(`/api/tenant-roles/${id}`, 'Failed to save role', { method: 'PATCH', ...jsonBody(body) }),
     onSuccess,
   })
 }
@@ -97,7 +97,7 @@ export function useArchiveTenantRole() {
       fetchJsonWithAuth<TenantRole>(
         `/api/tenant-roles/${id}/archive`,
         'Failed to archive role',
-        json('POST', { expectedVersion }),
+        { method: 'POST', ...jsonBody({ expectedVersion }) },
       ),
     onSuccess,
   })
@@ -116,15 +116,16 @@ export function useMemberRolesPreview(
   memberId: string,
   assignments: readonly PreviewAssignment[],
   enabled: boolean,
+  roleVersions: readonly number[],
 ) {
   return useQuery<MemberRolesPreview>({
-    queryKey: memberRoleKeys.preview(memberId, assignments),
+    queryKey: [...memberRoleKeys.preview(memberId, assignments), roleVersions],
     enabled,
     queryFn: async () =>
       fetchJsonWithAuth(
         `/api/tenant-members/${memberId}/roles/preview`,
         'Failed to load permissions',
-        json('POST', { assignments }),
+        { method: 'POST', ...jsonBody({ assignments }) },
       ),
   })
 }
@@ -138,7 +139,7 @@ export function useReplaceMemberRoles() {
       fetchJsonWithAuth<MemberRoles>(
         `/api/tenant-members/${id}/roles`,
         'Failed to save member roles',
-        json('PUT', body),
+        { method: 'PUT', ...jsonBody(body) },
       ),
     onSuccess: (roles, { id }) => {
       queryClient.setQueryData(memberRoleKeys.roles(id), roles)

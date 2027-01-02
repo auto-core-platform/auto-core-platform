@@ -47,6 +47,12 @@ export function isMechanicAccountRole(role: string): boolean {
   return role === 'TECH'
 }
 
+/** With assigned roles known, the stored column does not count: it says TECH for custom-only members. */
+export function holdsMechanicRole(member: Pick<TenantMember, 'role' | 'assignedRoles'>): boolean {
+  if (!member.assignedRoles) return isMechanicAccountRole(member.role)
+  return member.assignedRoles.some((role) => role.systemKey === 'TECH')
+}
+
 /** True for the team role an admin may additionally grant "collect payments" (SALES, AUT-3326). */
 export function canBeGrantedPayments(role: string): boolean {
   return role === 'SALES'

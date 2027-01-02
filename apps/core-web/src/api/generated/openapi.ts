@@ -39800,6 +39800,8 @@ export interface components {
         };
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
+            /** @description With `role`: drop every other role of the member, also when `role` is the one already shown. */
+            replaceRoles?: boolean;
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;

@@ -95,7 +95,8 @@ function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'s
     member.firstName ?? '',
     member.lastName ?? '',
     getDisplayName(member),
-    member.role,
+    // The stored column says "TECH" for custom-only members: search what the row shows.
+    member.assignedRoles ? '' : member.role,
     memberRoleLabel(member, t),
     member.isActive ? t('team.search.active') : t('team.search.inactive'),
     isInvitePending(member) ? t('team.status.invited') : '',
@@ -146,11 +147,12 @@ export function TeamSettingsTab() {
   })
   const updateMutation = useUpdateTenantMember()
 
-  const invite = useTeamInviteFlow({ onResent: () => setSheetOpen(false) })
+  const rolesDirty = React.useRef(false)
+  // An unsaved role draft keeps the sheet open.
+  const invite = useTeamInviteFlow({ onResent: () => { if (!rolesDirty.current) setSheetOpen(false) } })
   const [selectedMember, setSelectedMember] = React.useState<TenantMember | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   // The role draft lives in the sheet; closing it with unsaved roles asks first.
-  const rolesDirty = React.useRef(false)
   const onRolesDirtyChange = React.useCallback((dirty: boolean) => {
     rolesDirty.current = dirty
   }, [])
@@ -205,10 +207,10 @@ export function TeamSettingsTab() {
     }
   }
 
-  const handleRoleChange = async (member: TenantMember, nextRole: TenantMemberRole) => {
-    if (nextRole === member.role) return
+  const handleRoleChange = async (member: TenantMember, nextRole: TenantMemberRole, replaceRoles?: boolean) => {
+    if (nextRole === member.role && !replaceRoles) return
     try {
-      const updatedMember = await updateMutation.mutateAsync({ id: member.id, data: { role: nextRole } })
+      const updatedMember = await updateMutation.mutateAsync({ id: member.id, data: { role: nextRole, ...(replaceRoles ? { replaceRoles } : {}) } })
       setSelectedMember(updatedMember)
       toast.success(t('team.toast.roleUpdated'))
     } catch (updateError: unknown) {
@@ -387,7 +389,7 @@ export function TeamSettingsTab() {
               access={selectedAccess}
               callerRole={callerRole}
               isPending={updateMutation.isPending}
-              onRoleChange={(nextRole) => void handleRoleChange(selectedMember, nextRole)}
+              onRoleChange={(nextRole, replaceRoles) => void handleRoleChange(selectedMember, nextRole, replaceRoles)}
               onToggleActive={() => void handleToggleActive(selectedMember)}
               onMemberSaved={(saved) =>
                 // A late answer must not switch the sheet to a member that is no longer open.

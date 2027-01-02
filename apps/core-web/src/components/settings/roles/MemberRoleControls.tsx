@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 
 import type { TenantMember, TenantMemberRole } from '@/api/tenant-members'
 import type { TeamMemberAccess } from '@/access/team-member-access'
+import { Button } from '@/components/ui/button'
+import { getErrorMessage } from '@/lib/error-utils'
 
 import { MemberRoleField } from '../team-member-confirm'
 import { MemberRolesSection } from './MemberRolesSection'
@@ -24,12 +26,12 @@ export function MemberRoleControls({
   access: TeamMemberAccess
   callerRole: string | undefined
   isPending: boolean
-  onRoleChange: (role: TenantMemberRole) => void
+  onRoleChange: (role: TenantMemberRole, replaceRoles?: boolean) => void
   onRolesSaved: () => void
   onDirtyChange: (dirty: boolean) => void
 }) {
   const { t } = useTranslation('settings')
-  const { canManageMemberRoles, roles } = useRoleAdmin()
+  const { canManageMemberRoles, roles, error, refetch } = useRoleAdmin()
   const roleField = (
     <MemberRoleField
       member={member}
@@ -39,6 +41,17 @@ export function MemberRoleControls({
       onRoleChange={onRoleChange}
     />
   )
+  // Without the list the single-role select would pose as the member's roles: say what is missing.
+  if (canManageMemberRoles && !roles && error) {
+    return (
+      <div role='alert' className='space-y-2 text-sm text-destructive'>
+        <p>{getErrorMessage(error, t('team.roles.loadFailed'))}</p>
+        <Button variant='outline' className='min-h-11' onClick={() => void refetch()}>
+          {t('team.retry')}
+        </Button>
+      </div>
+    )
+  }
   if (!canManageMemberRoles || !roles) return roleField
   return (
     <div className='space-y-4'>

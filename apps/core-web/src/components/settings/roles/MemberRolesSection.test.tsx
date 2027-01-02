@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchJsonWithAuth } from '@/api/api-error'
 import type { TenantMember } from '@/api/tenant-members'
+import { useTenantRoles } from '@/api/tenant-roles'
 import de from '../../../../../../locales/de/settings.json'
 import { MemberRolesSection } from './MemberRolesSection'
 import { permissionLabel } from './permission-areas'
@@ -16,7 +17,7 @@ vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }
 })
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const siteState = vi.hoisted(() => ({ sites: [{ id: 's-1', name: 'Wien' }] }))
 vi.mock('@/components/settings/use-assignable-sites', () => ({
@@ -89,6 +90,14 @@ beforeEach(() => {
   serve()
 })
 afterEach(cleanup)
+
+/** The section with the role list from the query cache, as the member sheet renders it. */
+function LiveSection() {
+  const { data } = useTenantRoles(true)
+  return data ? (
+    <MemberRolesSection member={member} roles={data} locked={false} onSaved={onSaved} onDirtyChange={onDirtyChange} />
+  ) : null
+}
 
 describe('MemberRolesSection', () => {
   it('saves several roles only on Save, with the versions the draft was made from', async () => {
@@ -177,6 +186,53 @@ describe('MemberRolesSection', () => {
     const box = await renderSection({ locked: true })
     expect(box).toBeDisabled()
     expect(screen.queryByRole('button', { name: texts.member.save })).not.toBeInTheDocument()
+  })
+
+  it('asks for a new comparison and drops an archived role when a conflict is reloaded', async () => {
+    let listed = roles
+    serve({
+      'GET /api/tenant-roles': () => ({ data: listed, meta: { total: 3, page: 1, limit: 100, totalPages: 1 } }),
+      'PUT /api/tenant-members/m-1/roles': () => {
+        throw httpError(409, 'TENANT_ROLE_ARCHIVED')
+      },
+    })
+    renderWithClient(<LiveSection />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Teiledienst' }))
+    fireEvent.click(saveButton())
+    expect(await screen.findByText(texts.conflict)).toBeInTheDocument()
+
+    // The role is gone now: its box disappears, so it must not stay in the draft.
+    listed = [sales, tech]
+    fireEvent.click(screen.getByRole('button', { name: texts.reload }))
+    await waitFor(() => expect(screen.queryByText(texts.conflict)).not.toBeInTheDocument())
+    expect(screen.queryByRole('checkbox', { name: 'Teiledienst' })).not.toBeInTheDocument()
+    expect(screen.getByText(texts.blocked.unchanged)).toBeInTheDocument()
+  })
+
+  it('lets the roles of a deactivated member be removed', async () => {
+    renderWithClient(
+      <MemberRolesSection
+        member={{ ...member, isActive: false }}
+        roles={roles}
+        locked={false}
+        onSaved={onSaved}
+        onDirtyChange={onDirtyChange}
+      />,
+    )
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Verkauf' }))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(api.writes()[0]?.body).toMatchObject({ assignments: [] }))
+  })
+
+  it('searches a long role list and keeps ticked roles in it', async () => {
+    const many = [...roles, ...Array.from({ length: 10 }, (_, i) => role({ id: `r-${i}`, name: `Zusatz ${i}` }))]
+    renderWithClient(
+      <MemberRolesSection member={member} roles={many} locked={false} onSaved={onSaved} onDirtyChange={onDirtyChange} />,
+    )
+    fireEvent.change(await screen.findByRole('searchbox', { name: texts.search }), { target: { value: 'teile' } })
+    expect(screen.getByRole('checkbox', { name: 'Teiledienst' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Verkauf' })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: 'Zusatz 1' })).not.toBeInTheDocument()
   })
 
   it('offers a retry when the roles of the member cannot be loaded', async () => {
