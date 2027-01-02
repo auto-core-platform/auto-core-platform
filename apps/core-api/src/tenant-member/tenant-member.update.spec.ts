@@ -11,6 +11,7 @@ import { membershipAuditSnapshot } from './tenant-member.audit.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
+import { roleHistoryRead } from './member-roles-read.spec.support.js';
 
 describe('buildMembershipUpdateData', () => {
   it('maps only the role when only the role is provided', () => {
@@ -178,7 +179,10 @@ describe('membership role change when the audit insert fails', () => {
       tenantMember: {
         findFirst: jest.fn(
           (args?: { select?: { roleAssignments?: unknown } }) =>
-            Promise.resolve(args?.select?.roleAssignments ? null : membership),
+            Promise.resolve(
+              roleHistoryRead(args) ??
+                (args?.select?.roleAssignments ? null : membership),
+            ),
         ),
         findUnique: jest.fn().mockResolvedValue(null),
         findFirstOrThrow: jest.fn().mockResolvedValue(committedMembership),

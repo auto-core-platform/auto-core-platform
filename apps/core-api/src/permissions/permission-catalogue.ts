@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 18;
+export const PERMISSION_CATALOGUE_VERSION = 19;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -602,6 +602,7 @@ const DEFINITIONS = [
   ['mechanic.voice_note.upload', 'Sprachnotiz hochladen', 'Upload voice note'],
   ['member.invite', 'Mitglied einladen', 'Invite member'],
   ['member.read', 'Mitglieder ansehen', 'View members'],
+  ['member.roles.manage', 'Rollen von Mitgliedern ändern', 'Edit member roles'],
   ['member.update', 'Mitglied ändern', 'Edit member'],
   [
     'notification.defaults.manage',
@@ -753,6 +754,7 @@ const DEFINITIONS = [
     'Werkstatt-Kennzahlen je Mitarbeiter ansehen',
     'View workshop KPIs per employee',
   ],
+  ['role.manage', 'Rollen verwalten', 'Manage roles'],
   ['sales.order.create', 'Kundenauftrag anlegen', 'Create sales order'],
   ['sales.order.delete', 'Kundenauftrag löschen', 'Delete sales order'],
   [
