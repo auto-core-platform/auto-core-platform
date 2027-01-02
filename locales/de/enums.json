@@ -451,6 +451,14 @@
       "amount": "Betrag netto",
       "cost_category": "Kostenart",
       "notes": "Notiz"
+    },
+    "stockOpening": {
+      "external_id": "Bestandszeile-Nr",
+      "part_external_id": "Teile-Nr",
+      "site_code": "Standort-Code",
+      "bin_code": "Lagerplatz-Code",
+      "quantity": "Menge",
+      "unit_cost": "Einstandspreis"
     }
   },
   "documentBrandAssetState": {

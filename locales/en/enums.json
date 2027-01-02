@@ -451,6 +451,14 @@
       "amount": "Net amount",
       "cost_category": "Cost type",
       "notes": "Note"
+    },
+    "stockOpening": {
+      "external_id": "Stock row no.",
+      "part_external_id": "Part number",
+      "site_code": "Site code",
+      "bin_code": "Storage location code",
+      "quantity": "Quantity",
+      "unit_cost": "Unit cost"
     }
   },
   "documentBrandAssetState": {

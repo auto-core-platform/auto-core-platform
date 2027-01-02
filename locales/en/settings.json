@@ -3091,7 +3091,8 @@
         "PART_SITE_MONTHLY_QUANTITY": "Import the opening stock first. One row per part, site and month, e.g. 11/2026, at most 36 months. Deduct returns; minus is allowed. Months missing from the file stay; “delete” removes a month.",
         "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY).",
         "VEHICLE_STOCK_OPENING": "Kind: USED, NEW, DEMO. Tax: PRIVATE_SELLER, VAT_SHOWN (gross price), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Price 0 = not known yet.",
-        "VEHICLE_STOCK_OPENING_COST": "Cost type: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Amount net, negative for reductions."
+        "VEHICLE_STOCK_OPENING_COST": "Cost type: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Amount net, negative for reductions.",
+        "STOCK_OPENING_BALANCE": "Import the parts from the same source system first. Quantity, for example 2 or 1,5. Net unit cost, for example 12,50."
       },
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
@@ -3168,7 +3169,11 @@
         "rrpNet": "RRP is net",
         "fileBrand": "Brand of the file",
         "fileBrandNone": "Not specified",
-        "fileBrandReason": "Choose a brand or map the brand column"
+        "fileBrandReason": "Choose a brand or map the brand column",
+        "cutoverDate": "Cutover date",
+        "cutoverDateHintLabel": "About the cutover date",
+        "cutoverDateHint": "The opening stock counts from this day.",
+        "cutoverDateReason": "Enter the cutover date"
       },
       "previewTitle": "Preview (first 20 rows)",
       "uploadProgress": "Uploading CSV… {{percent}}%",
@@ -3231,7 +3236,9 @@
         "error": "Error: {{value}}",
         "partPrices": "Part prices change: {{value}}",
         "offerOnly": "Supplier offer only: {{value}}",
-        "openingOtherDate": "Opening stock of {{dates}} exists. Rows: {{value}}"
+        "openingOtherDate": "Opening stock of {{dates}} exists. Rows: {{value}}",
+        "stockValue": "Stock value: {{value}}",
+        "cutoverDate": "Cutover date: {{value}}"
       },
       "customFields": {
         "title": "Mapped custom fields",

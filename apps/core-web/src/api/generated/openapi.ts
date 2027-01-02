@@ -41650,7 +41650,7 @@ export interface components {
              *       },
              *       {
              *         "entity_type": "STOCK_OPENING_BALANCE",
-             *         "wizard": false,
+             *         "wizard": true,
              *         "required_fields": [
              *           "external_id",
              *           "part_external_id",
@@ -74455,7 +74455,7 @@ export interface operations {
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
                     mapping: string;
-                    /** @description JSON import options */
+                    /** @description JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest. */
                     options?: string;
                 };
             };

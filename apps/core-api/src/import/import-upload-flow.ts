@@ -16,7 +16,11 @@ import type {
   ImportJobStore,
 } from './import-job.store.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
-import { normalizeImportOptions } from './import-options.util.js';
+import {
+  assertKnownImportOptions,
+  normalizeImportOptions,
+  resolveCutoverDate,
+} from './import-options.util.js';
 import {
   applyImportNumberFormat,
   resolveImportNumberFormat,
@@ -90,15 +94,20 @@ export class ImportUploadFlow {
       tenantContext,
       tenantId,
     );
+    assertKnownImportOptions(optionsJson);
     const migrationManifest =
       parseMigrationManifestFromDryRunOptions(optionsJson);
+    const cutoverDate = resolveCutoverDate(
+      optionsJson.cutover_date,
+      migrationManifest,
+    );
     const documentTotals = (migrationManifest?.control_totals.document_totals ??
       []) as ImportDocumentTotalsControl[];
     const options: ImportJobOptions = {
       ...normalizeImportOptions(optionsJson, sourceSystem),
+      ...(cutoverDate ? { cutover_date: cutoverDate } : {}),
       ...(migrationManifest
         ? {
-            cutover_date: migrationManifest.cutover_date,
             ...(typeof migrationManifest.control_totals.stock_value === 'string'
               ? {
                   stock_value_control:

@@ -3091,7 +3091,8 @@
         "PART_SITE_MONTHLY_QUANTITY": "Zuerst den Anfangsbestand importieren. Eine Zeile je Teil, Standort und Monat, z. B. 11/2026, höchstens 36 Monate. Rücknahmen abziehen; Minus ist erlaubt. Monate, die in der Datei fehlen, bleiben; „löschen“ entfernt einen Monat.",
         "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ).",
         "VEHICLE_STOCK_OPENING": "Art: USED, NEW, DEMO. Steuer: PRIVATE_SELLER, VAT_SHOWN (Bruttopreis), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Preis 0 = noch unbekannt.",
-        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ."
+        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ.",
+        "STOCK_OPENING_BALANCE": "Zuerst die Teile aus demselben Quellsystem importieren. Menge z. B. 2 oder 1,5. Einstandspreis netto, z. B. 12,50."
       },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
@@ -3168,7 +3169,11 @@
         "rrpNet": "UVP ist netto",
         "fileBrand": "Marke der Datei",
         "fileBrandNone": "Keine Angabe",
-        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen"
+        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen",
+        "cutoverDate": "Stichtag",
+        "cutoverDateHintLabel": "Zum Stichtag",
+        "cutoverDateHint": "Der Anfangsbestand zählt ab diesem Tag.",
+        "cutoverDateReason": "Stichtag eingeben"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
@@ -3231,7 +3236,9 @@
         "error": "Fehler: {{value}}",
         "partPrices": "Teilepreise ändern: {{value}}",
         "offerOnly": "Nur Lieferantenangebot: {{value}}",
-        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}"
+        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}",
+        "stockValue": "Bestandswert: {{value}}",
+        "cutoverDate": "Stichtag: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",

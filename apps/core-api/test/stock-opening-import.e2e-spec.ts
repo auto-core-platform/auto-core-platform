@@ -482,6 +482,67 @@ describe('Stock opening import (e2e)', () => {
     expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
   });
 
+  describe('without a migration manifest (AUT-4307)', () => {
+    const uploadPlain = (options: Record<string, unknown>) =>
+      request(suite.app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${suite.token}`)
+        .field('entityType', 'STOCK_OPENING_BALANCE')
+        .field('sourceSystem', SOURCE)
+        .field('mapping', JSON.stringify(mapping))
+        .field('options', JSON.stringify(options))
+        .attach(
+          'file',
+          Buffer.from(
+            `${HEADERS.join(';')}\nOPEN-1;PART-1;MAIN;OPEN-A1;2,5;12,50\n`,
+          ),
+          'stock_opening.csv',
+        );
+
+    it('reads German numbers, shows the stock value and posts on the chosen date', async () => {
+      await suite.prisma.catalogItem.update({
+        where: { id: partIds['PART-1'] },
+        data: { unit: 'l' },
+      });
+      const response = await uploadPlain({ cutover_date: CUTOVER });
+      expect(response.status).toBe(201);
+      expect(response.body.totals).toMatchObject({ create: 1, error: 0 });
+      expect(response.body.totals.stock_value).toEqual({
+        total: '31.25',
+        control: null,
+        difference: null,
+      });
+      expect(response.body.options.cutover_date).toBe(CUTOVER);
+
+      await apply(response.body.id);
+
+      const [posting] = await openingRows();
+      expect(posting.reference_id).toBe(REFERENCE);
+      expect(Number(posting.quantity)).toBe(2.5);
+      expect(Number(posting.cost_basis)).toBe(12.5);
+    });
+
+    it.each([
+      [
+        { cutover_date: `${CUTOVER.slice(0, 4)}-02-30` },
+        'IMPORT_INVALID_CUTOVER_DATE',
+      ],
+      [{ cutover_dat: CUTOVER }, 'IMPORT_UNKNOWN_OPTIONS'],
+    ])('refuses %p with 400 %s', async (options, code) => {
+      const response = await uploadPlain(options);
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe(code);
+    });
+
+    it('refuses a date that contradicts the manifest', async () => {
+      const response = await upload(baseRows(), {
+        cutover_date: dayBefore(CUTOVER, 1),
+      });
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe('IMPORT_CUTOVER_DATE_CONFLICT');
+    });
+  });
+
   it('hides jobs from other tenants', async () => {
     const job = await dryRun(baseRows());
     await request(suite.app.getHttpServer())

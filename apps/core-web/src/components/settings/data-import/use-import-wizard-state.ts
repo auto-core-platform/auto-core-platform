@@ -17,6 +17,7 @@ import {
   isDryRunStale,
   type ImportRowFilter,
   type ImportWizardOptions,
+  restoredCutoverDate,
 } from './import-wizard-logic'
 
 export type ImportCsvSelection = {
@@ -233,6 +234,7 @@ export function useImportWizardState(params: {
           ? { price_jump_threshold_percent: jobOptions.price_jump_threshold_percent }
           : {}),
         ...(jobOptions.vendor_id ? { vendor_id: jobOptions.vendor_id } : {}),
+        ...restoredCutoverDate(job),
       }
       setFile(null)
       setCsvHeaders([])
