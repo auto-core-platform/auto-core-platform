@@ -10,8 +10,9 @@ import { useRoleAdmin } from './roles/use-role-admin'
 /** The team settings: the members, and the roles for those who may manage them (ADR-0034 §6). */
 export function TeamSettingsPanel() {
   const { t } = useTranslation('settings')
-  const { canManageRoles, roles, error, refetch } = useRoleAdmin()
   const [tab, setTab] = React.useState('members')
+  // The list loads with its tab; the member list alone asks for no roles.
+  const { canManageRoles, roles, error, refetch } = useRoleAdmin(tab === 'roles')
 
   if (!canManageRoles) return <TeamSettingsTab />
 

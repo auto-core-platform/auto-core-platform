@@ -61,14 +61,14 @@ export function RolesPanel({
       <div className='flex flex-wrap items-center gap-2'>
         <Input
           type='search'
-          className='min-w-0 flex-1'
+          className='min-h-11 min-w-0 basis-full sm:basis-0 sm:flex-1'
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t('team.roles.search')}
           aria-label={t('team.roles.search')}
         />
         <Select value={sort} onValueChange={(next) => setSort(next as Sort)}>
-          <SelectTrigger className='w-40' aria-label={t('team.roles.sort.label')}>
+          <SelectTrigger className='min-h-11 flex-1 sm:w-40 sm:flex-none' aria-label={t('team.roles.sort.label')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

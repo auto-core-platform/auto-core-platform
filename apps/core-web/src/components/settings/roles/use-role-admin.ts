@@ -7,10 +7,10 @@ import { getErrorStatus } from '@/lib/error-utils'
  * Whether the member may manage roles here. The permissions are not enough on their own: the API also wants an
  * owner or the system administrator role (ADR-0034 §4), so its 403 hides the role controls too.
  */
-export function useRoleAdmin() {
+export function useRoleAdmin(loadRoles = true) {
   const access = useAccess()
   const allowed = can(access, 'role.manage')
-  const query = useTenantRoles(allowed)
+  const query = useTenantRoles(allowed && loadRoles)
   const refused = getErrorStatus(query.error) === 403
   return {
     canManageRoles: allowed && !refused,
