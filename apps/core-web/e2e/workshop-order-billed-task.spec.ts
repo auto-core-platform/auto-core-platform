@@ -109,6 +109,7 @@ for (const { width, height, oneRow } of [
     const main = page.getByTestId('workshop-order-main-action').getByRole('button').first()
     await expect(issued.getByRole('button')).toHaveText([deSales.invoices.detail.print, deSales.invoices.detail.mail])
     await expect(main).toBeVisible()
+    if (oneRow) await expect(bar).toContainText(deWorkshop.checkout.totals.netCustomer)
     await expect(async () => {
       const buttons = [await boxOf(issued.getByRole('button').first()), await boxOf(issued.getByRole('button').last()), await boxOf(main)]
       const amounts = await boxOf(bar.locator('dl').first())

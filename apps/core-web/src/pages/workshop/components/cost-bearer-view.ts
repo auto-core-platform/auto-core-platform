@@ -37,8 +37,22 @@ function billableLines(lines: BearerLine[]): BearerLine[] {
   return lines.filter((line) => !cancelled.has(line.id) && !(line.linked_line_id && cancelled.has(line.linked_line_id)))
 }
 
+/** The customer and the dealer share a goodwill line: it is billed only once both have their invoice. */
+function isSharedGoodwill(task: BearerTask, line: BearerLine): boolean {
+  const share = line.customerSharePct ?? 0
+  return bearerOf(task, line) === 'GOODWILL' && share > 0 && share < 100
+}
+
+/** The issued invoice that bills the whole line; of a shared one that of the customer. */
+function invoiceOfLine(issued: WorkshopInvoiceSummary[], task: BearerTask, line: BearerLine): WorkshopInvoiceSummary | undefined {
+  const own = issued.filter((invoice) => line.id !== undefined && invoice.line_item_ids?.includes(line.id))
+  if (!isSharedGoodwill(task, line)) return own[0]
+  const customer = own.find((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') === 'CUSTOMER')
+  return own.some((invoice) => invoice.cost_bearer === 'GOODWILL') ? customer : undefined
+}
+
 /**
- * The issued invoice that bills a task, once every line of it is on an issued invoice of this billing round: the
+ * The issued invoice that bills a task, once every line of it is fully on issued invoices of this billing round: the
  * server refuses changes to these lines (AUT-4393). Warranty and goodwill can have several invoices, so the lines
  * decide and not the payer. Null while a line can still change.
  */
@@ -53,9 +67,7 @@ export function invoiceOfBilledTask(
       !invoice.fully_credited_at &&
       (invoice.billing_round ?? 0) === (order.billing_round ?? 0),
   )
-  const invoices = billableLines(task.lineItems ?? []).map((line) =>
-    issued.find((invoice) => line.id !== undefined && invoice.line_item_ids?.includes(line.id)),
-  )
+  const invoices = billableLines(task.lineItems ?? []).map((line) => invoiceOfLine(issued, task, line))
   return invoices.every(Boolean) ? (invoices[0] ?? null) : null
 }
 

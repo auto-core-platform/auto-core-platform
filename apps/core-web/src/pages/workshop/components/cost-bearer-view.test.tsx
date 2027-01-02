@@ -93,6 +93,26 @@ describe('cost bearer view (AUT-4047)', () => {
       expect(billed([invoice('i', ['l1'])], [])).toBeNull()
     })
 
+    it.each([
+      { name: 'the goodwill invoice is a draft', customer: {}, goodwill: { status: 'DRAFT' }, expected: null },
+      { name: 'the customer invoice is a draft', customer: { status: 'DRAFT' }, goodwill: {}, expected: null },
+      { name: 'there is no goodwill invoice yet', customer: {}, goodwill: null, expected: null },
+      { name: 'both are issued', customer: {}, goodwill: {}, expected: 'i-customer' },
+    ])('looks at both invoices of a goodwill line the customer shares: $name', ({ customer, goodwill, expected }) => {
+      const invoices = [
+        ...(goodwill ? [invoice('i-goodwill', ['l1'], { cost_bearer: 'GOODWILL', ...goodwill })] : []),
+        invoice('i-customer', ['l1'], { cost_bearer: 'CUSTOMER', ...customer }),
+      ]
+      expect(billed(invoices, [{ id: 'l1', costBearer: 'GOODWILL', customerSharePct: 50 }])).toBe(expected)
+    })
+
+    it.each([
+      { share: 0, bearer: 'GOODWILL' },
+      { share: 100, bearer: 'CUSTOMER' },
+    ])('needs one invoice for a goodwill line with a customer share of $share %', ({ share, bearer }) => {
+      expect(billed([invoice('i', ['l1'], { cost_bearer: bearer })], [{ id: 'l1', costBearer: 'GOODWILL', customerSharePct: share }])).toBe('i')
+    })
+
     it('leaves out cancelled parts with their deposit: no invoice ever has them', () => {
       const cancelled = { id: 'part', partExecutionStatus: 'CANCELLED' }
       const deposit = { id: 'deposit', linked_line_id: 'part' }
