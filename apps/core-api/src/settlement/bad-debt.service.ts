@@ -40,6 +40,7 @@ import {
   badDebtDateInvalid,
   badDebtFeeInvalid,
   badDebtHasRecovery,
+  badDebtNewerRecoveryFirst,
   badDebtNotFound,
   badDebtNotPossible,
   badDebtPaymentPending,
@@ -131,6 +132,32 @@ function taxOf(invoice: Invoice, amount: Prisma.Decimal) {
 }
 
 /**
+ * Later entries froze their VAT against this write-off: a payment always, and on a margin car every later
+ * write-off too, which corrected only what this one left of the margin VAT.
+ */
+function assertTakenBackInOrder(
+  invoice: {
+    snapshot: unknown;
+    write_offs: ReadonlyArray<{
+      reason: InvoiceWriteOffReason;
+      createdAt: Date;
+    }>;
+  },
+  createdAt: Date,
+): void {
+  const later = invoice.write_offs.filter((w) => w.createdAt > createdAt);
+  if (later.some((w) => w.reason === InvoiceWriteOffReason.RECOVERY)) {
+    throw badDebtHasRecovery();
+  }
+  if (later.length && isMarginScheme(invoice.snapshot)) {
+    throw badDebtNewerRecoveryFirst();
+  }
+}
+
+const isMarginScheme = (snapshot: unknown) =>
+  (snapshot as { tax_mode?: string } | null)?.tax_mode === 'MARGIN_SCHEME';
+
+/**
  * AUT-4237: writes off an uncollectable receivable with its VAT correction, and takes it back with a counter
  * entry. The proof is stored with the entry and stays.
  */
@@ -172,9 +199,7 @@ export class BadDebtService {
         scope.tenantId,
         legalEntityId,
       ),
-      marginScheme:
-        (invoice.snapshot as { tax_mode?: string } | null)?.tax_mode ===
-        'MARGIN_SCHEME',
+      marginScheme: isMarginScheme(invoice.snapshot),
       feeMaximum: (
         await maxBadDebtFee(this.prisma, scope.tenantId, invoice)
       ).toFixed(2),
@@ -191,11 +216,12 @@ export class BadDebtService {
   ) {
     const scope = await this.scope();
     const pre = await this.load(this.prisma, scope, invoiceId);
+    const file = await prepareDocumentFile(upload);
+    const size = file.bytes.length;
     const recorded = await this.findRequest(scope, dto);
-    if (recorded) return this.replay(recorded, invoiceId, dto);
+    if (recorded) return this.replay(recorded, invoiceId, dto, size);
     assertWritable(pre);
     this.assertDate(dto.uncollectibleOn, pre);
-    const file = await prepareDocumentFile(upload);
     const { id: userId } = await requireActiveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -228,7 +254,7 @@ export class BadDebtService {
           .catch(() => this.logger.warn(`Orphaned evidence ${location.key}`));
       }
       if (!winner) throw error;
-      return this.replay(winner, invoiceId, dto);
+      return this.replay(winner, invoiceId, dto, size);
     }
     return this.settlement.getSettlement(invoiceId);
   }
@@ -253,16 +279,7 @@ export class BadDebtService {
       if (row.reversed_on) throw badDebtAlreadyReversed();
       // Read again under the lock: a payment may just have come in on it.
       const fresh = await this.load(tx, scope, invoiceId);
-      // A later payment froze its VAT split against this write-off, so that payment has to be reversed first.
-      if (
-        fresh.write_offs.some(
-          ({ reason, createdAt }) =>
-            reason === InvoiceWriteOffReason.RECOVERY &&
-            createdAt > row.createdAt,
-        )
-      ) {
-        throw badDebtHasRecovery();
-      }
+      assertTakenBackInOrder(fresh, row.createdAt);
       const reversedOn = resolveReversalDay(dto.reversalDate, [
         isoDay(row.booked_on),
       ]);
@@ -418,8 +435,9 @@ export class BadDebtService {
     recorded: NonNullable<Awaited<ReturnType<typeof findBadDebtRequest>>>,
     invoiceId: string,
     dto: RecordBadDebtDto,
+    evidenceSize: number,
   ) {
-    assertSameRequest(recorded, invoiceId, dto);
+    assertSameRequest(recorded, invoiceId, dto, evidenceSize);
     return this.settlement.getSettlement(invoiceId);
   }
 

@@ -471,7 +471,7 @@
   },
   "BAD_DEBT_FEE_INVALID": {
     "en": "The fee is above the open dunning fees of this invoice.",
-    "de": "Die Gebühr ist höher als die offenen Mahngebühren dieser Rechnung.",
+    "de": "Die Gebühr ist höher als die offenen Mahnspesen dieser Rechnung.",
     "public": true
   },
   "BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF": {

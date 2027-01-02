@@ -250,6 +250,7 @@ describe('BadDebtService (AUT-4237)', () => {
     amount: money('1200.00'),
     uncollectible_on: new Date(dayFromToday(-40)),
     fee_amount: null,
+    evidence_size_bytes: pdf.buffer.length,
     ...over,
   });
 
@@ -259,6 +260,7 @@ describe('BadDebtService (AUT-4237)', () => {
     ['date', { uncollectible_on: new Date(dayFromToday(-39)) }],
     ['fee', { fee_amount: money('10.00') }],
     ['invoice', { invoice_id: 'inv-2' }],
+    ['proof file', { evidence_size_bytes: 1 }],
   ])('refuses a request id reused with another %s', async (_label, over) => {
     const { service, storage } = build({ existing: recorded(over) });
     await expect(service.record('inv-1', dto(), pdf)).rejects.toMatchObject(
@@ -276,7 +278,9 @@ describe('BadDebtService (AUT-4237)', () => {
     await expect(service.record('inv-1', dto(), pdf)).rejects.toMatchObject(
       refused('BAD_DEBT_REQUEST_MISMATCH'),
     );
-    expect(storage.remove).toHaveBeenCalled();
+    expect(storage.remove).toHaveBeenCalledWith(
+      expect.objectContaining({ key: expect.any(String) }),
+    );
   });
 
   it('gives up dunning fees only up to what sent letters charged and nothing gave up', async () => {
@@ -455,6 +459,38 @@ describe('BadDebtService.reverse (AUT-4237)', () => {
       refused('BAD_DEBT_HAS_RECOVERY'),
     );
     expect(db.invoiceWriteOff.updateMany).not.toHaveBeenCalled();
+  });
+
+  const margin = () =>
+    invoice({
+      snapshot: { ...invoice().snapshot, tax_mode: 'MARGIN_SCHEME' },
+      write_offs: [
+        standing('600.00'),
+        standing('500.00', 'INSOLVENCY', '2026-12-03T10:00:00Z'),
+      ],
+    });
+
+  it('refuses the earlier of two write-offs on a margin car', async () => {
+    const { service, db } = build({ found: margin(), existing: row });
+    await expect(service.reverse('inv-1', 'w1', {})).rejects.toMatchObject(
+      refused('BAD_DEBT_NEWER_RECOVERY_FIRST'),
+    );
+    expect(db.invoiceWriteOff.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('takes back the later of two write-offs on a margin car', async () => {
+    const { service, db } = build({
+      found: margin(),
+      existing: { ...row, createdAt: new Date('2026-12-03T10:00:00Z') },
+    });
+
+    await service.reverse('inv-1', 'w1', {});
+
+    expect(db.invoiceWriteOff.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { reversed_on: new Date(viennaToday()) },
+      }),
+    );
   });
 
   it('takes back a write-off made after the money came in', async () => {

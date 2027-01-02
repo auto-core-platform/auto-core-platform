@@ -4319,7 +4319,7 @@
     "reversed": "Counter entry recorded.",
     "reverseFailed": "The counter entry could not be recorded.",
     "reversalDateHint": "Booking day of the counter entry: not before the write-off and not in a locked period.",
-    "reversalVatMonth": "The counter entry changes the VAT return for {{month}}: if already filed, correct it.",
+    "reversalVatMonth": "If filed, correct the VAT return for {{month}}.",
     "evidenceDownload": "Download evidence",
     "evidenceFailed": "The evidence could not be loaded.",
     "transferHint": "Written off: {{amount}}. Money received on it books the VAT again.",

@@ -173,9 +173,8 @@ describe('write-off dialog (AUT-4237)', () => {
     renderInvoicePayments()
     const dialog = await openDialog()
     await fill(dialog)
-    expect(field(dialog, t.fee)).toHaveValue('')
-    change(field(dialog, t.fee), '1')
-    expect(reasonLine(dialog)).toBe(t.disabled.feeTooHigh)
+    expect(within(dialog).queryByRole('textbox', { name: t.fee })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: t.submit })).toBeEnabled()
   })
 
   it('keeps the dialog open and shows why the write-off was refused', async () => {
@@ -276,9 +275,7 @@ describe('write-off dialog (AUT-4237)', () => {
     arrange()
     answer(settlement)
     renderInvoicePayments()
-    // The card stands as soon as the settlement is read: the transfer or nothing is offered by then.
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await screen.findByTestId('invoice-payment-card')
     expect(screen.queryByRole('button', { name: t.action })).not.toBeInTheDocument()
   })
 })

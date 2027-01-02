@@ -194,6 +194,11 @@
     "de": "Gesperrt: Ware einer Lieferung kam inzwischen zurück.",
     "public": true
   },
+  "CREDIT_NOTE_REVERSAL_BAD_DEBT": {
+    "en": "Blocked: take the write-off back first.",
+    "de": "Gesperrt: Zuerst die Ausbuchung zurücknehmen.",
+    "public": true
+  },
   "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": {
     "en": "Blocked: reverse the billing-error credit note first.",
     "de": "Gesperrt: Zuerst die Gutschrift wegen Abrechnungsfehler stornieren.",

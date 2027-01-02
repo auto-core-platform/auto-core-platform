@@ -156,9 +156,11 @@ export function BadDebtDialog({ invoiceId, onClose }: Props) {
     >
       <DateAndReason values={values} update={update} preview={base.data} />
       <AmountField label={t('badDebt.amount')} value={values.amount} onChange={(amount) => update({ amount })} />
-      <AmountField label={t('badDebt.fee')} value={values.fee} onChange={(fee) => update({ fee })} required={false} />
-      {feeMaximum !== undefined ? (
-        <p className="text-xs text-muted-foreground">{t('badDebt.feeMaximum', { amount: formatCurrency(feeMaximum) })}</p>
+      {feeMaximum || values.fee ? (
+        <>
+          <AmountField label={t('badDebt.fee')} value={values.fee} onChange={(fee) => update({ fee })} required={false} />
+          <p className="text-xs text-muted-foreground">{t('badDebt.feeMaximum', { amount: formatCurrency(feeMaximum ?? 0) })}</p>
+        </>
       ) : null}
       {base.data?.marginScheme ? <p className="text-xs text-muted-foreground">{t('badDebt.marginScheme')}</p> : null}
       <BadDebtPreviewPanel base={base} split={split} asked={Boolean(asked)} />

@@ -1255,6 +1255,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REVERSAL_BAD_DEBT": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": {
       "public": true,
       "params": []

@@ -313,6 +313,7 @@
     "CREDIT_NOTE_REQUEST_NOT_FOUND": "Credit note request not found.",
     "CREDIT_NOTE_REQUEST_NOT_OPEN": "This credit note request has already been decided.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Credit notes are only possible for issued invoices.",
+    "CREDIT_NOTE_REVERSAL_BAD_DEBT": "Blocked: take the write-off back first.",
     "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": "Blocked: reverse the billing-error credit note first.",
     "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED": "Blocked: a delivery has been billed again.",
     "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED": "Blocked: goods of a delivery have come back.",

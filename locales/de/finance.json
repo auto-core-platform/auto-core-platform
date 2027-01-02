@@ -4319,7 +4319,7 @@
     "reversed": "Gegenbuchung erfasst.",
     "reverseFailed": "Die Gegenbuchung konnte nicht erfasst werden.",
     "reversalDateHint": "Buchungstag der Gegenbuchung: nicht vor der Ausbuchung und nicht in einer gesperrten Periode.",
-    "reversalVatMonth": "Die Gegenbuchung ändert die Voranmeldung {{month}}: Falls schon abgegeben, berichtigen.",
+    "reversalVatMonth": "Falls abgegeben: Voranmeldung {{month}} berichtigen.",
     "evidenceDownload": "Nachweis laden",
     "evidenceFailed": "Der Nachweis konnte nicht geladen werden.",
     "transferHint": "Ausgebucht: {{amount}}. Geht darauf Geld ein, wird die USt wieder gebucht.",
