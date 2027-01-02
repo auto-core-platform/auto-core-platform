@@ -17,9 +17,15 @@ describe('customFieldTable (AUT-4280)', () => {
   });
 
   it('has a table for every entity of the schema', () => {
-    for (const entity of Object.values(CustomFieldEntity)) {
-      expect(customFieldTable(tx, entity)).toBeDefined();
-    }
+    const tables = Object.values(CustomFieldEntity).map((entity) =>
+      customFieldTable(tx, entity),
+    );
+
+    expect(tables).toEqual([
+      { name: 'customer' },
+      { name: 'vehicle' },
+      { name: 'workshopOrder' },
+    ]);
   });
 
   it('WHEN the entity is unknown THEN it fails instead of using another table', () => {
