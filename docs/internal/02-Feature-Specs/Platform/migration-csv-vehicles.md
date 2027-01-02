@@ -68,17 +68,19 @@ external_id,vehicle_external_id,kind,inspected_on,plaketten_valid_until_year,pla
 |---|---|---|
 | external_id | R id | `VEHICLE_DUE_DATE` identity; target type fixed by kind. |
 | vehicle_external_id | R id | `VEHICLE` reference in the same namespace. |
-| kind | R enum | `INSPECTION_57A` or `SERVICE`. |
-| inspected_on | Conditional date | Required INSPECTION_57A, actual performed date on/before both cutover_date and the extraction business date. Convert extracted_at using the approved source legal entity business timezone (AT Europe/Vienna, DE Europe/Berlin), not the execution host timezone; reject if that mapping is unknown. Blank SERVICE. |
-| plaketten_valid_until_year | Conditional year | Required INSPECTION_57A, actual validity year 1900–2100. Blank SERVICE. |
-| plaketten_valid_until_month | Conditional integer | Required INSPECTION_57A, actual validity month 1–12, no leading zero. Blank SERVICE. |
-| due_date | O date | SERVICE only; past/future due date allowed. Blank INSPECTION_57A. |
-| due_mileage | O integer km | SERVICE only; absolute odometer threshold 0–2147483647, digits only, no leading zero except `0`. Blank INSPECTION_57A. |
-| external_ref | Conditional code | Required SERVICE: stable service-schedule reference unique per vehicle. Optional inspection report reference. Not an ACP ID. |
-| station_name | O text | INSPECTION_57A station only; blank SERVICE. |
-| notes | O multiline | Plain context; SERVICE maps to notice body. |
+| kind | R enum | `INSPECTION_57A`, `SERVICE` or `HU_AU` (German vehicles only, AUT-4309; see [HU/AU due dates](../Vehicle/hu-au-due-dates.md)). |
+| inspected_on | Conditional date | Required INSPECTION_57A, actual performed date on/before both cutover_date and the extraction business date. Convert extracted_at using the approved source legal entity business timezone (AT Europe/Vienna, DE Europe/Berlin), not the execution host timezone; reject if that mapping is unknown. Blank SERVICE and HU_AU. |
+| plaketten_valid_until_year | Conditional year | Required INSPECTION_57A, actual validity year 1900–2100. Blank SERVICE and HU_AU. |
+| plaketten_valid_until_month | Conditional integer | Required INSPECTION_57A, actual validity month 1–12, no leading zero. Blank SERVICE and HU_AU. |
+| due_date | Conditional date | SERVICE (optional) and HU_AU (required: the date as on the Plakette or report, nothing calculated); past/future due date allowed. Blank INSPECTION_57A. |
+| due_mileage | O integer km | SERVICE only; absolute odometer threshold 0–2147483647, digits only, no leading zero except `0`. Blank INSPECTION_57A and HU_AU. |
+| external_ref | Conditional code | Required SERVICE and HU_AU: stable schedule reference unique per vehicle, shared between the two kinds. Optional inspection report reference. Not an ACP ID. |
+| station_name | O text | INSPECTION_57A station only; blank SERVICE and HU_AU. |
+| notes | O multiline | Plain context; SERVICE and HU_AU map to notice body. |
 
 SERVICE requires `due_date` and/or `due_mileage`. When both exist either threshold can make that same schedule due. Kilometers are absolute, never miles or distance remaining. Miles require documented approved upstream conversion/rounding; the importer does not guess. An overdue threshold is valid and never proves completion.
+
+HU_AU projects to VehicleNotice type HU_AU_DUE, status OPEN, title `HU/AU`, source LEGACY_IMPORT. It is rejected for a vehicle of another country (a tenant without a German legal entity, or a vehicle at a site of a non-German one). The `HU_AU` count in the manifest is optional and counts as 0 when left out. A SERVICE row whose imported date was converted to HU/AU in ACP replays as unchanged.
 
 INSPECTION_57A projects to existing `VehicleInspectionRecord.inspection_type = PICKERL_57A`. AUT-641 must add `VehicleInspectionRecordSource.LEGACY_IMPORT` first. Do not substitute MANUAL/EBV_IMPORTED, create an ExternalInspectionResult, claim a positive/final result or EBV acknowledgement. The canonical kind intentionally differs from the target inspection token.
 
@@ -96,7 +98,7 @@ external_id,vehicle_external_id,type,title,body,status,due_date,due_mileage,exte
 |---|---|---|
 | external_id | R id | `VEHICLE_NOTICE` identity, separate from due-date identities. |
 | vehicle_external_id | R id | `VEHICLE` reference in the same namespace. |
-| type | R enum | `CAMPAIGN`, `RECALL`, `REMARK`, `WARNING`, `SERVICE_DUE`. |
+| type | R enum | `CAMPAIGN`, `RECALL`, `REMARK`, `WARNING`, `SERVICE_DUE`. HU/AU dates come from `vehicle_due_dates` only. |
 | title | R text | Plain title, max 255 characters. |
 | body | O multiline | Plain context, never executable HTML or sending instructions. |
 | status | R enum | `OPEN`, `DONE`, `DISMISSED`; never derived from due values. |

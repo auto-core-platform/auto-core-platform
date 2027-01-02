@@ -18,6 +18,7 @@ The backend country registry is the source of truth for country policy. It lives
 | `pickerl57a` | true | false |
 | `kaufvertragAt` | true | false |
 | `willhabenExport` | true | false |
+| `huAu` | false | true |
 | `defaultVatRate` | 20 | 19 |
 | `marginSchemeNoteKey` | AT | DE |
 | `validateVatId` | ATU + eight digits | DE + nine digits |

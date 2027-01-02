@@ -717,6 +717,11 @@ New-file scalar exceptions (signed historical amounts, strict JSON cells and dom
               "type": "integer",
               "minimum": 0,
               "maximum": 2147483647
+            },
+            "HU_AU": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
             }
           }
         }
