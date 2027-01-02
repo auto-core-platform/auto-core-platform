@@ -6,9 +6,10 @@ import type {
 } from './import.types.js';
 import type { NormalizedVehicleRow } from './vehicle-import.types.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import { normalizeVehicleIdentityValueOrNull } from '../vehicle/vehicle-identity.util.js';
 import { recordsEqual } from './customer-import.logic.js';
-import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { IMPORT_ERROR_CODES, IMPORT_YEAR_UNKNOWN } from './import.constants.js';
 
 export type VehicleMatchContext = {
   mappingByExternalId: Map<string, string>;
@@ -173,6 +174,13 @@ export function planVehicleDryRunRow(
   const normalized = { ...payload, external_id: row.external_id };
 
   if (!entityId) {
+    if (row.year === null) {
+      warnings.push({
+        code: IMPORT_YEAR_UNKNOWN,
+        message: 'year is empty (imported as unknown)',
+        field: 'year',
+      });
+    }
     return {
       row_no: rowNo,
       external_id: row.external_id,
@@ -206,7 +214,8 @@ export function planVehicleDryRunRow(
   if (existing) {
     const comparable = vehicleComparableForUpdate(normalized);
     const unchanged = recordsEqual(
-      existing,
+      // A stored unknown year counts as empty, so "fill empty only" can fill it.
+      { ...existing, year: knownVehicleYear(existing.year as number) },
       comparable,
       options.fill_empty_only === true,
     );

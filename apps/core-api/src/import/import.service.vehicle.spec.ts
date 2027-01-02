@@ -395,6 +395,59 @@ describe('ImportService vehicle import (characterization)', () => {
       });
     });
 
+    const dryRunTotals = () =>
+      h.prisma.importJob.create.mock.calls.at(-1)![0].data.totals_json;
+
+    it('plans a new vehicle without a year with a counted warning (AUT-4306)', async () => {
+      const text = vehicleCsv(
+        completeRow('V-1', { [COL.year]: '' }),
+        completeRow('V-2', { [COL.vin]: VIN_BAD_CHECK_DIGIT }),
+      );
+
+      const [unknown, known] = await dryRunRows(text);
+
+      expect(unknown).toMatchObject({
+        action: ImportRowAction.CREATE,
+        normalized_json: { year: null },
+        warnings_json: [
+          {
+            code: 'IMPORT_YEAR_UNKNOWN',
+            message: 'year is empty (imported as unknown)',
+            field: 'year',
+          },
+        ],
+      });
+      expect(known).toMatchObject({ normalized_json: { year: 2019 } });
+      expect(dryRunTotals()).toMatchObject({ create: 2, unknown_year: 1 });
+    });
+
+    it('skips a matched vehicle whose only difference is the empty year (AUT-4306)', async () => {
+      h.prisma.vehicle.findMany.mockResolvedValue([storedVehicle()]);
+      const text = vehicleCsv(completeRow('V-9', { [COL.year]: '' }));
+
+      const [row] = await dryRunRows(text, { update_existing: true });
+
+      expect(row).toMatchObject({
+        action: ImportRowAction.SKIP,
+        warnings_json: Prisma.JsonNull,
+      });
+      expect(dryRunTotals()).not.toHaveProperty('unknown_year');
+    });
+
+    it('plans an update that fills a stored unknown year under fill_empty_only (AUT-4306)', async () => {
+      h.prisma.vehicle.findMany.mockResolvedValue([
+        storedVehicle({ year: 0 }),
+      ]);
+      const text = vehicleCsv(completeRow('V-9'));
+
+      const [row] = await dryRunRows(text, {
+        update_existing: true,
+        fill_empty_only: true,
+      });
+
+      expect(row).toMatchObject({ action: ImportRowAction.UPDATE });
+    });
+
     it('scopes the dry-run lookups to the caller tenant and source system', async () => {
       await dryRunRows(vehicleCsv(completeRow('V-1')));
 
@@ -468,6 +521,64 @@ describe('ImportService vehicle import (characterization)', () => {
         }),
       });
     });
+
+    it('creates a vehicle without a year with the unknown year (AUT-4306)', async () => {
+      arrangeApply(
+        h,
+        importJobRecord({ entity_type: ImportEntityType.VEHICLE }),
+        [createRow(1, 'V-1', { ...plannedFields, year: null })],
+      );
+
+      await h.service.applyJob(JOB_ID);
+
+      expect(h.prisma.vehicle.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ year: 0 }),
+      });
+    });
+
+    it.each([
+      ['keeps a known year when the file has none', 2019, null, false, undefined],
+      ['keeps an unknown year when the file has none', 0, null, false, undefined],
+      ['writes a year over an unknown one', 0, 2018, false, 2018],
+      ['fills an unknown year under fill_empty_only', 0, 2018, true, 2018],
+      ['keeps a known year under fill_empty_only', 2019, 2018, true, undefined],
+    ])(
+      'update %s (AUT-4306)',
+      async (_name, stored, incoming, fillEmptyOnly, written) => {
+        const existing = storedVehicle({ year: stored, color: null });
+        h.prisma.vehicle.findFirst.mockResolvedValue(existing);
+        h.prisma.vehicle.update.mockResolvedValue(existing);
+        arrangeApply(
+          h,
+          importJobRecord({
+            entity_type: ImportEntityType.VEHICLE,
+            options_json: {
+              update_existing: true,
+              fill_empty_only: fillEmptyOnly,
+            },
+          }),
+          [
+            jobRowRecord({
+              row_no: 1,
+              action: ImportRowAction.UPDATE,
+              entity_id: 'veh-1',
+              external_id: 'V-1',
+              normalized_json: {
+                external_id: 'V-1',
+                ...plannedFields,
+                year: incoming,
+              },
+            }),
+          ],
+        );
+
+        await h.service.applyJob(JOB_ID);
+
+        const { data } = h.prisma.vehicle.update.mock.calls[0][0];
+        expect(data.color).toBe('Blau');
+        expect(data.year).toBe(written);
+      },
+    );
 
     it('creates the vehicle with numeric year and mileage, its owner and an external id mapping', async () => {
       arrangeApply(

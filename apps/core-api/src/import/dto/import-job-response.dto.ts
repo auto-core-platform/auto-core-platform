@@ -236,6 +236,13 @@ export class ImportJobTotalsDto {
   })
   shared_email?: number;
 
+  @ApiPropertyOptional({
+    type: Number,
+    description:
+      'Vehicle dry run: new vehicles imported with an unknown model year.',
+  })
+  unknown_year?: number;
+
   @ApiPropertyOptional({ type: Number })
   price_below_cost?: number;
 

@@ -24,12 +24,16 @@ function cellValue(
   return record[column]?.trim() ?? '';
 }
 
-function parseYear(raw: string): number | null {
+/** `null` is an empty cell (year unknown), `undefined` a value that is no model year. */
+function parseYear(raw: string): number | null | undefined {
+  if (!raw) {
+    return null;
+  }
   // Legacy systems often export the model year as month/year.
   const monthYear = /^(?:0?[1-9]|1[0-2])\/(\d{4})$/.exec(raw.trim());
   const parsed = Number.parseInt(monthYear?.[1] ?? raw.trim(), 10);
   if (!Number.isFinite(parsed) || parsed < 1900 || parsed > 2100) {
-    return null;
+    return undefined;
   }
   return parsed;
 }
@@ -120,7 +124,7 @@ export function normalizeVehicleRow(
       field: 'model',
     });
   }
-  if (year === null) {
+  if (year === undefined) {
     issues.push({
       code: 'IMPORT_YEAR_INVALID',
       message: 'year must be a valid model year',
@@ -160,7 +164,7 @@ export function normalizeVehicleRow(
       plate,
       make,
       model,
-      year: year!,
+      year: year ?? null,
       mileage,
       color: cellValue(record, mapping, 'color') || null,
       owner_customer_external_id: ownerExternalId,

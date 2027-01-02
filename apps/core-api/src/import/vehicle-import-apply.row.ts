@@ -33,6 +33,10 @@ import {
 import type { ImportJobOptions } from './import.types.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import { toImportFirstRegistrationDate } from './vehicle-import-apply-fields.js';
+import {
+  knownVehicleYear,
+  UNKNOWN_VEHICLE_YEAR,
+} from '../vehicle/vehicle-incomplete.util.js';
 
 export type VehicleApplyContext = {
   tenantId: string;
@@ -84,7 +88,8 @@ export function buildVehicleUpdateData(
   options: ImportJobOptions,
 ): Prisma.VehicleUncheckedUpdateInput {
   return assignImportUpdateFields(
-    existing,
+    // A stored unknown year is empty, not a value that "fill empty only" keeps.
+    { ...existing, year: knownVehicleYear(existing.year) },
     [
       ['make', payload.make],
       ['model', payload.model],
@@ -124,7 +129,7 @@ async function createVehicle(
         String(payload.make),
       ),
       model: String(payload.model),
-      year: Number(payload.year),
+      year: (payload.year as number | null) ?? UNKNOWN_VEHICLE_YEAR,
       vin: payload.vin as string | null,
       plate: payload.plate as string | null,
       mileage: payload.mileage as number | null,

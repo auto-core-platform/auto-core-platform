@@ -860,6 +860,7 @@
     "IMPORT_VIN_INVALID": "The VIN must contain 17 characters and no I, O, or Q. Check the VIN.",
     "IMPORT_VIN_REQUIRED": "The VIN is missing. Enter it or enable “Allow missing VIN”.",
     "IMPORT_YEAR_INVALID": "The model year is invalid. Enter a year between 1900 and 2100.",
+    "IMPORT_YEAR_UNKNOWN": "The model year is empty. The vehicle is imported with an unknown year.",
     "IMPORT_ZERO_COST": "The cost price is 0. Check the value in the file.",
     "INACTIVE_SITE_BLOCKED": "Site is inactive.",
     "INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE": "The inspection date cannot be in the future.",

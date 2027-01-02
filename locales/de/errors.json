@@ -860,6 +860,7 @@
     "IMPORT_VIN_INVALID": "Die FIN muss 17 Zeichen lang sein und darf kein I, O oder Q enthalten. Bitte prüfen Sie die FIN.",
     "IMPORT_VIN_REQUIRED": "Die FIN fehlt. Bitte ergänzen Sie sie oder aktivieren Sie „FIN optional“.",
     "IMPORT_YEAR_INVALID": "Das Modelljahr ist ungültig. Bitte geben Sie ein Jahr zwischen 1900 und 2100 ein.",
+    "IMPORT_YEAR_UNKNOWN": "Das Baujahr fehlt. Das Fahrzeug wird mit unbekanntem Baujahr importiert.",
     "IMPORT_ZERO_COST": "Der Einkaufspreis ist 0. Bitte prüfen Sie den Wert in der Datei.",
     "INACTIVE_SITE_BLOCKED": "Der Standort ist inaktiv.",
     "INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE": "Das Begutachtungsdatum darf nicht in der Zukunft liegen.",

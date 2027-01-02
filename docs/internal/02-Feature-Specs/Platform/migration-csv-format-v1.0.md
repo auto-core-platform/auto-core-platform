@@ -126,7 +126,7 @@ Restricted/objection/mail-stop records never gain marketing consent. There are n
 | plate | O text | Existing plate normalization; same plate on several rows warns but never merges vehicles. |
 | make | R text | Plain make name; resolve via existing VehicleMakeAlias/Brand policy, not a source code. |
 | model | R text | Plain model name. |
-| year | R year | Vehicle year. |
+| year | O year | Vehicle year. Empty: a new vehicle is imported with an unknown year (dry-run warning, AUT-4306); an update keeps the stored year. Never derived from first_registration_date. |
 | engine_code | O text | Exact Vehicle.engine_code; required to select an engine-qualified labor standard time. No inferred value from VIN/model. A nonempty value requires vehicle-handler support; otherwise block with unsupported capability, never discard it. |
 | first_registration_date | O date | Actual date; no day/month inference. |
 | mileage | O integer | 0–2147483647 km. |
