@@ -507,7 +507,10 @@ describe('RowByRowApplyRunner sync and background parity', () => {
       { code: VEHICLE_PARTY_RULE_CODES.INTERVAL_INVALID, message: 'invalid' },
     ]);
     expect(sync.rowErrors[3]).toEqual([
-      { code: 'IMPORT_APPLY_FAILED', message: 'Row failed during apply' },
+      {
+        code: 'IMPORT_DUPLICATE_VALUE',
+        message: 'Value already used by another record',
+      },
     ]);
     expect(sync.rowErrors[4]).toEqual([
       {

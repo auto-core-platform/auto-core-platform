@@ -331,6 +331,7 @@
     "laborOperation": {
       "external_id": "Arbeitswert-Nr",
       "code": "AW-Code",
+      "make": "Marke",
       "description": "Beschreibung",
       "standard_aw": "Vorgabezeit (Std.)",
       "hourly_rate": "Stundensatz",

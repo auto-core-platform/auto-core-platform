@@ -130087,6 +130087,34 @@
           "update"
         ]
       },
+      "ImportFailedReasonDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Row error code."
+          },
+          "field": {
+            "type": "string",
+            "description": "Import field the reason is about."
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the text; “…” where the rows differ."
+          },
+          "count": {
+            "type": "number",
+            "description": "Failed rows with this reason."
+          }
+        },
+        "required": [
+          "code",
+          "count"
+        ]
+      },
       "ImportJobProgressDto": {
         "type": "object",
         "properties": {
@@ -130172,6 +130200,13 @@
           "undoable": {
             "type": "boolean",
             "description": "Only on a failed job: whether its written rows can be undone."
+          },
+          "failed_reasons": {
+            "description": "Only when reading an applied or failed job: its failed rows by reason, the most frequent first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportFailedReasonDto"
+            }
           },
           "progress": {
             "nullable": true,

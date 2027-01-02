@@ -22,6 +22,8 @@ export type ImportApplyJob = {
   id: string;
   source_system: string;
   options_json: Prisma.JsonValue;
+  /** Import field to CSV column; a row error names only a field the file maps. */
+  mapping_json?: Prisma.JsonValue;
   totals_json?: Prisma.JsonValue;
 };
 
