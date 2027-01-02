@@ -154,4 +154,3 @@ test.describe('Custom fields P1.5 (AUT-4284)', () => {
     await testInfo.attach('custom-field-print-choice-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
-

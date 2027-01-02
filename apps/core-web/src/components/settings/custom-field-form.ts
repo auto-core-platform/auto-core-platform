@@ -72,12 +72,26 @@ function rebaseOptionLabels(
   )
 }
 
-/** The user's option list without what the other person removed, plus what that person added. */
+/** Whether the options of `base` that are still listed stand in the same order as before. */
+function keepsOrder(list: string[], base: string[]): boolean {
+  const survivors = list.filter((option) => base.includes(option))
+  const before = base.filter((option) => list.includes(option))
+  return survivors.every((option, index) => option === before[index])
+}
+
+/**
+ * The user's option list without what the other person removed, plus what that person added. Where only the
+ * other person reordered, their order wins.
+ */
 function rebaseOptionsText(current: string, base: string, latest: string): string {
   const [mine, before, theirs] = [current, base, latest].map(parseOptions)
+  if (mine.join('\n') === before.join('\n')) return latest
   const kept = mine.filter((option) => theirs.includes(option) || !before.includes(option))
   const added = theirs.filter((option) => !before.includes(option) && !mine.includes(option))
-  return [...kept, ...added].join('\n')
+  if (keepsOrder(theirs, before) || !keepsOrder(mine, before)) return [...kept, ...added].join('\n')
+  const remaining = theirs.filter((option) => !before.includes(option) || mine.includes(option))
+  const own = mine.filter((option) => !before.includes(option) && !theirs.includes(option))
+  return [...remaining, ...own].join('\n')
 }
 
 /**
@@ -92,10 +106,7 @@ export function rebaseDefinitionForm(current: DefinitionForm, base: DefinitionFo
   const merged = Object.fromEntries(entries) as DefinitionForm
   return {
     ...merged,
-    optionsText:
-      current.optionsText === base.optionsText
-        ? latest.optionsText
-        : rebaseOptionsText(current.optionsText, base.optionsText, latest.optionsText),
+    optionsText: rebaseOptionsText(current.optionsText, base.optionsText, latest.optionsText),
     optionLabelsEn: rebaseOptionLabels(current.optionLabelsEn, base.optionLabelsEn, latest.optionLabelsEn),
   }
 }

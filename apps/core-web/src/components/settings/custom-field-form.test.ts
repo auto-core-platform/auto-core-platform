@@ -27,4 +27,15 @@ describe('rebaseDefinitionForm (AUT-4284: reload after a version conflict)', () 
 
     expect(rebaseDefinitionForm(mine, base, latest).optionsText).toBe('Rot\nGelb\nGrün')
   })
+
+  it.each([
+    ['only typed a line break', 'A\nB\nC\n', 'C\nA\nB'],
+    ['added an option', 'A\nB\nC\nD', 'C\nA\nB\nD'],
+  ])('keeps the order a colleague chose when the user %s', (_case, typed, expected) => {
+    const base = form({ optionsText: 'A\nB\nC' })
+
+    const merged = rebaseDefinitionForm(form({ optionsText: typed }), base, form({ optionsText: 'C\nA\nB' }))
+
+    expect(merged.optionsText).toBe(expected)
+  })
 })

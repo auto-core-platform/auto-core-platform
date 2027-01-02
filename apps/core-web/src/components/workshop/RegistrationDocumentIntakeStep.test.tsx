@@ -117,4 +117,3 @@ describe('RegistrationDocumentIntakeStep', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deWorkshop.registrationIntake.toastConfirmed, { description: 'Geleerte Felder: Flottennummer', duration: 10_000 }))
   })
 })
-
