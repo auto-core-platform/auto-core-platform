@@ -63,7 +63,7 @@ function retentionClass(requested: string | undefined): string | undefined {
 export function definitionUpdateData(
   type: Parameters<typeof displayUpdateData>[0],
   dto: UpdateCustomFieldDefinitionDto,
-): Prisma.CustomFieldDefinitionUpdateInput {
+) {
   return {
     ...sent({
       label: dto.label?.trim(),
@@ -80,7 +80,7 @@ export function definitionUpdateData(
 }
 
 /** The audit row of an update, with what it did to stored values (numbers only). */
-export function withValueChanges<T extends object>(
+export function withValueChanges<T>(
   after: T,
   replaced: readonly object[],
   clearedVehicles: number,

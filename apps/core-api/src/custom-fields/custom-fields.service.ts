@@ -19,7 +19,6 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
-import { assertArt9FieldSafety } from './art9-guard.js';
 import {
   applyOptionChange,
   loadCustomFieldUsage,
@@ -384,7 +383,9 @@ export class CustomFieldsService {
           where: { id: existing.id },
           data: {
             ...definitionUpdateData(existing.type, dto),
-            ...(nextOptions !== undefined ? { options: nextOptions } : {}),
+            ...(nextOptions !== undefined
+              ? { options: nextOptions ?? Prisma.JsonNull }
+              : {}),
             ...retired.data,
             ...(optionLabelsEn !== undefined
               ? { option_labels_en: optionLabelsEn }
