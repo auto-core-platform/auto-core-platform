@@ -1,3 +1,5 @@
+import { buildSellerSnapshot } from '../invoices/invoice-snapshot-v2.helpers.js';
+import { renderWithdrawalTexts } from './distance-contract/withdrawal-text.render.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { NotFoundException } from '@nestjs/common';
 import {
@@ -105,7 +107,7 @@ export async function readWorkshopEstimate(
       estimate_number: true,
       year: true,
       createdAt: true,
-      site: { select: { legal_entity: { select: { country_iso: true } } } },
+      site: { select: { legal_entity: true } },
       versions: {
         orderBy: { version: 'asc' },
         select: workshopEstimateVersionSummarySelect(scope.tenantId),
@@ -209,7 +211,10 @@ export async function readWorkshopEstimate(
       order,
     ),
     remoteLinkOrderPossible:
-      withdrawalTexts.find(estimate.site.legal_entity.country_iso) !== null,
+      renderWithdrawalTexts(
+        withdrawalTexts,
+        buildSellerSnapshot(estimate.site.legal_entity),
+      ) !== null,
     thresholdPct,
     liveTotalGross,
     customerSendBlockers,

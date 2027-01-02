@@ -6,6 +6,7 @@ CREATE TABLE "workshop_distance_contracts" (
     "tenant_id" TEXT NOT NULL,
     "approval_id" TEXT NOT NULL,
     "workshop_order_id" TEXT NOT NULL,
+    "concluding_customer_id" TEXT NOT NULL,
     "country_iso" VARCHAR(2) NOT NULL,
     "text_version" TEXT NOT NULL,
     "text_sha256" TEXT NOT NULL,

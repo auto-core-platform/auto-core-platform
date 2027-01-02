@@ -2,7 +2,9 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import { ESTIMATE_APPROVAL_ERRORS } from '../public-estimate-approval/public-estimate-approval.constants.js';
+import { resolveEstimateRecipient } from '../workshop-estimate-recipient.js';
 import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
+import { resolveCustomerEmailRecipient } from '../workshop-order-ready-customer-email.js';
 import {
   DISTANCE_ORDER_SELECT,
   onlineOrderMode,
@@ -16,6 +18,8 @@ import { WithdrawalTextSource } from './withdrawal-text.source.js';
 export type DistanceContractTerms = {
   texts: RenderedWithdrawalTexts;
   earlyStartRequested: boolean;
+  /** The customer the order is concluded with: the one the confirmation and a withdrawal receipt go to. */
+  concludingCustomerId: string;
 };
 
 /** The online order of a private customer's remote order (AUT-4239). */
@@ -60,7 +64,14 @@ export class DistanceContractService {
         ESTIMATE_APPROVAL_ERRORS.withdrawalTextChanged,
       );
     }
+    const party = resolveCustomerEmailRecipient(
+      resolveEstimateRecipient({ ...order, customer: order.customer ?? null }),
+    );
+    if (!party.ok) {
+      throw new ConflictException(ESTIMATE_APPROVAL_ERRORS.remoteOnly);
+    }
     return {
+      concludingCustomerId: party.customer.id,
       texts: online.texts,
       earlyStartRequested: input.earlyStartRequested === true,
     };
@@ -85,6 +96,7 @@ export class DistanceContractService {
         tenant_id: input.tenantId,
         approval_id: input.approvalId,
         workshop_order_id: input.orderId,
+        concluding_customer_id: input.concludingCustomerId,
         country_iso: input.countryIso,
         text_version: texts.version,
         text_sha256: sha256,

@@ -58,7 +58,7 @@ describe('Distance contract and withdrawal (e2e, AUT-4239)', () => {
     b2c_declaration_accepted: true,
   };
 
-  async function setSellerCountry(country: string) {
+  async function setSellerCountry(country: 'AT' | 'DE') {
     await prisma.legalEntity.updateMany({
       where: { tenant_id: tenantId },
       data: { country_iso: country },
@@ -528,7 +528,7 @@ describe('Distance contract and withdrawal (e2e, AUT-4239)', () => {
     expect(json).toContain(contract.concluded_at.toISOString());
   });
 
-  it.each(['AT', 'DE'])(
+  it.each(['AT', 'DE'] as const)(
     'shows and records nothing for %s while the country is switched off',
     async (country) => {
       delete process.env.DISTANCE_CONTRACT_COUNTRIES;

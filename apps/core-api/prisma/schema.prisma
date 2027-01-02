@@ -8769,6 +8769,8 @@ model WorkshopDistanceContract {
   approval                     WorkshopEstimateApproval @relation(fields: [tenant_id, approval_id], references: [tenant_id, id], onDelete: Restrict, map: "wdc_approval_fkey")
   workshop_order_id            String
   workshop_order               WorkshopOrder            @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, map: "wdc_order_fkey")
+  /// Who concluded it (no relation: a customer merge moves it, a deleted customer gets no mail).
+  concluding_customer_id       String
   country_iso                  String                   @db.VarChar(2)
   text_version                 String
   text_sha256                  String

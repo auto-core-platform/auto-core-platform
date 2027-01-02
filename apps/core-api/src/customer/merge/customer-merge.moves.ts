@@ -168,6 +168,11 @@ export async function moveCustomerRecords(
     where: { tenant_id: tenantId, approver_customer_id: sourceId },
     data: { approver_customer_id: targetId },
   });
+  // The withdrawal receipt must reach the customer who concluded the contract (AUT-4239).
+  await tx.workshopDistanceContract.updateMany({
+    where: { tenant_id: tenantId, concluding_customer_id: sourceId },
+    data: { concluding_customer_id: targetId },
+  });
   await tx.invoice.updateMany({ where, data });
   // The stored snapshot keeps the customer data of the approval.
   await tx.dunningNotice.updateMany({ where, data });

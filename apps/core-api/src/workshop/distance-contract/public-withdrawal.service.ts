@@ -35,7 +35,6 @@ import { PublicEstimateApprovalRateLimiter } from '../public-estimate-approval/p
 import { hashApprovalToken } from '../workshop-estimate-approval-token.helpers.js';
 import { wakeUpAfterCommit } from '../workshop-estimate-email-queue.js';
 import { lockOrderAndCheckClosed } from '../workshop-estimate-order-closed.js';
-import { resolveEstimateRecipient } from '../workshop-estimate-recipient.js';
 import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
 import { resolveCustomerEmailRecipient } from '../workshop-order-ready-customer-email.js';
 
@@ -95,15 +94,9 @@ const CONTRACT_SELECT = {
       },
     },
   },
+  concluding_customer_id: true,
   workshop_order: {
-    select: {
-      customer_id: true,
-      service_advisor_id: true,
-      approver_kind: true,
-      customer: true,
-      bill_to_customer: true,
-      approver_customer: true,
-    },
+    select: { customer_id: true, service_advisor_id: true },
   },
 } satisfies Prisma.WorkshopDistanceContractSelect;
 
@@ -142,7 +135,7 @@ export class PublicWithdrawalService {
     return {
       withdrawal:
         contract && isStillShown(contract, now)
-          ? statusOf(contract, now)
+          ? await this.describe(link.tenantId, contract, now)
           : null,
     };
   }
@@ -166,6 +159,10 @@ export class PublicWithdrawalService {
         HttpStatus.NOT_FOUND,
       );
     }
+    // A repeat long after the period says as little as a read does.
+    if (found.withdrawn_at && !isStillShown(found, now)) {
+      return { withdrawal: null };
+    }
     const mailId = await this.prisma.$transaction(async (tx) => {
       await lockOrderAndCheckClosed(tx, link.tenantId, found.workshop_order_id);
       return this.recordInTx(tx, link.tenantId, found, request, now);
@@ -178,7 +175,18 @@ export class PublicWithdrawalService {
       found.approval.workshop_estimate_version_id,
     );
     const contract = await this.findContract(this.prisma, link);
-    return { withdrawal: statusOf(contract ?? found, now) };
+    return {
+      withdrawal: await this.describe(link.tenantId, contract ?? found, now),
+    };
+  }
+
+  private async describe(
+    tenantId: string,
+    contract: Contract,
+    now: Date,
+  ): Promise<NonNullable<PublicWithdrawalStatus['withdrawal']>> {
+    const customer = await concludingCustomer(this.prisma, tenantId, contract);
+    return statusOf(contract, customer, now);
   }
 
   /** Returns the id of the receipt mail, or null when none was written. */
@@ -252,7 +260,7 @@ export class PublicWithdrawalService {
     now: Date,
   ): Promise<{ mailId: string | null; skipCode: string | null }> {
     const recipient = resolveCustomerEmailRecipient(
-      resolveEstimateRecipient(contract.workshop_order),
+      await concludingCustomer(tx, tenantId, contract),
     );
     if (!recipient.ok) {
       return { mailId: null, skipCode: recipient.code };
@@ -436,8 +444,22 @@ function snapshotOf(contract: Contract): WorkshopEstimateSnapshot {
     .snapshot as unknown as WorkshopEstimateSnapshot;
 }
 
+/** Who concluded the contract: staff may name another approver or payer on the order afterwards. */
+function concludingCustomer(
+  client: Pick<Prisma.TransactionClient, 'customer'>,
+  tenantId: string,
+  contract: Contract,
+) {
+  return client.customer.findFirst({
+    where: { tenant_id: tenantId, id: contract.concluding_customer_id },
+  });
+}
+
+type ConcludingCustomer = Awaited<ReturnType<typeof concludingCustomer>>;
+
 function statusOf(
   contract: Contract,
+  customer: ConcludingCustomer,
   now: Date,
 ): NonNullable<PublicWithdrawalStatus['withdrawal']> {
   const snapshot = snapshotOf(contract);
@@ -451,16 +473,15 @@ function statusOf(
       !!contract.withdrawn_at && !contract.withdrawal_receipt_skip_code,
     order_number: snapshot.order.order_number,
     plate: snapshot.vehicle.plate,
-    ...partyOf(contract),
+    ...partyOf(customer),
   };
 }
 
 /** The address is masked: the link may have been forwarded. */
-function partyOf(contract: Contract): {
+function partyOf(customer: ConcludingCustomer): {
   customer_name: string;
   receipt_address: string | null;
 } {
-  const customer = resolveEstimateRecipient(contract.workshop_order);
   const recipient = resolveCustomerEmailRecipient(customer);
   return {
     customer_name: [customer?.first_name, customer?.last_name]

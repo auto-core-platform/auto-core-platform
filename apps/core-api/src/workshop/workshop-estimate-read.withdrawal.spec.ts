@@ -1,3 +1,4 @@
+import { fakeSeller } from './distance-contract/distance-contract.spec.support.js';
 import {
   FakeWithdrawalTextSource,
   FAKE_BUNDLE,
@@ -24,6 +25,7 @@ class AustrianTexts extends FakeWithdrawalTextSource {
 async function readFor(
   country: WithdrawalCountry,
   texts: WithdrawalTextSource,
+  seller: { phone?: string | null } = {},
 ) {
   const { service, tx } = buildWorkshopEstimateServiceHarness('ADMIN', texts);
   tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
@@ -33,7 +35,9 @@ async function readFor(
     estimate_number: 'KV-2026-0001',
     year: 2026,
     createdAt: new Date('2026-10-10T08:00:00.000Z'),
-    site: { legal_entity: { country_iso: country } },
+    site: {
+      legal_entity: { ...fakeSeller({ country_iso: country }), ...seller },
+    },
     versions: [],
   });
   const { data } = await service.listForOrder(HARNESS_ORDER_ID);
@@ -52,6 +56,17 @@ describe('staff estimate read: online order by link (AUT-4239)', () => {
       expect(estimate.remote_link_order_possible).toBe(possible);
     },
   );
+
+  it('WHEN the company has no phone number THEN no online order is announced', async () => {
+    process.env.DISTANCE_CONTRACT_COUNTRIES = 'AT';
+
+    const estimate = await readFor('AT', new CodeWithdrawalTextSource(), {
+      phone: null,
+    });
+    delete process.env.DISTANCE_CONTRACT_COUNTRIES;
+
+    expect(estimate.remote_link_order_possible).toBe(false);
+  });
 
   it.each(['AT', 'DE'] as const)(
     'WHEN nothing is switched on THEN a site in %s offers no online order',

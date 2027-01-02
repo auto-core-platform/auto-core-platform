@@ -96,6 +96,10 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'VehicleSaleFinancing.driver_customer_id': { section: 'vehicle_sales' },
   'VehicleTestDrive.customer_id': { section: 'test_drives' },
   'WorkshopBookingRequest.customer_name': { section: 'booking_requests' },
+  'WorkshopDistanceContract.concluding_customer_id': {
+    leftOut:
+      'Who concluded a remote order; its texts and times are exported with the estimates of the order, and the link adds no data about the person.',
+  },
   'WorkshopOrder.customer_id': { section: 'workshop_orders' },
   'WorkshopTask.payer_customer_id': {
     leftOut:

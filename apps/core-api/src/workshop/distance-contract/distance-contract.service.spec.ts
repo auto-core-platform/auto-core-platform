@@ -139,6 +139,7 @@ describe('DistanceContractService (AUT-4239)', () => {
       tenant_id: 'tenant-1',
       approval_id: 'approval-1',
       workshop_order_id: 'order-1',
+      concluding_customer_id: 'customer-1',
       country_iso: 'AT',
       text_version: 'fake-v1',
       text_sha256: terms!.texts.sha256,

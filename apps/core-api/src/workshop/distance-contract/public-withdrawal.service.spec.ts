@@ -12,7 +12,17 @@ type Row = {
   withdrawal_receipt_skip_code: string | null;
 };
 
-function contract(order: Record<string, unknown> = {}) {
+const CUSTOMER = {
+  id: 'customer-1',
+  type: 'PRIVATE',
+  first_name: 'Erika',
+  last_name: 'Beispiel',
+  email: 'erika@example.at',
+  contact_email_ok: true,
+  preferred_language: null,
+};
+
+function contract() {
   return {
     id: 'contract-1',
     withdrawn_at: null as Date | null,
@@ -32,27 +42,20 @@ function contract(order: Record<string, unknown> = {}) {
         estimate: { site_id: 'site-1', site: { timezone: 'Europe/Vienna' } },
       },
     },
+    concluding_customer_id: 'customer-1',
     workshop_order: {
       customer_id: 'customer-1',
       service_advisor_id: null,
-      approver_kind: 'CUSTOMER',
-      customer: {
-        id: 'customer-1',
-        type: 'PRIVATE',
-        first_name: 'Erika',
-        last_name: 'Beispiel',
-        email: 'erika@example.at',
-        contact_email_ok: true,
-        preferred_language: null,
-      },
-      bill_to_customer: null,
-      approver_customer: null,
-      ...order,
     },
   };
 }
 
-function build(options: { row?: ReturnType<typeof contract> | null } = {}) {
+function build(
+  options: {
+    row?: ReturnType<typeof contract> | null;
+    customer?: Partial<Record<keyof typeof CUSTOMER, unknown>>;
+  } = {},
+) {
   const row = options.row === undefined ? contract() : options.row;
   const updateMany = jest.fn(
     ({ data }: { data: Partial<Row> & Record<string, unknown> }) => {
@@ -70,7 +73,13 @@ function build(options: { row?: ReturnType<typeof contract> | null } = {}) {
     findFirst: jest.fn(() => Promise.resolve(row && { ...row })),
     updateMany,
   };
+  const customer = {
+    findFirst: jest
+      .fn()
+      .mockResolvedValue({ ...CUSTOMER, ...options.customer }),
+  };
   const tx = {
+    customer,
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
     workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
@@ -97,6 +106,7 @@ function build(options: { row?: ReturnType<typeof contract> | null } = {}) {
     },
   };
   const prisma = {
+    customer,
     workshopDistanceContract: distance,
     $transaction: jest.fn((run: (client: typeof tx) => unknown) => run(tx)),
   };
@@ -137,6 +147,7 @@ function build(options: { row?: ReturnType<typeof contract> | null } = {}) {
     wakeUps,
     realtime,
     distance,
+    customer,
   };
 }
 
@@ -310,11 +321,8 @@ describe('PublicWithdrawalService (AUT-4239)', () => {
   ])(
     'records a withdrawal %s, keeps the reason and tells the workshop',
     async (_name, customer, code) => {
-      const base = contract();
-      const row = contract({
-        customer: { ...base.workshop_order.customer, ...customer },
-      });
-      const { service, outbox, wakeUps, tx } = build({ row });
+      const row = contract();
+      const { service, outbox, wakeUps, tx } = build({ row, customer });
       outbox.enqueueInTx.mockResolvedValue({
         blocked: true,
         reason: 'CONSENT_BLOCKED',
@@ -333,6 +341,31 @@ describe('PublicWithdrawalService (AUT-4239)', () => {
       );
     },
   );
+
+  it('sends name and receipt to the customer who concluded, not to a later approver', async () => {
+    const { service, customer, outbox } = build();
+
+    await service.withdraw(TOKEN, META, NOW);
+
+    expect(customer.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'customer-1' },
+    });
+    expect(outbox.enqueueInTx.mock.calls[0][1].recipientKey).toBe(
+      'customer:customer-1',
+    );
+  });
+
+  it('answers a repeat long after the period with nothing about the order', async () => {
+    const row = contract();
+    const { service, outbox } = build({ row });
+    await service.withdraw(TOKEN, META, NOW);
+    const later = new Date(ENDS.getTime() + 31 * 24 * 60 * 60 * 1000);
+
+    await expect(service.withdraw(TOKEN, META, later)).resolves.toEqual({
+      withdrawal: null,
+    });
+    expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
+  });
 
   it('files the task for the owners in the tenant language when nobody is assignable', async () => {
     const { service, tx } = build();

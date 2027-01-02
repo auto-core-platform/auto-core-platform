@@ -59,9 +59,7 @@ describe('workshop estimate distance contract (AUT-4239)', () => {
   it('drops the remote order of a revoked decision once another decision counts', () => {
     const withdrawn = new Date('2027-01-06T12:30:00.000Z');
 
-    expect(
-      summary([approval([]), revoked(null)]).distance_contract,
-    ).toBeNull();
+    expect(summary([approval([]), revoked(null)]).distance_contract).toBeNull();
     expect(
       summary([approval([]), revoked(withdrawn)]).distance_contract,
     ).toBeNull();
