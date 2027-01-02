@@ -127,6 +127,16 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     return { orderId: order.id, taskId: task.id };
   }
 
+  /** Replaces the running clock: its time would depend on when the test runs. 08:00 to 09:00 counts as one hour (AUT-4961). */
+  const clockOneHour = (taskId: string) =>
+    prisma.laborEntry.updateMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      data: {
+        started_at: new Date('2026-06-01T08:00:28.000Z'),
+        ended_at: new Date('2026-06-01T09:00:00.000Z'),
+      },
+    });
+
   const staffPost = (url: string, body: object = {}) =>
     http()
       .post(url)
@@ -236,7 +246,8 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
   });
 
   it('WHEN time is billed THEN the order is completed with one line for the clocked hours and can be invoiced', async () => {
-    const { orderId } = await startedOrder();
+    const { orderId, taskId } = await startedOrder();
+    await clockOneHour(taskId);
 
     await abort(orderId, billTime).expect(200);
 
@@ -246,7 +257,7 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     const labor = task.line_items.filter((line) => line.type === 'LABOR');
     expect(labor).toHaveLength(1);
     expect(labor[0].description).toBe('Arbeitszeit: Clutch');
-    expect(Number(labor[0].quantity)).toBe(1.5);
+    expect(Number(labor[0].quantity)).toBe(1);
     expect(Number(labor[0].unit_price)).toBe(100);
     const invoice = await http()
       .post(`/api/workshop/orders/${orderId}/create-invoice`)
@@ -258,7 +269,7 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     const items = await prisma.invoiceItem.findMany({
       where: { invoice_id: (invoice.body as { id: string }).id },
     });
-    expect(items.map((item) => Number(item.quantity))).toEqual([1.5]);
+    expect(items.map((item) => Number(item.quantity))).toEqual([1]);
   });
 
   /** A loaner fine that already sits on the order as its own line (AUT-3993). */
@@ -337,6 +348,7 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
 
   it('WHEN time is billed THEN a priced part without a catalog article is cancelled and not invoiced', async () => {
     const { orderId, taskId } = await startedOrder();
+    await clockOneHour(taskId);
     await prisma.workshopTaskLineItem.updateMany({
       where: { tenant_id: tenantId, workshop_task_id: taskId, type: 'PART' },
       data: { part_execution_status: null, unit_price: 300 },
@@ -350,7 +362,7 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     const items = await prisma.invoiceItem.findMany({
       where: { invoice_id: (invoice.body as { id: string }).id },
     });
-    expect(items.map((item) => Number(item.quantity))).toEqual([1.5]);
+    expect(items.map((item) => Number(item.quantity))).toEqual([1]);
     const { task } = await stateOf(orderId);
     expect(
       task.line_items.find((line) => line.type === 'PART')

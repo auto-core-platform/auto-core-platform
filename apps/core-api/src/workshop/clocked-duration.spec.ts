@@ -14,6 +14,10 @@ describe('clockedMs', () => {
     expect(parts).toBe(clockedMs(at('07:00:28'), at('08:00:10')));
   });
 
+  it('counts nothing within one minute', () => {
+    expect(clockedMs(at('08:00:05'), at('08:00:55'))).toBe(0);
+  });
+
   it('is never negative', () => {
     expect(clockedMs(at('08:00:00'), at('07:00:00'))).toBe(0);
   });
