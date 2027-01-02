@@ -1,3 +1,4 @@
+import { askForRepairOrderWaiver } from '@/features/workshop/repair-order/ask-repair-order-waiver'
 import type { SafetyDefectAnswer } from '@/features/workshop/safety-defect/safety-answer'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
@@ -251,6 +252,12 @@ export async function runRescheduleWorkshopOrder(
   }
 }
 
+/** A refused start for want of a repair order asks for the reason (AUT-4909); anything else is only reported. */
+function reportTaskStatusFailure(error: unknown, orderId: string, t: TFunction<'workshop'>, resume: () => void): void {
+  if (askForRepairOrderWaiver(error, orderId, resume)) return
+  toast.error(getErrorMessage(error, t('orderDetail.toast.taskStatusUpdateFailed')))
+}
+
 export async function runUpdateWorkshopOrderTaskStatus(
   orderId: string,
   taskId: string,
@@ -334,7 +341,9 @@ export async function runUpdateWorkshopOrderTaskStatus(
       })
       return false
     }
-    toast.error(getErrorMessage(error, t('orderDetail.toast.taskStatusUpdateFailed')))
+    reportTaskStatusFailure(error, orderId, t, () =>
+      void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor, safetyDefectAnswer),
+    )
     return false
   }
 }

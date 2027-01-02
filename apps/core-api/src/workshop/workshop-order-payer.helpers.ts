@@ -1,4 +1,8 @@
-import { WorkshopApproverKind, type Prisma } from '@prisma/client';
+import {
+  WorkshopApproverKind,
+  WorkshopRepairOrderStatus,
+  type Prisma,
+} from '@prisma/client';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 
 /** AUT-4588: what an order holds about the payer's approval; a new payer has given none of it. */
@@ -43,4 +47,22 @@ export function payerUpdateData(
       ? { payer_order_number: dto.payerOrderNumber?.trim() || null }
       : {}),
   };
+}
+
+/**
+ * AUT-4909: a printed, unsigned repair order names customer, payer and car as they were. Call it in the transaction
+ * that changes one of them, after the order is written, so a print running at the same time cannot slip a sheet in.
+ */
+export async function dropPrintedRepairOrders(
+  db: Pick<Prisma.TransactionClient, 'workshopRepairOrder'>,
+  tenantId: string,
+  orderId: string,
+): Promise<void> {
+  await db.workshopRepairOrder.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      status: WorkshopRepairOrderStatus.PRINTED,
+    },
+  });
 }

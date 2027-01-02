@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -120,9 +120,14 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+function Where() {
+  const { pathname, search } = useLocation()
+  return <output data-testid="where">{pathname + search}</output>
+}
+
 async function open() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><MemoryRouter><WorkshopCheckInFlow orderId="order-1" /></MemoryRouter></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><MemoryRouter><WorkshopCheckInFlow orderId="order-1" /><Where /></MemoryRouter></QueryClientProvider>)
   await waitFor(() => expect(document.getElementById('check-in-fuel')).toHaveValue(60))
 }
 const refetch = () => act(async () => {
@@ -311,6 +316,13 @@ describe('completing', () => {
     expect(server.completeCalls).toBe(1)
     expect(toast.error).not.toHaveBeenCalled()
   })
+
+  it('goes on to the repair order after the customer signed the condition (AUT-4909)', async () => {
+    await signOnReview()
+    await complete()
+
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/workshop/orders/order-1?repairOrder=check-in'))
+  })
 })
 
 describe('when the customer is not present (AUT-3913)', () => {
@@ -339,6 +351,7 @@ describe('when the customer is not present (AUT-3913)', () => {
       expect.objectContaining({ reason: 'KEY_DROP', acknowledgement_version: 'check-in-customer-absent-v1' }),
     ])
     expect(server.signatures).toBe(0)
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/workshop/orders/order-1'))
 
     await reload()
     fireEvent.click(screen.getByRole('button', { name: /Prüfen/ }))

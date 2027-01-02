@@ -9,6 +9,8 @@ import { RecordPickerlDialog } from './RecordPickerlDialog'
 vi.mock('@/api/vehicle-inspection-records')
 
 const updateTask = vi.hoisted(() => vi.fn())
+const askWaiver = vi.hoisted(() => vi.fn(() => true))
+vi.mock('@/features/workshop/repair-order/ask-repair-order-waiver', () => ({ askForRepairOrderWaiver: askWaiver }))
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
   useUpdateWorkshopTask: () => ({ mutateAsync: updateTask }),
@@ -218,6 +220,18 @@ describe('RecordPickerlDialog', () => {
 
       await waitFor(() => expect(updateTask).toHaveBeenCalledWith({ orderId: 'order-1', taskId: 'task-1', status: 'DONE' }))
       expect(create).toHaveBeenCalledWith(expect.objectContaining({ workshop_task_id: 'task-1' }))
+    })
+
+    it('asks for the reason when the missing repair order refuses the task (AUT-4909)', async () => {
+      openOrder = order
+      mockCreate()
+      const refused = new Error('refused')
+      updateTask.mockRejectedValueOnce(refused)
+      renderDialog()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+      await waitFor(() => expect(askWaiver).toHaveBeenCalledWith(refused, 'order-1', expect.any(Function)))
     })
 
     it('keeps the task open when the checkbox is cleared but still links it', async () => {

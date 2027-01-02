@@ -236,6 +236,30 @@ describe('AUT-4030 correct customer or vehicle of an order (e2e)', () => {
     expect(res.body.code).toBe('WORKSHOP_ORDER_PARTY_SIGNED');
   });
 
+  it('refuses a change once a repair order is signed (AUT-4909)', async () => {
+    const { orderId } = await newOrder();
+    const otherCustomer = await newCustomer('RepairOrder');
+    await tenant.prisma.workshopRepairOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_order_id: orderId,
+        status: 'SIGNED',
+        channel: 'TABLET',
+        locale: 'de',
+        price_mode: 'BY_EFFORT',
+        snapshot_json: {},
+        content_sha256: '0'.repeat(64),
+        pdf: new Uint8Array([1]),
+        pdf_sha256: '0'.repeat(64),
+        signed_by_name: 'Synthetic Signer',
+        signed_at: new Date(),
+      },
+    });
+
+    expect((await status(orderId)).body.block).toBe('SIGNED');
+    await patch(orderId, { customerId: otherCustomer.id }).expect(409);
+  });
+
   it('refuses a change once an invoice draft exists', async () => {
     const { orderId } = await newOrder();
     const otherCustomer = await newCustomer('Draft');
