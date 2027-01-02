@@ -150,6 +150,8 @@ export type ImportJobTotals = {
   flagged_jumps?: number;
   /** Customer rows whose e-mail another customer uses too (AUT-4311). */
   shared_email?: number;
+  /** Vehicle rows that create a vehicle without a model year (AUT-4306). */
+  unknown_year?: number;
   price_below_cost?: number;
   price_no_markup?: number;
   /** Supplier price list dry run: updated rows that change only the supplier's article. */

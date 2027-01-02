@@ -181,3 +181,6 @@ export const CONSENT_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'werbung',
   'einwilligung',
 ]);
+
+/** Row warning: a new vehicle is imported without a model year (AUT-4306). */
+export const IMPORT_YEAR_UNKNOWN = 'IMPORT_YEAR_UNKNOWN';

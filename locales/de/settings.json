@@ -3226,6 +3226,7 @@
         "create": "Neu: {{value}}",
         "update": "Aktualisiert: {{value}}",
         "sharedEmail": "Gemeinsame E-Mail: {{value}}",
+        "unknownYear": "Baujahr unbekannt: {{value}}",
         "skip": "Übersprungen: {{value}}",
         "error": "Fehler: {{value}}",
         "partPrices": "Teilepreise ändern: {{value}}",

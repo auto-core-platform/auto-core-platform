@@ -54,7 +54,7 @@ export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {
     { key: 'plate', label_de: 'Kennzeichen', required: false },
     { key: 'make', label_de: 'Marke', required: true },
     { key: 'model', label_de: 'Modell', required: true },
-    { key: 'year', label_de: 'Baujahr', required: true },
+    { key: 'year', label_de: 'Baujahr', required: false },
     {
       key: 'first_registration_date',
       label_de: 'Erstzulassung',

@@ -284,4 +284,48 @@ describe('vehicle-import.logic', () => {
     );
     expect(result.warnings.map((w) => w.code)).toEqual(codes);
   });
+
+  const withYear = (year: string) =>
+    normalizeVehicleRow(
+      { id: 'v-1', vin: '', make: 'Make', model: 'Model', year },
+      plainMapping,
+      { allow_missing_vin: true },
+    );
+
+  it.each(['', '   '])(
+    'reads an empty year "%s" as unknown without an error (AUT-4306)',
+    (raw) => {
+      const result = withYear(raw);
+      expect(result.issues).toEqual([]);
+      expect(result.row).toMatchObject({ year: null });
+    },
+  );
+
+  it.each(['18', 'abc', '2150', '0', '-'])(
+    'keeps the year "%s" an error (AUT-4306)',
+    (raw) => {
+      const result = withYear(raw);
+      expect(result.row).toBeNull();
+      expect(result.issues.map((i) => i.code)).toEqual(['IMPORT_YEAR_INVALID']);
+    },
+  );
+
+  it('does not derive the year from the first registration date (AUT-4306)', () => {
+    const result = normalizeVehicleRow(
+      {
+        id: 'v-1',
+        vin: '',
+        make: 'Make',
+        model: 'Model',
+        year: '',
+        ez: '10.04.2018',
+      },
+      { ...plainMapping, first_registration_date: 'ez' },
+      { allow_missing_vin: true },
+    );
+    expect(result.row).toMatchObject({
+      year: null,
+      first_registration_date: '2018-04-10',
+    });
+  });
 });

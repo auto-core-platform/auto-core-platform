@@ -130993,6 +130993,10 @@
             "type": "number",
             "description": "Customer dry run: rows whose e-mail another customer uses too; they keep it."
           },
+          "unknown_year": {
+            "type": "number",
+            "description": "Vehicle dry run: new vehicles imported with an unknown model year."
+          },
           "price_below_cost": {
             "type": "number"
           },
@@ -131635,8 +131639,7 @@
                 "required_fields": [
                   "external_id",
                   "make",
-                  "model",
-                  "year"
+                  "model"
                 ]
               },
               {

@@ -3226,6 +3226,7 @@
         "create": "Create: {{value}}",
         "update": "Update: {{value}}",
         "sharedEmail": "Shared email: {{value}}",
+        "unknownYear": "Year unknown: {{value}}",
         "skip": "Skip: {{value}}",
         "error": "Error: {{value}}",
         "partPrices": "Part prices change: {{value}}",

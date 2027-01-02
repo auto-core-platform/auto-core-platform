@@ -16,6 +16,7 @@ import { relationChanges } from './import-row-preview-relations.js';
 import { assignImportUpdateFields } from './import-update-data.util.js';
 import type { ImportJobOptions } from './import.types.js';
 import { buildCoreSpecs } from './part-import.apply.js';
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import { buildVehicleUpdateData } from './vehicle-import-apply.row.js';
 
 export type ImportRowPreviewValue = string | number | boolean | null;
@@ -260,13 +261,17 @@ const planCustomer: Planner = (stored, normalized, options) => {
 };
 
 const planVehicle: Planner = (stored, normalized, options) => [
-  ...diff(stored, {
-    ...buildVehicleUpdateData(
-      stored as unknown as Parameters<typeof buildVehicleUpdateData>[0],
-      normalized,
-      options,
-    ),
-  }),
+  // A stored unknown year is shown as empty, not as 0.
+  ...diff(
+    { ...stored, year: knownVehicleYear(stored.year as number) },
+    {
+      ...buildVehicleUpdateData(
+        stored as unknown as Parameters<typeof buildVehicleUpdateData>[0],
+        normalized,
+        options,
+      ),
+    },
+  ),
   ...customFieldChanges(stored, normalized, options),
 ];
 
