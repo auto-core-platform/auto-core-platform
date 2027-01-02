@@ -18,6 +18,7 @@ import type { VehicleTechnicalPatch } from './VehicleTechnicalSection'
 import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
 import { handOverDayErrorKey, replacesHolderToday, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
 import { findActiveOwner, formatPartyCustomerName } from './vehicle-party-model'
+import { toastSaved } from '@/components/custom-fields/cleared-fields'
 
 export type EditableVehicleField = 'make' | 'model' | 'year' | 'engine_code' | 'vin' | 'plate'
 
@@ -116,14 +117,14 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     }
     try {
       if (!unchanged) {
-        await vehicleHandOver.handOver(
+        const saved = await vehicleHandOver.handOver(
           {
             id: vehicle.id,
             data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom, ...keepPayload },
           },
           selected,
         )
-        toast.success(t('detail.customerUpdated'))
+        toastSaved(t('detail.customerUpdated'), saved?.cleared_custom_fields)
       }
       setOpen(false)
     } catch (error: unknown) {

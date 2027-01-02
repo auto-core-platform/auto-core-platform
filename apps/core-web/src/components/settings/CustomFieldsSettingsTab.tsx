@@ -103,8 +103,8 @@ export function CustomFieldsSettingsTab() {
         </div>
       </div>
 
-      <div className="flex gap-2">
-        {(['CUSTOMER', 'VEHICLE'] as const).map((item) => (
+      <div className="flex flex-wrap gap-2">
+        {(['CUSTOMER', 'VEHICLE', 'WORKSHOP_ORDER'] as const).map((item) => (
           <Button
             key={item}
             type="button"
@@ -158,6 +158,11 @@ export function CustomFieldsSettingsTab() {
                   {def.show_as_column && (
                     <Badge variant="outline" className="text-xs">
                       {t('settings:customFields.columnBadge')}
+                    </Badge>
+                  )}
+                  {def.print_on_invoice && (
+                    <Badge variant="outline" className="text-xs">
+                      {t('settings:customFields.printBadge')}
                     </Badge>
                   )}
                   {def.archived && (

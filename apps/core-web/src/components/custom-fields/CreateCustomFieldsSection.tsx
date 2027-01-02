@@ -193,13 +193,38 @@ function toPayload(
   return Object.keys(typed).length > 0 ? typed : undefined
 }
 
+/** A field that can be filled in: archived and reserved ones are gone from the dialog. */
+const isOpenField = (def: CustomFieldDefinition) => !def.archived && !def.reserved_key
+
+/** CF15: an entry of a field that was archived meanwhile leaves the inputs and the form, the rest stays. */
+function useDropGoneEntries(
+  definitions: CustomFieldDefinition[] | undefined,
+  raw: CustomFieldValues,
+  replace: (next: CustomFieldValues, payload: CustomFieldValues | undefined) => void,
+) {
+  const { i18n } = useTranslation('common')
+  useEffect(() => {
+    if (!definitions) return
+    const active = definitions.filter(isOpenField)
+    const keys = new Set(active.map((def) => def.key))
+    const kept = Object.entries(raw).filter(([key]) => keys.has(key))
+    if (kept.length === Object.keys(raw).length) return
+    const next = Object.fromEntries(kept)
+    replace(next, toPayload(active, next, i18n.language))
+  }, [definitions, raw, replace, i18n.language])
+}
+
 function CreateCustomFieldsContent({ entity, value, onChange }: SectionProps) {
   const { t, i18n } = useTranslation('common')
   const form = useFormContext()
-  const { data: definitions = [] } = useCustomFieldDefinitions(entity, { enabled: true })
+  const { data: definitions } = useCustomFieldDefinitions(entity, { enabled: true })
   const [raw, setRaw] = useState<CustomFieldValues>(() => ({ ...value }))
   const [seen, setSeen] = useState(value)
-  const active = definitions.filter((def) => !def.archived && !def.reserved_key)
+  const active = (definitions ?? []).filter(isOpenField)
+  useDropGoneEntries(definitions, raw, (next, payload) => {
+    setRaw(next)
+    onChange(payload)
+  })
 
   // The form owns the values: when it changes them from outside (a refused create reopened with its draft),
   // the inputs follow; our own edits come back equal and are left alone.

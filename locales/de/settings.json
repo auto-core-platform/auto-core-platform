@@ -3910,7 +3910,8 @@
     "columnBadge": "Spalte",
     "entities": {
       "CUSTOMER": "Kunden",
-      "VEHICLE": "Fahrzeuge"
+      "VEHICLE": "Fahrzeuge",
+      "WORKSHOP_ORDER": "Aufträge"
     },
     "types": {
       "TEXT": "Text",
@@ -3951,7 +3952,14 @@
       "created": "Eigenes Feld angelegt.",
       "updated": "Eigenes Feld aktualisiert.",
       "archived": "Eigenes Feld archiviert.",
-      "unarchived": "Eigenes Feld wiederhergestellt."
+      "unarchived": "Eigenes Feld wiederhergestellt.",
+      "labelEn": "Englische Bezeichnung (optional)",
+      "optionsEn": "Englische Auswahltexte (optional)",
+      "optionEn": "Englisch für „{{option}}“",
+      "print": "Auf Rechnungen drucken",
+      "printRetention": "Der gedruckte Wert bleibt mit der Rechnung für die gesetzliche Frist gespeichert.",
+      "workshopOrderPersonalReviewHint": "Bitte prüfen Sie, ob dieses Auftragsfeld wirklich keinen Personenbezug hat (z. B. über den Kunden oder das Kennzeichen).",
+      "reload": "Neu laden"
     },
     "removal": {
       "used": {
@@ -3978,6 +3986,29 @@
         "WORKSHOP_ORDER_one": "{{count}} Auftrag hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
         "WORKSHOP_ORDER_other": "{{count}} Aufträge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
       }
+    },
+    "printBadge": "Druck",
+    "print": {
+      "legend": "Vorhandene Werte",
+      "existing_one": "{{count}} Fahrzeug hat einen Wert. Er kann von einem früheren Halter stammen.",
+      "existing_other": "{{count}} Fahrzeuge haben einen Wert. Er kann von einem früheren Halter stammen.",
+      "KEEP": "Werte behalten und drucken",
+      "CLEAR": "Alle Werte leeren",
+      "choose": "Behalten oder leeren wählen.",
+      "unsupportedTexts": "Nicht druckbare Zeichen in: {{texts}}",
+      "texts": {
+        "label": "Bezeichnung",
+        "label_en": "Englische Bezeichnung",
+        "options": "Auswahloptionen",
+        "option_labels_en": "Englische Auswahltexte"
+      },
+      "record": {
+        "CUSTOMER": "Kunde {{number}} öffnen",
+        "VEHICLE": "Fahrzeug {{number}} öffnen",
+        "WORKSHOP_ORDER": "Auftrag {{number}} öffnen"
+      },
+      "more_one": "{{count}} weiterer Datensatz.",
+      "more_other": "{{count}} weitere Datensätze."
     }
   },
   "onlineBooking": {

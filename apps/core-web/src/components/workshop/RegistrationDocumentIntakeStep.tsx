@@ -15,6 +15,7 @@ import {
 } from '@/api/workshop'
 import { RegistrationDocumentReview } from './RegistrationDocumentReview'
 import type { RegistrationOrderTarget } from './use-registration-order-target'
+import { toastSaved } from '@/components/custom-fields/cleared-fields'
 
 type Props = {
   /** The confirmed customer and vehicle the dialog can now create the order for; null until then. */
@@ -110,8 +111,8 @@ export function RegistrationDocumentIntakeStep({ onTargetChange, onContinueCheck
         <RegistrationDocumentReview
           intake={intake}
           onApply={async (body) => {
-            await applyIntake.mutateAsync({ id: intake.id, body })
-            toast.success(t('registrationIntake.toastConfirmed'))
+            const applied = await applyIntake.mutateAsync({ id: intake.id, body })
+            toastSaved(t('registrationIntake.toastConfirmed'), applied?.cleared_custom_fields)
           }}
           onContinueCheckIn={onContinueCheckIn}
           onAbort={async () => {

@@ -23,7 +23,10 @@ import {
 } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumberDisplay, formatNumberDraft, parseLocalizedNumber } from '@/lib/localized-number'
+import { cn } from '@/lib/utils'
 import { customNumberError } from './custom-number'
+import { CustomFieldConflictNotice } from './CustomFieldConflictNotice'
+import { useFieldConflict } from './use-field-conflict'
 
 const CLEAR_SELECT_VALUE = '__clear__'
 
@@ -32,6 +35,11 @@ type CustomFieldsSectionProps = {
   values?: Record<string, unknown> | null
   /** `seenValue` is the stored value the edit started from (AUT-4447). */
   onSaveField: (key: string, value: string | number | boolean | null, seenValue: unknown) => Promise<unknown>
+  /** Reads the record again after a conflict; without it a conflict is only reported (AUT-4284). */
+  onReload?: () => Promise<unknown>
+  /** The values are shown but cannot be changed, e.g. on an invoiced order. */
+  readOnly?: boolean
+  className?: string
 }
 
 /** AUT-3531: a stored value whose option was removed stays visible, but cannot be picked again. */
@@ -46,30 +54,49 @@ function RetiredOption({ def, rawValue }: { def: CustomFieldDefinition; rawValue
   )
 }
 
-function CustomFieldRow({
-  def,
-  rawValue,
-  onSaveField,
-}: {
+type CustomFieldRowProps = {
   def: CustomFieldDefinition
   rawValue: unknown
   onSaveField: CustomFieldsSectionProps['onSaveField']
-}) {
+  onReload: CustomFieldsSectionProps['onReload']
+  readOnly: boolean
+}
+
+function CustomFieldRow(props: CustomFieldRowProps) {
+  const { def, rawValue, onReload } = props
+  const conflict = useFieldConflict(def, rawValue, onReload)
+  return (
+    <div>
+      <CustomFieldControl {...props} conflict={conflict} />
+      {conflict.notice ? <CustomFieldConflictNotice {...conflict.notice} /> : null}
+    </div>
+  )
+}
+
+function CustomFieldControl({
+  def,
+  rawValue,
+  onSaveField,
+  readOnly,
+  conflict,
+}: CustomFieldRowProps & { conflict: ReturnType<typeof useFieldConflict> }) {
   const { t } = useTranslation('common')
 
   // A text field keeps its own draft, so its seen value is the one from when the editor opened.
   const editStartRef = useRef<unknown>(null)
   const rememberStart = () => {
     editStartRef.current = rawValue ?? null
+    conflict.clear()
   }
 
   const saveWithToast = async (next: string | number | boolean | null, seen: unknown = rawValue ?? null) => {
     try {
-      const result = await onSaveField(def.key, next, seen)
+      const result = await onSaveField(def.key, next, conflict.seenValue(seen))
+      conflict.clear()
       if (isDiscardedUpdate(result)) toast.info(t('customFields.kept'))
       else toast.success(t('customFields.saved'))
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('customFields.saveFailed')))
+      if (!conflict.capture(error, next)) toast.error(getErrorMessage(error, t('customFields.saveFailed')))
       throw error
     }
   }
@@ -77,18 +104,19 @@ function CustomFieldRow({
   if (def.type === 'BOOLEAN') {
     const checked = rawValue === true
     return (
-      <div className="flex items-center justify-between gap-2 py-1">
+      <label className="flex min-h-11 items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground" title={def.purpose}>
           {def.label}
         </span>
         <Checkbox
           aria-label={def.label}
           checked={checked}
+          disabled={readOnly}
           onCheckedChange={(next) => {
             void saveWithToast(next === true).catch(() => undefined)
           }}
         />
-      </div>
+      </label>
     )
   }
 
@@ -101,12 +129,13 @@ function CustomFieldRow({
         </div>
         <Select
           value={current}
+          disabled={readOnly}
           onValueChange={(next) => {
             const payload = next === CLEAR_SELECT_VALUE ? null : next
             void saveWithToast(payload).catch(() => undefined)
           }}
         >
-          <SelectTrigger aria-label={def.label} className="h-8 text-sm">
+          <SelectTrigger aria-label={def.label} className="h-8 text-sm max-sm:min-h-11 pointer-coarse:min-h-11">
             <SelectValue placeholder={t('customFields.selectPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
@@ -136,6 +165,7 @@ function CustomFieldRow({
         <DateField
           value={iso}
           aria-label={def.label}
+          disabled={readOnly}
           onChange={(next) => {
             if (next === iso) return
             void saveWithToast(next === '' ? null : next).catch(() => undefined)
@@ -150,6 +180,7 @@ function CustomFieldRow({
       <CustomNumberRow
         def={def}
         rawValue={rawValue}
+        readOnly={readOnly}
         onEditStart={rememberStart}
         onSave={(next) => saveWithToast(next, editStartRef.current)}
       />
@@ -163,6 +194,7 @@ function CustomFieldRow({
       </div>
       <InlineEdit
         value={rawValue === undefined || rawValue === null ? '' : String(rawValue)}
+        readOnly={readOnly}
         maxLength={500}
         placeholder={t('customFields.placeholder')}
         emptyText={t('customFields.emptyValue')}
@@ -182,9 +214,11 @@ function CustomNumberRow({
   rawValue,
   onSave,
   onEditStart,
+  readOnly,
 }: {
   def: CustomFieldDefinition
   rawValue: unknown
+  readOnly: boolean
   onSave: (next: number | null) => Promise<void>
   onEditStart: () => void
 }) {
@@ -205,6 +239,7 @@ function CustomNumberRow({
         value={isNumber ? formatNumberDraft(rawValue, language) : String(rawValue ?? '')}
         formatDisplay={isNumber ? () => formatNumberDisplay(rawValue, language) : undefined}
         schema={schema}
+        readOnly={readOnly}
         onEditStart={onEditStart}
         maxLength={500}
         placeholder={t('customFields.placeholder')}
@@ -225,6 +260,9 @@ function CustomFieldsSectionContent({
   entity,
   values,
   onSaveField,
+  onReload,
+  readOnly = false,
+  className,
 }: CustomFieldsSectionProps) {
   const { t } = useTranslation('common')
   const { data: definitions = [] } = useCustomFieldDefinitions(entity, {
@@ -238,7 +276,7 @@ function CustomFieldsSectionContent({
   }
 
   return (
-    <div className="pt-3 border-t border-border space-y-2.5" data-testid={`custom-fields-section-${entity.toLowerCase()}`}>
+    <div className={cn('pt-3 border-t border-border space-y-2.5', className)} data-testid={`custom-fields-section-${entity.toLowerCase()}`}>
       <div className="text-xs font-medium text-muted-foreground">
         {t('customFields.sectionTitle')}
       </div>
@@ -249,6 +287,8 @@ function CustomFieldsSectionContent({
             def={def}
             rawValue={values?.[def.key]}
             onSaveField={onSaveField}
+            onReload={onReload}
+            readOnly={readOnly}
           />
         ))}
       </div>
@@ -256,22 +296,12 @@ function CustomFieldsSectionContent({
   )
 }
 
-export function CustomFieldsSection({
-  entity,
-  values,
-  onSaveField,
-}: CustomFieldsSectionProps) {
+export function CustomFieldsSection(props: CustomFieldsSectionProps) {
   const { data: session } = useAuthSession()
   const allowed = can(useAccess(), 'custom_field.definition.read')
   if (!session?.customFieldsEnabled || !allowed) {
     return null
   }
 
-  return (
-    <CustomFieldsSectionContent
-      entity={entity}
-      values={values}
-      onSaveField={onSaveField}
-    />
-  )
+  return <CustomFieldsSectionContent {...props} />
 }

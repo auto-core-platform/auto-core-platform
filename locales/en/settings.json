@@ -3910,7 +3910,8 @@
     "columnBadge": "Column",
     "entities": {
       "CUSTOMER": "Customers",
-      "VEHICLE": "Vehicles"
+      "VEHICLE": "Vehicles",
+      "WORKSHOP_ORDER": "Orders"
     },
     "types": {
       "TEXT": "Text",
@@ -3951,7 +3952,14 @@
       "created": "Custom field created.",
       "updated": "Custom field updated.",
       "archived": "Custom field archived.",
-      "unarchived": "Custom field restored."
+      "unarchived": "Custom field restored.",
+      "labelEn": "English label (optional)",
+      "optionsEn": "English option texts (optional)",
+      "optionEn": "English for “{{option}}”",
+      "print": "Print on invoices",
+      "printRetention": "The printed value is kept with the invoice for the statutory period.",
+      "workshopOrderPersonalReviewHint": "Please check that this order field really holds no personal data (e.g. through the customer or the licence plate).",
+      "reload": "Reload"
     },
     "removal": {
       "used": {
@@ -3978,6 +3986,29 @@
         "WORKSHOP_ORDER_one": "{{count}} order has a value. It is hidden, not deleted.",
         "WORKSHOP_ORDER_other": "{{count}} orders have a value. It is hidden, not deleted."
       }
+    },
+    "printBadge": "Print",
+    "print": {
+      "legend": "Stored values",
+      "existing_one": "{{count}} vehicle holds a value. It may come from an earlier owner.",
+      "existing_other": "{{count}} vehicles hold a value. It may come from an earlier owner.",
+      "KEEP": "Keep and print the values",
+      "CLEAR": "Clear all values",
+      "choose": "Choose keep or clear.",
+      "unsupportedTexts": "Unprintable characters in: {{texts}}",
+      "texts": {
+        "label": "Label",
+        "label_en": "English label",
+        "options": "Options",
+        "option_labels_en": "English option texts"
+      },
+      "record": {
+        "CUSTOMER": "Open customer {{number}}",
+        "VEHICLE": "Open vehicle {{number}}",
+        "WORKSHOP_ORDER": "Open order {{number}}"
+      },
+      "more_one": "{{count}} more record.",
+      "more_other": "{{count}} more records."
     }
   },
   "onlineBooking": {

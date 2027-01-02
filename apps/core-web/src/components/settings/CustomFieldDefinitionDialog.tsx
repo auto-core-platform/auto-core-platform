@@ -4,6 +4,7 @@ import { AlertTriangle, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useCreateCustomFieldDefinition,
+  useCustomFieldDefinitions,
   type CustomFieldDefinition,
   type CustomFieldEntity,
   type CustomFieldType,
@@ -17,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -28,7 +30,16 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  englishOptionLabels,
+  parseOptions,
+  rebaseDefinitionForm,
+  toDefinitionForm,
+  type DefinitionForm,
+} from './custom-field-form'
 import { CustomFieldKeyField } from './CustomFieldKeyField'
+import { CustomFieldPrintFields } from './CustomFieldPrintFields'
+import { PrintChoiceQuestion, UnprintableRecords, type PrintChoice } from './CustomFieldPrintQuestions'
 import { OptionRemovalQuestion } from './OptionRemovalQuestion'
 import { useCustomFieldSaveErrors } from './use-custom-field-save-errors'
 import { useDefinitionUpdate } from './use-option-removal'
@@ -37,21 +48,22 @@ const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELE
 
 const canSearchType = (type: CustomFieldType) => type === 'TEXT' || type === 'SELECT'
 
+/** Lists and search for order fields are not part of the product yet. */
+const hasListDisplay = (entity: CustomFieldEntity) => entity !== 'WORKSHOP_ORDER'
+
 /** AUT-2191: only TEXT and SELECT values can be searched. */
-const displayFlags = (type: CustomFieldType, searchable: boolean, showAsColumn: boolean) => ({
-  searchable: canSearchType(type) && searchable,
-  show_as_column: showAsColumn,
+const displayFlags = (entity: CustomFieldEntity, type: CustomFieldType, form: DefinitionForm) => ({
+  searchable: hasListDisplay(entity) && canSearchType(type) && form.searchable,
+  show_as_column: hasListDisplay(entity) && form.showAsColumn,
 })
 
-const NEW_DEFINITION = {
-  label: '',
-  type: 'TEXT' as CustomFieldType,
-  options: [] as string[],
-  purpose: '',
-  personal_data: true,
-  searchable: false,
-  show_as_column: false,
-}
+const PERSONAL_REVIEW_HINTS = {
+  CUSTOMER: 'settings:customFields.dialog.customerPersonalReviewHint',
+  VEHICLE: 'settings:customFields.dialog.vehiclePersonalReviewHint',
+  WORKSHOP_ORDER: 'settings:customFields.dialog.workshopOrderPersonalReviewHint',
+} as const
+
+const CHOICE_REASON_ID = 'cf-print-choice-reason'
 
 type CustomFieldDefinitionDialogProps = {
   open: boolean
@@ -69,85 +81,99 @@ export function CustomFieldDefinitionDialog({
   const { t } = useTranslation(['settings', 'common'])
   const createMutation = useCreateCustomFieldDefinition()
 
-  const [label, setLabel] = React.useState('')
-  const [key, setKey] = React.useState('')
-  const [type, setType] = React.useState<CustomFieldType>('TEXT')
-  const [optionsText, setOptionsText] = React.useState('')
-  const [purpose, setPurpose] = React.useState('')
-  const [personalData, setPersonalData] = React.useState(true)
-  const [searchable, setSearchable] = React.useState(false)
-  const [showAsColumn, setShowAsColumn] = React.useState(false)
-  const [confirmNoArt9, setConfirmNoArt9] = React.useState(false)
+  const [form, setForm] = React.useState<DefinitionForm>(() => toDefinitionForm(editing))
+  /** The stored definition the form is based on; a reload after a conflict moves it forward. */
+  const [base, setBase] = React.useState(editing)
+  const [printChoice, setPrintChoice] = React.useState<PrintChoice | null>(null)
   const errors = useCustomFieldSaveErrors()
   const resetErrors = errors.reset
   const update = useDefinitionUpdate()
   const resetUpdate = update.reset
+  const definitions = useCustomFieldDefinitions(entity, { includeArchived: true, enabled: false })
 
   React.useEffect(() => {
     if (!open) return
-    const initial = editing ?? NEW_DEFINITION
-    setLabel(initial.label)
-    setKey('')
-    setType(initial.type)
-    setOptionsText((initial.options ?? []).join('\n'))
-    setPurpose(initial.purpose)
-    setPersonalData(initial.personal_data)
-    setSearchable(initial.searchable)
-    setShowAsColumn(initial.show_as_column)
-    setConfirmNoArt9(false)
+    setForm(toDefinitionForm(editing))
+    setBase(editing)
+    setPrintChoice(null)
     resetErrors()
     resetUpdate()
   }, [open, editing, resetErrors, resetUpdate])
 
-  const effectiveType = editing ? editing.type : type
+  const change = (next: Partial<DefinitionForm>) => setForm((current) => ({ ...current, ...next }))
+  const effectiveType = editing ? editing.type : form.type
   const searchableAllowed = canSearchType(effectiveType)
   const isPending = createMutation.isPending || update.isPending
+  const options = parseOptions(form.optionsText)
+  const removalQuestion = update.questionFor(options)
+  const askedCount = form.print ? errors.printChoiceCount : null
+  const choiceReason =
+    askedCount !== null && printChoice === null ? t('settings:customFields.print.choose') : null
 
-  const parseOptions = () =>
-    optionsText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
+  /** Reads the stored definition again and lays the user's changes on top of it. */
+  const reload = async () => {
+    const result = await definitions.refetch()
+    const latest = result.data?.find((definition) => definition.id === base?.id)
+    if (!latest) {
+      toast.error(t('settings:customFields.loadFailed'))
+      return
+    }
+    setForm((current) => rebaseDefinitionForm(current, toDefinitionForm(base), toDefinitionForm(latest)))
+    setBase(latest)
+    setPrintChoice(null)
+    update.rebase(latest.version)
+    resetErrors()
+  }
 
-  const removalQuestion = update.questionFor(parseOptions())
+  const saveExisting = async (definition: CustomFieldDefinition) => {
+    const saved = await update.save(
+      definition,
+      {
+        label: form.label.trim(),
+        label_en: form.labelEn.trim() || null,
+        print_on_invoice: form.print,
+        ...(effectiveType === 'SELECT' ? { option_labels_en: englishOptionLabels(form) } : {}),
+        ...(askedCount !== null && printChoice ? { print_existing_values: printChoice } : {}),
+        purpose: form.purpose.trim(),
+        personal_data: form.personalData,
+        ...displayFlags(entity, effectiveType, form),
+        ...(form.confirmNoArt9 ? { confirmNoArt9: true } : {}),
+      },
+      options,
+    )
+    if (saved) toast.success(t('settings:customFields.dialog.updated'))
+    return saved
+  }
+
+  const create = async () => {
+    const englishOptions = form.type === 'SELECT' ? englishOptionLabels(form) : {}
+    await createMutation.mutateAsync({
+      entity,
+      label: form.label.trim(),
+      ...(form.labelEn.trim() ? { label_en: form.labelEn.trim() } : {}),
+      ...(form.print ? { print_on_invoice: true } : {}),
+      ...(form.key.trim() ? { key: form.key.trim() } : {}),
+      type: form.type,
+      ...(form.type === 'SELECT' ? { options } : {}),
+      ...(Object.keys(englishOptions).length > 0 ? { option_labels_en: englishOptions } : {}),
+      purpose: form.purpose.trim(),
+      personal_data: form.personalData,
+      ...displayFlags(entity, effectiveType, form),
+      retention_class: 'PARENT_OBJECT',
+      ...(form.confirmNoArt9 ? { confirmNoArt9: true } : {}),
+    })
+    toast.success(t('settings:customFields.dialog.created'))
+    return true
+  }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     errors.clearMessages()
-
     try {
-      if (editing) {
-        const saved = await update.save(
-          editing,
-          {
-            label: label.trim(),
-            purpose: purpose.trim(),
-            personal_data: personalData,
-            ...displayFlags(effectiveType, searchable, showAsColumn),
-            ...(confirmNoArt9 ? { confirmNoArt9: true } : {}),
-          },
-          parseOptions(),
-        )
-        if (!saved) return
-        toast.success(t('settings:customFields.dialog.updated'))
-      } else {
-        await createMutation.mutateAsync({
-          entity,
-          label: label.trim(),
-          ...(key.trim() ? { key: key.trim() } : {}),
-          type,
-          ...(type === 'SELECT' ? { options: parseOptions() } : {}),
-          purpose: purpose.trim(),
-          personal_data: personalData,
-          ...displayFlags(effectiveType, searchable, showAsColumn),
-          retention_class: 'PARENT_OBJECT',
-          ...(confirmNoArt9 ? { confirmNoArt9: true } : {}),
-        })
-        toast.success(t('settings:customFields.dialog.created'))
-      }
-      onOpenChange(false)
+      const saved = base ? await saveExisting(base) : await create()
+      if (saved) onOpenChange(false)
     } catch (error: unknown) {
-      errors.report(error, key)
+      errors.report(error, form.key)
     }
   }
 
@@ -166,8 +192,8 @@ export function CustomFieldDefinitionDialog({
             <Label htmlFor="cf-label">{t('settings:customFields.dialog.label')}</Label>
             <Input
               id="cf-label"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
+              value={form.label}
+              onChange={(e) => change({ label: e.target.value })}
               maxLength={60}
               placeholder={t('settings:customFields.dialog.labelPlaceholder')}
             />
@@ -177,7 +203,7 @@ export function CustomFieldDefinitionDialog({
             <>
               <div className="space-y-1.5">
                 <Label htmlFor="cf-type">{t('settings:customFields.dialog.type')}</Label>
-                <Select value={type} onValueChange={(v) => setType(v as CustomFieldType)}>
+                <Select value={form.type} onValueChange={(v) => change({ type: v as CustomFieldType })}>
                   <SelectTrigger id="cf-type">
                     <SelectValue />
                   </SelectTrigger>
@@ -191,9 +217,9 @@ export function CustomFieldDefinitionDialog({
                 </Select>
               </div>
               <CustomFieldKeyField
-                value={key}
+                value={form.key}
                 onChange={(value) => {
-                  setKey(value)
+                  change({ key: value })
                   errors.clearKeyError()
                 }}
                 error={errors.key}
@@ -201,34 +227,36 @@ export function CustomFieldDefinitionDialog({
             </>
           )}
 
-          {type === 'SELECT' && (
+          {effectiveType === 'SELECT' && (
             <div className="space-y-1.5">
               <Label htmlFor="cf-options">{t('settings:customFields.dialog.options')}</Label>
               <Textarea
                 id="cf-options"
                 className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                value={optionsText}
-                onChange={(e) => setOptionsText(e.target.value)}
+                value={form.optionsText}
+                onChange={(e) => change({ optionsText: e.target.value })}
                 rows={4}
                 placeholder={t('settings:customFields.dialog.optionsPlaceholder')}
               />
               <OptionRemovalQuestion
                 entity={entity}
                 used={removalQuestion}
-                options={parseOptions()}
+                options={options}
                 targets={update.targets}
                 onTarget={update.setTarget}
               />
             </div>
           )}
 
+          <CustomFieldPrintFields form={form} isSelect={effectiveType === 'SELECT'} onChange={change} />
+
           <div className="space-y-1.5">
             <Label htmlFor="cf-purpose">{t('settings:customFields.dialog.purpose')}</Label>
             <Textarea
               id="cf-purpose"
               className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
+              value={form.purpose}
+              onChange={(e) => change({ purpose: e.target.value })}
               maxLength={500}
               rows={2}
               placeholder={t('settings:customFields.dialog.purposePlaceholder')}
@@ -239,62 +267,60 @@ export function CustomFieldDefinitionDialog({
             <div className="flex items-center gap-2">
               <Checkbox
                 id="cf-personal-data"
-                checked={personalData}
-                onCheckedChange={(checked) => setPersonalData(checked === true)}
+                checked={form.personalData}
+                onCheckedChange={(checked) => change({ personalData: checked === true })}
               />
               <Label htmlFor="cf-personal-data" className="font-normal">
                 {t('settings:customFields.dialog.personalData')}
               </Label>
             </div>
-            {!personalData && (
+            {!form.personalData && (
               <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-muted/50 p-2.5 text-xs text-foreground">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-warning mt-0.5" />
-                <span>
-                  {entity === 'VEHICLE'
-                    ? t('settings:customFields.dialog.vehiclePersonalReviewHint')
-                    : t('settings:customFields.dialog.customerPersonalReviewHint')}
-                </span>
+                <span>{t(PERSONAL_REVIEW_HINTS[entity])}</span>
               </div>
             )}
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-medium">{t('settings:customFields.dialog.display')}</span>
-              <InfoHint label={t('settings:customFields.dialog.displayInfoAria')}>
-                {t('settings:customFields.dialog.displayHint')}
-              </InfoHint>
-            </div>
-            {searchableAllowed && (
+          {hasListDisplay(entity) && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-medium">{t('settings:customFields.dialog.display')}</span>
+                <InfoHint label={t('settings:customFields.dialog.displayInfoAria')}>
+                  {t('settings:customFields.dialog.displayHint')}
+                </InfoHint>
+              </div>
+              {searchableAllowed && (
+                <div className="flex items-center gap-2 max-sm:min-h-11">
+                  <Checkbox
+                    id="cf-searchable"
+                    checked={form.searchable}
+                    onCheckedChange={(checked) => change({ searchable: checked === true })}
+                  />
+                  <Label htmlFor="cf-searchable" className="font-normal">
+                    {t('settings:customFields.dialog.searchable')}
+                  </Label>
+                </div>
+              )}
               <div className="flex items-center gap-2 max-sm:min-h-11">
                 <Checkbox
-                  id="cf-searchable"
-                  checked={searchable}
-                  onCheckedChange={(checked) => setSearchable(checked === true)}
+                  id="cf-show-as-column"
+                  checked={form.showAsColumn}
+                  onCheckedChange={(checked) => change({ showAsColumn: checked === true })}
                 />
-                <Label htmlFor="cf-searchable" className="font-normal">
-                  {t('settings:customFields.dialog.searchable')}
+                <Label htmlFor="cf-show-as-column" className="font-normal">
+                  {t('settings:customFields.dialog.showAsColumn')}
                 </Label>
               </div>
-            )}
-            <div className="flex items-center gap-2 max-sm:min-h-11">
-              <Checkbox
-                id="cf-show-as-column"
-                checked={showAsColumn}
-                onCheckedChange={(checked) => setShowAsColumn(checked === true)}
-              />
-              <Label htmlFor="cf-show-as-column" className="font-normal">
-                {t('settings:customFields.dialog.showAsColumn')}
-              </Label>
             </div>
-          </div>
+          )}
 
           {errors.needsArt9Confirm && (
             <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-muted/50 p-3">
               <Checkbox
                 id="cf-art9-confirm"
-                checked={confirmNoArt9}
-                onCheckedChange={(checked) => setConfirmNoArt9(checked === true)}
+                checked={form.confirmNoArt9}
+                onCheckedChange={(checked) => change({ confirmNoArt9: checked === true })}
               />
               <Label htmlFor="cf-art9-confirm" className="text-xs font-normal leading-snug">
                 {t('settings:customFields.dialog.art9Confirm')}
@@ -307,21 +333,43 @@ export function CustomFieldDefinitionDialog({
               {errors.form}
             </p>
           )}
+          {errors.unprintable && <UnprintableRecords content={errors.unprintable} />}
+          {askedCount !== null && (
+            <PrintChoiceQuestion count={askedCount} choice={printChoice} onChoice={setPrintChoice} />
+          )}
+          {errors.versionConflict && (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              data-action-exempt="ui-state"
+              onClick={() => void reload()}
+            >
+              {t('settings:customFields.dialog.reload')}
+            </Button>
+          )}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common:actions.cancel')}
             </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t('common:documentSave.saving')}
-                </>
-              ) : (
-                t('common:actions.save')
-              )}
-            </Button>
+            <div className="flex flex-col gap-1">
+              <Button
+                type="submit"
+                disabled={isPending || choiceReason !== null}
+                aria-describedby={disabledReasonDescribedBy(CHOICE_REASON_ID, choiceReason)}
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {t('common:documentSave.saving')}
+                  </>
+                ) : (
+                  t('common:actions.save')
+                )}
+              </Button>
+              <DisabledReason id={CHOICE_REASON_ID} reason={choiceReason} />
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>
