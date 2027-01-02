@@ -148,16 +148,20 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
   const saveCustomField = (key: string, value: string | number | boolean | null, seen: unknown) => {
     const queryKey = vehicleKeys.detail(vehicle.id)
     void queryClient.cancelQueries({ queryKey })
-    queryClient.setQueryData<VehicleDetailResponse>(queryKey, (cached) =>
-      cached && { ...cached, custom_fields: { ...cached.custom_fields, [key]: value } },
-    )
+    const previous = queryClient.getQueryData<VehicleDetailResponse>(queryKey)?.custom_fields?.[key] ?? null
+    const showValue = (shown: unknown) =>
+      queryClient.setQueryData<VehicleDetailResponse>(queryKey, (cached) =>
+        cached && { ...cached, custom_fields: { ...cached.custom_fields, [key]: shown } },
+      )
+    showValue(value)
     return updateVehicle
       .mutateAsync({
         id: vehicle.id,
         data: { custom_fields: { [key]: value }, expected_values: { custom_fields: { [key]: seen } } },
       })
       .catch((error: unknown) => {
-        // A refused save shows the stored value again.
+        // A refused save takes the value back at once, so a retry is sent again; a newer edit's value stays.
+        if (queryClient.getQueryData<VehicleDetailResponse>(queryKey)?.custom_fields?.[key] === value) showValue(previous)
         void queryClient.invalidateQueries({ queryKey })
         throw error
       })

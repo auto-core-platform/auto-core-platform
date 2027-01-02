@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,8 +21,8 @@ vi.mock('@/api/vehicles', async (importOriginal) => ({
 vi.mock('./useVehiclePlateInlineSave', () => ({ useVehiclePlateInlineSave: () => ({ savePlate: vi.fn(), notice: null }) }))
 vi.mock('@/components/vehicles/VehicleGewaehrleistungSection', () => ({ VehicleGewaehrleistungSection: () => null }))
 vi.mock('@/components/custom-fields/CustomFieldsSection', () => ({
-  CustomFieldsSection: ({ onSaveField }: { onSaveField: (key: string, value: string | null, seen: unknown) => void }) => (
-    <button type="button" onClick={() => onSaveField('stellplatz', 'C1', 'B4')}>
+  CustomFieldsSection: ({ onSaveField }: { onSaveField: (key: string, value: string | null, seen: unknown) => Promise<unknown> }) => (
+    <button type="button" onClick={() => void onSaveField('stellplatz', 'C1', 'B4').catch(() => undefined)}>
       save field
     </button>
   ),
@@ -58,6 +58,25 @@ describe('custom field in the Akte (AUT-4283)', () => {
     expect(queryClient.getQueryData(vehicleKeys.detail('veh-1'))).toMatchObject({
       custom_fields: { stellplatz: 'C1', flottennummer: 'FL-1' },
     })
+  })
+
+  it('WHEN a save is refused THEN the value from before is shown again, so a retry is sent', async () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(vehicleKeys.detail('veh-1'), { ...vehicle, custom_fields: { stellplatz: 'B4' } })
+    mocks.mutateAsync.mockRejectedValue(new Error('offline'))
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <VehicleInfoCard vehicle={vehicle} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'save field' }))
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(vehicleKeys.detail('veh-1'))).toMatchObject({ custom_fields: { stellplatz: 'B4' } }),
+    )
   })
 
   it('WHEN a field is saved inline THEN the value the editor saw goes with it', () => {
