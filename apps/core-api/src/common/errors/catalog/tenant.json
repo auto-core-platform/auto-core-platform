@@ -183,7 +183,7 @@
     "en": "You can only grant permissions that you hold yourself.",
     "de": "Sie können nur Berechtigungen vergeben, die Sie selbst haben.",
     "public": true,
-    "params": ["missingPermissionIds"]
+    "structuredParams": ["missingPermissionIds"]
   },
   "TENANT_ROLE_PROTECTED": {
     "en": "System roles cannot be changed.",

@@ -2307,27 +2307,27 @@
         "loadFailed": "Templates could not be loaded.",
         "PARTS": {
           "name": "Parts and warehouse",
-          "hint": "For people who order, store and sell parts."
+          "audience": "For people who order, store and sell parts."
         },
         "RECEPTION": {
           "name": "Service reception",
-          "hint": "For the front desk: customers, appointments, orders and payments."
+          "audience": "For the front desk: customers, appointments, orders and payments."
         },
         "WORKSHOP_MANAGER": {
           "name": "Workshop management",
-          "hint": "For whoever runs the workshop: planning, orders and team."
+          "audience": "For whoever runs the workshop: planning, orders and team."
         },
         "CAR_SALES": {
           "name": "Car sales",
-          "hint": "For vehicle salespeople, from the order to the invoice."
+          "audience": "For vehicle salespeople, from the order to the invoice."
         },
         "VEHICLE_DISPOSITION": {
           "name": "Vehicle disposition",
-          "hint": "For disposition: buy, prepare and list vehicles."
+          "audience": "For disposition: buy, prepare and list vehicles."
         },
         "MANAGEMENT": {
           "name": "Management (read only)",
-          "hint": "For management: see figures and records, change nothing."
+          "audience": "For management: see figures and records, change nothing."
         }
       },
       "sensitive": {

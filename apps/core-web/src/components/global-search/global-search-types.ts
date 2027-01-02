@@ -1,3 +1,5 @@
+import { can, type Access } from '@/access/access'
+import type { PermissionId } from '@/access/permission-ids.generated'
 import {
   ArrowRightLeft,
   Building2,
@@ -136,6 +138,39 @@ const SEARCH_TYPE_ROLES: Record<SearchResultType, readonly SearchRole[]> = {
 /** Search types the server returns for a role; nothing for an unknown role. */
 export function searchTypesForRole(role: string | null | undefined): SearchResultType[] {
   return SEARCH_TYPES.filter((type) => (SEARCH_TYPE_ROLES[type] as readonly string[]).includes(role ?? ''))
+}
+
+/** Mirrors the API for a member with custom roles only: the right of the record type's list (a core-api spec compares). */
+const SEARCH_TYPE_PERMISSIONS: Partial<Record<SearchResultType, PermissionId>> = {
+  customer: 'customer.read',
+  vehicle: 'vehicle.read',
+  stock_vehicle: 'vehicle_stock.read',
+  tyre_set: 'tyre.set.read',
+  workshop_order: 'workshop.order.read',
+  appointment: 'workshop.planner.read',
+  booking_request: 'online_booking.request.read',
+  estimate: 'workshop.estimate.read',
+  sales_order: 'sales.order.read',
+  vehicle_sale: 'vehicle_sale.read',
+  invoice: 'invoice.read',
+  credit_note: 'credit_note.read',
+  legacy_open_item: 'legacy_open_item.read',
+  part: 'stock.read',
+  labor_operation: 'labor.read',
+  vendor: 'vendor.read',
+  purchase_order: 'purchase.order.read',
+  purchase_invoice: 'purchase.invoice.read',
+  stock_transfer: 'stock.transfer.read',
+  inventory_count: 'stock.count.read',
+  vehicle_notice: 'vehicle.notice.read',
+}
+
+/** Search types the server returns to a member without a system role. */
+export function searchTypesForPermissions(access: Access): SearchResultType[] {
+  return SEARCH_TYPES.filter((type) => {
+    const permission = SEARCH_TYPE_PERMISSIONS[type]
+    return permission !== undefined && can(access, permission)
+  })
 }
 
 /** One entry per distinct prefix, labelled by the first type that uses it; `allowed` limits it to those types. */

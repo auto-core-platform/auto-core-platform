@@ -73,6 +73,25 @@ export function assertTyreStorageWrite(
   }
 }
 
+/**
+ * A stronger desk check inside a route that a weaker right opens (booking the fee at check-in, set photos): a
+ * custom role needs the right to edit tyre sets, not only the route's right (AUT-4919).
+ */
+export function assertTyreStorageDesk(
+  tenantContext: TenantContextService,
+): void {
+  const role = tenantContext.getAuthenticatedUser()?.role as
+    TenantMemberRole | undefined;
+  if (
+    (!role || !WRITE_ROLES.has(role)) &&
+    !TenantContextStorage.getCustomRolePermissions().has('tyre.set.update')
+  ) {
+    throw new ForbiddenException(
+      'Tyre storage changes are restricted to workshop desk roles.',
+    );
+  }
+}
+
 /** Inspection records condition only; technicians may capture it. */
 export function assertTyreStorageInspect(
   tenantContext: TenantContextService,
@@ -97,11 +116,9 @@ export function assertTyreStorageEvent(
 ): void {
   if (eventType === 'INSPECTED') {
     assertTyreStorageInspect(tenantContext);
-  } else if (
-    eventType === 'DISPOSED' ||
-    eventType === 'DISPOSAL_REVERTED' ||
-    billsStorageFee
-  ) {
+  } else if (billsStorageFee) {
+    assertTyreStorageDesk(tenantContext);
+  } else if (eventType === 'DISPOSED' || eventType === 'DISPOSAL_REVERTED') {
     assertTyreStorageWrite(tenantContext);
   } else {
     assertTyreStorageRead(tenantContext);
@@ -116,7 +133,7 @@ export function canSeeTyreStorageFee(
     TenantMemberRole | undefined;
   return (
     Boolean(role && WRITE_ROLES.has(role)) ||
-    // A custom role that may hand sets out bills the fee at that moment.
-    TenantContextStorage.getCustomRolePermissions().has('tyre.set.check_out')
+    // A custom role that edits tyre sets bills the fee.
+    TenantContextStorage.getCustomRolePermissions().has('tyre.set.update')
   );
 }

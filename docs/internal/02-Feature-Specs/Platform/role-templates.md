@@ -1,3 +1,17 @@
+---
+title: "Ready-made roles for a dealership"
+date: "2027-01-02"
+module: "Platform"
+status: implemented
+linear-project: ""
+linear-milestone: ""
+tags:
+  - feature-spec
+  - platform
+  - permissions
+  - roles
+---
+
 # Ready-made roles for a dealership (AUT-4919)
 
 When an administrator creates a role, they start empty or copy one of six ready-made roles. The code form of this table is `apps/core-api/src/tenant-role/role-templates.ts`; `role-templates.spec.ts` keeps both equal.
@@ -37,6 +51,8 @@ A custom role has no role name. Where a service checks a role name after the per
 - **Company setup**: holidays, bays, workshop settings, attendance rules, labour prices, price groups, revenue groups.
 - **Bank transfers and payment reversals, vehicle take-back, warranty correction**: accounting or an administrator.
 - **Management**: reports behind a write right (cash closing reports, TSE tax report, stock posting preview, dunning run, open campaigns) and the accounting export preview.
+- **Management**: the cash registers, their receipts and register exports (`cash_register.read`). The same right creates a German register export, so a read-only role cannot hold it.
+- **Rights a route does not widen**: the own-leave right shows no colleague's balance, the item-create right books no opening stock without a booking right, and the payroll report right alone shows no attendance notes.
 
 ## Rights
 

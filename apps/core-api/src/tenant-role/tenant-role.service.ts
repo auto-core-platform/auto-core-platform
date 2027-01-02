@@ -295,7 +295,9 @@ function reviewedTemplateRights(
     template_permission_ids: [
       ...new Set([
         ...role.template_permission_ids,
-        ...resulting.filter((id) => offered.has(id)),
+        ...[...role.permission_ids, ...resulting].filter((id) =>
+          offered.has(id),
+        ),
       ]),
     ],
   };

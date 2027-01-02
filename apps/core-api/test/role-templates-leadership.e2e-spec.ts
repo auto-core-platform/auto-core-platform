@@ -507,8 +507,11 @@ describe('Ready-made leadership roles (e2e, AUT-4919)', () => {
     await ok(ctx.api().get(`/api/sales/invoices/${invoiceId}`));
     await ok(ctx.api().patch(`/api/invoices/${invoiceId}/issue`));
     await ok(ctx.api().get(`/api/sales/invoices/${invoiceId}`));
+  });
 
-    // No company settings.
+  it('WORKSHOP_MANAGER changes no company settings', async () => {
+    const manager = await ctx.templateMember('WORKSHOP_MANAGER');
+    const send = (req: request.Test) => ctx.as(manager.bearer, req);
     const workshopSettings = await expectOk(
       ctx.as(ctx.admin, ctx.api().get('/api/workshop/settings')),
     );
@@ -526,7 +529,7 @@ describe('Ready-made leadership roles (e2e, AUT-4919)', () => {
     ).expect(403);
   });
 
-  it('MANAGEMENT reads every report and list, and changes nothing', async () => {
+  it('MANAGEMENT reads every report and list', async () => {
     const management = await ctx.templateMember('MANAGEMENT');
     const { customerId, vehicleId } = await seedCustomerAndVehicle('mgmt');
     const employeeId = await seedEmployee('Mechanik Drei', 'MECHANIC');
@@ -628,8 +631,11 @@ describe('Ready-made leadership roles (e2e, AUT-4919)', () => {
       '/api/bays',
       '/api/search?q=Musterfrau',
     ]);
+  });
 
-    // Writes across areas are refused.
+  it('MANAGEMENT changes nothing', async () => {
+    const management = await ctx.templateMember('MANAGEMENT');
+    const { customerId } = await seedCustomerAndVehicle('mgmt-writes');
     const writes: [string, () => request.Test][] = [
       ['customer', () => ctx.api().post('/api/customers').send({})],
       ['customer edit', () => ctx.api().patch(`/api/customers/${customerId}`)],

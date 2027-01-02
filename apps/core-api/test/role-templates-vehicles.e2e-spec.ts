@@ -312,7 +312,7 @@ describe('Ready-made vehicle roles (AUT-4919, e2e)', () => {
       model: 'Octavia',
       year: 2016,
       mileage: 98000,
-      first_registration_date: '2016-03-01',
+      first_registration_date: addCalendarDays(today, -10 * 365),
       allowance: 5000,
     });
     expect(Number(withTradeIn.amount_due_preview)).toBe(14900);
@@ -454,8 +454,10 @@ describe('Ready-made vehicle roles (AUT-4919, e2e)', () => {
       valid_from: today,
     });
     await me.get(`/vehicles/${familyCar.id}/parties`);
+  });
 
-    // Negative: no parts stock correction, no purchase price or margin.
+  it('CAR_SALES: no parts stock correction, no purchase price and no margin', async () => {
+    const me = session((await suite.templateMember('CAR_SALES')).bearer);
     await me
       .raw('post', `/inventory/${randomUUID()}/adjust`, {
         quantityDelta: 1,
@@ -584,7 +586,7 @@ describe('Ready-made vehicle roles (AUT-4919, e2e)', () => {
       key_number: 'S-1',
     });
     await me.patch(`/vehicles/${vehicleId}`, {
-      first_registration_date: '2022-04-01',
+      first_registration_date: addCalendarDays(today, -5 * 365),
       fuel_type: 'Elektro',
       power_kw: 150,
     });
@@ -722,8 +724,13 @@ describe('Ready-made vehicle roles (AUT-4919, e2e)', () => {
       expectedLocationId: before.location_id,
     });
     expect(moved.location_id).toBe(secondLot.id);
+  });
 
-    // Negative: no sale is finalized by this role.
+  it('VEHICLE_DISPOSITION: does not finalize a sale', async () => {
+    const { prisma, tenantId } = suite;
+    const me = session(
+      (await suite.templateMember('VEHICLE_DISPOSITION')).bearer,
+    );
     const adminSale = await session(suite.admin).post('/vehicle-sales', {
       vehicle_id: await receiveStockVehicle(8000),
       customer_id: (

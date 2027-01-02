@@ -49,6 +49,28 @@ export function assertEstimateRole(
   }
 }
 
+/**
+ * AUT-4919: a custom role that only reads orders does not open what the estimate roles alone see; it needs the
+ * right to read estimates or to edit orders.
+ */
+export function assertCustomRoleMayHandleOrderDocuments(
+  tenantContext: TenantContextService,
+): void {
+  const role = tenantContext.getAuthenticatedUser()?.role;
+  const custom = TenantContextStorage.getCustomRolePermissions();
+  if (
+    !ESTIMATE_ROLES.has(role ?? '') &&
+    !custom.has('workshop.estimate.read') &&
+    !custom.has('workshop.order.update')
+  ) {
+    throw new ForbiddenException({
+      code: 'ESTIMATE_ROLE_FORBIDDEN',
+      message:
+        'Kostenvoranschlag actions require the owner, admin or sales role.',
+    });
+  }
+}
+
 type ScopeDeps = {
   prisma: PrismaService;
   tenantContext: TenantContextService;

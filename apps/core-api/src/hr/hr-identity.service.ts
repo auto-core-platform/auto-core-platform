@@ -89,6 +89,36 @@ export class HrIdentityService {
     }
   }
 
+  /**
+   * Entry notes, void reasons, change history and the non-break hints (AUT-3018). The payroll report right alone
+   * does not show them; a custom role needs the attendance read right.
+   */
+  seesAttendanceDetails(): boolean {
+    return (
+      this.isOwnerAdminRole() ||
+      TenantContextStorage.getCustomRolePermissions().has('hr.attendance.read')
+    );
+  }
+
+  /**
+   * Another employee's leave on an own-leave route: the own right that opened the route is not enough, a custom
+   * role needs a team leave right.
+   */
+  assertOtherEmployeeLeave(): void {
+    const custom = TenantContextStorage.getCustomRolePermissions();
+    if (
+      !this.isOwnerAdminRole() &&
+      ![
+        'hr.leave.read',
+        'hr.leave.create',
+        'hr.leave.decide',
+        'hr.leave.update',
+      ].some((right) => custom.has(right))
+    ) {
+      throw new ForbiddenException('Tenant admin access is required.');
+    }
+  }
+
   isOwnerAdmin(): boolean {
     return (
       this.isOwnerAdminRole() || TenantContextStorage.isGrantedByCustomRole()

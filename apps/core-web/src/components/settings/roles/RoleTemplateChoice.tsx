@@ -6,20 +6,20 @@ import { useRoleTemplates, type RoleTemplate, type RoleTemplateKey } from '@/api
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-function templateTexts(t: TFunction<'settings'>): Record<RoleTemplateKey, { name: string; hint: string }> {
+function templateTexts(t: TFunction<'settings'>): Record<RoleTemplateKey, { name: string; audience: string }> {
   return {
-    PARTS: { name: t('team.roles.templates.PARTS.name'), hint: t('team.roles.templates.PARTS.hint') },
-    RECEPTION: { name: t('team.roles.templates.RECEPTION.name'), hint: t('team.roles.templates.RECEPTION.hint') },
+    PARTS: { name: t('team.roles.templates.PARTS.name'), audience: t('team.roles.templates.PARTS.audience') },
+    RECEPTION: { name: t('team.roles.templates.RECEPTION.name'), audience: t('team.roles.templates.RECEPTION.audience') },
     WORKSHOP_MANAGER: {
       name: t('team.roles.templates.WORKSHOP_MANAGER.name'),
-      hint: t('team.roles.templates.WORKSHOP_MANAGER.hint'),
+      audience: t('team.roles.templates.WORKSHOP_MANAGER.audience'),
     },
-    CAR_SALES: { name: t('team.roles.templates.CAR_SALES.name'), hint: t('team.roles.templates.CAR_SALES.hint') },
+    CAR_SALES: { name: t('team.roles.templates.CAR_SALES.name'), audience: t('team.roles.templates.CAR_SALES.audience') },
     VEHICLE_DISPOSITION: {
       name: t('team.roles.templates.VEHICLE_DISPOSITION.name'),
-      hint: t('team.roles.templates.VEHICLE_DISPOSITION.hint'),
+      audience: t('team.roles.templates.VEHICLE_DISPOSITION.audience'),
     },
-    MANAGEMENT: { name: t('team.roles.templates.MANAGEMENT.name'), hint: t('team.roles.templates.MANAGEMENT.hint') },
+    MANAGEMENT: { name: t('team.roles.templates.MANAGEMENT.name'), audience: t('team.roles.templates.MANAGEMENT.audience') },
   }
 }
 
@@ -77,7 +77,7 @@ export function RoleTemplateChoice({ selected, onChoose }: Props) {
               ))}
             </SelectContent>
           </Select>
-          {selected ? <p className='text-sm text-muted-foreground'>{texts[selected].hint}</p> : null}
+          {selected ? <p className='text-sm text-muted-foreground'>{texts[selected].audience}</p> : null}
           {templates.isError ? (
             <div role='alert' className='flex flex-wrap items-center justify-between gap-2 text-sm text-destructive'>
               <span>{t('team.roles.templates.loadFailed')}</span>

@@ -685,7 +685,7 @@ export class HrAttendanceService {
       query,
       await this.siteScope.employeeFilter(query.employeeId),
     );
-    if (this.identity.isOwnerAdmin()) return events;
+    if (this.identity.seesAttendanceDetails()) return events;
     // The month report needs times only: entry notes, void reasons and the change history stay with OWNER/ADMIN (AUT-3018).
     return events.map((event) => ({
       ...event,

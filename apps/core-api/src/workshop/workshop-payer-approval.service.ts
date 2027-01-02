@@ -24,6 +24,7 @@ import type {
 } from './dto/record-workshop-payer-approval.dto.js';
 import {
   resolveActorUserId,
+  assertCustomRoleMayHandleOrderDocuments,
   resolveEstimateScope,
   type EstimateScope,
 } from './workshop-estimate-scope.js';
@@ -115,6 +116,8 @@ export class WorkshopPayerApprovalService {
     orderId: string,
   ): Promise<{ stream: Readable; filename: string }> {
     const scope = await this.scope();
+    // Reading the order opens the route; the insurer's document stays with those who handle estimates or orders.
+    assertCustomRoleMayHandleOrderDocuments(this.tenantContext);
     const order = await this.prisma.workshopOrder.findFirst({
       where: { id: orderId, tenant_id: scope.tenantId, site_id: scope.siteId },
       select: {

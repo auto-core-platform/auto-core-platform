@@ -1,5 +1,11 @@
 import type { ExecutionContext } from '@nestjs/common';
+import { pickClientSafeHttpErrorStructuredDetails } from '../common/errors/client-safe-http-error-codes.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { assertCanLiftLegacyRestriction } from '../customer/customer-legacy-restriction.js';
+import { HrIdentityService } from '../hr/hr-identity.service.js';
+import { assertCanBookOpeningStock } from '../inventory/inventory-access.guards.js';
+import { assertTyreStorageEvent } from '../tyre-storage/tyre-storage-access.js';
+import { assertCustomRoleMayHandleOrderDocuments } from '../workshop/workshop-estimate-scope.js';
 import { assertWorkshopTaskWriteRole } from '../workshop/workshop-task-scope.js';
 import { PermissionGuard } from './permission.guard.js';
 import {
@@ -93,5 +99,95 @@ describe('custom role grant', () => {
       expect(TenantContextStorage.isGrantedByCustomRole()).toBe(false);
       expect(taskWrite).toThrow();
     });
+  });
+});
+
+/** AUT-4919: the right that opens a route does not widen what the route protects on top of it. */
+describe('custom role grant, stronger checks inside a route', () => {
+  const identity = (role: string) =>
+    new HrIdentityService(
+      {} as never,
+      { getAuthenticatedUser: () => ({ role }) } as never,
+    );
+  const noRole = {
+    getAuthenticatedUser: () => ({ role: '', userId: 'u' }),
+  } as never;
+  const withRights = <T>(rights: string[], run: () => T) =>
+    TenantContextStorage.run(() => {
+      TenantContextStorage.setCustomRoleGrant({
+        permissions: new Set(rights),
+        operation: true,
+      });
+      return run();
+    });
+
+  it('shows no colleague leave on the own-leave right alone', () => {
+    withRights(['hr.self.leave.create'], () => {
+      expect(() => identity('').assertOtherEmployeeLeave()).toThrow();
+    });
+    withRights(['hr.leave.read'], () => {
+      expect(() => identity('').assertOtherEmployeeLeave()).not.toThrow();
+    });
+    withRights([], () => {
+      expect(() => identity('ADMIN').assertOtherEmployeeLeave()).not.toThrow();
+    });
+  });
+
+  it('shows no attendance details on the payroll report right alone', () => {
+    withRights(['hr.attendance.report.read'], () => {
+      expect(identity('').seesAttendanceDetails()).toBe(false);
+    });
+    withRights(['hr.attendance.read'], () => {
+      expect(identity('').seesAttendanceDetails()).toBe(true);
+    });
+  });
+
+  it('books opening stock only with a right that books stock', () => {
+    withRights(['stock.item.create'], () => {
+      expect(() => assertCanBookOpeningStock('')).toThrow();
+    });
+    withRights(['stock.item.create', 'stock.receive'], () => {
+      expect(() => assertCanBookOpeningStock('')).not.toThrow();
+    });
+  });
+
+  it('lifts an imported customer restriction on the right that edits the customer', () => {
+    withRights(['customer.update'], () => {
+      expect(assertCanLiftLegacyRestriction(noRole)).toBe('u');
+    });
+    TenantContextStorage.run(() => {
+      expect(() => assertCanLiftLegacyRestriction(noRole)).toThrow();
+    });
+  });
+
+  it('books the tyre storage fee only for those who edit tyre sets', () => {
+    withRights(['tyre.set.check_in'], () => {
+      expect(() => assertTyreStorageEvent(noRole, 'CHECK_IN', true)).toThrow();
+    });
+    withRights(['tyre.set.check_in', 'tyre.set.update'], () => {
+      expect(() =>
+        assertTyreStorageEvent(noRole, 'CHECK_IN', true),
+      ).not.toThrow();
+    });
+  });
+
+  it('keeps the approval document from a role that only reads orders', () => {
+    withRights(['workshop.order.read'], () => {
+      expect(() => assertCustomRoleMayHandleOrderDocuments(noRole)).toThrow();
+    });
+    withRights(['workshop.estimate.read'], () => {
+      expect(() =>
+        assertCustomRoleMayHandleOrderDocuments(noRole),
+      ).not.toThrow();
+    });
+  });
+
+  it('tells the client which rights are missing', () => {
+    expect(
+      pickClientSafeHttpErrorStructuredDetails({
+        code: 'TENANT_ROLE_PERMISSION_NOT_HELD',
+        missingPermissionIds: ['stock.adjust', '<script>'],
+      }),
+    ).toEqual({ missingPermissionIds: ['stock.adjust'] });
   });
 });

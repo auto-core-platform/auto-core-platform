@@ -99,7 +99,7 @@ describe('role templates', () => {
     await choose(sheet, templates.PARTS.name)
 
     expect(name(sheet)).toHaveValue(templates.PARTS.name)
-    expect(sheet).toHaveTextContent(templates.PARTS.hint)
+    expect(sheet).toHaveTextContent(templates.PARTS.audience)
     fireEvent.click(saveButton(sheet))
     expect(await saved()).toEqual({
       name: templates.PARTS.name,
@@ -167,7 +167,7 @@ describe('role templates', () => {
     for (const key of ['PARTS', 'RECEPTION', 'WORKSHOP_MANAGER', 'CAR_SALES', 'VEHICLE_DISPOSITION', 'MANAGEMENT'] as const) {
       for (const catalog of [de, en]) {
         expect(catalog.team.roles.templates[key].name).toBeTruthy()
-        expect(catalog.team.roles.templates[key].hint).toMatch(/\.$/)
+        expect(catalog.team.roles.templates[key].audience).toMatch(/\.$/)
       }
     }
   })

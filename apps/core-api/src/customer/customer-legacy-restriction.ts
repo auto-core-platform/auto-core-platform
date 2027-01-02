@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { AuditActorType, AuditLogAction, type Prisma } from '@prisma/client';
 import { isApiKeyPrincipal } from '../auth/types/authenticated-user.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 export type CustomerRestrictedFilter = 'true' | 'false' | 'all';
 
@@ -16,12 +17,15 @@ export function assertCanLiftLegacyRestriction(
       'Lifting legacy restriction is not allowed for API keys.',
     );
   }
-  if (!user?.role || !LIFT_LEGACY_RESTRICTION_ROLES.has(user.role)) {
+  if (
+    !LIFT_LEGACY_RESTRICTION_ROLES.has(user?.role ?? '') &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException(
       'Lifting legacy restriction is not allowed for this role.',
     );
   }
-  return user.userId ?? null;
+  return user?.userId ?? null;
 }
 
 export function buildRestrictedWhere(

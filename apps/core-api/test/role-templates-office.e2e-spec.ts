@@ -470,8 +470,10 @@ describe('Ready-made roles Teiledienst and Annahme (AUT-4919, e2e)', () => {
       cost_price: 5,
       retail_price: 12,
     });
+  });
 
-    // Negative: neither selling nor buying a car.
+  it('PARTS: neither sells nor buys a car', async () => {
+    const me = client((await suite.templateMember('PARTS')).bearer);
     await me.call('post', '/vehicle-sales').send({}).expect(403);
     await me.call('post', '/vehicle-purchases').send({}).expect(403);
   });

@@ -1,6 +1,7 @@
 import { FileText, Pencil, UserCheck } from 'lucide-react'
 import type { TFunction } from 'i18next'
 
+import { canAny } from '@/access/access'
 import { canEditBillTo } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
@@ -36,7 +37,8 @@ export function createPayerApprovalActions(t: TFunction<'workshop'>) {
     kind: 'run',
     label: t('payerApproval.openDocument'),
     icon: FileText,
-    isAllowed: canEditBillTo,
+    // Reading the order is not enough for the insurer's document: the API asks for one of these (AUT-4919).
+    isAllowed: (access) => canEditBillTo(access) && canAny(access, ['workshop.estimate.read', 'workshop.order.update']),
     isEnabled: () => true,
     run: (_record, context) => context.openDocument(),
   }

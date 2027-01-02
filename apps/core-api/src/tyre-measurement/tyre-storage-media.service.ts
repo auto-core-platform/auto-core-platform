@@ -10,7 +10,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import {
   assertTyreStorageRead,
-  assertTyreStorageWrite,
+  assertTyreStorageDesk,
 } from '../tyre-storage/tyre-storage-access.js';
 import { assertMcpWorkshopMediaUploadDeclared } from '../workshop/workshop-check-in-media-validation.js';
 import { CHECK_IN_ERROR_CODES } from '../workshop/workshop-check-in.rules.js';
@@ -59,7 +59,7 @@ export class TyreStorageMediaService {
     file: Express.Multer.File | undefined;
     clientUploadId?: string;
   }): Promise<{ created: boolean; item: OrderTyreMediaItemDto }> {
-    assertTyreStorageWrite(this.tenantContext);
+    assertTyreStorageDesk(this.tenantContext);
     const file = input.file;
     if (!file?.buffer?.length) {
       throw new BadRequestException('Multipart field "file" is required.');

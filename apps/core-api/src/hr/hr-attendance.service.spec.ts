@@ -53,7 +53,7 @@ describe('HrAttendanceService', () => {
     resolveMe: jest.Mock;
     assertOwnerAdmin: jest.Mock;
     assertAttendanceReportReader: jest.Mock;
-    isOwnerAdmin: jest.Mock;
+    seesAttendanceDetails: jest.Mock;
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -105,7 +105,7 @@ describe('HrAttendanceService', () => {
       }),
       assertOwnerAdmin: jest.fn(),
       assertAttendanceReportReader: jest.fn(),
-      isOwnerAdmin: jest.fn().mockReturnValue(true),
+      seesAttendanceDetails: jest.fn().mockReturnValue(true),
     };
     tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -1704,7 +1704,7 @@ describe('HrAttendanceService', () => {
       ['OWNER/ADMIN', true, 'Nachtrag'],
       ['ACCOUNTING', false, null],
     ])('returns the entry note to %s: %#', async (_role, admin, note) => {
-      identity.isOwnerAdmin.mockReturnValue(admin);
+      identity.seesAttendanceDetails.mockReturnValue(admin);
       prisma.attendanceEvent.findMany.mockResolvedValue([
         {
           id: 'evt-1',

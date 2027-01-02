@@ -2307,27 +2307,27 @@
         "loadFailed": "Vorlagen konnten nicht geladen werden.",
         "PARTS": {
           "name": "Teile und Lager",
-          "hint": "Für alle, die Teile bestellen, lagern und verkaufen."
+          "audience": "Für alle, die Teile bestellen, lagern und verkaufen."
         },
         "RECEPTION": {
           "name": "Serviceannahme",
-          "hint": "Für die Annahme: Kunden, Termine, Aufträge und Kassieren."
+          "audience": "Für die Annahme: Kunden, Termine, Aufträge und Kassieren."
         },
         "WORKSHOP_MANAGER": {
           "name": "Werkstattleitung",
-          "hint": "Für die Leitung der Werkstatt: Planung, Aufträge und Team."
+          "audience": "Für die Leitung der Werkstatt: Planung, Aufträge und Team."
         },
         "CAR_SALES": {
           "name": "Autoverkauf",
-          "hint": "Für Verkäufer von Fahrzeugen, von der Bestellung bis zur Rechnung."
+          "audience": "Für Verkäufer von Fahrzeugen, von der Bestellung bis zur Rechnung."
         },
         "VEHICLE_DISPOSITION": {
           "name": "Disposition Fahrzeuge",
-          "hint": "Für die Disposition: Fahrzeuge ankaufen, aufbereiten und inserieren."
+          "audience": "Für die Disposition: Fahrzeuge ankaufen, aufbereiten und inserieren."
         },
         "MANAGEMENT": {
           "name": "Geschäftsführung (nur lesen)",
-          "hint": "Für die Geschäftsführung: Zahlen und Vorgänge ansehen, nichts ändern."
+          "audience": "Für die Geschäftsführung: Zahlen und Vorgänge ansehen, nichts ändern."
         }
       },
       "sensitive": {
