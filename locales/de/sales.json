@@ -766,6 +766,7 @@
       "addLineHint": "Teilenummer, Text oder Scan …"
     },
     "totals": {
+      "unpaid": "Unbezahlt",
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto",

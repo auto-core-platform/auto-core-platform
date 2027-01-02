@@ -766,6 +766,7 @@
       "addLineHint": "Part number, text or scan …"
     },
     "totals": {
+      "unpaid": "Unpaid",
       "net": "Net",
       "tax": "VAT {{rate}} %",
       "gross": "Gross",
