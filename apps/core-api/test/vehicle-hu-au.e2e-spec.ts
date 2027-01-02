@@ -312,6 +312,33 @@ describe('German HU/AU due dates (e2e)', () => {
     });
   });
 
+  it('leaves a siteless §57a vehicle out when an Austrian company without a site exists', async () => {
+    await importDue([dueRow('SERVICE', dayInMonth(1))]);
+    const [service] = await notices();
+    const tenantId = suite.tenant.tenantId;
+    await createTenantAwarePrisma(suite.basePrisma, tenantId).legalEntity.create({
+      data: { tenant_id: tenantId, name: 'Synthetic Austrian seller', country_iso: 'AT' },
+    });
+    expect((await germanVehicle()).site_id).toBeNull();
+    await suite.prisma.vehicleInspectionRecord.create({
+      data: {
+        tenant_id: tenantId,
+        vehicle_id: germanVehicleId,
+        inspection_type: 'PICKERL_57A',
+        inspected_on: new Date(dayInMonth(-11)),
+        plaketten_valid_until_year: new Date().getUTCFullYear() + 1,
+        plaketten_valid_until_month: 6,
+      },
+    });
+
+    const preview = await get('/api/vehicles/hu-au/service-dates').expect(200);
+    expect(preview.body).toEqual({ data: [], total: 0 });
+    expect((await convert([service.id]).expect(201)).body).toEqual({
+      converted: 0,
+      skipped: 1,
+    });
+  });
+
   it('refuses the conversion to a technician', async () => {
     const technician = await createMemberBearer(
       suite.basePrisma,

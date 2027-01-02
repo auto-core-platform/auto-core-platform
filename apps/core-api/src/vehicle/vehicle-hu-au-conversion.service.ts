@@ -201,7 +201,8 @@ function convertibleWhere(
           decommissioned_at: null,
           OR: [
             siteless(eligibility),
-            { site_id: { notIn: eligibility.blockedSiteIds } },
+            // `not: null` because an empty `notIn` also matches vehicles without a site.
+            { site_id: { not: null, notIn: eligibility.blockedSiteIds } },
           ],
         },
       },
