@@ -245,6 +245,9 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'SalesOrderItem',
   'Invoice',
   'InvoiceItem',
+  // ADR-0034 §4: before and after permission and assignment sets; ids and role names only.
+  'TenantRole',
+  'TenantMemberRoleAssignment',
   // Written by the credit note service with business columns only (no document snapshot).
   'CreditNote',
   'WorkshopOrder',

@@ -7254,7 +7254,45 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_ROLES_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_MEMBER_ROLES_SITE_ONLY": {
+      "public": true,
+      "params": []
+    },
     "TENANT_MEMBER_SELF_CHANGE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_ARCHIVED": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_IN_USE": {
+      "public": true,
+      "params": [
+        "memberCount"
+      ]
+    },
+    "TENANT_ROLE_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_PERMISSION_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_PROTECTED": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_UNKNOWN_PERMISSION": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_VERSION_CONFLICT": {
       "public": true,
       "params": []
     },

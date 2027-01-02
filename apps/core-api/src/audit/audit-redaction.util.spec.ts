@@ -17,10 +17,7 @@ describe('redactAuditSecrets', () => {
         passwordResetToken: 'reset-token',
         refresh_token: 'refresh-token',
       },
-      headers: [
-        { authorization: 'Bearer abc' },
-        { 'x-api-key': 'api-key' },
-      ],
+      headers: [{ authorization: 'Bearer abc' }, { 'x-api-key': 'api-key' }],
       vehicle: {
         vin: 'WVWZZZ1JZXW000001',
       },
@@ -111,9 +108,7 @@ describe('maskAuditPiiForMcp', () => {
   });
 
   it('masks a whole-value phone number that has no field name', () => {
-    expect(maskAuditPiiForMcp('+43 660 1234567').value).toBe(
-      '+** *** *****67',
-    );
+    expect(maskAuditPiiForMcp('+43 660 1234567').value).toBe('+** *** *****67');
   });
 
   it('leaves identifiers, dates, amounts, and plain text unchanged', () => {

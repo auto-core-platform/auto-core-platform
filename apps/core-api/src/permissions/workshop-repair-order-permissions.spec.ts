@@ -61,10 +61,13 @@ describe('AUT-4909 repair order role matrix', () => {
     }
   });
 
-  it.each(ORDER_ROUTES)('a mechanic and accounting get 403 on %s', async (id) => {
-    await expect(decide('TECH', id)).resolves.toBe(false);
-    await expect(decide('ACCOUNTING', id)).resolves.toBe(false);
-  });
+  it.each(ORDER_ROUTES)(
+    'a mechanic and accounting get 403 on %s',
+    async (id) => {
+      await expect(decide('TECH', id)).resolves.toBe(false);
+      await expect(decide('ACCOUNTING', id)).resolves.toBe(false);
+    },
+  );
 
   it('lets accounting read the terms and only admins change them', async () => {
     const read = 'WorkshopRepairOrderTermsController.getCurrent';

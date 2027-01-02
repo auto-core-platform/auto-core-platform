@@ -564,6 +564,8 @@ export class TenantMemberService {
       tenantId,
       userId: row.user_id,
       activationChanged: row.is_active !== existingMembership.is_active,
+      // Without a new legacy role the assignments stay: they may hold custom roles (AUT-870).
+      keepRoles: dto.role === undefined,
     });
     const updatedMembership = await tx.tenantMember.findFirstOrThrow({
       where: { id: row.id, tenant_id: tenantId },
@@ -772,7 +774,8 @@ export class TenantMemberService {
     return getFirebaseAdminAuth();
   }
 
-  private async syncUserClaims(userId: string): Promise<void> {
+  /** Also called after a role-set change (`tenant-role`). */
+  async syncUserClaims(userId: string): Promise<void> {
     const user = await this.systemPrisma.user.findFirst({
       where: { id: userId },
       include: {

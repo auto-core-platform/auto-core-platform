@@ -206,11 +206,13 @@ export class InventoryItemMutationsService {
     dto: ReceiveInventoryStockDto,
     idempotencyKey?: string,
   ) {
-    assertCanMutateInventoryStock(
-      this.tenantContext.getAuthenticatedUser()?.role,
-    );
     assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
+    // By permission, not role name: a custom role may receive without adjusting (ADR-0034, AUT-870).
+    const access = await this.resolveMemberAccess(tenantId);
+    if (!access.permissions.has('stock.receive')) {
+      throw inventoryMutationForbidden();
+    }
     const item = await this.requireCatalogItem(tenantId, itemId);
     assertStockQuantityValid({ unit: item.unit, quantity: dto.quantity });
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
