@@ -16,7 +16,7 @@ tags:
 
 ## Status
 
-**Accepted** with AUT-4346. Own research at the official source, not checked by a tax adviser.
+**Accepted** with AUT-4346. Own research at the official source, not checked by a tax adviser. Amended with AUT-4909 (signed repair orders).
 
 ## Context
 
@@ -42,7 +42,7 @@ Checked at [gesetze-im-internet.de](https://www.gesetze-im-internet.de) on 2026-
 | Business letter | 7 | 6 |
 
 2. The country is that of the document's legal entity. Without one, the longest period of both countries applies.
-3. Invoices, credit memos and open items are booking vouchers. Service orders, quotes, warranty claims, service contracts, tyre orders and history summaries are business letters. So a German imported order is now kept 6 years instead of 7.
+3. Invoices, credit memos and open items are booking vouchers. Service orders, quotes, warranty claims, service contracts, tyre orders, history summaries and signed repair orders (`WorkshopRepairOrder`, AUT-4909) are business letters. So a German imported order is now kept 6 years instead of 7.
 4. Sent estimates of an invoiced order are kept like a booking voucher. Dunning notices too.
 5. The stored date is the earliest end. Nothing may be deleted automatically because of it.
 6. Migration `20270102130000_aut4346_retention_by_country` recalculates imported documents and invoiced estimate versions.
@@ -54,6 +54,7 @@ Checked at [gesetze-im-internet.de](https://www.gesetze-im-internet.de) on 2026-
 | Imported documents | Shown only. No delete job. |
 | Estimate versions | The signature evidence job deletes evidence after the date. The migration and the invoicing step set DE to 8 years. |
 | Dunning notices | Database triggers block deletion before the date. No delete job. |
+| Signed repair orders | Set when signed (tablet, or upload of the signed paper), counted from that day in the site's time zone with the country of the site's legal entity. Stored and in the Art. 15 report only. No delete job; a customer erasure keeps them. |
 | Consents, privacy receipts, customer notes, loaner driver records | Privacy periods of their own, not statutory document retention. Unchanged. |
 
 ## Storage of archived PDFs

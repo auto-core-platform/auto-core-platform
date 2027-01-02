@@ -17,7 +17,10 @@ import type { SiteContextService } from '../site/site-context.service.js';
 import type { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import type { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
-import { payerUpdateData } from './workshop-order-payer.helpers.js';
+import {
+  dropPrintedRepairOrders,
+  payerUpdateData,
+} from './workshop-order-payer.helpers.js';
 import type { WorkshopScheduleService } from './workshop-schedule.service.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
@@ -254,6 +257,9 @@ export async function executeRescheduleOrder(
       await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
+    if (dto.billToCustomerId !== undefined) {
+      await dropPrintedRepairOrders(tx, tenantId, id);
+    }
 
     await appendWorkshopOrderRescheduledIfMoved(tx, domainEventStore, {
       tenantId,
@@ -327,6 +333,9 @@ export async function executeUnscheduledMechanicUpdate(
       await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
+    if (dto.billToCustomerId !== undefined) {
+      await dropPrintedRepairOrders(tx, tenantId, id);
+    }
     return tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: siteId },
       include: ORDER_WITH_INVOICE_RELATIONS,
@@ -338,24 +347,33 @@ export async function executeBasicOrderUpdate(
   params: ExecuteBasicOrderUpdateParams,
 ) {
   const { prisma, tenantId, siteId, id, dto } = params;
-  const updateResult = await prisma.workshopOrder.updateMany({
-    where: {
-      id,
-      tenant_id: tenantId,
-      site_id: siteId,
-      ...expectedFieldsWhere(dto),
-    },
-    data: basicOrderUpdateData(dto),
-  });
-  if (updateResult.count === 0) {
-    await assertOrderFieldsNotStale(prisma, { id, tenantId, siteId }, dto);
-    throw new NotFoundException(`Workshop order ${id} not found`);
-  }
+  const write = async (db: Prisma.TransactionClient) => {
+    const updateResult = await db.workshopOrder.updateMany({
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        ...expectedFieldsWhere(dto),
+      },
+      data: basicOrderUpdateData(dto),
+    });
+    if (updateResult.count === 0) {
+      await assertOrderFieldsNotStale(db, { id, tenantId, siteId }, dto);
+      throw new NotFoundException(`Workshop order ${id} not found`);
+    }
+    if (dto.billToCustomerId !== undefined) {
+      await dropPrintedRepairOrders(db, tenantId, id);
+    }
 
-  return prisma.workshopOrder.findFirstOrThrow({
-    where: { id, tenant_id: tenantId, site_id: siteId },
-    include: ORDER_WITH_INVOICE_RELATIONS,
-  });
+    return db.workshopOrder.findFirstOrThrow({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+      include: ORDER_WITH_INVOICE_RELATIONS,
+    });
+  };
+  // A payer change and the sheets it drops are one write.
+  return dto.billToCustomerId === undefined
+    ? write(prisma)
+    : prisma.$transaction(write);
 }
 
 export function isOrderRetargeting(

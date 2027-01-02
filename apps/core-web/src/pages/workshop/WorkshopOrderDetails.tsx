@@ -39,6 +39,8 @@ import { WorkshopOrderSide } from "./components/WorkshopOrderSide";
 import { OrderVehicleRows } from "./components/OrderVehicleRows";
 import { OrderHistory } from "./components/OrderHistory";
 import { OrderDocumentsCard } from "./components/OrderDocumentsCard";
+import { RepairOrderCard } from "@/features/workshop/repair-order/RepairOrderCard";
+import { RepairOrderDialogHost } from "@/features/workshop/repair-order/RepairOrderDialogHost";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderPayerSummary } from "./components/OrderPayerSummary";
 import { isInvoiceCreditEligible } from "@/features/actions/invoice-actions";
@@ -334,12 +336,14 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           actionBinding={actionBinding}
           newTaskInputRef={newTaskInputRef}
         />
+        <RepairOrderCard order={order} />
         <OrderDocumentsCard order={order} />
         <OrderVehicleSection order={order} isLocked={isLocked} />
         <OrderHistory key={order.id} orderId={order.id} version={order.updatedAt ?? ""} />
       </DocumentPageLayout>
 
       <WorkshopCheckoutDialog step={payStep} />
+      <RepairOrderDialogHost order={order} />
       <OrderDialogs order={order} actionBinding={actionBinding} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} intakeUndo={intakeUndo} />
       <AbortOrderDialog abort={abort} />
     </>
