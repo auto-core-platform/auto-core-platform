@@ -456,3 +456,16 @@ test('WHEN "Kassieren" opens with the keyboard at 390px THEN amount and method f
   await expect(trigger).toBeFocused()
   expect(problems).toEqual([])
 })
+
+test('WHEN the screen is very wide THEN the order takes more of it and the context grows most in proportion (AUT-4962)', async ({ page }, testInfo) => {
+  await openPage(page, 2000, 1100)
+  const before = { main: (await boxOf(page, 'document-main')).width, aside: (await boxOf(page, 'document-aside')).width }
+  await page.setViewportSize({ width: 2400, height: 1200 })
+  await expect(async () => {
+    const [main, aside] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
+    expect(main.width).toBeGreaterThan(before.main)
+    expect(aside.width / before.aside).toBeGreaterThan(main.width / before.main)
+  }).toPass({ timeout: 10_000 })
+  await expectNoPageScroll(page)
+  await testInfo.attach('sales-order-wide-de-2400', { body: await page.screenshot(), contentType: 'image/png' })
+})

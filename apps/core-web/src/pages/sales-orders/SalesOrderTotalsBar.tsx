@@ -281,7 +281,7 @@ export function SalesOrderLiveTotals({ order, totals: { summary, subtotal, disco
       label: t('orders.totals.gross'),
       text: summary.complete ? formatCurrency(summary.gross) : '–',
       testId: 'order-total-gross',
-      badge: state ? <StatusBadge status={state} /> : undefined,
+      badge: state ? <StatusBadge status={state} label={state === 'OPEN' ? t('orders.totals.unpaid') : undefined} /> : undefined,
     },
     due,
     hint: summary.complete ? null : (

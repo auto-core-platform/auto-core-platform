@@ -16,7 +16,7 @@ import type { WorkshopOrderCheckoutStep } from '../hooks/useWorkshopOrderCheckou
 
 const ISSUED_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
 
-const BUTTON_CLASS = 'min-h-11 flex-1 md:flex-none'
+const BUTTON_CLASS = 'flex-1 max-md:min-h-11 md:h-10 md:flex-none pointer-coarse:min-h-11'
 
 type Props = {
   orderId: string
@@ -66,7 +66,7 @@ function IssuedInvoiceRow({ orderId, invoice, payStep, access }: Omit<Props, 'in
   usePublishCurrentRecordActions('workshop_order', record, definitions, context, access, invoice.invoice_number ?? '')
 
   return (
-    <div className='mt-2 flex flex-wrap gap-2 md:justify-end' data-testid='issued-invoice-actions'>
+    <div className='mt-2 flex flex-wrap gap-2 md:mt-0 md:justify-end' data-testid='issued-invoice-actions'>
       <RegistryActionButton
         action={printAction}
         record={record}

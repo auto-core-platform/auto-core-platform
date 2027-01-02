@@ -49,7 +49,7 @@ export function SideCardHeader({ title, compact, children }: { title: string; co
 }
 
 /** Content below it; in a side column an empty list leaves only the title line. */
-export function SideCardContent({ compact, empty, className, children }: { compact: boolean; empty: boolean; className?: string; children: ReactNode }) {
+export function SideCardContent({ id, compact, empty, className, children }: { id?: string; compact: boolean; empty: boolean; className?: string; children: ReactNode }) {
   const look = LOOK[compact ? 'compact' : 'full']
-  return <CardContent className={cn(className, look.content, compact && empty && 'hidden')}>{children}</CardContent>
+  return <CardContent id={id} className={cn(className, look.content, compact && empty && 'hidden')}>{children}</CardContent>
 }

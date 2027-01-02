@@ -5,6 +5,7 @@ import { useWarrantyPayerOptions } from '@/api/warranty-payer-options'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { PayerSettingsHint } from '@/components/workshop/PayerSettingsHint'
 import { usePayerChange } from '@/components/workshop/usePayerChange'
+import { TASK_FACT_LABEL } from './task-detail-look'
 
 type TaskPayerControlProps = {
   workshopOrderId: string
@@ -79,27 +80,29 @@ export function TaskPayerControl({ workshopOrderId, task, readOnly }: TaskPayerC
     })
 
   return (
-    <div className="max-w-xs space-y-1" data-testid={`task-payer-${task.id}`}>
-      <span className="text-sm font-semibold">{t('taskPayer.label')}</span>
-      <BillToCustomerPicker
-        value={payer}
-        suggestions={options.possible_payers}
-        clearable={chosen}
-        disabled={readOnly || payerChange.pending}
-        onChange={(next) => void change(next?.id ?? null, next?.name)}
-        labels={{
-          none: t('taskPayer.none'),
-          search: t('taskPayer.search'),
-          loading: t('taskPayer.searching'),
-          empty: t('taskPayer.empty'),
-          clear: t('taskPayer.reset'),
-          ariaLabel: t('taskPayer.label'),
-        }}
-      />
-      {source ? <p className="text-xs text-muted-foreground">{t(`taskPayer.source.${source}`)}</p> : null}
+    <div className="flex flex-wrap items-start gap-x-2 gap-y-1" data-testid={`task-payer-${task.id}`}>
+      <span className={TASK_FACT_LABEL}>{t('taskPayer.label')}</span>
+      <div className="min-w-40 max-w-xs md:pointer-fine:[&_button]:h-8 md:pointer-fine:[&_button]:min-h-8">
+        <BillToCustomerPicker
+          value={payer}
+          suggestions={options.possible_payers}
+          clearable={chosen}
+          disabled={readOnly || payerChange.pending}
+          onChange={(next) => void change(next?.id ?? null, next?.name)}
+          labels={{
+            none: t('taskPayer.none'),
+            search: t('taskPayer.search'),
+            loading: t('taskPayer.searching'),
+            empty: t('taskPayer.empty'),
+            clear: t('taskPayer.reset'),
+            ariaLabel: t('taskPayer.label'),
+          }}
+        />
+      </div>
+      {source ? <p className="self-center text-xs text-muted-foreground">{t(`taskPayer.source.${source}`)}</p> : null}
       {missing ? (
         <>
-          <p className="text-xs text-destructive" role="alert">
+          <p className="basis-full text-xs text-destructive" role="alert">
             {t('taskPayer.missing')}
           </p>
           <PayerSettingsHint />

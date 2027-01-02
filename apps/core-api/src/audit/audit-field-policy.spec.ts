@@ -113,6 +113,33 @@ describe('audit field policy (AUT-2667)', () => {
     });
   });
 
+  it.each([
+    ['writers of their own', undefined],
+    ['the Prisma extension', AUTOMATIC_AUDIT_TABLES],
+  ])(
+    'WorkshopOrder: no custom field value in rows of %s, the field name stays (AUT-4280)',
+    (_writer, tables) => {
+      const row = { id: 'o-1', custom_fields: { card: PII_TEXT } };
+
+      expect(applyAuditFieldPolicy('WorkshopOrder', row, tables)).toEqual({
+        id: 'o-1',
+        custom_fields: AUDIT_OMITTED_MARKER,
+      });
+      expect(
+        applyAuditFieldPolicyToDiff(
+          'WorkshopOrder',
+          { custom_fields: { before: {}, after: row.custom_fields } },
+          tables,
+        ),
+      ).toEqual({
+        custom_fields: {
+          before: AUDIT_OMITTED_MARKER,
+          after: AUDIT_OMITTED_MARKER,
+        },
+      });
+    },
+  );
+
   it('LeaveRequest: free text becomes marker, IDs and typed fields stay', () => {
     const result = applyAuditFieldPolicy('LeaveRequest', {
       id: 'lr-1',

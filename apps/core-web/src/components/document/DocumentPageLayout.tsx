@@ -28,8 +28,8 @@ export interface DocumentPageLayoutProps {
 }
 
 const COLUMNS = {
-  standard: '@min-[60rem]/doc:grid-cols-[minmax(0,1fr)_20rem]',
-  wideMain: '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_18rem] @min-[76rem]/doc:grid-cols-[minmax(0,1fr)_21rem]',
+  standard: '@min-[60rem]/doc:grid-cols-[minmax(0,1fr)_20rem] @min-[100rem]/doc:grid-cols-[minmax(0,1fr)_26rem]',
+  wideMain: '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_18rem] @min-[76rem]/doc:grid-cols-[minmax(0,1fr)_21rem] @min-[100rem]/doc:grid-cols-[minmax(0,1fr)_28rem]',
 }
 
 /** Cards of the context beside a wide table; below it, two cards per row. */

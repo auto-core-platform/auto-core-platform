@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { useStickyBottomChromeHeight } from '@/components/layout/use-sticky-bottom-chrome-height'
 import { DisabledReason } from '@/components/ui/disabled-reason'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import type { TaxSummary } from '@/pages/sales-orders/sales-order-tax'
 
@@ -42,7 +43,7 @@ export interface DocumentTotalsBarProps {
   disabledReason?: { id: string; text: string | null | undefined }
   /** The reason has a line of its own that is always there, so the bar keeps its height while the page loads. */
   steadyReason?: boolean
-  /** A row of further actions below the totals and the primary action. */
+  /** Further quiet actions: left of the primary action, on a phone in a row below it. */
   secondaryRow?: ReactNode
   /** Content that expands below the bar (e.g. the checkout panel). */
   children?: ReactNode
@@ -111,6 +112,7 @@ export function DocumentTotalsBar({
   steadyReason = false,
   ...amounts
 }: DocumentTotalsBarProps) {
+  const isMobile = useIsMobile()
   const layout = LAYOUT[compactOnPhone ? 'compact' : 'full']
   const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
   const reasonLine = disabledReason ? { id: disabledReason.id, reason: disabledReason.text } : null
@@ -144,12 +146,12 @@ export function DocumentTotalsBar({
             {hint}
           </div>
           <div className={cn('flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch', layout.action)}>
-            {primaryAction}
+            {secondaryRow && !isMobile ? <div className="flex flex-wrap items-center justify-end gap-2">{secondaryRow}{primaryAction}</div> : primaryAction}
             {reasonLine && !steadyReason ? <DisabledReason {...reasonLine} className={cn('text-right max-md:text-left', layout.reason)} /> : null}
           </div>
         </div>
         {steadyReason ? <SteadyReasonLine reasonLine={reasonLine} /> : null}
-        {secondaryRow}
+        {isMobile ? secondaryRow : null}
       </div>
       {children}
     </section>

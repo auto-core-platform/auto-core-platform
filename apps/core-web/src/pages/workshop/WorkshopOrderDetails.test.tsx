@@ -40,6 +40,7 @@ import { changeUiLanguage } from "@/lib/i18n";
 import { orderFindingsQuery } from "@/components/workshop/MechanicFindingAdvisorPanel";
 import { registerGermanUiForTests } from "@/test/german-ui";
 import { chooseFromMoreMenu, openMoreMenu } from "@/test/more-menu";
+import { financeKeys } from "@/api/useFinance";
 
 registerGermanUiForTests();
 
@@ -1375,6 +1376,41 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(aside).getByTestId("order-more-details")).toBeInTheDocument();
       expect(within(aside).getByText(taskListCopy.internalNotes)).toBeInTheDocument();
       expect(within(main).queryByText(taskListCopy.internalNotes)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { name: "somebody else pays too", split: true, bearer: "WARRANTY", text: "payerSplit" },
+      { name: "the customer pays alone", split: true, bearer: "CUSTOMER", text: "payerSelf" },
+      { name: "one invoice bills everything", split: false, bearer: "WARRANTY", text: "payerSelf" },
+    ] as const)("names the payer in the side column when $name (AUT-4962)", ({ split, bearer, text }) => {
+      queryClient.setQueryData(financeKeys.entitySettings(undefined), { split_invoicing_enabled: split });
+      setupDefaultMocks({ ...baseOrder, tasks: [{ ...baseOrder.tasks[0], cost_bearer: bearer }] });
+      renderComponent();
+      expect(screen.getByTestId("order-payer-card")).toHaveTextContent(deWorkshop.orderPage.side[text]);
+    });
+
+    it("folds the notes with one arrow, without an undo in the head; a new note opens them (AUT-4962)", async () => {
+      renderComponent();
+      const card = within(screen.getByTestId("order-notes-card"));
+      const arrow = card.getByRole("button", { name: deWorkshop.orderPage.side.notes });
+      const content = document.getElementById(arrow.getAttribute("aria-controls") ?? "");
+      expect(arrow).toHaveAttribute("aria-expanded", "true");
+      expect(content).toHaveTextContent(baseOrder.notes);
+      expect(card.queryByRole("button", { name: /rückgängig/i })).not.toBeInTheDocument();
+
+      fireEvent.click(arrow);
+      expect(arrow).toHaveAttribute("aria-expanded", "false");
+      expect(content).toHaveClass("hidden");
+
+      await chooseFromMoreMenu(deWorkshop.orderPage.side.addNote, taskListCopy.workshopNote);
+      await waitFor(() => expect(arrow).toHaveAttribute("aria-expanded", "true"));
+      expect(content).not.toHaveClass("hidden");
+    });
+
+    it("shows a dash for a task without planned and worked hours (AUT-4962)", () => {
+      setupDefaultMocks({ ...baseOrder, tasks: [{ ...baseOrder.tasks[0], lineItems: [] }] });
+      renderComponent();
+      expect(screen.getByLabelText(taskListCopy.noHours)).toHaveTextContent("–");
     });
 
     it("AUT-2449: the open task repeats neither its title nor a counts and sums line", () => {
@@ -3070,7 +3106,10 @@ describe("WorkshopOrderDetails Characterization", () => {
             expectedWorkshopNote: "",
           }),
         );
-        expect(toast.success).toHaveBeenCalledWith(orderDetailToast.workshopNoteSaved);
+        expect(toast.success).toHaveBeenCalledWith(
+          orderDetailToast.workshopNoteSaved,
+          expect.objectContaining({ action: expect.anything() }),
+        );
       });
 
       it("toasts when the note was not saved", async () => {

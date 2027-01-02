@@ -1,9 +1,15 @@
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DocumentTotalsBar, vatLinesFromTaxSummary } from './DocumentTotalsBar'
 
-afterEach(cleanup)
+const isMobile = vi.hoisted(() => ({ value: false }))
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => isMobile.value }))
+
+afterEach(() => {
+  isMobile.value = false
+  cleanup()
+})
 
 const LINES = {
   net: { id: 'net', label: 'Netto', text: '100,00 €' },
@@ -33,6 +39,17 @@ describe('DocumentTotalsBar', () => {
     expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual(['Offener Wert', 'Netto'])
     expect(screen.getByText('100,00 €')).toHaveClass('text-xl')
     expect(screen.getByText('Offener Wert').parentElement).not.toHaveClass('max-md:hidden')
+  })
+
+  it.each([
+    ['in front of the main action on a wide screen', false, ['Drucken', 'Weiter']],
+    ['below the main action on a phone', true, ['Weiter', 'Drucken']],
+  ])('puts the quiet actions %s', (_name, phone, order) => {
+    isMobile.value = phone
+    render(
+      <DocumentTotalsBar {...LINES} secondaryRow={<button type="button">Drucken</button>} primaryAction={<button type="button">Weiter</button>} />,
+    )
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(order)
   })
 
   it('keeps only the action where there is no amount at all', () => {
