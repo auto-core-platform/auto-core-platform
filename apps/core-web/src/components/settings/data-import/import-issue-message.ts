@@ -22,14 +22,21 @@ function fieldLabel(entityType: string, field: string): string | null {
     : null
 }
 
-/** The translated text of a row issue, with the field it is about. */
-export function formatIssueMessage(entityType: string, issue: ImportIssue): string {
+/**
+ * The translated text of a row issue, with the field it is about. A field without a wizard label is named by the
+ * file's column when `mapping` is given, as in the error CSV.
+ */
+export function formatIssueMessage(
+  entityType: string,
+  issue: ImportIssue,
+  mapping?: Record<string, string>,
+): string {
   const message = getErrorMessage({ data: issue })
   // The quantity text names its column itself, and opening stock has no wizard field labels.
   if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
   if (LEGACY_AMOUNT_CODES.has(issue.code ?? '')) {
     return `${message} (${translateEnum('importAmountField', issue.field)})`
   }
-  const label = fieldLabel(entityType, issue.field)
+  const label = fieldLabel(entityType, issue.field) ?? mapping?.[issue.field]
   return label ? `${message} (${label})` : message
 }

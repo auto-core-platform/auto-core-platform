@@ -83,6 +83,12 @@ const FIELD_RULES: readonly FieldRule[] = [
     pattern: /^catalog_items_(tenant_id_)?sku(_ci)?_key$/,
     fields: ['sku', 'supplier_article_no', 'external_id'],
   },
+  // The database cuts long constraint names off.
+  {
+    pattern: /^catalog_items_tenant_id_source_system_external_article/,
+    fields: ['external_id'],
+  },
+  { pattern: /^vehicle_notices_external_ref_key$/, fields: ['external_ref'] },
   {
     pattern: /^vehicles_(tenant_id_)?vin(_normalized)?_key$/,
     fields: ['vin'],

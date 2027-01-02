@@ -69,6 +69,23 @@ describe('DataImportFailedReasons', () => {
     expect(screen.getByRole('listitem').textContent).toBe(`${enErrors.codes.IMPORT_BRAND_CONFLICT} (Make)${formatNumber(2000)} rows`)
   })
 
+  it('names the file column where the import type has no field labels', () => {
+    renderReasons(
+      job({
+        entity_type: 'LABOR_PACKAGE',
+        mapping: { version: 'Version', line_no: 'Position' },
+        failed_reasons: [
+          { code: 'IMPORT_DUPLICATE_VALUE', field: 'version', count: 2 },
+          { code: 'IMPORT_DUPLICATE_VALUE', field: 'line_no', count: 1 },
+        ],
+      }),
+    )
+
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(first).toHaveTextContent('(Version)')
+    expect(second).toHaveTextContent('(Position)')
+  })
+
   it('reads the job once when the apply response did not group the rows', async () => {
     await changeUiLanguage('de')
     vi.mocked(fetchWithAuth).mockResolvedValue({

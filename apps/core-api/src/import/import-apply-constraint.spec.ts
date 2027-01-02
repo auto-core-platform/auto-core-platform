@@ -50,6 +50,16 @@ describe('constraint violations of an import row', () => {
     [unique('vehicles_tenant_id_vin_normalized_key'), 'vin', 'DUPLICATE_VALUE'],
     [unique('catalog_items_tenant_id_sku_ci_key'), 'sku', 'DUPLICATE_VALUE'],
     [unique('labor_operations_tenant_id_code_key'), 'code', 'DUPLICATE_VALUE'],
+    [
+      unique('catalog_items_tenant_id_source_system_external_article_id_key'),
+      'external_id',
+      'DUPLICATE_VALUE',
+    ],
+    [
+      unique('vehicle_notices_external_ref_key'),
+      'external_ref',
+      'DUPLICATE_VALUE',
+    ],
     [unique('brands_tenant_id_name_key'), 'make', 'BRAND_CONFLICT'],
     [unique('brands_tenant_id_normalized_name_key'), 'make', 'BRAND_CONFLICT'],
     [
@@ -69,6 +79,8 @@ describe('constraint violations of an import row', () => {
       code: 'Code',
       make: 'Marke',
       fixed_price_net: 'Preis',
+      external_id: 'Nr',
+      external_ref: 'Ref',
     };
 
     expect(classifyImportApplyError(error)).toBe('row');
