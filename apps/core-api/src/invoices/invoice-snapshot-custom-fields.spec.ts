@@ -70,6 +70,16 @@ describe('buildCustomFieldBlocks (AUT-4285)', () => {
     );
   });
 
+  it('puts the fields in display order, whatever their keys', () => {
+    const [block] = buildCustomFieldBlocks(
+      [field('alpha', { sort_order: 2 }), field('zeta', { sort_order: 1 })],
+      [source({ alpha: 'A', zeta: 'Z' })],
+      'de',
+    );
+
+    expect(block.fields.map((entry) => entry.key)).toEqual(['zeta', 'alpha']);
+  });
+
   it('keeps zero and false, leaves out empty values, reserved keys and sources without a value', () => {
     const blocks = buildCustomFieldBlocks(
       [
@@ -135,6 +145,38 @@ describe('loadCustomFieldBlocks (AUT-4285)', () => {
 
   const sourceTypes = async (invoice?: object) =>
     (await load(invoice)).map((block) => block.source_type);
+
+  it('asks only for active printable definitions of the tenant', async () => {
+    await load();
+
+    expect(tx.customFieldDefinition.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          print_on_invoice: true,
+          archived: false,
+        },
+      }),
+    );
+  });
+
+  it('takes the header fields from the billed customer, not the order customer', async () => {
+    tx.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      id: 'order-1',
+      customer_id: 'driver-1',
+      vehicle_id: 'vehicle-1',
+      vehicle_owner_change_count: 3,
+      custom_fields: {},
+    });
+
+    await load({ customer_id: 'payer-1', workshop_order_id: 'order-1' });
+
+    expect(tx.customer.findFirstOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'payer-1', tenant_id: 'tenant-1' },
+      }),
+    );
+  });
 
   it('takes the sold vehicle of a vehicle sale without comparing counts', async () => {
     await expect(sourceTypes({ vehicle_sale_id: 'sale-1' })).resolves.toEqual([

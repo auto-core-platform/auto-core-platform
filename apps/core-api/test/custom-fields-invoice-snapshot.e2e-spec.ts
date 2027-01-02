@@ -182,7 +182,7 @@ describe('Custom fields frozen on issued invoices (e2e, AUT-4285)', () => {
     expect(auditRows).not.toMatch(/K-1|M-1|Z-1|FL-1/);
   });
 
-  it('CF22: WHEN a down payment invoice of the order is issued THEN it freezes the same blocks', async () => {
+  it('WHEN a down payment invoice of the order is issued THEN it freezes the same blocks', async () => {
     const { orderId } = await createWorkshopDraft();
     await prisma.invoice.deleteMany({ where: { workshop_order_id: orderId } });
 
