@@ -119,6 +119,23 @@ export function draftFromClaim(claim: WarrantyClaim): WarrantyClaimDraft {
   }
 }
 
+/** What a status dialog sends along, as draft fields: kept in the form when the status change is refused. */
+export function dialogDraft(
+  values: Pick<
+    UpdateWarrantyClaimPayload,
+    'decisionDate' | 'decisionNote' | 'externalReference' | 'approvedAmountNet' | 'differenceBearer'
+  >,
+): Partial<WarrantyClaimDraft> {
+  const { decisionDate, decisionNote, externalReference, approvedAmountNet, differenceBearer } = values
+  const patch: Partial<WarrantyClaimDraft> = {}
+  if (decisionDate !== undefined) patch.decisionDate = decisionDate ?? ''
+  if (decisionNote !== undefined) patch.decisionNote = decisionNote ?? ''
+  if (externalReference !== undefined) patch.externalReference = externalReference ?? ''
+  if (approvedAmountNet !== undefined) patch.approvedAmount = approvedAmountNet?.toFixed(2) ?? ''
+  if (differenceBearer !== undefined) patch.differenceBearer = differenceBearer ?? ''
+  return patch
+}
+
 export type PromisedAmountIssue = 'unreadable' | 'missing' | 'zero' | 'above'
 
 /** AUT-4229: why an amount cannot be the promised one, or null. The server applies the same bounds. */

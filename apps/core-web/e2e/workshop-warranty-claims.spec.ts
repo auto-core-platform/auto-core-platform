@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoCriticalA11yViolations } from './utils/a11y'
+import { heightOf } from './utils/height-of'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_SHELL } from './helpers/de-shell'
@@ -505,6 +506,95 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     })
   }
 
+  test('records a rejection and files the claim again as goodwill (DE 375px)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    await page.setViewportSize({ width: 375, height: 812 })
+    const claim = createMockClaim({ id: 'claim-garantie-1', type: 'GARANTIE', lines: [] })
+    const store = await mockClaimStore(page, [claim])
+    await page.route(
+      (url) => url.pathname.endsWith(`/warranty-claims/${claim.id}`),
+      async (route) => {
+        if (route.request().method() === 'PATCH') {
+          Object.assign(store.claims[0], route.request().postDataJSON())
+        }
+        await route.fulfill({ json: store.claims[0] })
+      },
+    )
+    const refiles: unknown[] = []
+    await page.route(
+      (url) => url.pathname.endsWith(`/warranty-claims/${claim.id}/refile`),
+      async (route) => {
+        const body = route.request().postDataJSON()
+        refiles.push(body)
+        store.claims[0].status = 'CLOSED'
+        const copy = {
+          ...claim,
+          ...body,
+          id: 'claim-new-1',
+          status: 'DRAFT' as const,
+          externalReference: null,
+          submittedAt: null,
+          decisionDate: null,
+          decisionNote: null,
+          decisionOutcome: null,
+          lines: [labourLine],
+          refiledFromClaimId: claim.id,
+        }
+        store.claims.push(copy)
+        await route.fulfill({ status: 201, json: copy })
+      },
+    )
+    await page.route(
+      (url) => url.pathname.endsWith('/warranty-claims/claim-new-1/documents'),
+      (route) => route.fulfill({ json: { data: [] } }),
+    )
+    const errors = collectErrors(page)
+    const D = deWorkshop.warranty.decisionDialog
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+    await page.getByRole('button', { name: W.editor.recordRejection }).click()
+    const rejection = page.getByRole('dialog')
+    await rejection.getByLabel(D.date).fill('10.10.2026')
+    await rejection.getByRole('button', { name: D.reject }).click()
+    await expect(rejection).toBeHidden()
+
+    // The way back for a wrong entry: look at its confirmation, then keep the rejection.
+    await page.getByRole('button', { name: W.editor.revertDecision }).click()
+    const takeBack = page.getByRole('alertdialog', { name: W.editor.revertTitle })
+    await expect(takeBack).toBeVisible()
+    await expectNoCriticalA11yViolations(page)
+    await testInfo.attach('aut-4234-revert-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await takeBack.getByRole('button', { name: W.editor.cancel }).click()
+    await expect(takeBack).toBeHidden()
+
+    // Two clicks to the new draft: "file again", then "create draft".
+    await page.getByRole('button', { name: W.editor.refile }).click()
+    const confirmation = page.getByRole('alertdialog', { name: W.editor.refileTitle })
+    await expect(confirmation.getByRole('combobox')).toHaveText(W.type.KULANZ)
+    await expectNoCriticalA11yViolations(page)
+    await testInfo.attach('aut-4234-refile-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await confirmation.getByRole('button', { name: W.editor.refileConfirm }).click()
+
+    await expect(
+      page.getByRole('heading', { name: W.editor.heading.replace('{{type}}', W.type.KULANZ) }),
+    ).toBeVisible()
+    await expect(page.getByLabel(W.editor.complaint)).toBeEnabled()
+    await expect(page.getByRole('link', { name: new RegExp(W.editor.refiledFrom.split(':')[0]) })).toBeVisible()
+    expect(refiles).toEqual([{ type: 'KULANZ' }])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-4234-refiled-draft-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   const brandFields = {
     fields: [
       { key: 'vin', required: true },
@@ -575,6 +665,79 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  /** One stored draft for all windows. Like the API, it refuses a complaint written over an unseen one (AUT-4236). */
+  async function mockSharedDraft(page: Page, claim: MockClaim) {
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0410' })
+    const claimUrl = `/api/workshop/orders/${ORDER_ID}/warranty-claims/${claim.id}`
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`), (route) =>
+      route.fulfill({ json: { data: [claim], meta: { total: 1 } } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(claimUrl), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        const { base, ...changes } = route.request().postDataJSON() as Partial<MockClaim> & { base: Partial<MockClaim> }
+        if (base.complaint !== claim.complaint && changes.complaint !== claim.complaint) {
+          await route.fulfill({ status: 409, json: { code: 'WARRANTY_CLAIM_STALE', message: 'stale' } })
+          return
+        }
+        Object.assign(claim, changes)
+      }
+      await route.fulfill({ json: claim })
+    })
+  }
+
+  test('WHEN a second window saves the same draft text at 375px THEN it is told and keeps its own text', async ({
+    page,
+    context,
+  }, testInfo) => {
+    const claim = { ...draftClaim(), complaint: 'Kupplung rutscht' }
+    const second = await context.newPage()
+    const refused = { status: 409, urlSuffix: `/warranty-claims/${claim.id}` }
+    const errors = [trackErrors(page), trackErrors(second, refused)]
+    // The beforeEach mocks belong to the first window only.
+    await second.route(/\/warranty-claims\/[^/?]+\/documents$/, (route) => route.fulfill({ json: { data: [] } }))
+    await second.route(/\/api\/workshop\/orders\/[^/?]+\/documents$/, (route) =>
+      route.fulfill({ json: { documents: [], photos: [] } }),
+    )
+    await second.route(/\/api\/workshop\/orders\/[^/?]+\/warranty-approvals$/, (route) =>
+      route.fulfill({ json: { data: [] } }),
+    )
+    for (const window of [page, second]) {
+      await window.setViewportSize({ width: 375, height: 812 })
+      await mockSharedDraft(window, claim)
+      await new AutoCorePage(window, 'Order').navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+      await expect(window.getByLabel(W.editor.complaint)).toHaveValue('Kupplung rutscht')
+    }
+
+    await page.getByLabel(W.editor.complaint).fill('Text aus Fenster eins')
+    await expect.poll(() => claim.complaint).toBe('Text aus Fenster eins')
+    await second.getByLabel(W.editor.complaint).fill('Text aus Fenster zwei')
+
+    const notice = second.getByRole('alert').filter({ hasText: deWorkshop.warranty.stale.title })
+    await expect(notice).toBeVisible()
+    await expect(second.getByLabel(W.editor.complaint)).toHaveValue('Text aus Fenster zwei')
+    expect(claim.complaint).toBe('Text aus Fenster eins')
+    const reload = notice.getByRole('button', { name: deWorkshop.warranty.stale.reload })
+    await expect.poll(heightOf(reload)).toBeGreaterThanOrEqual(44)
+    await reload.click()
+
+    const choice = second.getByRole('alertdialog', { name: deWorkshop.warranty.stale.title })
+    await expect(choice.getByTestId('claim-conflict-complaint-theirs')).toContainText('Text aus Fenster eins')
+    await expect(choice.getByTestId('claim-conflict-complaint-mine')).toContainText('Text aus Fenster zwei')
+    await expectNoPageScroll(second)
+    await testInfo.attach('aut-4236-claim-changed-choice-de-375', {
+      body: await second.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await choice.getByRole('button', { name: deWorkshop.orderDetail.conflict.saveMine }).click()
+    await expect.poll(() => claim.complaint).toBe('Text aus Fenster zwei')
+    await expect(notice).toBeHidden()
+    expect(errors).toEqual([[], []])
   })
 
   test('offers no delete for a submitted claim (DE)', async ({ page }, testInfo) => {

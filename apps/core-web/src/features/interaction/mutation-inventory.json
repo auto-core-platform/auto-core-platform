@@ -2441,6 +2441,20 @@
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
     },
     {
+      "operationId": "warranty-claim.refile",
+      "owningHook": "useRefileWarrantyClaim",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Closes the rejected claim and creates its copy in one server transaction; the copy's id only exists once the server confirms."
+    },
+    {
+      "operationId": "warranty-claim.revert-decision",
+      "owningHook": "useRevertWarrantyClaimDecision",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server alone decides whether anything of the claim is billed, so the decision is only removed after it confirms."
+    },
+    {
       "operationId": "finance.credit-note.reverse",
       "owningHook": "useReverseCreditNote",
       "sourceFile": "api/useCreditNotes.ts",

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -15,6 +15,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import {
   CostBearer,
@@ -40,6 +41,13 @@ export function parseStatusFilter(value: unknown): string[] | undefined {
     .flatMap((part) => part.split(','))
     .map((part) => part.trim())
     .filter((part) => part !== '');
+}
+
+/** AUT-4234: the type the new draft is filed as. */
+export class RefileWarrantyClaimDto {
+  @ApiProperty({ enum: WarrantyClaimType })
+  @IsEnum(WarrantyClaimType)
+  type!: WarrantyClaimType;
 }
 
 export class CreateWarrantyClaimDto {
@@ -93,11 +101,8 @@ export class CreateWarrantyClaimDto {
   lineItemIds?: string[];
 }
 
-/**
- * Every field is optional. Content fields are accepted only while the claim is DRAFT; that rule
- * lives in the service, which can see the stored status. An explicit null clears a field.
- */
-export class UpdateWarrantyClaimDto {
+/** The editable values of a claim. An explicit null clears a field. */
+export class WarrantyClaimValuesDto {
   @ApiPropertyOptional({ enum: WarrantyClaimType })
   @IsOptional()
   @IsEnum(WarrantyClaimType)
@@ -198,11 +203,6 @@ export class UpdateWarrantyClaimDto {
   @IsIn(['CUSTOMER', 'GOODWILL', 'INTERNAL'])
   differenceBearer?: CostBearer | null;
 
-  @ApiPropertyOptional({ enum: WarrantyClaimStatus })
-  @IsOptional()
-  @IsEnum(WarrantyClaimStatus)
-  status?: WarrantyClaimStatus;
-
   @ApiPropertyOptional({
     type: String,
     nullable: true,
@@ -249,6 +249,36 @@ export class UpdateWarrantyClaimDto {
   @IsOptional()
   @Matches(DAY_PATTERN)
   followUpDate?: string | null;
+}
+
+/** The state an edit started from: the values it changes, and the status it was made under. */
+export class WarrantyClaimBaseDto extends WarrantyClaimValuesDto {
+  @ApiPropertyOptional({ enum: WarrantyClaimStatus })
+  @IsOptional()
+  @IsEnum(WarrantyClaimStatus)
+  status?: WarrantyClaimStatus;
+}
+
+/**
+ * Every field is optional. Content fields are accepted only while the claim is DRAFT; that rule
+ * lives in the service, which can see the stored status.
+ */
+export class UpdateWarrantyClaimDto extends WarrantyClaimValuesDto {
+  @ApiPropertyOptional({ enum: WarrantyClaimStatus })
+  @IsOptional()
+  @IsEnum(WarrantyClaimStatus)
+  status?: WarrantyClaimStatus;
+
+  @ApiPropertyOptional({
+    type: () => WarrantyClaimBaseDto,
+    description:
+      'The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => WarrantyClaimBaseDto)
+  base?: WarrantyClaimBaseDto;
 }
 
 export class ListWarrantyClaimsQueryDto {
@@ -350,6 +380,12 @@ export class WarrantyClaimResponseDto {
     description: 'Set when archived PDF generation failed',
   })
   pdfGenerationError!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'AUT-4234: the rejected claim this one files again',
+  })
+  refiledFromClaimId!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ type: [WarrantyClaimLineResponseDto] })

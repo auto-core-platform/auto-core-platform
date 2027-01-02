@@ -29,6 +29,7 @@ export const WARRANTY_CLAIM_ERROR_CODES = {
   LINE_CANCELLED: 'WARRANTY_CLAIM_LINE_CANCELLED',
   LINE_ALREADY_CLAIMED: 'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   STATE_CHANGED: 'WARRANTY_CLAIM_STATE_CHANGED',
+  STALE: 'WARRANTY_CLAIM_STALE',
   NOT_DELETABLE: 'WARRANTY_CLAIM_NOT_DELETABLE',
   IN_USE: 'WARRANTY_CLAIM_IN_USE',
   DOCUMENT_NOT_FOUND: 'WARRANTY_CLAIM_DOCUMENT_NOT_FOUND',
@@ -37,9 +38,13 @@ export const WARRANTY_CLAIM_ERROR_CODES = {
   APPROVED_AMOUNT_INVALID: 'WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID',
   BEARER_INVALID: 'WARRANTY_CLAIM_BEARER_INVALID',
   BEARER_REQUIRED: 'WARRANTY_CLAIM_BEARER_REQUIRED',
+  BILLED: 'WARRANTY_CLAIM_BILLED',
 } as const;
 
-/** Claim lifecycle. CLOSED is terminal. A rejected claim is closed and re-filed as a new claim. */
+/**
+ * Claim lifecycle. CLOSED is terminal. A rejected claim is closed and re-filed as a new claim. Taking a
+ * decision back is no move a save may make: only the revert route does it (AUT-4234).
+ */
 const ALLOWED_TRANSITIONS: Readonly<
   Record<WarrantyClaimStatus, readonly WarrantyClaimStatus[]>
 > = {

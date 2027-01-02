@@ -26,6 +26,7 @@ export function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyCl
     createdAt: "2026-10-10T08:00:00.000Z",
     updatedAt: "2026-10-10T08:00:00.000Z",
     pdfGenerationError: null,
+    refiledFromClaimId: null,
     lines: [
       {
         id: "wcl-1",
@@ -49,7 +50,18 @@ export function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-export function payloadOf(call: unknown[] | undefined): Record<string, unknown> {
+function bodyOf(call: unknown[] | undefined): Record<string, unknown> {
   const init = (call?.[1] ?? {}) as { body?: unknown };
   return init.body ? JSON.parse(String(init.body)) : {};
+}
+
+/** What a save changes. The values it started from (AUT-4236) are read with `baseOf`. */
+export function payloadOf(call: unknown[] | undefined): Record<string, unknown> {
+  const payload = bodyOf(call);
+  delete payload.base;
+  return payload;
+}
+
+export function baseOf(call: unknown[] | undefined): unknown {
+  return bodyOf(call).base;
 }

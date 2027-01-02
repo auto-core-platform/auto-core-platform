@@ -40,6 +40,7 @@ const claim = (
   createdAt: '2026-10-09T10:00:00.000Z',
   updatedAt: '2026-10-10T08:30:00.000Z',
   pdfGenerationError: null,
+  refiledFromClaimId: null,
   lines: [
     {
       id: 'line-1',

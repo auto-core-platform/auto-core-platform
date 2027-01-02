@@ -10914,6 +10914,38 @@ export interface paths {
         patch: operations["WarrantyClaimController_update"];
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_refile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_revertDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/pdf": {
         parameters: {
             query?: never;
@@ -34908,6 +34940,8 @@ export interface components {
             closedAt: string | null;
             /** @description Set when archived PDF generation failed */
             pdfGenerationError: string | null;
+            /** @description AUT-4234: the rejected claim this one files again */
+            refiledFromClaimId: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -34931,6 +34965,51 @@ export interface components {
             claimedAmountNet?: number | null;
             /** @description Labor and part lines of this workshop order that the claim covers. */
             lineItemIds?: string[];
+        };
+        WarrantyClaimBaseDto: {
+            /** @enum {string} */
+            type?: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            complaint?: string | null;
+            causeCorrection?: string | null;
+            /** @description Claimed amount in EUR, net of VAT. */
+            claimedAmountNet?: number | null;
+            /** @description Labor and part lines of this workshop order that the claim covers. Replaces the current set. */
+            lineItemIds?: string[];
+            /** @description Values of the brand's claim fields. Replaces the stored values. */
+            data?: {
+                [key: string]: string;
+            };
+            /** @description The part line of this claim that caused the damage. One only. */
+            causingPartLineItemId?: string | null;
+            /** @description The main labour line of this damage case. */
+            mainLabourLineItemId?: string | null;
+            /** @description Amount the manufacturer approved, EUR net. */
+            approvedAmountNet?: number | null;
+            /**
+             * @description Who bears the difference when less than claimed is approved. Dropped without a difference.
+             * @enum {string|null}
+             */
+            differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
+            /** @description Claim reference at the OEM, typed in by the advisor. */
+            externalReference?: string | null;
+            /**
+             * @description Decision day of the OEM, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            decisionDate?: string | null;
+            decisionNote?: string | null;
+            /**
+             * @description Day the claim has to be submitted by, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            submitByDate?: string | null;
+            /**
+             * @description Day to follow up with the manufacturer, as YYYY-MM-DD.
+             * @example 2026-10-20
+             */
+            followUpDate?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
         };
         UpdateWarrantyClaimDto: {
             /** @enum {string} */
@@ -34956,8 +35035,6 @@ export interface components {
              * @enum {string|null}
              */
             differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
-            /** @enum {string} */
-            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
             externalReference?: string | null;
             /**
@@ -34976,6 +35053,14 @@ export interface components {
              * @example 2026-10-20
              */
             followUpDate?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
+            /** @description The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite. */
+            base?: components["schemas"]["WarrantyClaimBaseDto"];
+        };
+        RefileWarrantyClaimDto: {
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
         };
         WarrantyClaimOverviewRowDto: {
             id: string;
@@ -65164,6 +65249,54 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateWarrantyClaimDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimController_refile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefileWarrantyClaimDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimController_revertDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

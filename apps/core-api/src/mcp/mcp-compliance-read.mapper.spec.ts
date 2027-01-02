@@ -61,6 +61,7 @@ describe('toMcpWarrantyClaimListRow', () => {
       createdAt: '2026-10-01T08:00:00.000Z',
       updatedAt: '2026-10-01T08:00:00.000Z',
       pdfGenerationError: null,
+      refiledFromClaimId: null,
       lines: [{ id: 'line-1' } as never],
     });
 

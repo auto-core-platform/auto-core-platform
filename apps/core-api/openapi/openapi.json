@@ -33690,6 +33690,92 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+      "post": {
+        "operationId": "WarrantyClaimController_refile",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefileWarrantyClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+      "post": {
+        "operationId": "WarrantyClaimController_revertDecision",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/pdf": {
       "post": {
         "operationId": "WarrantyClaimController_requestPdf",
@@ -109747,6 +109833,11 @@
             "nullable": true,
             "description": "Set when archived PDF generation failed"
           },
+          "refiledFromClaimId": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4234: the rejected claim this one files again"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -109792,6 +109883,7 @@
           "submittedAt",
           "closedAt",
           "pdfGenerationError",
+          "refiledFromClaimId",
           "createdAt",
           "updatedAt",
           "lines"
@@ -109860,6 +109952,114 @@
           "type"
         ]
       },
+      "WarrantyClaimBaseDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          },
+          "complaint": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          },
+          "causeCorrection": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          },
+          "claimedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Claimed amount in EUR, net of VAT.",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "lineItemIds": {
+            "description": "Labor and part lines of this workshop order that the claim covers. Replaces the current set.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the brand's claim fields. Replaces the stored values."
+          },
+          "causingPartLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The part line of this claim that caused the damage. One only."
+          },
+          "mainLabourLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main labour line of this damage case."
+          },
+          "approvedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Amount the manufacturer approved, EUR net."
+          },
+          "differenceBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
+          },
+          "externalReference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Claim reference at the OEM, typed in by the advisor."
+          },
+          "decisionDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decision day of the OEM, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the claim has to be submitted by, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day to follow up with the manufacturer, as YYYY-MM-DD.",
+            "example": "2026-10-20"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
+          }
+        }
+      },
       "UpdateWarrantyClaimDto": {
         "type": "object",
         "properties": {
@@ -109927,16 +110127,6 @@
             "nullable": true,
             "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "SUBMITTED_EXTERNALLY",
-              "APPROVED",
-              "REJECTED",
-              "CLOSED"
-            ]
-          },
           "externalReference": {
             "type": "string",
             "nullable": true,
@@ -109965,8 +110155,42 @@
             "nullable": true,
             "description": "Day to follow up with the manufacturer, as YYYY-MM-DD.",
             "example": "2026-10-20"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
+          },
+          "base": {
+            "description": "The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WarrantyClaimBaseDto"
+              }
+            ]
           }
         }
+      },
+      "RefileWarrantyClaimDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
       },
       "WarrantyClaimOverviewRowDto": {
         "type": "object",

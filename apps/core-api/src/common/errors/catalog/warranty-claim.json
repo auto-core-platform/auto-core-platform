@@ -64,6 +64,11 @@
     "de": "Zuerst wählen, wer die Differenz trägt.",
     "public": true
   },
+  "WARRANTY_CLAIM_BILLED": {
+    "en": "Already billed. The decision stays.",
+    "de": "Schon abgerechnet. Die Entscheidung bleibt.",
+    "public": true
+  },
   "WARRANTY_CLAIM_CLOSED": {
     "en": "Warranty claim closed.",
     "de": "Garantieantrag geschlossen.",
@@ -132,6 +137,11 @@
   "WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN": {
     "en": "Warranty claim order not checked in.",
     "de": "Auftrag des Garantieantrags ist nicht eingecheckt.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_STALE": {
+    "en": "Changed in the meantime.",
+    "de": "Inzwischen geändert.",
     "public": true
   },
   "WARRANTY_CLAIM_STATE_CHANGED": {

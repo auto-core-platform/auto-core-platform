@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import type { StockTransfer } from '@/api/stock-transfers'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { throwHttpError } from '@/lib/error-utils'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import StockTransferDetail from './StockTransferDetail'
 
@@ -1832,6 +1833,19 @@ describe('StockTransferDetail', () => {
       expect(within(split).getAllByText(deInventory.quantityField.notWhole)).toHaveLength(2)
       expect(toast.error).toHaveBeenCalledWith(detail.toast.qtyInvalid)
       expect(mutations.ship.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('WHEN another language file finishes loading while a quantity is typed THEN the field keeps the focus (AUT-4957)', async () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '10.000' }] })
+      renderPage()
+      const split = await screen.findByTestId('ship-split')
+      const quantity = within(split).getByLabelText(detail.split.qtyLabel.replace('{{number}}', '1'))
+      quantity.focus()
+
+      act(() => void i18n.addResourceBundle('de', 'loadedLater', {}))
+
+      expect(screen.getByTestId('ship-split')).toBe(split)
+      expect(quantity).toHaveFocus()
     })
 
     it.each([

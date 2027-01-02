@@ -34,6 +34,13 @@ describe('labor-time', () => {
     expect(liveLaborMinutes(10, true, 5000, 0)).toBe(10)
   })
 
+  it('moves on with the minute of the clock, not a minute after loading (AUT-4961)', () => {
+    const at = (time: string) => Date.parse(`2026-12-30T${time}Z`)
+    expect(liveLaborMinutes(0, true, at('08:00:50'), at('08:00:59'))).toBe(0)
+    expect(liveLaborMinutes(0, true, at('08:00:50'), at('08:01:00'))).toBe(1)
+    expect(liveLaborMinutes(0, true, at('08:00:50'), at('08:05:10'))).toBe(5)
+  })
+
   it('flags overrun from 100 % of the estimate, never without one', () => {
     expect(isLaborOverrun(35, 0.6)).toBe(false)
     expect(isLaborOverrun(36, 0.6)).toBe(true)

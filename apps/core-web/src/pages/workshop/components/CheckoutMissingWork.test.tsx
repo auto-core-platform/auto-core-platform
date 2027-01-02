@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkshopTask } from '@/api/types'
 import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -12,9 +12,12 @@ vi.mock('@/access/use-access', async () => {
   return { useAccess: () => accessForRole('SALES') }
 })
 
+/** A fixed time: with the real one the minute may change while the test runs. */
+const NOW = new Date('2026-12-04T10:00:00.000Z')
+
 const TASKS = [
   { id: 't1', title: 'Bremsen', trackedHours: 2.5, lineItems: [{ id: 'l1', type: 'LABOR', qty: 1, unitPrice: 50, standardAw: 1 }] },
-  { id: 't2', title: 'Diagnose', runningStartedAt: [new Date(Date.now() - 75 * 60_000).toISOString()], lineItems: [] },
+  { id: 't2', title: 'Diagnose', runningStartedAt: [new Date(NOW.getTime() - 75 * 60_000).toISOString()], lineItems: [] },
 ] as unknown as WorkshopTask[]
 
 function renderList(props: Partial<Parameters<typeof CheckoutMissingWork>[0]> = {}) {
@@ -29,7 +32,11 @@ function renderList(props: Partial<Parameters<typeof CheckoutMissingWork>[0]> = 
 
 describe('CheckoutMissingWork (AUT-4060)', () => {
   beforeEach(async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
     await registerGermanUiForTests()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('names time without a labor line and more clocked than billed, with the running time marked', () => {

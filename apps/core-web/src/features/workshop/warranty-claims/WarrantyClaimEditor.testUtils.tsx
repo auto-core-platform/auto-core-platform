@@ -10,8 +10,9 @@ import { toast } from "sonner";
 import { deWorkshop } from "@/test/de-workshop";
 import { WarrantyClaimEditor } from "./WarrantyClaimEditor";
 import { claimFixture, jsonResponse } from "./claim-fixtures.testUtils";
+import { releaseClaimEdit } from "./claim-stale-store";
 
-export { claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtils";
+export { baseOf, claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtils";
 
 // The files of AUT-4232 have their own tests (ClaimDocuments.test.tsx).
 vi.mock("./ClaimDocuments", () => ({ ClaimDocuments: () => null }));
@@ -84,6 +85,7 @@ type EditorOptions = {
   orderTasks?: WorkshopTask[];
   invoices?: WorkshopOrder["invoices"];
   billing?: Pick<WorkshopOrder, "billing_round" | "billedLineItemIds">;
+  claims?: WarrantyClaim[];
 };
 
 /** The editor itself, to rerender it with a newer claim. */
@@ -97,6 +99,7 @@ export function editorElement(claim: WarrantyClaim, options: EditorOptions = {})
       order={{ invoices: options.invoices, ...options.billing }}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
       access={accessForRole("SALES")}
+      claims={options.claims}
     />
   );
 }
@@ -137,6 +140,8 @@ export function useEditorMocks() {
 
   afterEach(() => {
     cleanup();
+    // A refused draft is kept across editors, so it must not reach the next test.
+    releaseClaimEdit("claim-1");
     vi.restoreAllMocks();
   });
 

@@ -12,11 +12,10 @@ import {
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
-import { AuditService } from '../audit/audit.service.js';
-import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SiteContextService } from '../site/site-context.service.js';
+import { lockWorkshopTaskLineItems } from '../purchase/purchase-lock.helpers.js';
 import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
+import { lockAllTasksOfOrder } from '../workshop/workshop-order-tasks-lock.js';
 import type {
   CreateWarrantyClaimDto,
   ListWarrantyClaimsQueryDto,
@@ -25,15 +24,16 @@ import type {
 import {
   toWarrantyClaimResponse,
   type WarrantyClaimResponse,
-  type WarrantyClaimRow,
 } from './warranty-claim.mapper.js';
 import {
-  findWarrantyAuditActorId,
-  removeStoredClaimFiles,
-} from './warranty-claim.db.js';
+  WarrantyClaimStore,
+  claimInclude,
+  toClaimAuditState,
+  type WarrantyClaimDb,
+} from './warranty-claim.store.js';
+import { removeStoredClaimFiles } from './warranty-claim.db.js';
 import {
   WARRANTY_CLAIM_ERROR_CODES,
-  assertWarrantyClaimAccess,
   assertWarrantyClaimDecisionDate,
   assertWarrantyClaimDeletable,
   assertWarrantyClaimSubmittable,
@@ -46,50 +46,13 @@ import {
   parseWarrantyClaimDay,
 } from './warranty-claim.rules.js';
 import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
+import { assertWarrantyClaimNotStale } from './warranty-claim.stale.js';
 import { nextClaimFields } from './warranty-claim.update.js';
-
-const WARRANTY_CLAIM_ENTITY_TYPE = 'WarrantyClaim';
-const WARRANTY_CLAIM_AUDIT_SOURCE = 'API';
 
 /** AUT-4582: where a claim that was copied from an approval request comes from. */
 export interface WarrantyClaimOrigin {
   approvalRequestId: string;
   externalReference: string | null;
-}
-
-/** Database access for reads and the audit lookup. Both the base client and a transaction satisfy it. */
-type WarrantyClaimDb = Pick<
-  Prisma.TransactionClient,
-  'user' | 'workshopTaskLineItem' | 'warrantyClaim' | 'warrantyClaimLine'
->;
-
-function claimInclude(tenantId: string) {
-  return {
-    lines: {
-      where: { tenant_id: tenantId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    },
-    // AUT-4228: the claim links to the invoices that carry it.
-    invoice_items: {
-      where: { tenant_id: tenantId },
-      select: {
-        invoice: {
-          select: {
-            id: true,
-            invoice_number: true,
-            draft_number: true,
-            status: true,
-          },
-        },
-      },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    },
-  } satisfies Prisma.WarrantyClaimInclude;
-}
-
-/** AUT-4228: the audit trail keeps the claim itself, not the invoices that name it. */
-function toClaimAuditState(row: WarrantyClaimRow) {
-  return toWarrantyClaimResponse({ ...row, invoice_items: undefined });
 }
 
 function toDecimalOrNull(value: number | null): Prisma.Decimal | null {
@@ -156,9 +119,7 @@ export class WarrantyClaimService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly tenantContext: TenantContextService,
-    private readonly siteContext: SiteContextService,
-    private readonly auditService: AuditService,
+    private readonly store: WarrantyClaimStore,
     private readonly claimFields: WarrantyClaimFieldsService,
     private readonly documentStorage: VehicleDocumentStorage,
   ) {}
@@ -167,8 +128,8 @@ export class WarrantyClaimService {
     orderId: string,
     query: ListWarrantyClaimsQueryDto,
   ): Promise<{ data: WarrantyClaimResponse[]; meta: { total: number } }> {
-    const { tenantId, siteId } = await this.resolveScope();
-    await this.findOrderInSite(tenantId, siteId, orderId);
+    const { tenantId, siteId } = await this.store.resolveScope();
+    await this.store.findOrderInSite(tenantId, siteId, orderId);
 
     const statuses = query.status ?? [];
     const rows = await this.prisma.warrantyClaim.findMany({
@@ -186,10 +147,10 @@ export class WarrantyClaimService {
   }
 
   async get(orderId: string, claimId: string): Promise<WarrantyClaimResponse> {
-    const { tenantId, siteId } = await this.resolveScope();
-    await this.findOrderInSite(tenantId, siteId, orderId);
+    const { tenantId, siteId } = await this.store.resolveScope();
+    await this.store.findOrderInSite(tenantId, siteId, orderId);
     return toWarrantyClaimResponse(
-      await this.loadClaimRow(this.prisma, tenantId, orderId, claimId),
+      await this.store.loadClaimRow(this.prisma, tenantId, orderId, claimId),
     );
   }
 
@@ -198,8 +159,8 @@ export class WarrantyClaimService {
     dto: CreateWarrantyClaimDto,
     origin?: WarrantyClaimOrigin,
   ): Promise<WarrantyClaimResponse> {
-    const { tenantId, siteId } = await this.resolveScope();
-    const order = await this.findOrderInSite(tenantId, siteId, orderId);
+    const { tenantId, siteId } = await this.store.resolveScope();
+    const order = await this.store.findOrderInSite(tenantId, siteId, orderId);
     if (order.status === WorkshopOrderStatus.SCHEDULED) {
       throw new UnprocessableEntityException({
         code: WARRANTY_CLAIM_ERROR_CODES.ORDER_NOT_CHECKED_IN,
@@ -209,11 +170,7 @@ export class WarrantyClaimService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const actorUserId = await findWarrantyAuditActorId(
-        tx,
-        this.tenantContext,
-        tenantId,
-      );
+      const actorUserId = await this.store.findAuditActorId(tx, tenantId);
       const created = await tx.warrantyClaim.create({
         data: {
           tenant_id: tenantId,
@@ -245,18 +202,18 @@ export class WarrantyClaimService {
         );
       }
 
-      const row = await this.loadClaimRow(tx, tenantId, orderId, created.id);
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: WARRANTY_CLAIM_ENTITY_TYPE,
-          entityId: created.id,
-          action: AuditLogAction.CREATE,
-          actorUserId,
-          source: WARRANTY_CLAIM_AUDIT_SOURCE,
-          after: toClaimAuditState(row),
-        },
+      const row = await this.store.loadClaimRow(
         tx,
+        tenantId,
+        orderId,
+        created.id,
       );
+      await this.store.audit(tx, {
+        entityId: created.id,
+        action: AuditLogAction.CREATE,
+        actorUserId,
+        after: toClaimAuditState(row),
+      });
       return toWarrantyClaimResponse(row);
     });
   }
@@ -266,14 +223,20 @@ export class WarrantyClaimService {
     claimId: string,
     dto: UpdateWarrantyClaimDto,
   ): Promise<WarrantyClaimResponse> {
-    const { tenantId, siteId } = await this.resolveScope();
-    await this.findOrderInSite(tenantId, siteId, orderId);
+    const { tenantId, siteId } = await this.store.resolveScope();
+    await this.store.findOrderInSite(tenantId, siteId, orderId);
 
     return this.prisma.$transaction(async (tx) => {
       // Lock first, then read: a concurrent save of the same claim waits here and then reads its result.
       await lockClaimRow(tx, tenantId, orderId, claimId);
-      const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
+      const current = await this.store.loadClaimRow(
+        tx,
+        tenantId,
+        orderId,
+        claimId,
+      );
       const before = toClaimAuditState(current);
+      assertWarrantyClaimNotStale(current, dto);
 
       // Resolve every requested value up front, so the rules run before anything is written.
       const next = {
@@ -369,11 +332,7 @@ export class WarrantyClaimService {
       }
       assertWarrantyClaimDecisionDate(next.status, next.decisionDate);
 
-      const actorUserId = await findWarrantyAuditActorId(
-        tx,
-        this.tenantContext,
-        tenantId,
-      );
+      const actorUserId = await this.store.findAuditActorId(tx, tenantId);
 
       // A save that changes nothing writes nothing, so updatedAt and the list date stay as they were.
       if (contentChanged || metadataChanged || statusChanged) {
@@ -435,23 +394,18 @@ export class WarrantyClaimService {
         submitting,
       });
 
-      const row = await this.loadClaimRow(tx, tenantId, orderId, claimId);
+      const row = await this.store.loadClaimRow(tx, tenantId, orderId, claimId);
       const after = toClaimAuditState(row);
       const diff = diffWarrantyClaimSnapshots(before, after);
       if (Object.keys(diff).length > 0) {
-        await this.auditService.recordTenantMutation(
-          {
-            entityType: WARRANTY_CLAIM_ENTITY_TYPE,
-            entityId: claimId,
-            action: AuditLogAction.UPDATE,
-            actorUserId,
-            source: WARRANTY_CLAIM_AUDIT_SOURCE,
-            before,
-            after,
-            diff,
-          },
-          tx,
-        );
+        await this.store.audit(tx, {
+          entityId: claimId,
+          action: AuditLogAction.UPDATE,
+          actorUserId,
+          before,
+          after,
+          diff,
+        });
       }
       return toWarrantyClaimResponse(row);
     });
@@ -459,21 +413,23 @@ export class WarrantyClaimService {
 
   /** Deletes a never submitted draft. Its lines cascade; the removal stays in the audit log. */
   async delete(orderId: string, claimId: string): Promise<void> {
-    const { tenantId, siteId } = await this.resolveScope();
-    await this.findOrderInSite(tenantId, siteId, orderId);
+    const { tenantId, siteId } = await this.store.resolveScope();
+    await this.store.findOrderInSite(tenantId, siteId, orderId);
 
     const files = await this.prisma.$transaction(async (tx) => {
+      await lockAllTasksOfOrder(tx, { tenantId, orderId });
       // The row lock also holds back a concurrent task or invoice that wants to point at this claim.
       await lockClaimRow(tx, tenantId, orderId, claimId);
-      const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
+      const current = await this.store.loadClaimRow(
+        tx,
+        tenantId,
+        orderId,
+        claimId,
+      );
       assertWarrantyClaimDeletable(current);
       await this.assertClaimUnreferenced(tx, tenantId, claimId);
 
-      const actorUserId = await findWarrantyAuditActorId(
-        tx,
-        this.tenantContext,
-        tenantId,
-      );
+      const actorUserId = await this.store.findAuditActorId(tx, tenantId);
       // The rows cascade with the claim; their objects are removed once that is committed.
       const documents = await tx.warrantyClaimDocument.findMany({
         where: { tenant_id: tenantId, warranty_claim_id: claimId },
@@ -482,20 +438,88 @@ export class WarrantyClaimService {
       await tx.warrantyClaim.deleteMany({
         where: { id: claimId, tenant_id: tenantId, workshop_order_id: orderId },
       });
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: WARRANTY_CLAIM_ENTITY_TYPE,
-          entityId: claimId,
-          action: AuditLogAction.DELETE,
+      await this.store.audit(tx, {
+        entityId: claimId,
+        action: AuditLogAction.DELETE,
+        actorUserId,
+        before: toClaimAuditState(current),
+      });
+      if (current.refiled_from_claim_id) {
+        await this.reopenRefiledClaim(
+          tx,
+          { tenantId, orderId, claimId: current.refiled_from_claim_id },
           actorUserId,
-          source: WARRANTY_CLAIM_AUDIT_SOURCE,
-          before: toClaimAuditState(current),
-        },
-        tx,
-      );
+        );
+      }
       return documents;
     });
     await removeStoredClaimFiles(this.documentStorage, files, this.logger);
+  }
+
+  /**
+   * AUT-4234: deleting the draft a rejected claim was filed again as takes that step back. The claim stays closed
+   * when one of its lines is on another open claim by now, or on a later claim that was submitted or invoiced.
+   */
+  private async reopenRefiledClaim(
+    tx: Prisma.TransactionClient,
+    {
+      tenantId,
+      orderId,
+      claimId,
+    }: { tenantId: string; orderId: string; claimId: string },
+    actorUserId: string | undefined,
+  ): Promise<void> {
+    await lockClaimRow(tx, tenantId, orderId, claimId);
+    const source = await this.store.loadClaimRow(
+      tx,
+      tenantId,
+      orderId,
+      claimId,
+    );
+    if (source.status !== WarrantyClaimStatus.CLOSED) return;
+    const lineIds = source.lines.map((line) => line.workshop_task_line_item_id);
+    // A later claim that went out keeps its lines even once it is closed.
+    const usedSince: Prisma.WarrantyClaimWhereInput = {
+      createdAt: { gt: source.createdAt },
+      OR: [{ submitted_at: { not: null } }, { invoice_items: { some: {} } }],
+    };
+    // The same line lock as attaching takes, so no other claim picks one up meanwhile.
+    await lockWorkshopTaskLineItems(tx, tenantId, lineIds);
+    const taken = await tx.warrantyClaimLine.findFirst({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: { in: lineIds },
+        warranty_claim: {
+          tenant_id: tenantId,
+          id: { not: claimId },
+          OR: [{ status: { not: WarrantyClaimStatus.CLOSED } }, usedSince],
+        },
+      },
+      select: { id: true },
+    });
+    if (taken) return;
+
+    await tx.warrantyClaim.updateMany({
+      where: {
+        id: claimId,
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        status: WarrantyClaimStatus.CLOSED,
+      },
+      data: { status: WarrantyClaimStatus.REJECTED, closed_at: null },
+    });
+    const before = toClaimAuditState(source);
+    const after = toClaimAuditState(
+      await this.store.loadClaimRow(tx, tenantId, orderId, claimId),
+    );
+    await this.store.audit(tx, {
+      entityId: claimId,
+      action: AuditLogAction.UPDATE,
+      actorUserId,
+      before,
+      after,
+      diff: diffWarrantyClaimSnapshots(before, after),
+    });
   }
 
   /** A claim that pays for a task or sits on an invoice cannot go away. */
@@ -521,48 +545,6 @@ export class WarrantyClaimService {
           'The claim is assigned to a task or an invoice. Remove that assignment first.',
       });
     }
-  }
-
-  /** Scope for every claim call: an advisor or admin with an active site. */
-  private async resolveScope(): Promise<{ tenantId: string; siteId: string }> {
-    assertWarrantyClaimAccess(this.tenantContext);
-    const [tenantId, siteId] = await Promise.all([
-      this.tenantContext.getTenantId(),
-      this.siteContext.getSiteId(),
-    ]);
-    return { tenantId, siteId };
-  }
-
-  /** Claims hang off a site-owned order, so the order is always resolved through the active site. */
-  private async findOrderInSite(
-    tenantId: string,
-    siteId: string,
-    orderId: string,
-  ): Promise<{ id: string; status: WorkshopOrderStatus }> {
-    const order = await this.prisma.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, status: true },
-    });
-    if (!order) {
-      throw new NotFoundException(`Workshop order ${orderId} not found`);
-    }
-    return order;
-  }
-
-  private async loadClaimRow(
-    db: WarrantyClaimDb,
-    tenantId: string,
-    orderId: string,
-    claimId: string,
-  ): Promise<WarrantyClaimRow> {
-    const row = await db.warrantyClaim.findFirst({
-      where: { id: claimId, tenant_id: tenantId, workshop_order_id: orderId },
-      include: claimInclude(tenantId),
-    });
-    if (!row) {
-      throw new NotFoundException(`Warranty claim ${claimId} not found`);
-    }
-    return row;
   }
 
   /** Cancelled part lines cannot be claimed or submitted. */
