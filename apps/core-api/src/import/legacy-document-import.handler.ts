@@ -1,5 +1,6 @@
 import { ImportEntityType, ImportJobStatus, type Prisma } from '@prisma/client';
 import type { ParsedCsv } from './csv-parse.util.js';
+import { IMPORT_SET_APPLY_BATCH_SIZE } from './import.constants.js';
 import type {
   ImportApplyInput,
   ImportApplyRow,
@@ -10,7 +11,11 @@ import type {
   ImportJobOptions,
   ImportJobTotals,
 } from './import.types.js';
-import { applyLegacyDocumentImportRow } from './legacy-document-import.apply.js';
+import {
+  applyLegacyDocumentImportRow,
+  createLegacyDocumentImportRows,
+  type LegacyDocumentApplyContext,
+} from './legacy-document-import.apply.js';
 import { planLegacyDocumentDryRun } from './legacy-document-import.dry-run.js';
 import { CorrectedInvoiceFileIndex } from './legacy-document-import.corrections.js';
 import { addDocumentTotals } from './legacy-document-import.totals.js';
@@ -20,6 +25,7 @@ import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 /** Read-only legacy history (documents and their lines); never creates ACP invoices. */
 abstract class LegacyDocumentImportHandler extends RowByRowImportHandler {
   abstract override readonly entityType: LegacyImportEntityType;
+  readonly applyBatchSize = IMPORT_SET_APPLY_BATCH_SIZE;
   private readonly fileInvoices = new CorrectedInvoiceFileIndex();
 
   planDryRun(
@@ -72,17 +78,25 @@ abstract class LegacyDocumentImportHandler extends RowByRowImportHandler {
     row: ImportApplyRow,
     input: ImportApplyInput,
   ): Promise<void> {
-    return applyLegacyDocumentImportRow(
-      tx,
-      {
-        tenantId: input.tenantId,
-        job: input.job,
-        actorUserId: input.actorUserId,
-        audit: this.audit,
-        entityType: this.entityType,
-      },
-      row,
-    );
+    return applyLegacyDocumentImportRow(tx, this.applyContext(input), row);
+  }
+
+  protected override createRows(
+    tx: Prisma.TransactionClient,
+    rows: ImportApplyRow[],
+    input: ImportApplyInput,
+  ): Promise<ReadonlyMap<number, string>> {
+    return createLegacyDocumentImportRows(tx, this.applyContext(input), rows);
+  }
+
+  private applyContext(input: ImportApplyInput): LegacyDocumentApplyContext {
+    return {
+      tenantId: input.tenantId,
+      job: input.job,
+      actorUserId: input.actorUserId,
+      audit: this.audit,
+      entityType: this.entityType,
+    };
   }
 }
 
