@@ -115,6 +115,11 @@ describe('Custom fields (AUT-1043 e2e)', () => {
   });
 
   it('Scenario 1: WHEN flag is OFF THEN definitions API returns 403 and customer/vehicle omit custom_fields', async () => {
+    await basePrisma.tenant.update({
+      where: { id: tenantAId },
+      data: { custom_fields_enabled: false },
+    });
+
     await request(app.getHttpServer())
       .get('/api/custom-fields/definitions')
       .set(auth(adminToken))

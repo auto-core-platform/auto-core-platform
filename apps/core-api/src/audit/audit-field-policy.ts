@@ -371,12 +371,14 @@ const POLICY_ALIASES: Readonly<Record<string, string>> = {
  * - WorkshopCheckIn: the signed snapshot holds the customer's contact data and request (AUT-3907), and the signer
  *   name is usually the customer's; `content_sha256` still proves the content.
  * - VehicleOrder: the deposit note and the cancel reason are free text about the customer, which an erasure removes.
+ * - WorkshopOrder: custom fields, as for Vehicle (AUT-4280).
  */
 export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
   {
     Vehicle: ['reservation_note', 'custom_fields'],
     VehicleOrder: ['deposit_note', 'cancel_reason'],
     WorkshopCheckIn: ['snapshot_json', 'signed_by_name'],
+    WorkshopOrder: ['custom_fields'],
   };
 
 const DEFAULT_TABLES: AuditFieldPolicyTables = {
@@ -394,7 +396,7 @@ export const AUTOMATIC_AUDIT_TABLES: AuditFieldPolicyTables = {
   ...DEFAULT_TABLES,
   denied: {
     ...AUDIT_DENIED_FIELDS,
-    WorkshopOrder: ['callback_phone', 'intake_snapshot'],
+    WorkshopOrder: ['callback_phone', 'intake_snapshot', 'custom_fields'],
   },
 };
 
