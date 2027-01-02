@@ -15,6 +15,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
@@ -36,6 +37,9 @@ import {
 function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
 }
+
+/** The column is a 32-bit integer. */
+const MAX_DEFINITION_VERSION = 2_147_483_647;
 
 /** Print option and English texts, the same on create and update. */
 class CustomFieldPrintDto {
@@ -188,6 +192,7 @@ export class UpdateCustomFieldDefinitionDto extends CustomFieldPrintDto {
   })
   @IsInt()
   @Min(1)
+  @Max(MAX_DEFINITION_VERSION)
   version!: number;
 
   @ApiPropertyOptional({

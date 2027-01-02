@@ -58,16 +58,21 @@ function countValue(
   });
 }
 
-/** Records with the same JSON get the same result, so each such group is one write. */
-function groupByValues(
+/** Records that end up with the same JSON are written together. */
+function groupByResult(
   rows: { id: string; custom_fields: Prisma.JsonValue }[],
+  rewrite: (values: Record<string, unknown>) => Record<string, unknown>,
 ) {
-  const groups = new Map<string, { values: unknown; ids: string[] }>();
+  const groups = new Map<
+    string,
+    { values: Record<string, unknown>; ids: string[] }
+  >();
   for (const row of rows) {
-    const signature = JSON.stringify(row.custom_fields);
+    const values = rewrite(asPlainRecord(row.custom_fields));
+    const signature = JSON.stringify(values);
     const group = groups.get(signature);
     if (group) group.ids.push(row.id);
-    else groups.set(signature, { values: row.custom_fields, ids: [row.id] });
+    else groups.set(signature, { values, ids: [row.id] });
   }
   return [...groups.values()];
 }
@@ -101,14 +106,10 @@ export async function rewriteValues(
     select: { id: true, custom_fields: true },
   });
 
-  for (const group of groupByValues(rows)) {
+  for (const group of groupByResult(rows, rewrite)) {
     await table.updateMany({
       where: { id: { in: group.ids }, tenant_id: target.tenantId },
-      data: {
-        custom_fields: rewrite(
-          asPlainRecord(group.values),
-        ) as Prisma.InputJsonObject,
-      },
+      data: { custom_fields: group.values as Prisma.InputJsonObject },
     });
   }
   return rows.length;
