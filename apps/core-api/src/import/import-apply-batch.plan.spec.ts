@@ -24,4 +24,25 @@ describe('planImportApplyBatch', () => {
     expect(plan.batchRows).toHaveLength(IMPORT_APPLY_BATCH_SIZE);
     expect(plan.batchIncomplete).toBe(true);
   });
+
+  it('takes the batch size of the handler when one is set', () => {
+    const rows = Array.from(
+      { length: IMPORT_APPLY_BATCH_SIZE * 3 },
+      (_, i) => ({
+        row_no: i + 1,
+        apply_seq: i + 1,
+        action: ImportRowAction.CREATE,
+        entity_id: null,
+        external_id: `ext-${i + 1}`,
+        normalized_json: {},
+      }),
+    );
+    const plan = planImportApplyBatch(rows, {
+      stopAfterBatch: true,
+      useApplySequence: true,
+      batchSize: IMPORT_APPLY_BATCH_SIZE * 2,
+    });
+    expect(plan.batchRows).toHaveLength(IMPORT_APPLY_BATCH_SIZE * 2);
+    expect(plan.batchIncomplete).toBe(true);
+  });
 });
