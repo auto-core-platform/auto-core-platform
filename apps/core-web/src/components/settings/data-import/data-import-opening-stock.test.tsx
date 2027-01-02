@@ -5,7 +5,10 @@ import type { ImportJob } from '@/api/imports'
 import { changeUiLanguage } from '@/lib/i18n'
 import deSettings from '../../../../../../locales/de/settings.json'
 import enSettings from '../../../../../../locales/en/settings.json'
+import deErrors from '../../../../../../locales/de/errors.json'
+import enErrors from '../../../../../../locales/en/errors.json'
 
+import { DataImportDryRunRows } from './data-import-dry-run-rows'
 import { DataImportDryRunTotalsBadges } from './data-import-dry-run-step-panels'
 import { DataImportMappingStep, type DataImportMappingStepProps } from './data-import-mapping-step'
 import { DEFAULT_IMPORT_OPTIONS, isDryRunStale } from './import-wizard-logic'
@@ -128,6 +131,36 @@ describe('opening stock in the import wizard (AUT-4307)', () => {
     )
 
     expect(screen.getByText('Stichtag: 31.12.2026')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['de', deErrors],
+    ['en', enErrors],
+  ] as const)('WHEN a row names an unknown site THEN the refusal says so in %s', async (locale, errors) => {
+    await changeUiLanguage(locale)
+    render(
+      <DataImportDryRunRows
+        rows={[
+          {
+            row_no: 1,
+            action: 'ERROR',
+            external_id: 'S-1',
+            entity_id: null,
+            errors: [{ code: 'IMPORT_PART_SITE_UNKNOWN_SITE', field: 'site_code' }],
+            warnings: [],
+            normalized: null,
+          } as never,
+        ]}
+        isLoading={false}
+        entityType="STOCK_OPENING_BALANCE"
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+      />,
+    )
+
+    expect(document.body.textContent).toContain(errors.codes.IMPORT_PART_SITE_UNKNOWN_SITE)
   })
 
   it('WHEN a job has no stock value THEN no value line shows', () => {

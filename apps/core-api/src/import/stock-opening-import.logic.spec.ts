@@ -193,7 +193,7 @@ describe('planStockOpeningRow', () => {
 
   it('errors on unknown site and capacity overflow', () => {
     expect(plan(record({ site_code: 'NOPE' })).errors[0].code).toBe(
-      'IMPORT_UNKNOWN_SITE',
+      'IMPORT_PART_SITE_UNKNOWN_SITE',
     );
     expect(plan(record({ quantity: '10000000.000' })).action).toBe(
       ImportRowAction.ERROR,
