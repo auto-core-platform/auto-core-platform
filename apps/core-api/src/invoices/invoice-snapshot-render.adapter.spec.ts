@@ -304,4 +304,37 @@ describe('toRenderableInvoiceSnapshot', () => {
       expect(JSON.stringify(blocks).replace(/\u00a0/g, ' ')).toMatch(expected);
     },
   );
+
+  it('CF14: WHEN an invoice from before this feature is reprinted THEN it shows no custom fields', () => {
+    const rendered = toRenderableInvoiceSnapshot(v2Snapshot, 'RE-1', 'inv-1');
+
+    expect(rendered).not.toHaveProperty('custom_field_blocks');
+  });
+
+  it('reads the frozen custom field blocks of a snapshot', () => {
+    const custom_field_blocks = [
+      {
+        source_type: 'CUSTOMER',
+        source_id: 'customer-1',
+        fields: [
+          {
+            key: 'kundennummer',
+            type: 'TEXT',
+            value: 'K-1',
+            label: 'Kundennummer',
+            formatted: 'K-1',
+            order: 0,
+          },
+        ],
+      },
+    ];
+
+    const rendered = toRenderableInvoiceSnapshot(
+      { ...v2Snapshot, custom_field_blocks },
+      'RE-1',
+      'inv-1',
+    );
+
+    expect(rendered?.custom_field_blocks).toEqual(custom_field_blocks);
+  });
 });
