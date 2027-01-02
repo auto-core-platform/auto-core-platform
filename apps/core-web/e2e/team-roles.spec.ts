@@ -8,17 +8,12 @@ test(
   'WHEN an admin assigns a new receipt-only role THEN the member sees only the stock receipt actions',
   { tag: ['@golden-auth'] },
   async ({ page }, testInfo) => {
-    const attach = async (name: string) =>
-      testInfo.attach(name, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
     const writes = await openReceiptRoleFlow(page)
 
     await page.getByRole('tab', { name: 'Rollen' }).click()
     await expect(page.getByRole('button', { name: /Verkauf/ })).toBeVisible()
     await expectNoPageScroll(page)
-    await attach('roles-list-de-375')
+    await testInfo.attach('roles-list-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByRole('button', { name: 'Neue Rolle' }).click()
     const editor = page.getByRole('dialog')
@@ -32,7 +27,7 @@ test(
     await editor.getByRole('button', { name: /Lager & Teile/ }).click()
     await editor.getByRole('button', { name: /Einkauf/ }).click()
     await expectNoPageScroll(page)
-    await attach('roles-editor-receipt-role-de-375')
+    await testInfo.attach('roles-editor-receipt-role-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await editor.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByText('Rolle gespeichert.')).toBeVisible()
     await expect(editor).toHaveCount(0)
@@ -40,7 +35,7 @@ test(
     await page.getByRole('button', { name: /Wareneingang/ }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Archivieren' }).click()
     await expect(page.getByRole('alertdialog')).toContainText('Rolle „Wareneingang“ archivieren?')
-    await attach('roles-archive-confirm-de-375')
+    await testInfo.attach('roles-archive-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('alertdialog').getByRole('button', { name: 'Abbrechen' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
 
@@ -51,7 +46,7 @@ test(
     await expect(sheet.getByText('Rechte: 0 → 3')).toBeVisible()
     await sheet.getByRole('button', { name: 'Rollen speichern' }).scrollIntoViewIfNeeded()
     await expectNoPageScroll(page)
-    await attach('roles-member-assignment-de-375')
+    await testInfo.attach('roles-member-assignment-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await sheet.getByRole('button', { name: 'Rollen speichern' }).click()
     await expect(page.getByText('Rollen gespeichert.')).toBeVisible()
     await sheet.getByRole('button', { name: 'Schließen' }).click()
@@ -65,7 +60,7 @@ test(
     const confirm = page.getByRole('alertdialog')
     await expect(confirm).toContainText('Änderung für 1 Mitglied')
     await expect(confirm).toContainText('rosa@werkstatt.example')
-    await attach('roles-affected-members-confirm-de-375')
+    await testInfo.attach('roles-affected-members-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await confirm.getByRole('button', { name: 'Abbrechen' }).click()
 
     await expect.poll(() => writes.map((write) => write.path)).toEqual(['create', 'assign'])
@@ -86,6 +81,6 @@ test(
     await expect(page.getByRole('link', { name: 'Lieferung einbuchen' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Bestellung', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Ware ohne Bestellung' })).toHaveCount(0)
-    await attach('roles-receipt-member-actions-de-375')
+    await testInfo.attach('roles-receipt-member-actions-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   },
 )
