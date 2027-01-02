@@ -1371,6 +1371,8 @@
       "Tenant": "Mandant",
       "TenantApiKey": "API-Schlüssel",
       "TenantMember": "Benutzer",
+      "TenantRole": "Rolle",
+      "TenantMemberRoleAssignment": "Rollenzuweisung",
       "TyreSet": "Reifensatz",
       "VEHICLE": "Fahrzeug",
       "VendorCreditNote": "Lieferantengutschrift",

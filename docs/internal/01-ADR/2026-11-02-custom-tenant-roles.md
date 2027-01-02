@@ -23,6 +23,7 @@ tags: [adr, auth, permissions, multi-tenancy, mcp]
 - The subset rule of section 4 applies to system roles too. OWNER and ADMIN hold no `mechanic.*` permission, so neither can assign TECH (or keep it in a new role set) through this API; the legacy role change still can.
 - Role-name checks inside services (phase 3 note above) are unchanged, except that receiving stock now asks for `stock.receive`. Other permissions of a custom role can still be refused by such a check.
 - A member cannot change their own role set, and only an owner changes an owner's.
+- The member list still shows the stored legacy column: a member with only custom roles or none appears as TECH, and choosing TECH there changes nothing. The team editor has to show the role set instead.
 
 ## Context
 
@@ -109,7 +110,7 @@ Decided by Claude for the Product Owner (2026-12-26, 2026-12-30). A person can b
 
 **Permission answer.** `GET /api/me/permissions` names the site it holds for (`siteId`, the session's active site). It adds what that site's assignments give to listed operations. The web app asks again after a site change or a membership change. It gates by the active site while the API decides by the document's site, so a control on another site's document can be shown and then refused. The same happens on the active site for a permission that also gates an unlisted operation (`invoice.issue` covers discounts, which are listed, and issuing, which is not; likewise order lists and some vehicle-sale views) and for the role-name checks above. The answer over-offers; the API decides.
 
-**Writers.** `PUT /api/tenant-members/:id/roles` (AUT-870) is the only API that creates a site-bound assignment. The legacy-role writer acts only when a write sets a legacy role; it then replaces the whole role set, custom roles included, and removes a role the member no longer holds at every site. Earlier revisions ignore `site_id` and would read a site-bound row as tenant-wide: roll back below this revision only after removing such rows.
+**Writers.** `PUT /api/tenant-members/:id/roles` (AUT-870) is the only API that creates a site-bound assignment. The legacy-role writer acts only when a write sets a different legacy role; it then replaces the whole role set, custom roles included, removes a role the member no longer holds at every site, and records the set before and after. Earlier revisions ignore `site_id` and would read a site-bound row as tenant-wide: roll back below this revision only after removing such rows.
 
 ### 3. Data model and protected baselines
 

@@ -447,47 +447,280 @@ describe('tenant roles (AUT-870 e2e)', () => {
       .expect(404);
   });
 
-  it.each(['SALES', 'TECH', 'DEMO', 'ACCOUNTING', 'empty', 'custom'] as const)(
-    'answers 403 on every role endpoint for %s',
-    async (kind) => {
-      const person = await member(
-        kind === 'empty' || kind === 'custom' ? 'SALES' : kind,
+  it('counts the anti-escalation check per site', async () => {
+    const actor = await member('ADMIN');
+    const main = await prisma.site.findFirstOrThrow({ where: { id: siteId } });
+    const second = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: main.legal_entity_id,
+        code: `S${randomUUID().slice(0, 6)}`,
+        name: 'Second',
+      },
+    });
+    // A right the ADMIN system role does not have, held by the actor at the first site only.
+    const extra = await prisma.tenantRole.create({
+      data: {
+        tenant_id: tenantId,
+        name: `Extra ${randomUUID()}`,
+        permission_ids: ['mechanic.queue.read'],
+      },
+    });
+    await prisma.siteMembership.create({
+      data: { tenant_id: tenantId, user_id: actor.userId, site_id: siteId },
+    });
+    await prisma.tenantMemberRoleAssignment.create({
+      data: {
+        tenant_id: tenantId,
+        member_id: actor.id,
+        role_id: extra.id,
+        site_id: siteId,
+      },
+    });
+    const target = await member('SALES');
+    const grant = (at?: string) =>
+      assign(
+        target,
+        [{ roleId: salesRoleId }, { roleId: extra.id, siteId: at }],
+        actor.bearer,
       );
-      if (kind === 'empty') await assign(person, []);
-      if (kind === 'DEMO') {
-        // Without a sign-in grant a DEMO session is already refused at authentication.
-        await grantDemoSignIn(app.get(SystemPrismaService), prisma, person.uid);
-      }
-      if (kind === 'custom') {
-        // The permissions without OWNER or the protected ADMIN role are not enough.
-        const role = await createRole(['role.manage', 'member.roles.manage']);
-        await assign(person, [{ roleId: role.id }]);
-      }
-      const id = randomUUID();
-      const requests = [
-        () => api().get('/api/tenant-roles'),
-        () =>
-          api()
-            .post('/api/tenant-roles')
-            .send({ name: 'No', permissionIds: [] }),
-        () =>
-          api()
-            .patch(`/api/tenant-roles/${id}`)
-            .send({ expectedVersion: 1, name: 'No' }),
-        () =>
-          api()
-            .post(`/api/tenant-roles/${id}/archive`)
-            .send({ expectedVersion: 1 }),
-        () => api().get(`/api/tenant-members/${person.id}/roles`),
-        () =>
-          api()
-            .put(`/api/tenant-members/${person.id}/roles`)
-            .send({ expectedMemberVersion: 0, assignments: [] }),
-      ];
-      for (const send of requests) {
-        const response = await as(person.bearer, send());
-        expect([response.status, response.body]).toMatchObject([403, {}]);
-      }
-    },
-  );
+
+    for (const at of [second.id, undefined]) {
+      const refused = await grant(at);
+      expect(refused.body.code).toBe('TENANT_ROLE_PERMISSION_NOT_HELD');
+    }
+    expect((await grant(siteId)).status).toBe(200);
+  });
+
+  it('notifies on a changed role set only, and the next request uses the new access', async () => {
+    const person = await member('SALES');
+    const role = await createRole(['role.manage']);
+    claimsEvents.mockClear();
+
+    await assign(person, [{ roleId: adminRoleId }]);
+    expect(claimsEvents.mock.calls).toEqual([[person.uid]]);
+    await as(person.bearer, api().get('/api/tenant-roles')).expect(200);
+
+    claimsEvents.mockClear();
+    await assign(person, [{ roleId: adminRoleId }]);
+    expect(claimsEvents).not.toHaveBeenCalled();
+
+    await assign(person, [{ roleId: role.id }]);
+    expect(claimsEvents.mock.calls).toEqual([[person.uid]]);
+    await as(person.bearer, api().get('/api/tenant-roles')).expect(403);
+  });
+
+  it('writes actor, before, after and versions to the history', async () => {
+    // The audit actor is the signed-in principal.
+    const actorId = `e2e-user-${tenantId}`;
+    const person = await member('SALES');
+    const role = await createRole(['stock.read']);
+    await as(admin, api().patch(`/api/tenant-roles/${role.id}`))
+      .send({ expectedVersion: 1, permissionIds: ['stock.receive'] })
+      .expect(200);
+    await as(admin, api().post(`/api/tenant-roles/${role.id}/archive`))
+      .send({ expectedVersion: 2 })
+      .expect(200);
+    await assign(person, []);
+
+    const [, edited, archived] = await audits('TenantRole', role.id);
+    expect(edited).toMatchObject({
+      actor_user_id: actorId,
+      before: { version: 1, permission_ids: ['stock.read'] },
+      after: { version: 2, permission_ids: ['stock.receive'] },
+    });
+    expect(archived).toMatchObject({
+      actor_user_id: actorId,
+      before: { is_active: true },
+      after: { is_active: false, version: 3 },
+    });
+    const [replaced] = await audits('TenantMemberRoleAssignment', person.id);
+    expect(replaced).toMatchObject({
+      actor_user_id: actorId,
+      before: { assignments: [{ role_id: salesRoleId }] },
+      after: { assignments: [] },
+    });
+  });
+
+  it('keeps the role set when the old update repeats the shown role', async () => {
+    const owner = await member('OWNER');
+    const other = await member('OWNER');
+    const role = await createRole(['stock.read']);
+    await assign(owner, [{ roleId: role.id }], other.bearer);
+    const before = await memberRow(owner);
+
+    await as(admin, api().patch(`/api/tenant-members/${owner.id}`))
+      .send({ role: 'OWNER' })
+      .expect(200);
+
+    expect(
+      await prisma.tenantMemberRoleAssignment.count({
+        where: { member_id: owner.id },
+      }),
+    ).toBe(1);
+    expect((await memberRow(owner)).authorization_version).toBe(
+      before.authorization_version,
+    );
+
+    // A member with a custom role only is shown as TECH.
+    const custom = await member('SALES');
+    await assign(custom, [{ roleId: role.id }]);
+    await as(admin, api().patch(`/api/tenant-members/${custom.id}`))
+      .send({ role: 'TECH' })
+      .expect(200);
+    const held = await as(
+      admin,
+      api().get(`/api/tenant-members/${custom.id}/roles`),
+    ).expect(200);
+    expect(held.body.assignments).toMatchObject([{ roleId: role.id }]);
+  });
+
+  it('records the removed custom roles when the old update sets another role', async () => {
+    const person = await member('SALES');
+    const role = await createRole(['stock.read']);
+    await assign(person, [{ roleId: salesRoleId }, { roleId: role.id }]);
+
+    await as(admin, api().patch(`/api/tenant-members/${person.id}`))
+      .send({ role: 'ACCOUNTING' })
+      .expect(200);
+
+    const history = await audits('TenantMemberRoleAssignment', person.id);
+    expect(JSON.stringify(history.at(-1)!.before)).toContain(role.id);
+    expect(JSON.stringify(history.at(-1)!.after)).not.toContain(role.id);
+  });
+
+  it('grants payment and dunning rights by the held role, not the strongest one', async () => {
+    const person = await member('SALES');
+    const accounting = (
+      await prisma.tenantRole.findFirstOrThrow({
+        where: { system_key: 'ACCOUNTING' },
+      })
+    ).id;
+    await assign(person, [{ roleId: salesRoleId }, { roleId: accounting }]);
+
+    await as(admin, api().patch(`/api/tenant-members/${person.id}`))
+      .send({ canApproveDunning: true, canCollectPayment: true })
+      .expect(200);
+
+    expect(await memberRow(person)).toMatchObject({
+      can_approve_dunning: true,
+      can_collect_payment: true,
+    });
+  });
+
+  it('pages the role list, hides archived roles and counts a member once', async () => {
+    const person = await member('SALES');
+    const role = await createRole(['invoice.draft.edit']);
+    await assign(person, [
+      { roleId: salesRoleId },
+      { roleId: role.id },
+      { roleId: role.id, siteId },
+    ]);
+    const gone = await createRole([]);
+    await as(admin, api().post(`/api/tenant-roles/${gone.id}/archive`))
+      .send({ expectedVersion: 1 })
+      .expect(200);
+    const list = async (query: string) =>
+      (await as(admin, api().get(`/api/tenant-roles?${query}`)).expect(200))
+        .body as {
+        data: { id: string; memberCount: number }[];
+        meta: { total: number };
+      };
+
+    const active = await list('limit=100');
+    const all = await list('limit=100&includeArchived=true');
+    expect(active.data.map((r) => r.id)).not.toContain(gone.id);
+    expect(all.data.map((r) => r.id)).toContain(gone.id);
+    expect(active.data.find((r) => r.id === role.id)!.memberCount).toBe(1);
+    const second = await list('limit=1&page=2');
+    expect(second.data.map((r) => r.id)).toEqual([active.data[1].id]);
+    expect(second.meta.total).toBe(active.meta.total);
+  });
+
+  it('treats % and _ in a role name as plain characters', async () => {
+    const stem = randomUUID();
+    const create = (name: string) =>
+      as(admin, api().post('/api/tenant-roles')).send({
+        name,
+        permissionIds: [],
+      });
+    await create(`${stem}1`).expect(201);
+    await create(`${stem}_`).expect(201);
+    await create(`${stem.toUpperCase()}_`).expect(409);
+  });
+
+  it('separates purchase receiving and invoice drafting from ordering and issuing', async () => {
+    const person = await member('SALES');
+    const role = await createRole([
+      'purchase.order.read',
+      'purchase.order.receive',
+      'invoice.draft.edit',
+    ]);
+    expect((await assign(person, [{ roleId: role.id }])).status).toBe(200);
+
+    await as(person.bearer, api().get('/api/purchase-orders')).expect(200);
+
+    await as(person.bearer, api().post('/api/purchase-orders'))
+      .send({})
+      .expect(403);
+    await as(
+      person.bearer,
+      api().patch(`/api/invoices/${randomUUID()}/issue`),
+    ).expect(403);
+  });
+
+  it.each([
+    'SALES',
+    'TECH',
+    'DEMO',
+    'DEMO+ADMIN',
+    'ACCOUNTING',
+    'empty',
+    'custom',
+  ] as const)('answers 403 on every role endpoint for %s', async (kind) => {
+    const person = await member(
+      kind === 'empty' || kind === 'custom'
+        ? 'SALES'
+        : kind === 'DEMO+ADMIN'
+          ? 'DEMO'
+          : kind,
+    );
+    // The demo mask only blocks changes: the reads need the service's own DEMO refusal.
+    if (kind === 'DEMO+ADMIN') {
+      await assign(person, [{ roleId: adminRoleId }]);
+    }
+    if (kind === 'empty') expect((await assign(person, [])).status).toBe(200);
+    if (kind.startsWith('DEMO')) {
+      // Without a sign-in grant a DEMO session is already refused at authentication.
+      await grantDemoSignIn(app.get(SystemPrismaService), prisma, person.uid);
+    }
+    if (kind === 'custom') {
+      // The permissions without OWNER or the protected ADMIN role are not enough.
+      const role = await createRole(['role.manage', 'member.roles.manage']);
+      await assign(person, [{ roleId: role.id }]);
+    }
+    const id = randomUUID();
+    const requests = [
+      () => api().get('/api/tenant-roles'),
+      () =>
+        api().post('/api/tenant-roles').send({ name: 'No', permissionIds: [] }),
+      () =>
+        api()
+          .patch(`/api/tenant-roles/${id}`)
+          .send({ expectedVersion: 1, name: 'No' }),
+      () =>
+        api()
+          .post(`/api/tenant-roles/${id}/archive`)
+          .send({ expectedVersion: 1 }),
+      () => api().get(`/api/tenant-members/${person.id}/roles`),
+      () =>
+        api()
+          .put(`/api/tenant-members/${person.id}/roles`)
+          .send({ expectedMemberVersion: 0, assignments: [] }),
+    ];
+    for (const send of requests) {
+      const response = await as(person.bearer, send());
+      expect([response.status, response.body]).toMatchObject([403, {}]);
+    }
+  });
 });

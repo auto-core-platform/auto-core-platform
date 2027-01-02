@@ -16,7 +16,10 @@ import type {
   MemberRolesResponseDto,
   ReplaceMemberRolesDto,
 } from './dto/tenant-role.dto.js';
-import { recordRoleAudit } from './tenant-role.audit.js';
+import {
+  readMemberRoles,
+  recordMemberRolesAudit,
+} from './member-roles.read.js';
 import {
   memberRolesConflict,
   roleArchived,
@@ -130,13 +133,12 @@ export class TenantMemberRoleService {
         userId: target.user_id,
       });
       const after = await readMemberRoles(tx, actor.tenantId, memberId);
-      await recordRoleAudit(tx, {
-        user: this.tenantContext.getAuthenticatedUser(),
-        model: 'TenantMemberRoleAssignment',
-        entityId: memberId,
-        before: assignmentSnapshot(before),
-        after: assignmentSnapshot(after),
-      });
+      await recordMemberRolesAudit(
+        tx,
+        this.tenantContext.getAuthenticatedUser(),
+        before,
+        after,
+      );
       return { roles: after, changed: true, userId: target.user_id };
     });
     if (result.changed) {
@@ -268,51 +270,4 @@ async function writeAssignments(
       site_id: siteId,
     })),
   });
-}
-
-/** Assignments of every site, unlike the resolver's reads. */
-async function readMemberRoles(
-  db: Pick<Tx, 'tenantMember'>,
-  tenantId: string,
-  memberId: string,
-): Promise<MemberRolesResponseDto> {
-  const member = await db.tenantMember.findFirst({
-    where: { id: memberId, tenant_id: tenantId },
-    select: {
-      authorization_version: true,
-      roleAssignments: {
-        orderBy: [{ role_id: 'asc' }, { site_id: 'asc' }],
-        select: {
-          site_id: true,
-          role: {
-            select: { id: true, name: true, system_key: true, version: true },
-          },
-        },
-      },
-    },
-  });
-  if (!member) throw roleNotFound();
-  return {
-    memberId,
-    authorizationVersion: member.authorization_version,
-    assignments: member.roleAssignments.map(({ role, site_id }) => ({
-      roleId: role.id,
-      name: role.name,
-      systemKey: role.system_key,
-      roleVersion: role.version,
-      siteId: site_id,
-    })),
-  };
-}
-
-function assignmentSnapshot(roles: MemberRolesResponseDto) {
-  return {
-    authorization_version: roles.authorizationVersion,
-    assignments: roles.assignments.map((a) => ({
-      role_id: a.roleId,
-      role_name: a.name,
-      role_version: a.roleVersion,
-      site_id: a.siteId,
-    })),
-  };
 }

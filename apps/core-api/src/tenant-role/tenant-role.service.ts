@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma, TenantRole } from '@prisma/client';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
@@ -259,7 +260,7 @@ async function assertNameFree(
       where: {
         tenant_id: tenantId,
         is_active: true,
-        name: { equals: name, mode: 'insensitive' },
+        name: { equals: escapeLike(name), mode: 'insensitive' },
         ...(ownId ? { id: { not: ownId } } : {}),
       },
       select: { id: true },
