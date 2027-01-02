@@ -126,7 +126,8 @@
     "vehicleOrders": "Vehicle orders",
     "recapitulativeStatement": "EC sales list",
     "dunning": "Dunning",
-    "collectiveInvoices": "Collective invoices"
+    "collectiveInvoices": "Collective invoices",
+    "warrantyClaims": "Warranty claims"
   },
   "navReportActions": {
     "age": "Open stock age report",
@@ -147,7 +148,8 @@
     "timeClock": "attendance punch clock in out break Zeiterfassung Stempeluhr stempeln Anwesenheit Kommen Gehen Pause",
     "timeClockMonth": "payroll month Lohn Monatsauswertung",
     "timeClockRules": "maximum hours rest period youth",
-    "stagedBoxes": "staged box tote slip print pickup container"
+    "stagedBoxes": "staged box tote slip print pickup container",
+    "warrantyClaims": "Garantie Kulanz warranty goodwill claim deadline follow up"
   },
   "search": {
     "label": "Search",

@@ -354,7 +354,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
   }
 
   async function createMemberToken(
-    role: 'OWNER' | 'SALES' | 'TECH',
+    role: 'OWNER' | 'SALES' | 'TECH' | 'ACCOUNTING',
   ): Promise<string> {
     const uid = `warranty-${role.toLowerCase()}-${uniqueSuffix()}`;
     const email = `${uid}@test.local`;
@@ -1147,6 +1147,199 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
       expect(stored.body.complaint).toBeNull();
+    });
+  });
+
+  describe('overview of all orders (AUT-4231)', () => {
+    const overviewPath = '/api/workshop/warranty-claims';
+    type Row = { id: string; siteName: string; orderNumber: string };
+
+    // The days are only compared with each other, so they are counted from today.
+    const inDays = (days: number) =>
+      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+    async function overview(query = '', token = adminToken) {
+      const response = await request(app.getHttpServer())
+        .get(`${overviewPath}${query}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      return response.body as {
+        data: Row[];
+        meta: { total: number; page: number; pageSize: number };
+      };
+    }
+
+    async function claimOnNewOrder(patch: Record<string, unknown> = {}) {
+      const { orderId } = await seedOrder();
+      const claimId = await createClaim(orderId);
+      if (Object.keys(patch).length > 0) {
+        await patchClaim(orderId, claimId, patch);
+      }
+      return { orderId, claimId };
+    }
+
+    it('lists claims of three orders by their next deadline, those without one last, and filters by status', async () => {
+      const none = await claimOnNewOrder();
+      const later = await claimOnNewOrder({ submitByDate: inDays(20) });
+      const sooner = await claimOnNewOrder({
+        submitByDate: inDays(30),
+        followUpDate: inDays(2),
+      });
+
+      const all = await overview();
+      expect(all.data.map((row) => row.id)).toEqual([
+        sooner.claimId,
+        later.claimId,
+        none.claimId,
+      ]);
+      expect(all.meta).toEqual({ total: 3, page: 1, pageSize: 50 });
+      expect(all.data[0]).toMatchObject({
+        workshopOrderId: sooner.orderId,
+        vehicleName: 'Demo Roadster',
+        vehiclePlate: 'W-DEMO-1',
+        status: 'DRAFT',
+        submitByDate: inDays(30),
+        followUpDate: inDays(2),
+      });
+
+      const second = await overview('?page=2&pageSize=2');
+      expect(second.data.map((row) => row.id)).toEqual([none.claimId]);
+      expect(second.meta.total).toBe(3);
+
+      await patchClaim(none.orderId, none.claimId, { status: 'CLOSED' });
+      const drafts = await overview('?status=DRAFT');
+      expect(drafts.data.map((row) => row.id)).toEqual([
+        sooner.claimId,
+        later.claimId,
+      ]);
+      const closed = await overview('?status=CLOSED');
+      expect(closed.data.map((row) => row.id)).toEqual([none.claimId]);
+      await request(app.getHttpServer())
+        .get(`${overviewPath}?status=NOPE`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(400);
+    });
+
+    it('spans the own sites only, and never another tenant', async () => {
+      const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId },
+      });
+      const west = await prisma.site.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          legal_entity_id: legalEntity.id,
+          code: 'WEST',
+          name: 'West site',
+          timezone: 'Europe/Vienna',
+          slot_minutes: 30,
+          holiday_country_iso: 'AT',
+        },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: adminUserId,
+          site_id: west.id,
+          is_active: true,
+        },
+      });
+      const westOrder = await seedOrder({ siteId: west.id });
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: west.id },
+      });
+      const westClaimId = await createClaim(westOrder.orderId);
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: siteId },
+      });
+      const mainClaim = await claimOnNewOrder();
+
+      const admin = await overview();
+      expect(admin.data.map((row) => row.id).sort()).toEqual(
+        [westClaimId, mainClaim.claimId].sort(),
+      );
+      expect(admin.data.find((row) => row.id === westClaimId)).toMatchObject({
+        siteName: 'West site',
+        isActiveSite: false,
+      });
+      expect(
+        admin.data.find((row) => row.id === mainClaim.claimId),
+      ).toMatchObject({ isActiveSite: true });
+
+      // The advisor is a member of the main site only.
+      const advisorToken = await createMemberToken('SALES');
+      const advisor = await overview('', advisorToken);
+      expect(advisor.data.map((row) => row.id)).toEqual([mainClaim.claimId]);
+
+      const other = await createTestTenant(basePrisma, 'warranty-overview');
+      extraTenantIds.push(other.tenantId);
+      const foreign = await overview(
+        '',
+        createTestAuthToken(authService, other),
+      );
+      expect(foreign.data).toEqual([]);
+      expect(foreign.meta.total).toBe(0);
+    });
+
+    it.each(['TECH', 'ACCOUNTING'] as const)(
+      'is closed to the %s role',
+      async (role) => {
+        await claimOnNewOrder();
+        const token = await createMemberToken(role);
+        await request(app.getHttpServer())
+          .get(overviewPath)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(403);
+      },
+    );
+
+    it('keeps both days editable after submission, clears them with null and audits the change', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
+
+      const submitByDate = inDays(10);
+      const followUpDate = inDays(24);
+      const saved = await patchClaim(fixture.orderId, claimId, {
+        submitByDate,
+        followUpDate,
+      });
+      expect(saved.body).toMatchObject({
+        submitByDate,
+        followUpDate,
+      });
+      const diff = (await auditEntries(claimId)).at(-1)?.diff;
+      expect(diff).toMatchObject({
+        followUpDate: { from: null, to: followUpDate },
+      });
+
+      const cleared = await patchClaim(fixture.orderId, claimId, {
+        followUpDate: null,
+      });
+      expect(cleared.body).toMatchObject({
+        submitByDate,
+        followUpDate: null,
+      });
+      await patchClaim(
+        fixture.orderId,
+        claimId,
+        { followUpDate: `${submitByDate.slice(0, 4)}-02-30` },
+        422,
+      );
+
+      await patchClaim(fixture.orderId, claimId, { status: 'CLOSED' });
+      await patchClaim(
+        fixture.orderId,
+        claimId,
+        { followUpDate: inDays(40) },
+        409,
+      );
     });
   });
 

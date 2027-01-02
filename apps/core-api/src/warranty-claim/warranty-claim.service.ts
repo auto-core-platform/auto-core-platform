@@ -71,6 +71,15 @@ function sameDay(a: Date | null, b: Date | null): boolean {
   return (a?.getTime() ?? null) === (b?.getTime() ?? null);
 }
 
+/** An absent day keeps the stored one, an explicit null clears it. */
+function nextDay(
+  requested: string | null | undefined,
+  current: Date | null,
+): Date | null {
+  if (requested === undefined) return current;
+  return requested === null ? null : parseWarrantyClaimDay(requested);
+}
+
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
@@ -253,12 +262,9 @@ export class WarrantyClaimService {
           dto.decisionNote !== undefined
             ? normalizeWarrantyClaimText(dto.decisionNote)
             : current.decision_note,
-        decisionDate:
-          dto.decisionDate !== undefined
-            ? dto.decisionDate === null
-              ? null
-              : parseWarrantyClaimDay(dto.decisionDate)
-            : current.decision_date,
+        decisionDate: nextDay(dto.decisionDate, current.decision_date),
+        submitByDate: nextDay(dto.submitByDate, current.submit_by_date),
+        followUpDate: nextDay(dto.followUpDate, current.follow_up_date),
       };
       const currentLineIds = current.lines.map(
         (line) => line.workshop_task_line_item_id,
@@ -288,7 +294,9 @@ export class WarrantyClaimService {
       const metadataChanged =
         next.externalReference !== current.external_reference ||
         next.decisionNote !== current.decision_note ||
-        !sameDay(next.decisionDate, current.decision_date);
+        !sameDay(next.decisionDate, current.decision_date) ||
+        !sameDay(next.submitByDate, current.submit_by_date) ||
+        !sameDay(next.followUpDate, current.follow_up_date);
       const statusChanged = next.status !== current.status;
       const submitting =
         statusChanged &&
@@ -307,7 +315,7 @@ export class WarrantyClaimService {
         throw new ConflictException({
           code: WARRANTY_CLAIM_ERROR_CODES.LOCKED,
           message:
-            'The claim content is locked after submission. Only the external reference and the decision can still change.',
+            'The claim content is locked after submission. Only the external reference, the decision and the deadline days can still change.',
         });
       }
 
@@ -347,6 +355,8 @@ export class WarrantyClaimService {
             external_reference: next.externalReference,
             decision_note: next.decisionNote,
             decision_date: next.decisionDate,
+            submit_by_date: next.submitByDate,
+            follow_up_date: next.followUpDate,
             ...(statusChanged ? decisionOutcomeData(next.status) : {}),
             ...(submitting ? { submitted_at: now } : {}),
             ...(statusChanged && next.status === WarrantyClaimStatus.CLOSED

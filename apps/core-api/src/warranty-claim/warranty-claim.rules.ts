@@ -218,3 +218,40 @@ export function diffWarrantyClaimSnapshots(
   }
   return diff;
 }
+
+/**
+ * AUT-4231: the next day a claim waits for, which the overview sorts by. "Submit by" counts only while the claim
+ * is a draft; a closed claim waits for nothing.
+ */
+export function warrantyClaimDeadline(claim: {
+  status: WarrantyClaimStatus;
+  submit_by_date: Date | null;
+  follow_up_date: Date | null;
+}): Date | null {
+  if (claim.status === WarrantyClaimStatus.CLOSED) return null;
+  const days = [
+    claim.status === WarrantyClaimStatus.DRAFT ? claim.submit_by_date : null,
+    claim.follow_up_date,
+  ].filter((day): day is Date => day !== null);
+  return days.sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+}
+
+/** Earliest deadline first, claims without one last; then the older claim first. */
+export function compareByWarrantyDeadline(
+  a: Parameters<typeof warrantyClaimDeadline>[0] & {
+    createdAt: Date;
+    id: string;
+  },
+  b: Parameters<typeof warrantyClaimDeadline>[0] & {
+    createdAt: Date;
+    id: string;
+  },
+): number {
+  const first = warrantyClaimDeadline(a)?.getTime() ?? Number.POSITIVE_INFINITY;
+  const second =
+    warrantyClaimDeadline(b)?.getTime() ?? Number.POSITIVE_INFINITY;
+  if (first !== second) return first < second ? -1 : 1;
+  return (
+    a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)
+  );
+}

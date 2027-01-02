@@ -31,6 +31,8 @@ export function claimValues(claim: WarrantyClaim): Required<ClaimBase> {
     externalReference: claim.externalReference,
     decisionDate: claim.decisionDate,
     decisionNote: claim.decisionNote,
+    submitByDate: claim.submitByDate,
+    followUpDate: claim.followUpDate,
   }
 }
 

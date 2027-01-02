@@ -53,6 +53,7 @@ export async function mockWorkshopOrderPage(page: Page, id: string, orderNumber:
     `/api/workshop-orders/${id}/tyre-measurements`,
     `/api/workshop-orders/${id}/tyre-measurements/media`,
     `/api/workshop/orders/${id}/mechanic-findings`,
+    `/api/workshop/orders/${id}/warranty-claims`,
     `/api/vehicles/${order.vehicle.id}/inspection-records`,
     `/api/vehicles/${order.vehicle.id}/notices`,
   ]) {
@@ -101,6 +102,7 @@ export async function mockWorkshopOrderDetail(page: Page, options: WorkshopOrder
     /\/api\/saved-views/,
     /\/api\/vehicles\/[^/]+(\?.*)?$/,
     /\/api\/workshop\/orders\/[^/]+\/communications/,
+    /\/api\/workshop\/orders\/[^/]+\/warranty-claims/,
   ]) {
     await page.route(matcher, (route) => route.fulfill({ status: 200, json: empty }))
   }

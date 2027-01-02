@@ -32,6 +32,8 @@ const claim = (
   externalReference: 'REF-2026-0042',
   decisionDate: null,
   decisionNote: null,
+  submitByDate: null,
+  followUpDate: null,
   decisionOutcome: null,
   submittedAt: '2026-10-10T08:30:00.000Z',
   closedAt: null,
