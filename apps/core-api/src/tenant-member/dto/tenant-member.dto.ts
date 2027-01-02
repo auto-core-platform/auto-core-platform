@@ -122,6 +122,18 @@ export class ListTenantMembersQueryDto {
   limit?: number;
 }
 
+export class TenantMemberAssignedRoleDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Set for the protected system roles.',
+  })
+  systemKey!: string | null;
+}
+
 export class TenantMemberResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -166,6 +178,12 @@ export class TenantMemberResponseDto {
 
   @ApiProperty()
   updatedAt!: Date;
+
+  @ApiPropertyOptional({
+    type: [TenantMemberAssignedRoleDto],
+    description: 'The assigned roles; sent by the member list only.',
+  })
+  assignedRoles?: TenantMemberAssignedRoleDto[];
 }
 
 export class TenantMemberInviteResponseDto extends TenantMemberResponseDto {

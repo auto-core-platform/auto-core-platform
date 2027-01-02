@@ -408,6 +408,69 @@ describe('tenant roles (AUT-870 e2e)', () => {
     expect(unknown.status).toBe(404);
   });
 
+  it("names who holds a role and previews a member's rights without writing (AUT-871)", async () => {
+    const holder = await member('SALES');
+    const role = await createRole(['stock.read', 'purchase.order.receive']);
+    expect((await assign(holder, [{ roleId: role.id }])).status).toBe(200);
+
+    const holders = await as(
+      admin,
+      api().get(`/api/tenant-roles/${role.id}/members`),
+    ).expect(200);
+    expect(holders.body.data).toEqual([
+      expect.objectContaining({ memberId: holder.id, isActive: true }),
+    ]);
+
+    const listed = await as(
+      admin,
+      api().get('/api/tenant-members?limit=100'),
+    ).expect(200);
+    expect(
+      listed.body.data.find((row: { id: string }) => row.id === holder.id)
+        .assignedRoles,
+    ).toEqual([{ name: role.name, systemKey: null }]);
+
+    const before = await memberRow(holder);
+    const preview = (assignments: object[], bearer = admin) =>
+      as(
+        bearer,
+        api().post(`/api/tenant-members/${holder.id}/roles/preview`),
+      ).send({ assignments });
+    const result = await preview([
+      { roleId: salesRoleId },
+      { roleId: role.id, siteId },
+    ]).expect(200);
+    expect(result.body.before).toEqual({
+      permissionIds: ['purchase.order.receive', 'stock.read'],
+      sites: [],
+    });
+    expect(result.body.after.permissionIds).toContain('invoice.issue');
+    // The site-bound role adds only what is not held everywhere and works on a site's documents.
+    expect(result.body.after.sites).toEqual([
+      { siteId, permissionIds: expect.any(Array) },
+    ]);
+    expect((await memberRow(holder)).authorization_version).toBe(
+      before.authorization_version,
+    );
+    await preview([{ roleId: randomUUID() }]).expect(404);
+
+    // Role matrix and tenant limits: only a role manager, only inside the own tenant.
+    for (const person of [await member('SALES'), await member('TECH')]) {
+      await as(
+        person.bearer,
+        api().get(`/api/tenant-roles/${role.id}/members`),
+      ).expect(403);
+      await preview([], person.bearer).expect(403);
+    }
+    const other = await createE2eTenant(app, basePrisma, 'aut871-other');
+    const otherAdmin = (await member('ADMIN', other.tenantId)).bearer;
+    await as(
+      otherAdmin,
+      api().get(`/api/tenant-roles/${role.id}/members`),
+    ).expect(404);
+    await preview([], otherAdmin).expect(404);
+  });
+
   it('protects system roles and keeps other tenants out', async () => {
     const list = await as(admin, api().get('/api/tenant-roles')).expect(200);
     expect(list.body.meta.total).toBeGreaterThanOrEqual(4);

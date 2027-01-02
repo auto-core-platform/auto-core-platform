@@ -13,9 +13,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TENANT_MEMBER_ERROR_CODES } from '../tenant-member/tenant-member.guards.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 import type {
+  MemberRolesPreviewResponseDto,
   MemberRolesResponseDto,
+  PreviewMemberRolesDto,
   ReplaceMemberRolesDto,
 } from './dto/tenant-role.dto.js';
+import { effectivePermissionSet } from './member-roles.preview.js';
 import {
   readMemberRoles,
   recordMemberRolesAudit,
@@ -60,6 +63,41 @@ export class TenantMemberRoleService {
     const actor = this.actor();
     await requireRoleManager(this.prisma, actor, 'member.roles.manage');
     return readMemberRoles(this.prisma, actor.tenantId, memberId);
+  }
+
+  /** Nothing is written: the effective permissions now and with the given assignments. */
+  async preview(
+    memberId: string,
+    dto: PreviewMemberRolesDto,
+  ): Promise<MemberRolesPreviewResponseDto> {
+    const actor = this.actor();
+    await requireRoleManager(this.prisma, actor, 'member.roles.manage');
+    const target = await requireTarget(this.prisma, actor.tenantId, memberId);
+    const current = await readMemberRoles(
+      this.prisma,
+      actor.tenantId,
+      memberId,
+    );
+    const roleIds = [
+      ...current.assignments.map((entry) => entry.roleId),
+      ...dto.assignments.map((entry) => entry.roleId),
+    ];
+    const roles = await this.prisma.tenantRole.findMany({
+      where: { tenant_id: actor.tenantId, id: { in: roleIds } },
+    });
+    const byId = new Map(roles.map((role) => [role.id, role]));
+    const resolve = (
+      assignments: readonly { roleId: string; siteId?: string | null }[],
+    ) =>
+      assignments.map(({ roleId, siteId }) => {
+        const role = byId.get(roleId);
+        if (!role) throw roleNotFound();
+        return { role, siteId: siteId ?? null };
+      });
+    return {
+      before: effectivePermissionSet(target, resolve(current.assignments)),
+      after: effectivePermissionSet(target, resolve(dto.assignments)),
+    };
   }
 
   async replace(
@@ -187,7 +225,11 @@ function uniqueAssignments(dto: ReplaceMemberRolesDto): Wanted[] {
   return [...byKey.values()];
 }
 
-async function requireTarget(tx: Tx, tenantId: string, memberId: string) {
+async function requireTarget(
+  tx: Pick<Tx, 'tenantMember'>,
+  tenantId: string,
+  memberId: string,
+) {
   const columns = memberAccessSelect(tenantId);
   const target = await tx.tenantMember.findFirst({
     where: { id: memberId, tenant_id: tenantId },

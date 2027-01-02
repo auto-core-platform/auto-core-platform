@@ -37,7 +37,7 @@ import {
   replaceMemberSites,
 } from './tenant-member.sites.js';
 import { assertSiteRemovalAllowed } from '../site/site-removal.guard.js';
-import { mapTenantMember } from './tenant-member.mapper.js';
+import { assignedRolesOf, mapTenantMember } from './tenant-member.mapper.js';
 import {
   invitationRoleLabel,
   TenantInvitationService,
@@ -162,7 +162,16 @@ export class TenantMemberService {
     const [memberships, total] = await Promise.all([
       this.systemPrisma.tenantMember.findMany({
         where,
-        include: { user: true },
+        include: {
+          user: true,
+          roleAssignments: {
+            where: { tenant_id: tenantId },
+            orderBy: [{ role: { name: 'asc' } }, { role_id: 'asc' }],
+            select: {
+              role: { select: { id: true, name: true, system_key: true } },
+            },
+          },
+        },
         orderBy: withIdTieBreak([{ createdAt: 'asc' }]),
         skip,
         take: limit,
@@ -176,12 +185,13 @@ export class TenantMemberService {
     );
 
     return {
-      data: memberships.map((membership) =>
-        mapTenantMember(
+      data: memberships.map((membership) => ({
+        ...mapTenantMember(
           membership,
           statuses.get(membership.user.firebaseUid ?? '') ?? null,
         ),
-      ),
+        assignedRoles: assignedRolesOf(membership.roleAssignments),
+      })),
       meta: buildTenantMemberListMeta(total, page, limit),
     };
   }
