@@ -23,6 +23,7 @@ export function memberRoleLabel(member: TenantMember, t: TFunction<'settings'>):
 export function hasRolesBesideColumn(member: TenantMember): boolean {
   const assigned = member.assignedRoles
   if (!assigned) return false
-  if (assigned.length === 0) return !memberFlagRole(member)
-  return assigned.length > 1 || assigned.some((role) => !role.systemKey)
+  // Owner and demo are flags: every assigned role comes on top of what the column says.
+  if (memberFlagRole(member)) return assigned.length > 0
+  return assigned.length !== 1 || !assigned[0].systemKey
 }

@@ -18,6 +18,19 @@ const customOnly = {
 afterEach(cleanup)
 
 describe('MemberRoleField with custom roles', () => {
+  it('treats a further role of an owner as one that a replacement removes', () => {
+    render(
+      <MemberRoleField
+        member={{ ...customOnly, role: 'OWNER', assignedRoles: [{ name: 'Verkauf', systemKey: 'SALES' }] }}
+        access={{ locked: false, lockReason: null }}
+        callerRole='OWNER'
+        isPending={false}
+        onRoleChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('combobox', { name: texts.roleAria })).toHaveTextContent(texts.roleChange.choose)
+  })
+
   it('replaces them with the stored role too and names what is removed', async () => {
     const onRoleChange = vi.fn()
     render(
