@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { activeHoldWhere } from './purchase-invoice-hold.js';
 import { NOT_REVERSED_WHERE } from './purchase-invoice-payment.helpers.js';
 import { purchaseInvoiceSearchConditions } from './purchase-invoice-search.js';
 import {
@@ -50,7 +51,13 @@ export const PURCHASE_INVOICE_DOCUMENT_FILTERS = ['missing'] as const;
 export type PurchaseInvoiceDocumentFilter =
   (typeof PURCHASE_INVOICE_DOCUMENT_FILTERS)[number];
 
+/** AUT-4911 "Zurückgehalten": bills with a "do not pay" mark that counts today. */
+export const PURCHASE_INVOICE_HOLD_FILTERS = ['active'] as const;
+export type PurchaseInvoiceHoldFilter =
+  (typeof PURCHASE_INVOICE_HOLD_FILTERS)[number];
+
 export type PurchaseInvoiceListFilters = {
+  hold?: PurchaseInvoiceHoldFilter;
   document?: PurchaseInvoiceDocumentFilter;
   vendorId?: string;
   status?: PurchaseInvoiceStatus;
@@ -125,6 +132,7 @@ export function purchaseInvoiceListFilterContext(
     status: query.status ?? '',
     due: query.due ?? '',
     ...(query.document && { document: query.document }),
+    ...(query.hold && { hold: query.hold }),
     search: normalizePurchaseInvoiceSearch(query.search) ?? '',
   };
 }
@@ -152,6 +160,7 @@ export function buildPurchaseInvoiceListWhere(
   const and = [
     ...[due.AND ?? []].flat(),
     ...(search ? purchaseInvoiceSearchConditions(tenantId, search) : []),
+    ...(query.hold === 'active' ? [activeHoldWhere(tenantId, now)] : []),
   ];
   return {
     tenant_id: tenantId,

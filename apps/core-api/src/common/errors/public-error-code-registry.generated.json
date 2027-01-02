@@ -5517,6 +5517,30 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_HOLD_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_HOLD_CHANGE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_HOLD_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_HOLD_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_HOLD_NOT_HOLDABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_HOLD_UNTIL_PAST": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_ALREADY_POSTED": {
       "public": true,
       "params": [
@@ -5788,6 +5812,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_BILL_HELD": {
       "public": true,
       "params": []
     },

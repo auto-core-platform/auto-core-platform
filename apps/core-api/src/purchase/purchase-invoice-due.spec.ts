@@ -53,7 +53,29 @@ describe('summarizePurchaseInvoices (AUT-1531)', () => {
       due_soon: { count: 0, amount: '0.00' },
       skonto: { count: 0, amount: '0.00' },
       pay_week: { count: 0, amount: '0.00' },
+      held: { count: 0, amount: '0.00' },
     });
+  });
+
+  it('WHEN bills are held, in part or with a mark that ran out THEN held sums only what counts today and open stays (AUT-4911)', () => {
+    const hold = (amount: string | null, until: string | null) => [
+      {
+        reason: 'WRONG_PRICE' as const,
+        note: null,
+        amount,
+        hold_until: until ? day(until) : null,
+      },
+    ];
+    const result = summarizePurchaseInvoices(
+      [
+        { ...row('1000.00', '2026-12-31'), holds: hold('200.00', null) },
+        { ...row('300.00', '2026-12-31'), holds: hold(null, '2026-12-14') },
+        { ...row('50.00', '2026-12-31'), holds: hold(null, '2026-12-13') },
+      ],
+      now,
+    );
+    expect(result.held).toEqual({ count: 2, amount: '500.00' });
+    expect(result.open).toEqual({ count: 3, amount: '1350.00' });
   });
 
   it('WHEN a Skonto deadline falls into today to day +7 THEN the open amount is summed as skonto (AUT-2767)', () => {

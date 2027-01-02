@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toAccess, type Access } from '@/access/access'
 import type { FixtureRole } from '@/access/role-permissions'
 import * as purchaseInvoicesApi from '@/api/usePurchaseInvoices'
+import * as holdApi from '@/api/purchase-invoice-hold'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { toast } from 'sonner'
 import deFinance from '../../../../../locales/de/finance.json'
 import PurchaseBillDetailPage from './PurchaseBillDetailPage'
@@ -14,6 +16,7 @@ vi.mock('@/features/purchase-bills/components/PurchaseBillLegalEntityField', () 
   PurchaseBillLegalEntityAssign: () => null,
 }))
 vi.mock('@/api/usePurchaseInvoices')
+vi.mock('@/api/purchase-invoice-hold')
 // The payee block has its own tests (PurchaseBillPayee.test.tsx); here it would call the vendor API.
 vi.mock('./PurchaseBillPayee', () => ({ PurchaseBillPayee: () => null }))
 let role: FixtureRole = 'ADMIN'
@@ -72,6 +75,8 @@ const cancelMutate = vi.fn()
 const cancelBillMutate = vi.fn()
 const copyMutate = vi.fn()
 const counterEntryMutate = vi.fn()
+const holdMutate = vi.fn()
+const releaseMutate = vi.fn()
 const CANCEL = deFinance.purchaseBills.cancel
 const activePayment = {
   id: 'pay-1', paid_at: '2026-12-01T00:00:00.000Z', amount: '100.00', discount_amount: '0.00', note: null,
@@ -80,6 +85,12 @@ const activePayment = {
 
 describe('PurchaseBillDetailPage (AUT-659)', () => {
   beforeEach(() => {
+    vi.mocked(holdApi.useSetPurchaseInvoiceHold).mockReturnValue(
+      { mutate: holdMutate, isPending: false, isError: false } as unknown as ReturnType<typeof holdApi.useSetPurchaseInvoiceHold>,
+    )
+    vi.mocked(holdApi.useReleasePurchaseInvoiceHold).mockReturnValue(
+      { mutate: releaseMutate, isPending: false, isError: false } as unknown as ReturnType<typeof holdApi.useReleasePurchaseInvoiceHold>,
+    )
     vi.mocked(purchaseInvoicesApi.usePostPurchaseInvoice).mockReturnValue(
       { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePostPurchaseInvoice>,
     )
@@ -413,6 +424,111 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(screen.getByTestId('purchase-payment-pay-1')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deFinance.actions.markAsPaid })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deFinance.purchaseBills.payment.cancel })).not.toBeInTheDocument()
+  })
+
+  describe('bill marked "do not pay" (AUT-4911)', () => {
+    const HOLD = deFinance.purchaseBills.hold
+    const PAYMENT = deFinance.purchaseBills.payment
+    const hold = { reason: 'WRONG_PRICE', note: 'Angebot 80 €', until: null, held_amount: '324.00', payable_amount: '0.00' }
+    const button = (name: string) => screen.queryByRole('button', { name })
+    const open = (data: Record<string, unknown>) => {
+      mockQuery({ data: { ...postedBill, ...data } })
+      renderPage()
+    }
+    const chooseReason = async (reason: string) => {
+      fireEvent.keyDown(screen.getByRole('combobox', { name: HOLD.reason }), { key: 'ArrowDown' })
+      fireEvent.click(await screen.findByRole('option', { name: reason }))
+    }
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+    it('WHEN SALES holds 200 of the bill THEN reason and amount are sent and the payable rest is shown', async () => {
+      role = 'SALES'
+      open({})
+      fireEvent.click(button(HOLD.action)!)
+      expect(screen.getByText(HOLD.errors.reasonRequired)).toBeInTheDocument()
+      expect(button(HOLD.save)).toBeDisabled()
+
+      await chooseReason(HOLD.reasons.WRONG_QUANTITY)
+      type(HOLD.amount, '200')
+      expect(screen.getByRole('status')).toHaveTextContent(/124,00/)
+      fireEvent.click(button(HOLD.save)!)
+
+      expect(holdMutate.mock.calls[0][0]).toEqual({ reason: 'WRONG_QUANTITY', note: null, amount: 200, until: null })
+    })
+
+    it('WHEN the reason is "other" or the amount is too high THEN saving is blocked with the reason', async () => {
+      open({})
+      fireEvent.click(button(HOLD.action)!)
+      await chooseReason(HOLD.reasons.OTHER)
+      expect(screen.getByText(HOLD.errors.noteRequired)).toBeInTheDocument()
+      type(HOLD.note, 'Rücksprache')
+      type(HOLD.amount, '324,01')
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(/324,00/)
+      type(HOLD.amount, '')
+      fireEvent.click(button(HOLD.save)!)
+      expect(holdMutate.mock.calls[0][0]).toMatchObject({ reason: 'OTHER', note: 'Rücksprache', amount: null })
+    })
+
+    it('WHEN the bill is held THEN SALES sees the mark but can neither change nor remove it', () => {
+      role = 'SALES'
+      open({ hold })
+      const notice = screen.getByTestId('purchase-bill-hold')
+      expect(notice).toHaveTextContent(HOLD.reasons.WRONG_PRICE)
+      expect(notice).toHaveTextContent('Angebot 80 €')
+      for (const name of [HOLD.action, HOLD.edit, HOLD.release]) expect(button(name)).not.toBeInTheDocument()
+    })
+
+    it('WHEN ACCOUNTING removes the mark THEN the note is sent', () => {
+      role = 'ACCOUNTING'
+      open({ hold, hold_credit_received: true })
+      expect(screen.getByText(HOLD.creditReceived)).toBeInTheDocument()
+      fireEvent.click(button(HOLD.release)!)
+      const dialog = within(screen.getByRole('dialog'))
+      fireEvent.change(dialog.getByLabelText(HOLD.note), { target: { value: ' Geklärt ' } })
+      fireEvent.click(dialog.getByRole('button', { name: HOLD.release }))
+      expect(releaseMutate.mock.calls[0][0]).toBe('Geklärt')
+    })
+
+    it('WHEN the mark ran out THEN the bill says so and can be held again', () => {
+      role = 'SALES'
+      open({ hold: null, hold_expired: true })
+      expect(screen.getByText(HOLD.expired)).toBeInTheDocument()
+      expect(button(HOLD.action)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['paid', { status: 'PAID', open_amount: '0.00' }],
+      ['reversed', { reversals: [{ id: 'r1', vendor_invoice_number: 'X' }] }],
+    ])('WHEN the bill is %s THEN it cannot be held', (_, data) => {
+      open(data)
+      expect(button(HOLD.action)).not.toBeInTheDocument()
+    })
+
+    it('WHEN a held bill is paid THEN it needs the confirmation and a note', async () => {
+      payMutate.mockResolvedValue({ id: 'pb-1' })
+      open({ hold })
+      fireEvent.click(button(deFinance.actions.markAsPaid)!)
+      expect(screen.getByText(PAYMENT.errors.holdUnconfirmed)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('checkbox', { name: HOLD.payAnyway }))
+      expect(screen.getByText(PAYMENT.errors.holdNoteRequired)).toBeInTheDocument()
+      type(PAYMENT.note, 'Schon überwiesen')
+      fireEvent.click(button(PAYMENT.save)!)
+
+      await waitFor(() => expect(payMutate).toHaveBeenCalledTimes(1))
+      expect(payMutate.mock.calls[0][0].payload).toMatchObject({ amount: 324, confirmHold: true, note: 'Schon überwiesen' })
+    })
+
+    it('WHEN only a part is held THEN the payable rest is proposed and paid without a question', async () => {
+      payMutate.mockResolvedValue({ id: 'pb-1' })
+      open({ hold: { ...hold, held_amount: '24.00', payable_amount: '300.00' } })
+      fireEvent.click(button(deFinance.actions.markAsPaid)!)
+      expect(screen.getByLabelText(PAYMENT.amount)).toHaveValue('300,00')
+      expect(screen.queryByRole('checkbox', { name: HOLD.payAnyway })).not.toBeInTheDocument()
+      fireEvent.click(button(PAYMENT.save)!)
+
+      await waitFor(() => expect(payMutate).toHaveBeenCalledTimes(1))
+      expect(payMutate.mock.calls[0][0].payload).toEqual({ amount: 300, paidAt: formatLocalDateInZone(new Date(), 'Europe/Vienna') })
+    })
   })
 
   it('WHEN a member may post but not edit THEN the draft is read-only with Rechnung buchen', () => {

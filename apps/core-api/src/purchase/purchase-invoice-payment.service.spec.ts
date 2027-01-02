@@ -306,6 +306,65 @@ describe('PurchaseInvoicePaymentService', () => {
       expect(prisma.purchaseInvoicePayment.create).toHaveBeenCalledTimes(1);
     });
 
+    describe('bill marked "do not pay" (AUT-4911)', () => {
+      const held = (amount: string | null, until: string | null = null) =>
+        prisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
+          ...invoice(),
+          holds: [
+            {
+              reason: 'WRONG_PRICE',
+              note: null,
+              amount: amount && new Prisma.Decimal(amount),
+              hold_until: until && new Date(`${until}T00:00:00.000Z`),
+            },
+          ],
+        });
+      const record = (dto: RecordPurchaseInvoicePaymentDto) =>
+        service.record('t-1', 'u-1', 'inv-1', dto, false, NOW);
+      const stored = () =>
+        prisma.purchaseInvoicePayment.create.mock.calls[0][0].data;
+
+      it.each([
+        ['without a confirmation', { note: 'Überwiesen' }],
+        ['without a note', { confirmHold: true }],
+        ['with a blank note', { confirmHold: true, note: '  ' }],
+      ])('refuses a payment %s', async (_, extra) => {
+        held(null);
+        await expect(record({ amount: 100, ...extra })).rejects.toMatchObject({
+          response: { code: 'PURCHASE_PAYMENT_BILL_HELD' },
+        });
+        expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
+      });
+
+      it('records a confirmed payment as paid despite the mark', async () => {
+        held(null);
+        await record({ amount: 100, confirmHold: true, note: 'Überwiesen' });
+        expect(stored()).toMatchObject({
+          despite_hold: true,
+          note: 'Überwiesen',
+        });
+      });
+
+      it('takes the payable rest without a question, one cent more needs it', async () => {
+        held('20.00');
+        await expect(record({ amount: 80.01 })).rejects.toMatchObject({
+          response: { code: 'PURCHASE_PAYMENT_BILL_HELD' },
+        });
+        await record({ amount: 80 });
+        expect(stored()).toMatchObject({ despite_hold: false });
+      });
+
+      it('asks nothing after the last day of the mark, but on it', async () => {
+        held(null, '2026-12-06');
+        await expect(record({ amount: 100 })).rejects.toMatchObject({
+          response: { code: 'PURCHASE_PAYMENT_BILL_HELD' },
+        });
+        held(null, '2026-12-05');
+        await record({ amount: 100 });
+        expect(stored()).toMatchObject({ despite_hold: false });
+      });
+    });
+
     it('never settles a 0 € bill without a payment (AUT-2571)', async () => {
       prisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
         ...invoice(),

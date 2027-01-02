@@ -2,6 +2,11 @@ import { BadRequestException } from '@nestjs/common';
 import { PurchaseInvoiceStatus, Prisma } from '@prisma/client';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
+  activeHold,
+  heldAmount,
+  type HoldRow,
+} from './purchase-invoice-hold.js';
+import {
   NOT_REVERSED_WHERE,
   openAmount,
 } from './purchase-invoice-payment.helpers.js';
@@ -92,6 +97,8 @@ export type PurchaseInvoiceSummary = {
   due_soon: PurchaseInvoiceSummaryBucket;
   skonto: PurchaseInvoiceSummaryBucket;
   pay_week: PurchaseInvoiceSummaryBucket;
+  /** Part of `open` that is marked "do not pay" (AUT-4911). */
+  held: PurchaseInvoiceSummaryBucket;
 };
 
 type SummaryRow = {
@@ -103,6 +110,7 @@ type SummaryRow = {
     discount_amount: Prisma.Decimal.Value;
     cancelled_at?: Date | null;
   }[];
+  holds?: readonly HoldRow[];
 };
 
 /**
@@ -121,6 +129,7 @@ export function summarizePurchaseInvoices(
     due_soon: { count: 0, amount: new Decimal(0) },
     skonto: { count: 0, amount: new Decimal(0) },
     pay_week: { count: 0, amount: new Decimal(0) },
+    held: { count: 0, amount: new Decimal(0) },
   };
   const add = (key: keyof typeof sums, amount: Decimal) => {
     sums[key].count += 1;
@@ -130,6 +139,8 @@ export function summarizePurchaseInvoices(
     const open = openAmount(row.total_amount, row.payments);
     if (!open.gt(0)) continue;
     add('open', open);
+    const hold = activeHold(row.holds, now);
+    if (hold) add('held', heldAmount(hold, open));
     if (row.due_date < today) add('overdue', open);
     else if (row.due_date < soonEnd) add('due_soon', open);
     const deadline = row.skonto_deadline;
@@ -155,5 +166,6 @@ export function summarizePurchaseInvoices(
       count: sums.pay_week.count,
       amount: sums.pay_week.amount.toFixed(2),
     },
+    held: { count: sums.held.count, amount: sums.held.amount.toFixed(2) },
   };
 }

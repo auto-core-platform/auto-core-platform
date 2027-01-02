@@ -1,3 +1,4 @@
+import type { PurchaseInvoiceHoldReason } from '@/api/purchase-invoice-hold'
 import type { PurchaseInvoice, PurchaseInvoicePayment } from '@/api/types'
 
 export type HistoryUser = PurchaseInvoicePayment['recorded_by_user']
@@ -9,7 +10,7 @@ export function historyUserName(user: HistoryUser | undefined): string {
 
 export type PurchaseBillHistoryStep = {
     key: string
-    kind: 'created' | 'posted' | 'paid' | 'offset' | 'paymentCancelled' | 'cancelled' | 'returned'
+    kind: 'created' | 'posted' | 'paid' | 'offset' | 'paymentCancelled' | 'cancelled' | 'returned' | 'held' | 'released'
     at: string
     user: HistoryUser | undefined
     /** Paid or cancelled payment amount. */
@@ -17,6 +18,10 @@ export type PurchaseBillHistoryStep = {
     /** Posted despite a different total on the supplier's document: that total and the confirmed difference. */
     difference?: { documentTotal: number; amount: number }
     reason?: string | null
+    /** Why the payment is held back (AUT-4911). */
+    holdReason?: PurchaseInvoiceHoldReason
+    /** Recorded although the bill was marked "do not pay". */
+    despiteHold?: boolean
 }
 
 function postedDifference(invoice: PurchaseInvoice): PurchaseBillHistoryStep['difference'] {
@@ -34,6 +39,8 @@ function paymentSteps(payment: PurchaseInvoicePayment): PurchaseBillHistoryStep[
         at: payment.createdAt,
         user: payment.recorded_by_user,
         amount,
+        despiteHold: payment.despite_hold,
+        reason: payment.despite_hold ? payment.note : null,
     }
     if (!payment.cancelled_at) return [recorded]
     return [
@@ -45,6 +52,23 @@ function paymentSteps(payment: PurchaseInvoicePayment): PurchaseBillHistoryStep[
             user: payment.cancelled_by_user,
             amount,
         },
+    ]
+}
+
+function holdSteps(hold: NonNullable<PurchaseInvoice['holds']>[number]): PurchaseBillHistoryStep[] {
+    const held: PurchaseBillHistoryStep = {
+        key: `held-${hold.id}`,
+        kind: 'held',
+        at: hold.created_at,
+        user: hold.created_by_user,
+        amount: hold.amount == null ? undefined : Number(hold.amount),
+        holdReason: hold.reason,
+        reason: hold.note,
+    }
+    if (!hold.released_at) return [held]
+    return [
+        held,
+        { key: `released-${hold.id}`, kind: 'released', at: hold.released_at, user: hold.released_by_user, reason: hold.release_note },
     ]
 }
 
@@ -63,6 +87,7 @@ export function purchaseBillHistory(invoice: PurchaseInvoice): PurchaseBillHisto
         })
     }
     steps.push(...(invoice.payments ?? []).flatMap(paymentSteps))
+    steps.push(...(invoice.holds ?? []).flatMap(holdSteps))
     if (invoice.status === 'CANCELLED' && invoice.cancelled_at) {
         steps.push({
             key: 'cancelled',

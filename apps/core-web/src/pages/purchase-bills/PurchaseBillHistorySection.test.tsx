@@ -83,6 +83,28 @@ describe('PurchaseBillHistorySection (AUT-3270)', () => {
         expect(history.getByRole('heading', { name: deFinance.purchaseBills.history.title })).toBeInTheDocument()
     })
 
+    it('WHEN a bill was held, released and paid while held again THEN who, when and why are listed (AUT-4911)', () => {
+        const mark = { note: null, amount: null, hold_until: null, released_at: null, released_by_user: null, release_note: null }
+        const history = renderHistory({
+            holds: [
+                {
+                    ...mark, id: 'h1', reason: 'WRONG_PRICE', note: 'Angebot 80', amount: '20.00',
+                    created_at: '2026-01-10T10:00:00.000Z', created_by_user: user('Petra'),
+                    released_at: '2026-01-11T10:00:00.000Z', released_by_user: user('Anna'), release_note: 'Geklärt',
+                },
+                { ...mark, id: 'h2', reason: 'GOODS_DAMAGED', created_at: '2026-01-11T12:00:00.000Z', created_by_user: user('Petra') },
+            ],
+            payments: [{ ...payment, despite_hold: true, note: 'Lief schon' }],
+        })
+
+        expect(steps(history)).toEqual(['created', 'held', 'released', 'held', 'paid'])
+        const [, held, released, , paid] = history.getAllByRole('listitem')
+        const t = deFinance.purchaseBills.hold
+        for (const text of ['Petra Test', t.reasons.WRONG_PRICE, '20,00', 'Angebot 80']) expect(held).toHaveTextContent(text)
+        for (const text of ['Anna Test', 'Geklärt']) expect(released).toHaveTextContent(text)
+        for (const text of [t.history.paidDespite, 'Lief schon']) expect(paid).toHaveTextContent(text)
+    })
+
     it('WHEN a draft went back to the supplier THEN the history says returned, not cancelled', () => {
         const history = renderHistory({
             status: 'CANCELLED', invoice_number: null,

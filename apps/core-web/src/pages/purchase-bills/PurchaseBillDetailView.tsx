@@ -12,6 +12,7 @@ import { PurchaseBillLegalEntityAssign } from '@/features/purchase-bills/compone
 import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
 import { PurchaseBillEInvoiceCard } from '@/features/purchase-bills/e-invoice/PurchaseBillEInvoiceCard'
 import { EInvoicePaymentNotice } from '@/features/purchase-bills/e-invoice/EInvoiceWarnings'
+import { PurchaseBillHoldSection } from '@/features/purchase-bills/hold/PurchaseBillHoldSection'
 import { PurchaseBillPostDraftButton } from './PurchaseBillPostDraftButton'
 import { PurchaseBillPayee } from './PurchaseBillPayee'
 import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
@@ -60,6 +61,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                 </div>
             </div>
 
+            <PurchaseBillHoldSection invoice={invoice} />
             <PurchaseBillSummaryCard invoice={invoice} />
             {invoice.status !== 'CANCELLED' && (
                 <PurchaseBillLegalEntityAssign
@@ -80,6 +82,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                 onOpenChange={setPaymentOpen}
                 invoiceId={invoice.id}
                 openAmount={parseFloat(invoice.open_amount)}
+                hold={invoice.hold}
                 notice={<EInvoicePaymentNotice invoice={invoice} />}
                 payee={<PurchaseBillPayee vendorId={invoice.vendor_id} reference={invoice.vendor_invoice_number} />}
                 terms={{

@@ -24,6 +24,11 @@ export function purchaseInvoiceDueFilter(query: FilterSource): PurchaseInvoiceDu
   return PURCHASE_INVOICE_DUE_FILTERS.find((due) => due === value)
 }
 
+/** "Zurückgehalten" filter (`filter_hold`): bills with an active "do not pay" mark (AUT-4911); any other value is ignored. */
+export function purchaseInvoiceHoldFilter(query: FilterSource): 'active' | undefined {
+  return query.filters.some((filter) => filter.field === 'hold' && filter.value === 'active') ? 'active' : undefined
+}
+
 export const PURCHASE_INVOICE_DOCUMENT_FILTERS = ['missing'] as const
 export type PurchaseInvoiceDocumentFilter = (typeof PURCHASE_INVOICE_DOCUMENT_FILTERS)[number]
 

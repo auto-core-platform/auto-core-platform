@@ -5,6 +5,7 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DueCsvValues, OpenCsvValues, SkontoCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
+import { PurchaseBillHoldMark, PurchaseBillPayableRest } from '@/features/purchase-bills/hold/PurchaseBillHoldMark'
 import { MissingGoodsMark } from '@/pages/purchase-bills/MissingGoodsMark'
 import { PurchaseBillDueBadge } from '@/pages/purchase-bills/PurchaseBillDueBadge'
 import { getPayReason } from '@/pages/purchase-bills/purchase-bill-due'
@@ -71,12 +72,15 @@ export function usePayablesColumns(showReason: boolean): ColumnDef<PurchaseInvoi
       },
       {
         accessorKey: 'vendor_invoice_number',
-        meta: { mobile: 'subtitle' },
+        meta: { mobile: 'subtitle', csv: { parts: [{ id: 'number', header: t('payables.columns.billNumber') }] } },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.billNumber')} />,
         cell: ({ row }) => (
           <span className='inline-flex flex-wrap items-center gap-2'>
-            <span className='font-medium'>{row.original.vendor_invoice_number}</span>
+            <span className='font-medium' data-csv-part='number'>
+              {row.original.vendor_invoice_number}
+            </span>
             <MissingGoodsMark bill={row.original} />
+            <PurchaseBillHoldMark hold={row.original.hold} />
           </span>
         ),
       },
@@ -116,6 +120,7 @@ export function usePayablesColumns(showReason: boolean): ColumnDef<PurchaseInvoi
         cell: ({ row }) => (
           <div className='text-right font-medium' data-testid='payable-open-amount'>
             {formatCurrency(row.original.open_amount)}
+            <PurchaseBillPayableRest hold={row.original.hold} />
             <OpenCsvValues bill={row.original} />
           </div>
         ),

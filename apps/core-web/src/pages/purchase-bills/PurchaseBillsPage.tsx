@@ -24,6 +24,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { DataTable } from '@/components/data-table/DataTable'
 import { usePurchaseBillStatusLabel } from './purchase-bill-status'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { PurchaseBillHoldMark } from '@/features/purchase-bills/hold/PurchaseBillHoldMark'
 import { MissingGoodsMark } from './MissingGoodsMark'
 import { PurchaseBillDocumentMark, WithoutDocumentChip } from './PurchaseBillDocumentListControls'
 import { parseLocalDate } from '@/lib/date-utils'
@@ -110,15 +111,20 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'vendor_invoice_number',
-            meta: { mobile: 'additional', label: t('columns.billNumber') },
+            meta: {
+                mobile: 'additional',
+                label: t('columns.billNumber'),
+                csv: { parts: [{ id: 'number', header: t('columns.billNumber') }] },
+            },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.billNumber')} />
             ),
             cell: ({ row }) => (
                 <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{row.original.vendor_invoice_number}</span>
+                    <span className="font-medium" data-csv-part="number">{row.original.vendor_invoice_number}</span>
                     <PurchaseBillDocumentMark bill={row.original} />
                     <MissingGoodsMark bill={row.original} />
+                    <PurchaseBillHoldMark hold={row.original.hold} />
                 </div>
             ),
         },

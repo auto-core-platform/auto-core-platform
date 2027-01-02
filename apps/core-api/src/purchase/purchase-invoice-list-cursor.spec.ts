@@ -28,6 +28,25 @@ describe('purchase invoice list cursor helpers', () => {
     });
   });
 
+  it('WHEN the hold filter is "active" THEN only bills with a mark of the tenant that counts today match (AUT-4911)', () => {
+    const where = buildPurchaseInvoiceListWhere('t1', { hold: 'active' });
+    expect([where.AND].flat()).toEqual([
+      expect.objectContaining({
+        status: { in: ['DRAFT', 'POSTED'] },
+        reverses_invoice_id: null,
+        holds: {
+          some: expect.objectContaining({
+            tenant_id: 't1',
+            released_at: null,
+          }),
+        },
+      }),
+    ]);
+    expect(purchaseInvoiceListFilterContext({ hold: 'active' })).toMatchObject({
+      hold: 'active',
+    });
+  });
+
   it.each([
     [undefined, undefined, 'due_date', 'asc'],
     ['due_date', 'desc', 'due_date', 'desc'],

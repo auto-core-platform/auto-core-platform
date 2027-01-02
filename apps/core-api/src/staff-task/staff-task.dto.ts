@@ -256,6 +256,23 @@ export class StaffTaskCashItemDto {
   amount!: string;
 }
 
+export class StaffTaskBillHoldDto {
+  @ApiProperty({ description: 'The supplier bill.' })
+  id!: string;
+
+  @ApiProperty()
+  bill_number!: string;
+
+  @ApiProperty()
+  vendor_name!: string;
+
+  @ApiProperty({ example: '800.00' })
+  open_amount!: string;
+
+  @ApiProperty({ example: '2027-01-31', description: 'Last day of the mark.' })
+  held_until!: string;
+}
+
 export class MyStaffTasksResponseDto {
   @ApiProperty({ type: [StaffTaskResponseDto] })
   tasks!: StaffTaskResponseDto[];
@@ -274,6 +291,12 @@ export class MyStaffTasksResponseDto {
     description: 'Open points of closed register days (AUT-4491).',
   })
   cash_items!: StaffTaskCashItemDto[];
+
+  @ApiProperty({
+    type: [StaffTaskBillHoldDto],
+    description: 'Supplier bills whose "do not pay" mark ran out (AUT-4911).',
+  })
+  bill_holds!: StaffTaskBillHoldDto[];
 }
 
 export class StaffTaskListResponseDto {

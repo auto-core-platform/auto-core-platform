@@ -764,23 +764,26 @@ function IgnoreButton({
   )
 }
 
-/** The confirm button with the visible reason while two suggestions are tied. */
+/** The confirm button with the visible reason while two suggestions are tied or a held bill lacks its note. */
 function ConfirmAction({
   canConfirm,
   tiedCount,
+  holdNoteMissing,
   isConfirming,
   isIgnoring,
   onConfirm,
 }: {
   canConfirm: boolean
   tiedCount: number
+  holdNoteMissing: boolean
   isConfirming: boolean
   isIgnoring: boolean
   onConfirm: () => void
 }) {
   const { t } = useTranslation('finance')
   const reasonId = useId()
-  const reason = tiedCount > 0 ? t('bankReconciliation.tiedSuggestions', { count: tiedCount }) : null
+  const tiedReason = tiedCount > 0 ? t('bankReconciliation.tiedSuggestions', { count: tiedCount }) : null
+  const reason = holdNoteMissing ? t('purchaseBills.payment.errors.holdNoteRequired') : tiedReason
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -810,6 +813,7 @@ function DetailActionFooter({
   canIgnore,
   canConfirm,
   tiedCount,
+  holdNoteMissing,
   isConfirming,
   isIgnoring,
   onConfirm,
@@ -820,6 +824,7 @@ function DetailActionFooter({
   canIgnore: boolean
   canConfirm: boolean
   tiedCount: number
+  holdNoteMissing: boolean
   isConfirming: boolean
   isIgnoring: boolean
   onConfirm: () => void
@@ -840,6 +845,7 @@ function DetailActionFooter({
           <ConfirmAction
             canConfirm={canConfirm}
             tiedCount={tiedCount}
+            holdNoteMissing={holdNoteMissing}
             isConfirming={isConfirming}
             isIgnoring={isIgnoring}
             onConfirm={onConfirm}
@@ -1252,6 +1258,7 @@ function OpenTransactionPanel({
         canIgnore={transaction.status === 'UNMATCHED'}
         canConfirm={canConfirm}
         tiedCount={tiedCount}
+        holdNoteMissing={picker.manual.holdNoteMissing}
         isConfirming={isConfirming}
         isIgnoring={isIgnoring}
         onConfirm={onConfirm}

@@ -1351,6 +1351,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a draft or open bill "do not pay" (AUT-4911) */
+        put: operations["PurchaseInvoiceHoldController_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-invoices/{id}/hold/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove the "do not pay" mark of a bill */
+        post: operations["PurchaseInvoiceHoldController_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/{vendorId}/unbilled-receipts": {
         parameters: {
             query?: never;
@@ -21024,6 +21058,41 @@ export interface components {
             /** @description Set when the file names an account the supplier record lacks. */
             bank_mismatch: components["schemas"]["PurchaseInvoiceBankMismatchDto"] | null;
         };
+        /** @enum {string} */
+        PurchaseInvoiceHoldReason: "GOODS_DAMAGED" | "WRONG_QUANTITY" | "WRONG_PRICE" | "CREDIT_NOTE_EXPECTED" | "OTHER";
+        PurchaseInvoiceHoldDto: {
+            reason: components["schemas"]["PurchaseInvoiceHoldReason"];
+            note: string | null;
+            /** @description Last day the mark holds (YYYY-MM-DD). */
+            until: string | null;
+            /** @example 200.00 */
+            held_amount: string;
+            /**
+             * @description Open amount less the held part.
+             * @example 800.00
+             */
+            payable_amount: string;
+        };
+        PurchaseInvoicePaymentUserDto: {
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            email: string;
+        };
+        PurchaseInvoiceHoldHistoryDto: {
+            id: string;
+            reason: components["schemas"]["PurchaseInvoiceHoldReason"];
+            note: string | null;
+            /** @example 200.00 */
+            amount: string | null;
+            hold_until: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by_user: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            released_at: string | null;
+            released_by_user: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            release_note: string | null;
+        };
         PurchaseInvoiceLinePurchaseOrderDto: {
             id: string;
             order_number: string;
@@ -21077,12 +21146,6 @@ export interface components {
             missing_quantity?: string;
             shortage_choice?: components["schemas"]["PurchaseShortageChoice"] | null;
         };
-        PurchaseInvoicePaymentUserDto: {
-            id: string;
-            firstName: string | null;
-            lastName: string | null;
-            email: string;
-        };
         PurchaseInvoicePaymentCreditNoteDto: {
             credit_number: string;
         };
@@ -21095,6 +21158,8 @@ export interface components {
             /** @example 0.00 */
             discount_amount: string;
             note?: string | null;
+            /** @description Recorded although the bill was marked "do not pay". */
+            despite_hold?: boolean;
             recorded_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
             /** @description Set when the row is a supplier credit offset (AUT-2779). */
             vendor_credit_note?: components["schemas"]["PurchaseInvoicePaymentCreditNoteDto"] | null;
@@ -21181,6 +21246,14 @@ export interface components {
             paid_amount: string;
             /** @example 100.00 */
             open_amount: string;
+            /** @description Active "do not pay" mark (AUT-4911). */
+            hold?: components["schemas"]["PurchaseInvoiceHoldDto"] | null;
+            /** @description The mark ran past its last day and is undecided (detail). */
+            hold_expired?: boolean;
+            /** @description A supplier credit arrived after the mark (detail). */
+            hold_credit_received?: boolean;
+            /** @description All marks of the bill, oldest first (detail). */
+            holds?: components["schemas"]["PurchaseInvoiceHoldHistoryDto"][];
             /**
              * @description Net total of the lines (list rows only).
              * @example 83.33
@@ -21252,6 +21325,8 @@ export interface components {
             due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             skonto: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             pay_week: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            /** @description Part of `open` marked "do not pay" (AUT-4911). */
+            held: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
         };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
@@ -21349,6 +21424,8 @@ export interface components {
              */
             discountAmount?: number;
             note?: string;
+            /** @description AUT-4911: confirms a payment on a bill marked "do not pay"; `note` is then required. */
+            confirmHold?: boolean;
         };
         CancelPurchaseInvoicePaymentDto: {
             /** @description Blank values are rejected with a specific error code. */
@@ -21358,6 +21435,24 @@ export interface components {
              * @example 2026-12-10
              */
             cancelledOn?: string;
+        };
+        SetPurchaseInvoiceHoldDto: {
+            reason: components["schemas"]["PurchaseInvoiceHoldReason"];
+            /** @description Required for the reason OTHER. */
+            note?: string | null;
+            /**
+             * @description Held part of the open amount. Omitted: the whole bill.
+             * @example 200
+             */
+            amount?: number | null;
+            /**
+             * @description Last day the mark holds (YYYY-MM-DD).
+             * @example 2027-01-31
+             */
+            until?: string | null;
+        };
+        ReleasePurchaseInvoiceHoldDto: {
+            note?: string | null;
         };
         UnbilledReceiptDeliveryDto: {
             /** @example 2026-11-28 */
@@ -26659,6 +26754,10 @@ export interface components {
             outstandingAmount: string;
             suggestedAmount: string;
             writeOffLimits?: components["schemas"]["BankWriteOffLimitsDto"];
+            /** @description Active "do not pay" mark of an incoming bill (AUT-4911). */
+            hold?: components["schemas"]["PurchaseInvoiceHoldDto"] | null;
+            /** @description Booking this debit pays the held part: `holdNote` is needed. */
+            holdNoteRequired?: boolean;
         };
         BankCandidatesDto: {
             data: components["schemas"]["BankCandidateDto"][];
@@ -26700,6 +26799,8 @@ export interface components {
             source: "MANUAL" | "RULES";
             /** @description AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement. */
             acknowledgeRecordedTransfer?: boolean;
+            /** @description AUT-4911: why a bill marked "do not pay" is booked as paid; required for one. */
+            holdNote?: string;
         };
         BankCollectiveVendorDto: {
             /** Format: uuid */
@@ -26716,6 +26817,8 @@ export interface components {
             /** @description Cash discount available on the booking day. */
             discount: string;
             preselected: boolean;
+            /** @description Active "do not pay" mark (AUT-4911). */
+            hold: components["schemas"]["PurchaseInvoiceHoldDto"] | null;
         };
         BankCollectiveCreditDto: {
             /** Format: uuid */
@@ -26761,6 +26864,8 @@ export interface components {
             restReason?: string;
             /** @description Required when a discount deviates from the terms of a bill. */
             skontoNote?: string;
+            /** @description AUT-4911: why a bill marked "do not pay" is booked as paid; required for one. */
+            holdNote?: string;
         };
         LinkBankPaymentDto: {
             /** @description Version of the transaction the client saw. */
@@ -38065,6 +38170,19 @@ export interface components {
             /** @description The difference in EUR, signed. */
             amount: string;
         };
+        StaffTaskBillHoldDto: {
+            /** @description The supplier bill. */
+            id: string;
+            bill_number: string;
+            vendor_name: string;
+            /** @example 800.00 */
+            open_amount: string;
+            /**
+             * @description Last day of the mark.
+             * @example 2027-01-31
+             */
+            held_until: string;
+        };
         MyStaffTasksResponseDto: {
             tasks: components["schemas"]["StaffTaskResponseDto"][];
             follow_ups: components["schemas"]["StaffTaskFollowUpDto"][];
@@ -38072,6 +38190,8 @@ export interface components {
             for_reassignment: components["schemas"]["StaffTaskResponseDto"][];
             /** @description Open points of closed register days (AUT-4491). */
             cash_items: components["schemas"]["StaffTaskCashItemDto"][];
+            /** @description Supplier bills whose "do not pay" mark ran out (AUT-4911). */
+            bill_holds: components["schemas"]["StaffTaskBillHoldDto"][];
         };
         StaffTaskAssigneeDto: {
             id: string;
@@ -47387,6 +47507,7 @@ export interface operations {
                 cursor?: string;
                 document?: string;
                 due?: string;
+                hold?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
                 order?: "asc" | "desc";
@@ -47527,6 +47648,7 @@ export interface operations {
             query?: {
                 document?: string;
                 due?: string;
+                hold?: string;
                 search?: string;
                 status?: components["schemas"]["PurchaseInvoiceStatus"];
                 vendorId?: string;
@@ -47899,6 +48021,52 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchaseInvoiceHoldController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPurchaseInvoiceHoldDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchaseInvoiceHoldController_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleasePurchaseInvoiceHoldDto"];
+            };
+        };
+        responses: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

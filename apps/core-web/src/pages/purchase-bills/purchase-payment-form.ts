@@ -1,5 +1,6 @@
 import { parseEuroInput } from '@/lib/euro-input'
 import type { RecordPurchaseInvoicePaymentDto } from '@/api/types'
+import type { PurchaseInvoiceHold } from '@/api/purchase-invoice-hold'
 import { skontoAmount, skontoState, type SkontoTerms } from './purchase-payment-skonto'
 
 export type PaymentFormValues = {
@@ -18,6 +19,8 @@ export type PaymentFormError =
     | 'exceedsOpen'
     | 'skontoNotAllowed'
     | 'noteRequired'
+    | 'holdNoteRequired'
+    | 'holdUnconfirmed'
 
 /** Terms of the bill the dialog checks against; the server stays the authority (AUT-2573). */
 export type PaymentTerms = SkontoTerms & {
@@ -72,6 +75,13 @@ export function paymentBlocker(
     return null
 }
 
+/** True when money and Skonto reach into the part marked "do not pay" (AUT-4911); paying the rest does not. */
+export function paymentTouchesHold(values: PaymentFormValues, hold: PurchaseInvoiceHold | null | undefined): boolean {
+    const parsed = parseAmounts(values)
+    if (!hold || typeof parsed === 'string') return false
+    return toCents(parsed.amount) + toCents(parsed.discount) > toCents(Number(hold.payable_amount))
+}
+
 /** Validates the payment dialog against the open amount and the bill terms and builds the API payload. */
 export function buildPaymentPayload(
     values: PaymentFormValues,
@@ -103,8 +113,18 @@ function fullPaymentFields(paidAt: string, openAmount: number, terms?: SkontoTer
         : { amount: formatInput(openAmount), discount: '' }
 }
 
-/** Opening values: today and the full open amount (German decimal comma), minus Skonto inside the deadline. */
-export function initialPaymentValues(today: string, openAmount: number, terms?: SkontoTerms): PaymentFormValues {
+/**
+ * Opening values: today and the full open amount (German decimal comma), minus Skonto inside the deadline. Of a partly
+ * held bill only the payable rest is proposed.
+ */
+export function initialPaymentValues(
+    today: string,
+    openAmount: number,
+    terms?: SkontoTerms,
+    hold?: PurchaseInvoiceHold | null,
+): PaymentFormValues {
+    const payable = Number(hold?.payable_amount ?? 0)
+    if (payable > 0) return { paidAt: today, amount: formatInput(payable), discount: '', note: '' }
     return { paidAt: today, ...fullPaymentFields(today, openAmount, terms), note: '' }
 }
 

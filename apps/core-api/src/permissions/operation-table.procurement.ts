@@ -527,6 +527,19 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['fiscal_lock', 'business_state'],
   ),
+  // AUT-4911: everyone who works on bills marks one "do not pay"; only those who pay remove the mark.
+  'PurchaseInvoiceHoldController.set': op(
+    'purchase.invoice.update',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseInvoiceHoldController.release': op(
+    'purchase.invoice.pay',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['business_state'],
+  ),
   'PurchaseInvoiceController.cancelPayment': op(
     'purchase.invoice.pay',
     ADMINS_ACCOUNTING,

@@ -3,7 +3,7 @@ import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { resolveListSearch } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
-import { purchaseInvoiceDocumentFilter, purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
+import { purchaseInvoiceDocumentFilter, purchaseInvoiceDueFilter, purchaseInvoiceHoldFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
 import type { PurchaseInvoiceDocumentFilter, PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
 import type { PurchaseInvoice, PurchaseInvoiceStatus } from './types'
 import { fetchPurchaseInvoicesPage, purchaseInvoiceKeys, usePurchaseInvoices, type PurchaseInvoicesParams } from './usePurchaseInvoices'
@@ -47,6 +47,7 @@ function purchaseInvoiceFilters(query: DataTableQueryParams): {
   vendorId?: string
   due?: PurchaseInvoiceDueFilter
   document?: PurchaseInvoiceDocumentFilter
+  hold?: 'active'
 } {
   const search = resolveListSearch(query, ['vendor_invoice_number'])?.trim()
   return {
@@ -55,6 +56,7 @@ function purchaseInvoiceFilters(query: DataTableQueryParams): {
     ...(purchaseInvoiceVendorFilter(query) ? { vendorId: purchaseInvoiceVendorFilter(query) } : {}),
     ...(purchaseInvoiceDueFilter(query) ? { due: purchaseInvoiceDueFilter(query) } : {}),
     ...(purchaseInvoiceDocumentFilter(query) ? { document: purchaseInvoiceDocumentFilter(query) } : {}),
+    ...(purchaseInvoiceHoldFilter(query) ? { hold: purchaseInvoiceHoldFilter(query) } : {}),
   }
 }
 
@@ -65,6 +67,7 @@ function purchaseInvoiceEpisodeKey(query: DataTableQueryParams) {
     vendorId: purchaseInvoiceFilters(query).vendorId ?? '',
     due: purchaseInvoiceFilters(query).due ?? '',
     document: purchaseInvoiceFilters(query).document ?? '',
+    hold: purchaseInvoiceFilters(query).hold ?? '',
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',
   })

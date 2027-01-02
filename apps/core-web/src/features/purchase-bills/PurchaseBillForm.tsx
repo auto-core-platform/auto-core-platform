@@ -14,6 +14,7 @@ import { PurchaseBillVehicleProposal } from './components/PurchaseBillVehiclePro
 import { BillDocumentLeaveGuard, PurchaseBillLeaveGuard } from './components/PurchaseBillLeaveGuard'
 import { hasFileLines, openAssignmentCount } from './e-invoice/line-assignment'
 import { PurchaseBillEInvoiceCard } from './e-invoice/PurchaseBillEInvoiceCard'
+import { PurchaseBillHoldSection } from './hold/PurchaseBillHoldSection'
 import { usePurchaseBillAutoCreate } from './hooks/usePurchaseBillAutoCreate'
 import { useInitialBillFocus } from './hooks/useBillKeyboardFlow'
 import { usePurchaseBillForm } from './hooks/usePurchaseBillForm'
@@ -36,6 +37,7 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
       {/* Nothing typed into an outdated form can be saved (AUT-3259). */}
       <div className="space-y-6 inert:opacity-50" inert={Boolean(form.conflict)}>
         <PurchaseBillPageHeader form={form} />
+        {form.initialData && !form.conflict && <PurchaseBillHoldSection invoice={form.initialData} />}
         <PurchaseBillSimilarDialog match={form.similarBill.match} onAnswer={form.similarBill.answer} />
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
           <div className="bg-card rounded-lg border p-6 space-y-6">

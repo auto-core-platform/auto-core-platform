@@ -11,6 +11,8 @@ export type CollectiveDraft = {
   credits: Record<string, boolean>
   restReason: string
   skontoNote: string
+  /** Why bills marked "do not pay" are booked as paid (AUT-4911). */
+  holdNote: string
 }
 
 export type CollectiveProblem =
@@ -21,6 +23,7 @@ export type CollectiveProblem =
   | 'mismatch'
   | 'reason'
   | 'note'
+  | 'holdNote'
 
 export type CollectiveSummary = {
   billCents: number
@@ -30,6 +33,7 @@ export type CollectiveSummary = {
   differenceCents: number
   needsReason: boolean
   needsNote: boolean
+  needsHoldNote: boolean
   problem: CollectiveProblem | null
 }
 
@@ -86,6 +90,7 @@ function problemOf(input: {
   notAllowed: boolean
   missingReason: boolean
   missingNote: boolean
+  missingHoldNote: boolean
 }): CollectiveProblem | null {
   const { lines, differenceCents } = input
   if (!lines.length) return 'noBills'
@@ -95,7 +100,8 @@ function problemOf(input: {
   if (input.notAllowed) return 'notAllowed'
   if (Math.abs(differenceCents) > REST_LIMIT_CENTS) return 'mismatch'
   if (input.missingReason) return 'reason'
-  return input.missingNote ? 'note' : null
+  if (input.missingNote) return 'note'
+  return input.missingHoldNote ? 'holdNote' : null
 }
 
 export function summarizeCollective(
@@ -117,6 +123,7 @@ export function summarizeCollective(
   const differenceCents = toCents(debit) - (billCents - discountCents - creditCents)
   // More than the terms give (one cent of rounding slack) is a deviation the API checks again.
   const needsNote = lines.some((line) => line.discount > toCents(line.bill.discount) + 1)
+  const needsHoldNote = lines.some(({ bill, pay, discount }) => bill.hold && pay + discount > toCents(bill.hold.payable_amount))
   const needsReason = differenceCents !== 0 && Math.abs(differenceCents) <= REST_LIMIT_CENTS
   return {
     billCents,
@@ -125,12 +132,14 @@ export function summarizeCollective(
     differenceCents,
     needsReason,
     needsNote,
+    needsHoldNote,
     problem: problemOf({
       lines,
       differenceCents,
       notAllowed: needsNote && !options.canOverrideSkonto,
       missingReason: needsReason && !draft.restReason.trim(),
       missingNote: needsNote && !draft.skontoNote.trim(),
+      missingHoldNote: needsHoldNote && !draft.holdNote.trim(),
     }),
   }
 }
@@ -162,5 +171,6 @@ export function collectiveRequest(
       .map((credit) => ({ creditNoteId: credit.creditNoteId, remainingAmount: credit.remainingAmount })),
     ...(summary.needsReason ? { restReason: draft.restReason.trim() } : {}),
     ...(summary.needsNote ? { skontoNote: draft.skontoNote.trim() } : {}),
+    ...(summary.needsHoldNote ? { holdNote: draft.holdNote.trim() } : {}),
   }
 }

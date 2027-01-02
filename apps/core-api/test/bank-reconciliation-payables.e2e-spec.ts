@@ -257,6 +257,54 @@ describe('Bank reconciliation: debits against incoming bills (e2e)', () => {
     ]);
   });
 
+  it('never proposes a held bill, but books it by hand with a note (AUT-4911)', async () => {
+    const invoice = await bill('ER-PAY-HELD', 431.7);
+    await prisma.purchaseInvoiceHold.create({
+      data: {
+        tenant_id: tenantId,
+        purchase_invoice_id: invoice.id,
+        reason: 'GOODS_DAMAGED',
+      },
+    });
+    const transfer = await debit(431.7, 'ER-PAY-HELD');
+
+    const found = await suggestions(transfer.id).expect(200);
+    expect(found.body.data).toEqual([]);
+
+    const searched = await request(app.getHttpServer())
+      .get(`${path(transfer.id)}/candidates`)
+      .query({ q: 'ER-PAY-HELD' })
+      .set('Authorization', admin)
+      .expect(200);
+    expect(searched.body.data).toEqual([
+      expect.objectContaining({
+        invoiceId: invoice.id,
+        holdNoteRequired: true,
+        hold: expect.objectContaining({ reason: 'GOODS_DAMAGED' }),
+      }),
+    ]);
+
+    const refused = await confirm(transfer.id, invoice.id).expect(400);
+    expect(refused.body.code).toBe('PURCHASE_PAYMENT_BILL_HELD');
+    expect((await billState(invoice.id)).payments).toEqual([]);
+
+    await request(app.getHttpServer())
+      .post(`${path(transfer.id)}/confirm`)
+      .set('Authorization', admin)
+      .send({
+        invoiceId: invoice.id,
+        expectedVersion: 1,
+        holdNote: 'Lastschrift lief schon',
+      })
+      .expect(200);
+    expect((await billState(invoice.id)).status).toBe('PAID');
+    expect(
+      await prisma.purchaseInvoicePayment.findFirstOrThrow({
+        where: { tenant_id: tenantId, purchase_invoice_id: invoice.id },
+      }),
+    ).toMatchObject({ despite_hold: true, note: 'Lastschrift lief schon' });
+  });
+
   it('books the Skonto when the debit is the open amount less Skonto', async () => {
     const invoice = await bill('ER-PAY-SKONTO', 1000, {
       skonto_percent: 2,

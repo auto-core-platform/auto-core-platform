@@ -13,8 +13,11 @@ import {
 import {
   ACTIVE_REVERSALS_INCLUDE,
   PURCHASE_INVOICE_LIST_LINES,
-  toListRowWithPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
+import {
+  toPurchaseInvoiceListRow,
+  UNRELEASED_HOLD,
+} from './purchase-invoice-hold.js';
 import { assertValidPurchaseInvoiceDue } from './purchase-invoice-due.js';
 import {
   PURCHASE_INVOICE_CURSOR_ENDPOINT,
@@ -92,11 +95,12 @@ export class PurchaseInvoiceListService {
                   payments: { where: { cancelled_at: null } },
                   lines: PURCHASE_INVOICE_LIST_LINES,
                   reversals: ACTIVE_REVERSALS_INCLUDE,
+                  holds: UNRELEASED_HOLD,
                 },
                 orderBy,
                 take,
               }),
-            mapRow: toListRowWithPaymentSummary,
+            mapRow: (row) => toPurchaseInvoiceListRow(row),
             readSortValue: (row, prismaField) =>
               row[prismaField as keyof typeof row],
           },

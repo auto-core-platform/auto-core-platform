@@ -1,5 +1,10 @@
 import { Prisma } from '@prisma/client';
 import {
+  activeHold,
+  paymentTouchesHold,
+  type HoldRow,
+} from '../purchase/purchase-invoice-hold.js';
+import {
   BANK_MATCH_REASON,
   BANK_MATCH_WEIGHTS,
   hasInvoiceReference,
@@ -30,6 +35,8 @@ export type PayableInvoice = {
   total: Decimal;
   skontoPercent: Decimal | null;
   skontoDeadline: Date | null;
+  /** AUT-4911: the unreleased "do not pay" mark, if any. */
+  holds?: readonly HoldRow[];
   payments: readonly {
     id: string;
     amount: Decimal;
@@ -50,6 +57,29 @@ export function payableOpen(invoice: PayableInvoice): Decimal {
     ZERO,
   );
   return Prisma.Decimal.max(invoice.total.minus(settled), ZERO);
+}
+
+/** AUT-4911: a held bill is never proposed for a new payment; linking a payment recorded by hand books nothing. */
+export function isProposable(
+  invoice: PayableInvoice,
+  plan: PayablePlan,
+): boolean {
+  return plan.kind === 'link' || !activeHold(invoice.holds);
+}
+
+/** True when booking this plan pays (part of) the held amount and so needs a note. */
+export function planTouchesHold(
+  invoice: PayableInvoice,
+  plan: PayablePlan,
+): boolean {
+  return (
+    plan.kind === 'create' &&
+    paymentTouchesHold(
+      invoice.holds,
+      payableOpen(invoice),
+      plan.amount.plus(plan.discount),
+    )
+  );
 }
 
 /** Skonto still available on the booking day: none after a payment, after the deadline or without terms. */

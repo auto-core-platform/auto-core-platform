@@ -69,6 +69,7 @@ export interface PurchaseInvoicesParams {
     status?: PurchaseInvoiceStatus
     due?: PurchaseInvoiceDueFilter
     document?: PurchaseInvoiceDocumentFilter
+    hold?: 'active'
     search?: string
     page?: number
     pageSize?: number
@@ -89,7 +90,7 @@ export interface PurchaseInvoicesResponse {
 /** One offset page of the incoming bill list. */
 export async function fetchPurchaseInvoicesPage(params: PurchaseInvoicesParams): Promise<PurchaseInvoicesResponse> {
     const searchParams = new URLSearchParams()
-    for (const key of ['vendorId', 'status', 'due', 'document', 'search'] as const) {
+    for (const key of ['vendorId', 'status', 'due', 'document', 'hold', 'search'] as const) {
         const value = params[key]
         if (value) searchParams.append(key, value)
     }

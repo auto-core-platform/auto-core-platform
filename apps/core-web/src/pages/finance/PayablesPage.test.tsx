@@ -52,6 +52,7 @@ const SUMMARY = {
   due_soon: { count: 1, amount: '200.00' },
   skonto: { count: 1, amount: '116.80' },
   pay_week: { count: 2, amount: '963.20' },
+  held: { count: 0, amount: '0.00' },
 }
 const summary = vi.mocked(summaryApi.usePurchaseInvoiceSummary)
 
@@ -122,6 +123,40 @@ describe('PayablesPage (AUT-2587)', () => {
     expect(within(row).getByTestId('payable-open-amount')).toHaveTextContent(/55,55/)
     expect(within(row).getByText('31.12.2031')).toBeInTheDocument()
     expect(within(row).getByText('20.12.2031')).toBeInTheDocument()
+  })
+
+  it('WHEN a bill is held in part THEN the row shows reason, held amount and payable rest, and dates stay (AUT-4911)', () => {
+    mockList([
+      bill({ open_amount: '1000.00', hold: { reason: 'WRONG_PRICE', note: null, until: null, held_amount: '200.00', payable_amount: '800.00' } }),
+    ])
+    renderPage()
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByText('ER-100'))!
+    const mark = within(row).getByTestId('purchase-bill-hold-mark')
+    expect(mark).toHaveTextContent(deFinance.purchaseBills.hold.reasons.WRONG_PRICE)
+    expect(mark).toHaveTextContent(/200,00/)
+    expect(within(row).getByTestId('payable-open-amount')).toHaveTextContent(/1\.000,00/)
+    expect(within(row).getByTestId('purchase-bill-payable-rest')).toHaveTextContent(/800,00/)
+    expect(within(row).getByText('31.12.2031')).toBeInTheDocument()
+    expect(within(row).getByText('20.12.2031')).toBeInTheDocument()
+  })
+
+  it('WHEN bills are held THEN their sum stands apart and one tap lists only them (AUT-4911)', async () => {
+    mockSummary({ data: { ...SUMMARY, held: { count: 2, amount: '350.00' } }, isError: false })
+    mockList([bill()])
+    renderPage()
+    const held = screen.getByTestId('payables-held')
+    expect(held).toHaveTextContent(/350,00.*\(2\)/)
+    fireEvent.click(held)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_hold=active'))
+    await waitFor(() => expect(screen.getByTestId('payables-held')).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(screen.getByTestId('payables-held'))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filter_hold'))
+  })
+
+  it('WHEN no bill is held THEN there is no sum for it', () => {
+    mockList([bill()])
+    renderPage()
+    expect(screen.queryByTestId('payables-held')).not.toBeInTheDocument()
   })
 
   it('WHEN the list is requested THEN only posted bills are asked for, whatever the URL says', () => {

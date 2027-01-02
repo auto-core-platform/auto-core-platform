@@ -30,6 +30,7 @@ import type {
   StaffTaskResponseDto,
   StaffTaskResultDto,
 } from './staff-task.dto.js';
+import { listExpiredBillHolds } from './staff-task.bill-holds.js';
 import { listOpenCashItems } from './staff-task.cash-items.js';
 import { listOwnFollowUps } from './staff-task.follow-ups.js';
 import {
@@ -95,7 +96,7 @@ export class StaffTaskService {
   async mine(): Promise<MyStaffTasksResponseDto> {
     const viewer = await this.viewer();
     const now = new Date();
-    const [own, assigned, followUps, cashItems] = await Promise.all([
+    const [own, assigned, followUps, cashItems, billHolds] = await Promise.all([
       this.findTasks(viewer, {
         status: StaffTaskStatus.OPEN,
         OR: [
@@ -121,6 +122,7 @@ export class StaffTaskService {
         now,
       ),
       listOpenCashItems(this.prisma, viewer),
+      listExpiredBillHolds(this.prisma, this.siteContext, viewer, now),
     ]);
     const [tasks, others] = await Promise.all([
       this.present(viewer, own, now),
@@ -130,6 +132,7 @@ export class StaffTaskService {
       tasks,
       follow_ups: followUps,
       cash_items: cashItems,
+      bill_holds: billHolds,
       for_reassignment: others.filter((task) => task.away_reason !== null),
     };
   }

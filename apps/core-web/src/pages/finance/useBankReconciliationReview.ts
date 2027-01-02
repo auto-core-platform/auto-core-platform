@@ -638,6 +638,7 @@ function useBankReconciliationMutations(params: {
         amount: confirmTarget.amount ?? undefined,
         allocations: stripAllocationNumbers(confirmTarget),
         writeOff: confirmTarget.writeOff,
+        holdNote: confirmTarget.holdNote,
         acknowledgeRecordedTransfer,
       })
       setDuplicateDialogOpen(false)

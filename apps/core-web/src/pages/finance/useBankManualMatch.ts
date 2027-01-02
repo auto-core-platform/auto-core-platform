@@ -15,6 +15,8 @@ export type ConfirmTarget = {
   allocations?: { invoiceId: string; invoiceNumber: string; amount: string }[]
   /** Write off the rest of this invoice with the confirmation (AUT-2915). */
   writeOff?: { invoiceId: string; reason: 'SKONTO' | 'SMALL_AMOUNT' }
+  /** Why a bill marked "do not pay" is booked as paid (AUT-4911). */
+  holdNote?: string
 }
 
 export function normalizeAmount(raw: string): string | null {
@@ -43,6 +45,7 @@ export function useBankManualMatch(transactionId: string | null) {
   const [query, setQuery] = useState('')
   const [pick, setPick] = useState<BankCandidate | null>(null)
   const [amount, setAmount] = useState('')
+  const [holdNote, setHoldNote] = useState('')
   const term = useDebounced(query)
   const candidatesQuery = useBankTransactionCandidates(transactionId, term)
 
@@ -50,19 +53,23 @@ export function useBankManualMatch(transactionId: string | null) {
     setQuery('')
     setPick(null)
     setAmount('')
+    setHoldNote('')
   }, [transactionId])
 
   const choose = useCallback((candidate: BankCandidate) => {
     setPick(candidate)
     setAmount(candidate.suggestedAmount.replace('.', ','))
+    setHoldNote('')
   }, [])
   const clear = useCallback(() => setPick(null), [])
 
   const error = pick ? validateManualAmount(amount, pick.suggestedAmount) : null
   const normalized = normalizeAmount(amount)
+  const note = pick?.holdNoteRequired ? holdNote.trim() : undefined
+  const holdNoteMissing = note === ''
   const target: ConfirmTarget | null =
-    pick && !error && normalized
-      ? { invoiceId: pick.invoiceId, invoiceNumber: pick.invoiceNumber, amount: normalized }
+    pick && !error && normalized && !holdNoteMissing
+      ? { invoiceId: pick.invoiceId, invoiceNumber: pick.invoiceNumber, amount: normalized, ...(note ? { holdNote: note } : {}) }
       : null
 
   return {
@@ -73,6 +80,9 @@ export function useBankManualMatch(transactionId: string | null) {
     pick,
     amount,
     setAmount,
+    holdNote,
+    setHoldNote,
+    holdNoteMissing,
     error,
     target,
     choose,

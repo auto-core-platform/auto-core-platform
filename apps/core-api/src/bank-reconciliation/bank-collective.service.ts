@@ -12,6 +12,12 @@ import {
   openAmount,
   skontoViolatesTerms,
 } from '../purchase/purchase-invoice-payment.helpers.js';
+import {
+  assertHoldConfirmed,
+  paymentTouchesHold,
+  toHoldView,
+  UNRELEASED_HOLD,
+} from '../purchase/purchase-invoice-hold.js';
 import { releaseSettledGoods } from '../purchase/purchase-billed-goods.release.js';
 import { assertBillPeriodOpen } from '../purchase/purchase-invoice-period.js';
 import {
@@ -97,6 +103,7 @@ const BILL_INCLUDE = {
   vendor: { select: { name: true, iban: true } },
   payments: { where: { cancelled_at: null } },
   reversals: ACTIVE_REVERSALS_INCLUDE,
+  holds: UNRELEASED_HOLD,
 } satisfies Prisma.PurchaseInvoiceInclude;
 
 type BillRow = Prisma.PurchaseInvoiceGetPayload<{
@@ -171,7 +178,12 @@ export class BankCollectiveService {
     const bills = vendorId
       ? await this.supplierBills(db, transfer, vendorId)
       : [];
-    const picked = preselectCollective(transfer, bills, credits);
+    // AUT-4911: a held bill is never ticked by ACP.
+    const picked = preselectCollective(
+      transfer,
+      bills.filter((bill) => !bill.hold),
+      credits,
+    );
     return {
       vendors: [...vendors]
         .map(([id, name]) => ({ vendorId: id, name }))
@@ -185,6 +197,7 @@ export class BankCollectiveService {
         openAmount: bill.open.toFixed(2),
         discount: bill.discount.toFixed(2),
         preselected: picked.billIds.has(bill.invoiceId),
+        hold: bill.hold,
       })),
       credits: credits.map((credit) => ({
         creditNoteId: credit.id,
@@ -226,14 +239,18 @@ export class BankCollectiveService {
     );
     return rows
       .sort(byDueDay)
-      .map((row) => ({
-        invoiceId: row.id,
-        number: billNumber(row),
-        numbers: [row.invoice_number, row.vendor_invoice_number],
-        dueDate: row.due_date,
-        open: openAmount(row.total_amount, row.payments),
-        discount: discountOn(row, transfer.booking_date),
-      }))
+      .map((row) => {
+        const open = openAmount(row.total_amount, row.payments);
+        return {
+          invoiceId: row.id,
+          number: billNumber(row),
+          numbers: [row.invoice_number, row.vendor_invoice_number],
+          dueDate: row.due_date,
+          open,
+          discount: discountOn(row, transfer.booking_date),
+          hold: toHoldView(row, open),
+        };
+      })
       .filter((bill) => bill.open.gt(0));
   }
 
@@ -292,6 +309,9 @@ export class BankCollectiveService {
       restReason,
     });
     await this.checkDiscounts(context, dto, bills, canOverrideSkonto);
+    const heldIds = this.heldBillIds(bills, plan);
+    const holdNote = dto.holdNote?.trim() || null;
+    if (heldIds.size) assertHoldConfirmed(true, holdNote);
     // AUT-4614: the lock date of each bill's company, like the single-bill debit.
     for (const { row } of bills) {
       await assertBillPeriodOpen(
@@ -301,7 +321,7 @@ export class BankCollectiveService {
         context.transfer.booking_date,
       );
     }
-    const rows = await this.write(context, plan);
+    const rows = await this.write(context, plan, heldIds, holdNote);
     for (const credit of credits) {
       await context.tx.vendorCreditNote.updateMany({
         where: { id: credit.id, tenant_id: context.access.tenantId },
@@ -337,6 +357,7 @@ export class BankCollectiveService {
         })),
         rest: plan.rest.toFixed(2),
         restReason: plan.rest.isZero() ? null : restReason,
+        despiteHold: [...heldIds],
       },
     };
   }
@@ -437,6 +458,27 @@ export class BankCollectiveService {
     });
   }
 
+  /** Bills whose held part this debit pays with money; a deducted supplier credit settles a hold and needs no note. */
+  private heldBillIds(
+    bills: Awaited<ReturnType<BankCollectiveService['lockBills']>>,
+    plan: CollectivePlan,
+  ): Set<string> {
+    const moneyOn = (invoiceId: string) =>
+      plan.rows
+        .filter((row) => row.invoiceId === invoiceId && !row.creditNoteId)
+        .reduce(
+          (sum, row) => sum.plus(row.amount).plus(row.discount),
+          new Prisma.Decimal(0),
+        );
+    return new Set(
+      bills
+        .filter(({ row, open }) =>
+          paymentTouchesHold(row.holds, open, moneyOn(row.id)),
+        )
+        .map(({ row }) => row.id),
+    );
+  }
+
   /** Same rights as for a single bill: beyond rate or deadline needs the permission and a note. */
   private async checkDiscounts(
     { tx, transfer }: BookingContext,
@@ -462,8 +504,20 @@ export class BankCollectiveService {
   private async write(
     { tx, transfer, access }: BookingContext,
     plan: CollectivePlan,
+    heldIds: ReadonlySet<string>,
+    holdNote: string | null,
   ) {
-    const rows = plan.rows.map((row) => ({ ...row, id: randomUUID() }));
+    const rows = plan.rows.map((row) => {
+      const despiteHold = !row.creditNoteId && heldIds.has(row.invoiceId);
+      return {
+        ...row,
+        id: randomUUID(),
+        despiteHold,
+        note: despiteHold
+          ? [row.note, holdNote].filter(Boolean).join(' · ')
+          : row.note,
+      };
+    });
     await tx.purchaseInvoicePayment.createMany({
       data: rows.map((row) => ({
         id: row.id,
@@ -473,6 +527,7 @@ export class BankCollectiveService {
         amount: row.amount,
         discount_amount: row.discount,
         note: row.note,
+        despite_hold: row.despiteHold,
         vendor_credit_note_id: row.creditNoteId,
         recorded_by_user_id: access.userId,
         bank_transaction_id: transfer.id,

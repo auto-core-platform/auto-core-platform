@@ -1324,6 +1324,20 @@
       "serverConfirmedReason": "Returning a wrong bill closes the draft and releases order quantities. The server confirms the status."
     },
     {
+      "operationId": "purchase-invoice.hold",
+      "owningHook": "useSetPurchaseInvoiceHold",
+      "sourceFile": "api/purchase-invoice-hold.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks status, open amount and the right to change an active mark."
+    },
+    {
+      "operationId": "purchase-invoice.release-hold",
+      "owningHook": "useReleasePurchaseInvoiceHold",
+      "sourceFile": "api/purchase-invoice-hold.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Removing the mark makes the bill payable again. The server checks the right and that a mark exists."
+    },
+    {
       "operationId": "purchase-invoice.pay",
       "owningHook": "usePayPurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -2271,8 +2285,8 @@
       "sourceFile": "api/receivable-flag.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark stops dunning. The server checks role, site and end date; the list changes only after it stored it."
-      },
-      {
+    },
+    {
       "operationId": "receivables.contact.record",
       "owningHook": "useRecordCollectionContact",
       "sourceFile": "api/receivables.ts",

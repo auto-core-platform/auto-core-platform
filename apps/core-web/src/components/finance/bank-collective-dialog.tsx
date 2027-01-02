@@ -14,6 +14,7 @@ import { MoneyInput } from '@/components/ui/money-input'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PurchaseBillHoldMark } from '@/features/purchase-bills/hold/PurchaseBillHoldMark'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import {
@@ -27,7 +28,7 @@ import {
   type CollectiveSummary,
 } from './bank-collective-math'
 
-const EMPTY_DRAFT: CollectiveDraft = { bills: {}, credits: {}, restReason: '', skontoNote: '' }
+const EMPTY_DRAFT: CollectiveDraft = { bills: {}, credits: {}, restReason: '', skontoNote: '', holdNote: '' }
 const REASON_ID = 'bank-collective-book-reason'
 
 const money = (cents: number) => formatCurrency(cents / 100)
@@ -76,6 +77,7 @@ function BillRow({
           <span className="block text-xs text-muted-foreground">
             {t('bankReconciliation.collective.due', { date: formatDate(bill.dueDate) })}
           </span>
+          <PurchaseBillHoldMark hold={bill.hold} />
         </span>
         <span className="shrink-0 tabular-nums">{money(toCents(bill.openAmount))}</span>
       </label>
@@ -231,6 +233,13 @@ function CollectiveForm({
             label={t('bankReconciliation.collective.skontoNote')}
             value={draft.skontoNote}
             onChange={(skontoNote) => setDraft((old) => ({ ...old, skontoNote }))}
+          />
+        ) : null}
+        {summary.needsHoldNote ? (
+          <RequiredText
+            label={t('purchaseBills.hold.bankNote')}
+            value={draft.holdNote}
+            onChange={(holdNote) => setDraft((old) => ({ ...old, holdNote }))}
           />
         ) : null}
         <Button
