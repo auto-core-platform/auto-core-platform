@@ -254,7 +254,7 @@ describe('WorkshopIntakeService', () => {
       },
       data: { customer_id: 'c-1' },
     });
-    expect(mockPrisma.vehicle.findFirst).toHaveBeenNthCalledWith(3, {
+    expect(mockPrisma.vehicle.findFirst).toHaveBeenNthCalledWith(4, {
       where: {
         id: 'v-1',
         tenant_id: '00000000-0000-0000-0000-000000000001',
@@ -552,7 +552,7 @@ describe('WorkshopIntakeService', () => {
     });
 
     // No VIN: the legacy-contact check, the duplicate check and the lookup run over the normalized plate, then the read-back.
-    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(4);
+    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(5);
     expect(mockPrisma.vehicle.findFirst).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
@@ -601,8 +601,9 @@ describe('WorkshopIntakeService', () => {
       year: 2024,
     });
 
-    // No plate match either: the reads are the contact check, the duplicate check, the lookup and the read-back.
-    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(4);
+    // No plate match either: the reads are the contact check, the duplicate check, the lookup, the stored main
+    // contact and the read-back.
+    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(5);
     expect(mockPrisma.vehicle.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ vin: null }),

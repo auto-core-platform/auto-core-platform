@@ -2238,6 +2238,7 @@
     "WORKSHOP_ORDER_CANCELLED": "Der Auftrag ist storniert und kann nicht geändert werden.",
     "WORKSHOP_ORDER_CLOSED": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
     "WORKSHOP_ORDER_CLOSED_WITHOUT_INVOICE": "Auftrag ist ohne Rechnung abgeschlossen. Kommt ein Teil zurück, den Bestand im Lager korrigieren.",
+    "WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE": "Zusatzfelder einzeln speichern.",
     "WORKSHOP_ORDER_FIELD_STALE": "Inzwischen geändert. Beide Fassungen prüfen.",
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen oder verrechneten Auftrag übergeben werden.",
     "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "Die Übergabe eines verrechneten Auftrags lässt sich nicht zurücknehmen.",

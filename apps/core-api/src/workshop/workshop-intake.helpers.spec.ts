@@ -775,6 +775,11 @@ describe('workshop-intake.helpers', () => {
         site: { findFirst: jest.fn().mockResolvedValue(null) },
         workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
         customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ mileage: null, owner_change_count: 2 }),
+        },
         workshopOrder: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([]),
@@ -810,6 +815,10 @@ describe('workshop-intake.helpers', () => {
 
       expect(scheduleService.assertCanBook).toHaveBeenCalled();
       expect(generateOrderNumber).toHaveBeenCalledWith(tx);
+      // AUT-4283: a planned order stores the vehicle's count too, but no mileage.
+      const { data } = tx.workshopOrder.create.mock.calls[0][0];
+      expect(data.vehicle_owner_change_count).toBe(2);
+      expect(data).not.toHaveProperty('mileage_before_intake');
       expect(result.id).toBe('wo-scheduled');
     });
 
@@ -822,6 +831,7 @@ describe('workshop-intake.helpers', () => {
           site: { findFirst: jest.fn().mockResolvedValue(null) },
           workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
           customer: { findFirst: jest.fn().mockResolvedValue(null) },
+          vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
           workshopOrder: {
             findFirst: jest.fn().mockResolvedValue(null),
             findMany: jest.fn().mockResolvedValue([]),
@@ -1629,6 +1639,7 @@ describe('workshop-intake.helpers', () => {
       brand: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
       customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
+      customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([]),
         create: jest
@@ -1789,6 +1800,8 @@ describe('workshop-intake.helpers', () => {
               identity_resolution_token: null,
             })
             .mockResolvedValueOnce({ customer_id: null })
+            // The party writer reads the stored main contact before it writes.
+            .mockResolvedValueOnce({ customer_id: null })
             .mockResolvedValueOnce({
               id: 'v-exist',
               plate: 'NEW',
@@ -1866,6 +1879,9 @@ describe('workshop-intake.helpers', () => {
               .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
           },
           customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-new' }) },
+          customFieldDefinition: {
+            findMany: jest.fn().mockResolvedValue([]),
+          },
           vehicle: {
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
             findFirst: jest
@@ -1876,6 +1892,8 @@ describe('workshop-intake.helpers', () => {
                 identity_resolution_generation: null,
                 identity_resolution_token: null,
               })
+              .mockResolvedValueOnce({ customer_id: 'c-max' })
+              // The party writer reads the stored main contact before it writes.
               .mockResolvedValueOnce({ customer_id: 'c-max' })
               .mockResolvedValue({ id: 'v-golf', plate: 'W-NEU1' }),
           },

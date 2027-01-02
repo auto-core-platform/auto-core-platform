@@ -222,6 +222,7 @@ export class VehiclePersistenceService {
     today: string;
     ownerValidFrom?: string;
     keepPartyIds?: string[];
+    keepCustomFieldKeys?: string[];
     resolveCustomFields?: ResolveCustomFields;
     expectedWhere?: Prisma.VehicleWhereInput;
   }): Promise<number> {
@@ -253,7 +254,11 @@ export class VehiclePersistenceService {
       if (count > 0 && current?.customer_id !== customerId) {
         await setOwnerInTx(
           tx,
-          { tenantId, today },
+          {
+            tenantId,
+            today,
+            keepCustomFieldKeys: input.keepCustomFieldKeys,
+          },
           id,
           customerId,
           VehicleRecordSource.MANUAL,

@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsString,
   IsNotEmpty,
+  IsObject,
   IsInt,
   Min,
   Max,
@@ -274,6 +275,16 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
 
   @AllowPastStartField()
   allowPastStart?: boolean;
+
+  @ApiPropertyOptional({
+    type: Object,
+    additionalProperties: true,
+    description:
+      'AUT-4283: custom field values by key; only sent keys change, null clears.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsObject()
+  custom_fields?: Record<string, unknown>;
 
   @CreditLimitReasonField()
   creditLimitReason?: string;

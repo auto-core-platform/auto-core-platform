@@ -37,6 +37,7 @@ function buildTx(updateCount = 1) {
       updateMany: jest.fn().mockResolvedValue({ count: updateCount }),
     },
     customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-new' }) },
+    customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleParty: {
       // The second read sees the ended OWNER, as it does in the database.
       findMany: jest
@@ -96,9 +97,14 @@ describe('RegistrationIntakeApplyService ownership correction', () => {
         source: 'MANUAL',
       }),
     });
-    expect(tx.vehicle.updateMany).toHaveBeenLastCalledWith({
+    expect(tx.vehicle.updateMany).toHaveBeenCalledWith({
       where: { id: VEHICLE_ID, tenant_id: TENANT_ID },
       data: { customer_id: 'cust-new' },
+    });
+    // AUT-4283: the replaced contact is a change of owner.
+    expect(tx.vehicle.updateMany).toHaveBeenLastCalledWith({
+      where: { id: VEHICLE_ID, tenant_id: TENANT_ID },
+      data: { owner_change_count: { increment: 1 } },
     });
   });
 

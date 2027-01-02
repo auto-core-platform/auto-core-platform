@@ -12,6 +12,9 @@ const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_no
 /** Internal columns that never reach the UI, not even in the folded technical table. */
 const HIDDEN_FIELD = /^(pdf_.*|.*_sha256|.*_hash|.*_jti|snapshot_json|line_items_version|draft_revision|.*_digits|.*_normalized|.*_search|(.*_)?search_key|(?!hourly_rate_|cost_basis_).*_snapshot)$/i
 
+/** AUT-4283: audit rows name a custom field by its key, which may end like a technical column. */
+const CUSTOM_FIELD_PREFIX = 'custom_fields.'
+
 /** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {
   return field
@@ -21,10 +24,12 @@ function toSnake(field: string): string {
 }
 
 function isHiddenAuditField(field: string): boolean {
+  if (field.startsWith(CUSTOM_FIELD_PREFIX)) return false
   return HIDDEN_FIELD.test(toSnake(field)) || HIDDEN_FIELD.test(field)
 }
 
 export function isTechnicalAuditField(field: string): boolean {
+  if (field.startsWith(CUSTOM_FIELD_PREFIX)) return false
   return isHiddenAuditField(field) || TECHNICAL_FIELD.test(toSnake(field)) || TECHNICAL_FIELD.test(field)
 }
 
@@ -36,6 +41,8 @@ function humanizeAuditField(field: string): string {
 
 /** Entity-specific labels (`auditFieldByEntity`) win over the generic `auditField` ones. */
 export function auditFieldLabel(t: AuditT, field: string, entityType?: string): string {
+  // The key stays as it is: the row says which field was changed or cleared.
+  if (field.startsWith(CUSTOM_FIELD_PREFIX)) return t('auditCustomField', { key: field.slice(CUSTOM_FIELD_PREFIX.length) })
   const key = toSnake(field)
   const entityKey = (entityType ?? '').replace(/[^A-Za-z0-9]/g, '').toLowerCase()
   const specific = entityKey ? t(`auditFieldByEntity.${entityKey}.${key}`, { defaultValue: '' }) : ''

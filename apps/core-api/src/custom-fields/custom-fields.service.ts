@@ -57,6 +57,7 @@ import {
   validateSelectOptions,
   type CustomFieldDefinitionLike,
   type CustomFieldScalar,
+  asPlainRecord,
 } from './custom-fields.validation.js';
 import type {
   CreateCustomFieldDefinitionDto,
@@ -540,6 +541,11 @@ export class CustomFieldsService {
     entity: CustomFieldEntity,
     entityId: string,
     incomingValues: Record<string, unknown>,
+    /** Runs under the row lock, before anything is written; throwing rejects the save. */
+    inspect?: (
+      stored: Record<string, unknown>,
+      merged: Record<string, CustomFieldScalar>,
+    ) => void,
   ): Promise<Record<string, CustomFieldScalar>> {
     const tenantId = await this.tenantContext.getTenantId();
     const enabled = await this.isEnabledForTenant(tenantId);
@@ -569,11 +575,13 @@ export class CustomFieldsService {
       select: { key: true, type: true, options: true, archived: true },
     });
 
-    return validateAndMergeCustomFieldValues(
+    const merged = validateAndMergeCustomFieldValues(
       definitions,
       current?.custom_fields ?? {},
       incomingValues,
     );
+    inspect?.(asPlainRecord(current?.custom_fields), merged);
+    return merged;
   }
 
   async loadVisibilityDefs(

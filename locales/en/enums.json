@@ -714,6 +714,7 @@
     "COMPANY": "Company",
     "generic": "Unknown"
   },
+  "auditCustomField": "Custom field: {{key}}",
   "auditField": {
     "refiled_from_claim_id": "Filed again from claim",
     "credit_number": "Credit note number",
