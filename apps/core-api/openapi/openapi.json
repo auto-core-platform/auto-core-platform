@@ -33690,6 +33690,92 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+      "post": {
+        "operationId": "WarrantyClaimController_refile",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefileWarrantyClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+      "post": {
+        "operationId": "WarrantyClaimController_revertDecision",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/pdf": {
       "post": {
         "operationId": "WarrantyClaimController_requestPdf",
@@ -109674,6 +109760,11 @@
             "nullable": true,
             "description": "Set when archived PDF generation failed"
           },
+          "refiledFromClaimId": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4234: the rejected claim this one files again"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -109717,6 +109808,7 @@
           "submittedAt",
           "closedAt",
           "pdfGenerationError",
+          "refiledFromClaimId",
           "createdAt",
           "updatedAt",
           "lines"
@@ -109880,6 +109972,22 @@
             "maxLength": 2000
           }
         }
+      },
+      "RefileWarrantyClaimDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
       },
       "WarrantyClaimDocumentDto": {
         "type": "object",

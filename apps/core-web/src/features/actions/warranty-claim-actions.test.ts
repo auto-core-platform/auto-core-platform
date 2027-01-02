@@ -20,7 +20,7 @@ function claim(id: string, status: WarrantyClaimActionClaim['status']): Warranty
 
 const record: WarrantyClaimsActionRecord = {
   id: 'order-1',
-  claims: [claim('draft-1', 'DRAFT'), claim('sent-1', 'SUBMITTED_EXTERNALLY'), claim('closed-1', 'CLOSED')],
+  claims: [claim('draft-1', 'DRAFT'), claim('sent-1', 'SUBMITTED_EXTERNALLY'), claim('closed-1', 'CLOSED'), claim('no-1', 'REJECTED'), claim('yes-1', 'APPROVED')],
 }
 
 function childIds(actionId: string) {
@@ -33,11 +33,13 @@ function childIds(actionId: string) {
 describe('warranty claim registry actions', () => {
   // Catches a palette that offers a status change the editor does not (e.g. approving a draft).
   it.each([
-    [ENTITY_ACTION_IDS.warrantyClaimPrint, ['draft1', 'sent1', 'closed1']],
+    [ENTITY_ACTION_IDS.warrantyClaimPrint, ['draft1', 'sent1', 'closed1', 'no1', 'yes1']],
     [ENTITY_ACTION_IDS.warrantyClaimSubmit, ['draft1']],
     [ENTITY_ACTION_IDS.warrantyClaimApprove, ['sent1']],
     [ENTITY_ACTION_IDS.warrantyClaimReject, ['sent1']],
-    [ENTITY_ACTION_IDS.warrantyClaimClose, ['draft1', 'sent1']],
+    [ENTITY_ACTION_IDS.warrantyClaimClose, ['draft1', 'sent1', 'no1', 'yes1']],
+    [ENTITY_ACTION_IDS.warrantyClaimRefile, ['no1']],
+    [ENTITY_ACTION_IDS.warrantyClaimRevertDecision, ['no1', 'yes1']],
     [ENTITY_ACTION_IDS.warrantyClaimUseLinesTotal, ['draft1']],
     [ENTITY_ACTION_IDS.warrantyClaimDelete, ['draft1']],
   ])('offers %s for the claims whose status allows it', (actionId, claims) => {

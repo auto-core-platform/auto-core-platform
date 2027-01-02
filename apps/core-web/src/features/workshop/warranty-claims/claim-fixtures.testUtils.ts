@@ -24,6 +24,7 @@ export function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyCl
     createdAt: "2026-10-10T08:00:00.000Z",
     updatedAt: "2026-10-10T08:00:00.000Z",
     pdfGenerationError: null,
+    refiledFromClaimId: null,
     lines: [
       {
         id: "wcl-1",
