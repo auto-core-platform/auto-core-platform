@@ -66,8 +66,9 @@ export function definitionUpdateData(
 ) {
   return {
     ...sent({
-      label: dto.label?.trim(),
-      purpose: dto.purpose?.trim(),
+      // Only `undefined` means "not sent": `null` fails here and nothing is written.
+      label: dto.label === undefined ? undefined : dto.label.trim(),
+      purpose: dto.purpose === undefined ? undefined : dto.purpose.trim(),
       personal_data: dto.personal_data,
       retention_class: retentionClass(dto.retention_class),
       archived: dto.archived,
