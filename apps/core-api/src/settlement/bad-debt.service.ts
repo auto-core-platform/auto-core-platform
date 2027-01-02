@@ -80,6 +80,7 @@ function invoiceSelect(tenantId: string) {
         ...balance.write_offs.select,
         tax_lines: true,
         fee_amount: true,
+        createdAt: true,
       },
     },
     id: true,
@@ -268,10 +269,12 @@ export class BadDebtService {
       if (row.reversed_on) throw badDebtAlreadyReversed();
       // Read again under the lock: a payment may just have come in on it.
       const fresh = await this.load(tx, scope, invoiceId);
-      // Its VAT split was frozen against what came in on it, so that payment has to be reversed first.
+      // A later payment froze its VAT split against this write-off, so that payment has to be reversed first.
       if (
         fresh.write_offs.some(
-          ({ reason }) => reason === InvoiceWriteOffReason.RECOVERY,
+          ({ reason, createdAt }) =>
+            reason === InvoiceWriteOffReason.RECOVERY &&
+            createdAt > row.createdAt,
         )
       ) {
         throw badDebtHasRecovery();

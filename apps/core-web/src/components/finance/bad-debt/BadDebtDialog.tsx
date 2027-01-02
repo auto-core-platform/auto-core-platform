@@ -52,7 +52,7 @@ function useReason({ values, base, split, maxAmount, feeMaximum }: Form) {
   return blocker ? t(`badDebt.disabled.${blocker}`) : null
 }
 
-function useSubmit(invoiceId: string, { values }: Form, onClose: () => void) {
+function useSubmit(invoiceId: string, { values, update }: Form, onClose: () => void) {
   const { t } = useTranslation('finance')
   const [requestId] = useState(generateId)
   const record = useRecordBadDebt(invoiceId)
@@ -60,6 +60,8 @@ function useSubmit(invoiceId: string, { values }: Form, onClose: () => void) {
     const amount = parseTransferAmount(values.amount)
     if (!values.reason || !values.file || !amount) return
     const input = { requestId, reason: values.reason, uncollectibleOn: values.date, amount, file: values.file }
+    // Keep what is sent: a retry after a lost reply must not pick up a new prefill.
+    update({ amount: values.amount, fee: values.fee })
     record.mutate(
       { ...input, feeAmount: parseTransferAmount(values.fee) ?? undefined },
       {
@@ -71,7 +73,17 @@ function useSubmit(invoiceId: string, { values }: Form, onClose: () => void) {
     )
   }
   const error = record.error ? getErrorMessage(record.error, t('badDebt.failed')) : null
-  return { submit, error, pending: record.isPending }
+  // A failed send is repeated as it was: the limits read since may already count it.
+  const sent = record.isError ? record.variables : undefined
+  const isResend = Boolean(
+    sent &&
+      sent.reason === values.reason &&
+      sent.uncollectibleOn === values.date &&
+      sent.amount === parseTransferAmount(values.amount) &&
+      sent.feeAmount === (parseTransferAmount(values.fee) ?? undefined) &&
+      sent.file === values.file,
+  )
+  return { submit, error, isResend, pending: record.isPending }
 }
 
 function DateAndReason({ values, update, preview }: { values: BadDebtValues; update: Update; preview: BadDebtPreview | undefined }) {
@@ -129,14 +141,14 @@ export function BadDebtDialog({ invoiceId, onClose }: Props) {
   const form = useBadDebtForm(invoiceId)
   const { values, update, base, split, asked, feeMaximum } = form
   const reason = useReason(form)
-  const { submit, error, pending } = useSubmit(invoiceId, form, onClose)
+  const { submit, error, isResend, pending } = useSubmit(invoiceId, form, onClose)
   const country = base.data?.country
   return (
     <CashDialog
       title={t('badDebt.title')}
       hint={country ? { label: t('badDebt.hintLabel'), text: t(`badDebt.hint.${country}`) } : undefined}
       submitLabel={t('badDebt.submit')}
-      reason={reason}
+      reason={isResend ? null : reason}
       pending={pending}
       error={error}
       onSubmit={submit}

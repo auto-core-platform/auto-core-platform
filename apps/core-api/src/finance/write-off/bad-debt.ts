@@ -1,4 +1,9 @@
-import { InvoiceWriteOffReason, Prisma, type Payment } from '@prisma/client';
+import {
+  CreditNoteStatus,
+  InvoiceWriteOffReason,
+  Prisma,
+  type Payment,
+} from '@prisma/client';
 import { BAD_DEBT_LEDGER_REASONS } from '../receivables/invoice-balance.js';
 import { computeRecoveryTax } from './bad-debt-tax.js';
 import { standingTaxLines, type WriteOffTaxLine } from './write-off-tax.js';
@@ -57,7 +62,7 @@ export async function recordBadDebtRecovery(
   });
 }
 
-/** AUT-4237: a margin recovery freezes its VAT against the earlier ones, so they are reversed newest first. */
+/** AUT-4237: a margin recovery freezes its VAT against what stands, so later entries are taken back first. */
 export async function hasLaterMarginRecovery(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -78,10 +83,39 @@ export async function hasLaterMarginRecovery(
   const later = await tx.invoiceWriteOff.findFirst({
     where: {
       ...standing,
+      reason: { in: [...BAD_DEBT_LEDGER_REASONS] },
       invoice_id: row.invoice_id,
       createdAt: { gt: row.createdAt },
     },
     select: { id: true },
   });
   return later !== null;
+}
+
+/** AUT-4237: a credit note written after a recovery would take the VAT back twice once the write-off revives. */
+export async function isCreditedSinceRecovery(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  paymentId: string,
+): Promise<boolean> {
+  const row = await tx.invoiceWriteOff.findFirst({
+    where: {
+      tenant_id: tenantId,
+      payment_id: paymentId,
+      reason: InvoiceWriteOffReason.RECOVERY,
+      reversed_on: null,
+    },
+    select: { invoice_id: true, createdAt: true },
+  });
+  if (!row) return false;
+  const credit = await tx.creditNote.findFirst({
+    where: {
+      tenant_id: tenantId,
+      original_invoice_id: row.invoice_id,
+      status: CreditNoteStatus.FINALIZED,
+      finalized_at: { gt: row.createdAt },
+    },
+    select: { id: true },
+  });
+  return credit !== null;
 }

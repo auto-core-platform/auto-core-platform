@@ -72,6 +72,7 @@ function build(role: string, found: ReturnType<typeof invoice>) {
       create: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    creditNote: { findFirst: jest.fn().mockResolvedValue(null) },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
     $executeRaw: jest.fn(),
   };
@@ -266,9 +267,10 @@ describe('TransferPaymentService (AUT-2640)', () => {
     expect(tx.payment.create).not.toHaveBeenCalled();
   });
 
-  it('AUT-4237: reverses margin recoveries newest first', async () => {
-    const { service, tx } = build('ACCOUNTING', invoice('PAID', '120.00'));
-    tx.payment.findFirst.mockResolvedValue({
+  /** A settled transfer whose recovery was booked at noon of the given day. */
+  function recovered(margin: boolean) {
+    const built = build('ACCOUNTING', invoice('PAID', '120.00'));
+    built.tx.payment.findFirst.mockResolvedValue({
       id: 'pay-1',
       status: 'SETTLED',
       method: 'BANK_TRANSFER',
@@ -276,18 +278,68 @@ describe('TransferPaymentService (AUT-2640)', () => {
       transfer_date: new Date(viennaToday()),
       bank_transaction_id: null,
     });
+    const row = {
+      invoice_id: 'inv-1',
+      createdAt: new Date('2026-12-02T12:00:00Z'),
+      tax_lines: [{ ...badDebt('-60.00').tax_lines[0], margin }],
+    };
+    built.tx.invoiceWriteOff.findFirst.mockResolvedValue(row);
+    return { ...built, row };
+  }
+
+  it('AUT-4237: takes a margin recovery back only after a later recovery or write-off', async () => {
+    const { service, tx, row } = recovered(true);
     tx.invoiceWriteOff.findFirst
-      .mockResolvedValueOnce({
-        invoice_id: 'inv-1',
-        createdAt: new Date(),
-        tax_lines: [{ ...badDebt('-60.00').tax_lines[0], margin: true }],
-      })
-      .mockResolvedValueOnce({ id: 'later' });
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce({ ...row, id: 'later' });
     await expect(
       service.reverse('inv-1', 'pay-1', { reason: 'Falsch gebucht' }),
     ).rejects.toMatchObject({
       response: { code: 'BAD_DEBT_NEWER_RECOVERY_FIRST' },
     });
+    expect(tx.invoiceWriteOff.findFirst).toHaveBeenLastCalledWith({
+      where: {
+        tenant_id: 't1',
+        reason: {
+          in: [
+            'INSOLVENCY',
+            'SETTLEMENT_OR_JUDGEMENT',
+            'OWN_WAIVER',
+            'RECOVERY',
+          ],
+        },
+        reversed_on: null,
+        invoice_id: 'inv-1',
+        createdAt: { gt: row.createdAt },
+      },
+      select: { id: true },
+    });
     expect(tx.invoiceWriteOff.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4237: keeps a recovery that a later credit note builds on', async () => {
+    const { service, tx, row } = recovered(false);
+    tx.creditNote.findFirst.mockResolvedValue({ id: 'cn-1' });
+    await expect(
+      service.reverse('inv-1', 'pay-1', { reason: 'Falsch gebucht' }),
+    ).rejects.toMatchObject({
+      response: { code: 'BAD_DEBT_RECOVERY_CREDITED' },
+    });
+    expect(tx.creditNote.findFirst).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 't1',
+        original_invoice_id: 'inv-1',
+        status: 'FINALIZED',
+        finalized_at: { gt: row.createdAt },
+      },
+      select: { id: true },
+    });
+    expect(tx.invoiceWriteOff.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4237: reverses a recovery without a later credit note', async () => {
+    const { service, tx } = recovered(false);
+    await service.reverse('inv-1', 'pay-1', { reason: 'Falsch gebucht' });
+    expect(tx.invoiceWriteOff.updateMany).toHaveBeenCalled();
   });
 });

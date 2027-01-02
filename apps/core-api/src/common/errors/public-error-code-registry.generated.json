@@ -370,6 +370,10 @@
       "public": true,
       "params": []
     },
+    "BAD_DEBT_RECOVERY_CREDITED": {
+      "public": true,
+      "params": []
+    },
     "BAD_DEBT_REQUEST_MISMATCH": {
       "public": true,
       "params": []

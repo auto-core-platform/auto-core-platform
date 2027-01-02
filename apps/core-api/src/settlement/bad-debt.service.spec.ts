@@ -65,6 +65,7 @@ function build(
     invoiceWriteOff: {
       findFirst: jest.fn().mockResolvedValue(options.existing ?? null),
       create: jest.fn().mockResolvedValue({}),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     payment: {
@@ -303,6 +304,57 @@ describe('BadDebtService (AUT-4237)', () => {
     expect(db.invoiceWriteOff.create).not.toHaveBeenCalled();
   });
 
+  describe('fee charged once per letter', () => {
+    const letter = (fee: string) => ({
+      notice: {
+        snapshot: {
+          fee,
+          positions: [
+            { invoice_id: 'inv-1', fee: null },
+            { invoice_id: 'inv-2', fee: null },
+          ],
+        },
+      },
+    });
+
+    it.each([
+      ['nothing given up yet', [], ['5.00', '10.00'], '15.00'],
+      [
+        'all given up on the other invoice',
+        ['15.00'],
+        ['5.00', '10.00'],
+        '0.00',
+      ],
+      // One amount counts against one letter, not against each of them.
+      [
+        'part given up on the other invoice',
+        ['5.00'],
+        ['5.00', '10.00'],
+        '10.00',
+      ],
+    ])('%s', async (_label, given, fees, feeMaximum) => {
+      const { service, db } = build();
+      db.dunningNoticePosition.findMany.mockResolvedValue(fees.map(letter));
+      db.invoiceWriteOff.findMany.mockResolvedValue(
+        given.map((fee) => ({ invoice_id: 'inv-2', fee_amount: money(fee) })),
+      );
+
+      await expect(service.preview('inv-1', {})).resolves.toMatchObject({
+        feeMaximum,
+      });
+      expect(db.invoiceWriteOff.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 't1',
+            invoice_id: { in: ['inv-2'] },
+            reversed_on: null,
+            fee_amount: { not: null },
+          },
+        }),
+      );
+    });
+  });
+
   it('offers no fee without a sent letter', async () => {
     const { service } = build();
     await expect(service.preview('inv-1', {})).resolves.toMatchObject({
@@ -331,12 +383,18 @@ describe('BadDebtService (AUT-4237)', () => {
 describe('BadDebtService.reverse (AUT-4237)', () => {
   const row = {
     id: 'w1',
+    createdAt: new Date('2026-12-02T10:00:00Z'),
     amount: money('1200.00'),
     booked_on: new Date(dayFromToday(-40)),
     reversed_on: null,
   };
-  const standing = (amount: string, reason = 'INSOLVENCY') => ({
+  const standing = (
+    amount: string,
+    reason = 'INSOLVENCY',
+    createdAt = '2026-12-02T10:00:00Z',
+  ) => ({
     reason,
+    createdAt: new Date(createdAt),
     amount: money(amount),
     tax_lines: [],
   });
@@ -387,13 +445,28 @@ describe('BadDebtService.reverse (AUT-4237)', () => {
 
   it('refuses while money has come in on it', async () => {
     const found = invoice({
-      write_offs: [standing('1200.00'), standing('-100.00', 'RECOVERY')],
+      write_offs: [
+        standing('1200.00'),
+        standing('-100.00', 'RECOVERY', '2026-12-03T10:00:00Z'),
+      ],
     });
     const { service, db } = build({ found, existing: row });
     await expect(service.reverse('inv-1', 'w1', {})).rejects.toMatchObject(
       refused('BAD_DEBT_HAS_RECOVERY'),
     );
     expect(db.invoiceWriteOff.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('takes back a write-off made after the money came in', async () => {
+    const found = invoice({
+      write_offs: [
+        standing('-100.00', 'RECOVERY', '2026-12-01T10:00:00Z'),
+        standing('1200.00'),
+      ],
+    });
+    const { service, db } = build({ found, existing: row });
+    await service.reverse('inv-1', 'w1', {});
+    expect(db.invoiceWriteOff.updateMany).toHaveBeenCalled();
   });
 
   it('refuses a second reversal', async () => {

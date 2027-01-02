@@ -189,6 +189,43 @@ describe('write-off dialog (AUT-4237)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('repeats a send whose reply was lost with the same values, although nothing is open by then', async () => {
+    const posted = answer(settlementOf())
+    const answered = vi.mocked(fetchWithAuth).getMockImplementation()!
+    let lost = false
+    vi.mocked(fetchWithAuth).mockImplementation(async (path, init) => {
+      const response = await answered(path, init)
+      if (init?.method === 'POST' && !lost) {
+        lost = true
+        throw new TypeError('Failed to fetch')
+      }
+      // The write-off arrived: from now on nothing is left to write off.
+      return lost && String(path).includes('/preview')
+        ? new Response(JSON.stringify({ ...(await response.json()), maxAmount: '0.00', feeMaximum: '0.00', net: undefined, tax: undefined }))
+        : response
+    })
+    renderInvoicePayments()
+    const dialog = await openDialog()
+    await fill(dialog)
+    const submit = within(dialog).getByRole('button', { name: t.submit })
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(dialog).toHaveTextContent(/Höchstens €\s*0,00/))
+    expect(field(dialog, t.amount)).toHaveValue('1200,00')
+    expect(field(dialog, t.fee)).toHaveValue('20,00')
+    // A changed value is a new request and is checked against the new limits.
+    change(field(dialog, t.amount), '1100')
+    expect(reasonLine(dialog)).toBe(t.disabled.amountTooHigh)
+    change(field(dialog, t.amount), '1200,00')
+    expect(submit).toBeEnabled()
+    fireEvent.click(submit)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const [first, second] = posted.map(({ body }) => Object.fromEntries((body as FormData).entries()))
+    expect(second).toEqual(first)
+    expect(second).toMatchObject({ amount: '1200.00', feeAmount: '20.00' })
+  })
+
   it('warns for a date in a closed month and names the margin scheme', async () => {
     answer(settlementOf(), { closedThrough: isoDay(-30), marginScheme: true })
     renderInvoicePayments()

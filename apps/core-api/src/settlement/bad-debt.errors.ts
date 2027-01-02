@@ -16,6 +16,7 @@ export const BAD_DEBT_ERROR_CODES = {
   BAD_DEBT_FEE_INVALID: 'BAD_DEBT_FEE_INVALID',
   BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF: 'BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF',
   BAD_DEBT_NEWER_RECOVERY_FIRST: 'BAD_DEBT_NEWER_RECOVERY_FIRST',
+  BAD_DEBT_RECOVERY_CREDITED: 'BAD_DEBT_RECOVERY_CREDITED',
 } as const;
 
 export const badDebtNotPossible = () =>
@@ -86,5 +87,12 @@ export const badDebtNewerRecoveryFirst = () =>
   new ConflictException({
     code: BAD_DEBT_ERROR_CODES.BAD_DEBT_NEWER_RECOVERY_FIRST,
     message:
-      'A later payment came in on the written-off receivable. Reverse that one first.',
+      'A later payment or write-off was recorded on this receivable. Take that one back first.',
+  });
+
+export const badDebtRecoveryCredited = () =>
+  new ConflictException({
+    code: BAD_DEBT_ERROR_CODES.BAD_DEBT_RECOVERY_CREDITED,
+    message:
+      'A credit note was issued after this payment. Cancel the credit note first.',
   });

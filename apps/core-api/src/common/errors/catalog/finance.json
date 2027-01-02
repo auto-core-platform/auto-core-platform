@@ -480,8 +480,13 @@
     "public": true
   },
   "BAD_DEBT_NEWER_RECOVERY_FIRST": {
-    "en": "A later payment came in on the written-off receivable. Please reverse that one first.",
-    "de": "Zu dieser ausgebuchten Forderung ging später noch Geld ein. Bitte zuerst die spätere Zahlung stornieren.",
+    "en": "A later payment or write-off was recorded on this receivable. Please take that one back first.",
+    "de": "Zu dieser Forderung wurde später noch eine Zahlung oder Ausbuchung erfasst. Bitte zuerst diese zurücknehmen.",
+    "public": true
+  },
+  "BAD_DEBT_RECOVERY_CREDITED": {
+    "en": "A credit note was issued after this payment. Please cancel the credit note first.",
+    "de": "Nach dieser Zahlung wurde eine Gutschrift erstellt. Bitte zuerst die Gutschrift stornieren.",
     "public": true
   }
 }
