@@ -117,6 +117,8 @@ interface EstimateSendDialogProps {
   intakeQuestionRequired?: boolean
   /** The stored answer already closes signing links for this order (AUT-3885). */
   remoteLinkBlocked?: boolean
+  /** A private customer who was never in the shop can order by emailed link (AUT-4239). */
+  remoteLinkOrderPossible?: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
   onSend: (
     version: WorkshopEstimateVersionSummary,
@@ -367,6 +369,7 @@ function EstimateSendDialogBody({
   totalRefreshing,
   intakeQuestionRequired,
   remoteLinkBlocked,
+  remoteLinkOrderPossible,
   onSend,
   onClose,
 }: BodyProps) {
@@ -398,7 +401,7 @@ function EstimateSendDialogBody({
         <SendAmount version={version.version} totalGross={gate.shownTotal} />
         <SendRecipientSummary email={email} />
         <EmailConfirmation required={needsConfirmation} checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />
-        <EstimateIntakeQuestion question={visit} disabled={busy} />
+        <EstimateIntakeQuestion question={visit} disabled={busy} remoteLinkOrderPossible={remoteLinkOrderPossible} />
         <AutosignTabletChoice autosign={autosign} disabled={busy} />
         <EstimatePrivacyAlongsideHint alongside={alongside} disabled={busy} />
         <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />

@@ -13,6 +13,8 @@ export async function earliestWorkStart(
       tenant_id: input.tenantId,
       workshop_order_id: input.orderId,
       workshop_order: { site_id: input.siteId },
+      // A decision staff revoked (AUT-3892) is no order any more.
+      approval: { revoked_at: null },
       early_start_requested: false,
       withdrawn_at: null,
       withdrawal_ends_at: { gt: input.now },

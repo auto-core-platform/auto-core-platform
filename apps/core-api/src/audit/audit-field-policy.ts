@@ -26,6 +26,8 @@ const TIMESTAMPS = ['createdAt', 'updatedAt'] as const;
 export const AUDIT_FIELD_ALLOWLIST: Readonly<
   Record<string, readonly string[]>
 > = {
+  // AUT-4239: the texts, IP address and user agent of a distance contract are not logged.
+  WorkshopDistanceContract: ['withdrawn_at'],
   /** AUT-2729: setup values only. The key and its envelope are never part of an audit payload. */
   AutosignConnection: [
     'site_ids',

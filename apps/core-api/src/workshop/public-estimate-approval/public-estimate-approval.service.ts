@@ -136,6 +136,8 @@ export type PublicEstimateReadResult = PublicEstimateView & {
   distance_contract: PublicDistanceContractTerms | null;
   /** Null while the estimate can still be decided. */
   decision: PublicEstimateRecordedDecision | null;
+  /** AUT-4239: this decided link concluded a distance contract, so there may be something to withdraw from. */
+  has_distance_contract: boolean;
   /** AUT-3886: keys of the tasks declined in a partial approval. */
   declined_task_keys: string[];
   workshop_phone: string | null;
@@ -190,6 +192,9 @@ export class PublicEstimateApprovalService {
     const snapshot = await this.loadReadableSnapshot(approval);
     const declined = await this.loadDeclinedTasks(approval, snapshot);
     const online = this.distance.mode(snapshot, approval.order);
+    const decision = approval.decided
+      ? await this.loadDecision(approval)
+      : null;
     return {
       ...projectPublicEstimate(snapshot),
       ...projectPublicSelection(
@@ -198,7 +203,10 @@ export class PublicEstimateApprovalService {
       ),
       online_order_available: online.mode !== 'BLOCKED',
       distance_contract: termsToShow(online, approval.decided),
-      decision: approval.decided ? await this.loadDecision(approval) : null,
+      decision,
+      has_distance_contract:
+        decision?.decision === 'APPROVED' &&
+        (await this.hasDistanceContract(approval)),
       declined_task_keys: declined.map((task) => task.key),
       workshop_phone: approval.workshopPhone,
     };
@@ -388,6 +396,19 @@ export class PublicEstimateApprovalService {
       throw this.notDecidable();
     }
     return version.snapshot as WorkshopEstimateSnapshot;
+  }
+
+  private async hasDistanceContract(
+    approval: ResolvedApproval,
+  ): Promise<boolean> {
+    const contract = await this.prisma.workshopDistanceContract.findFirst({
+      where: {
+        tenant_id: approval.tenantId,
+        approval: { approval_token_id: approval.tokenId },
+      },
+      select: { id: true },
+    });
+    return contract !== null;
   }
 
   private async loadDecision(

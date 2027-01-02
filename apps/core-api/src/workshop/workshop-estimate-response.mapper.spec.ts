@@ -17,6 +17,7 @@ const base = {
     remoteLinkBlocked: false,
   thresholdPct: '15.00',
   liveTotalGross: '192.00',
+  remoteLinkOrderPossible: false,
   customerSendBlockers: [],
 };
 

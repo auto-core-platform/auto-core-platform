@@ -35,6 +35,12 @@ describe('usePlannerFreeTimeSuggestion', () => {
     expect(setStartAt).toHaveBeenCalledOnce()
   })
 
+  it('asks for the times of the order the link schedules (AUT-4239)', () => {
+    answer([slot])
+    run({ prefill: { ...prefill, orderId: 'wo-1' } as typeof prefill })
+    expect(useWorkshopFreeSlots).toHaveBeenCalledWith(expect.objectContaining({ orderId: 'wo-1' }))
+  })
+
   it('waits for the bay of the prefill and for fresh data', () => {
     answer([slot], true)
     const { setStartAt, rerender, initialProps } = run({ bayId: '' })

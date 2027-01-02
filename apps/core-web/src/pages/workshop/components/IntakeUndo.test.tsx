@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   cancel: vi.fn(),
   status: { available: true, block: null as string | null },
   slots: [] as { bayId: string; bayName: string; startAt: string; endAt: string }[],
+  earliestStartDate: undefined as string | undefined,
+  searches: [] as unknown[],
 }))
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -21,7 +23,11 @@ vi.mock('@/api/workshop-intake-undo', () => ({
   useIntakeUndoStatus: (_id: string, enabled: boolean) => ({ data: enabled ? api.status : undefined }),
 }))
 vi.mock('@/api/workshop-free-slots', () => ({
-  useWorkshopFreeSlots: (search: unknown) => ({ data: search ? { slots: api.slots } : undefined, isLoading: false, isError: false }),
+  useWorkshopFreeSlots: (search: unknown) => {
+    if (search) api.searches.push(search)
+    const data = search ? { slots: api.slots, earliestStartDate: api.earliestStartDate } : undefined
+    return { data, isLoading: false, isError: false }
+  },
 }))
 vi.mock('@/api/workshop', () => ({
   useCancelWorkshopOrder: () => ({ mutateAsync: api.cancel, isPending: false }),
@@ -79,6 +85,8 @@ describe('taking back an intake (AUT-3915)', () => {
     api.undo.mockResolvedValue(undefined)
     api.status = { available: true, block: null }
     api.slots = []
+    api.earliestStartDate = undefined
+    api.searches = []
   })
 
   it('offers the way back in the status menu of an accepted appointment', async () => {
@@ -117,6 +125,17 @@ describe('taking back an intake (AUT-3915)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(api.undo).toHaveBeenLastCalledWith({ orderId: 'wo-1', slot: { bayId: 'bay-2', startAt: slot.startAt, endAt: slot.endAt } })
     expect(toast.success).toHaveBeenCalled()
+  })
+
+  it('asks for the times of this order and says why they start later (AUT-4239)', async () => {
+    api.earliestStartDate = '2030-01-22'
+    api.undo.mockRejectedValueOnce(bayTaken)
+    render(<SlotHarness />)
+
+    fireEvent.click(screen.getByText('take back'))
+
+    expect(await screen.findByText(/22\.01\.2030/)).toHaveTextContent(/Widerrufsfrist|withdrawal period/)
+    expect(api.searches).toContainEqual({ durationMinutes: 120, orderId: 'wo-1' })
   })
 
   it('says when no free time is left', async () => {

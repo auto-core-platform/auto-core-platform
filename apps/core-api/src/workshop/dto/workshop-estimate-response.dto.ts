@@ -339,6 +339,12 @@ export class WorkshopEstimateResponseDto {
   })
   remote_link_blocked!: boolean;
 
+  @ApiProperty({
+    description:
+      'AUT-4239: withdrawal texts exist for the country of the site, so a private customer who was never in the shop can order online by an emailed link.',
+  })
+  remote_link_order_possible!: boolean;
+
   @ApiProperty({ type: String })
   overrun_threshold_pct!: string;
 

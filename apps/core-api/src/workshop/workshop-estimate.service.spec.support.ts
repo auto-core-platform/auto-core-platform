@@ -1,6 +1,10 @@
 import { WorkshopEstimateStatus, WorkshopOrderStatus } from '@prisma/client';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import {
+  CodeWithdrawalTextSource,
+  type WithdrawalTextSource,
+} from './distance-contract/withdrawal-text.source.js';
 
 export const HARNESS_TENANT_ID = 'tenant-1';
 export const HARNESS_SITE_ID = 'site-1';
@@ -164,7 +168,10 @@ export function createHarnessTx(): HarnessTx {
   };
 }
 
-export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
+export function buildWorkshopEstimateServiceHarness(
+  role = 'ADMIN',
+  withdrawalTexts: WithdrawalTextSource = new CodeWithdrawalTextSource(),
+) {
   const tx = createHarnessTx();
   const prisma = {
     $transaction: jest.fn(async (callback: (client: HarnessTx) => unknown) =>
@@ -225,6 +232,7 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     wakeUps as never,
     overruns as never,
     estimateRealtime as never,
+    withdrawalTexts,
   );
   return {
     service,

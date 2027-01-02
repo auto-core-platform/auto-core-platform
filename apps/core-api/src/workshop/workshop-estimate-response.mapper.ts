@@ -171,11 +171,19 @@ function toRevokedApprovalDtos(
     }));
 }
 
-/** The newest remote order of the version; a withdrawn decision can still be followed by a withdrawal. */
+/**
+ * The remote order behind the decision that counts now. Only when staff revoked every decision does a recorded
+ * withdrawal still show.
+ */
 function toDistanceContractDto(
   approvals: WorkshopEstimateApprovalRow[],
 ): WorkshopEstimateDistanceContractDto | null {
-  const contract = approvals.flatMap((row) => row.distance_contract ?? [])[0];
+  const active = approvals.find((row) => !row.revoked_at);
+  const contract = active
+    ? active.distance_contract?.[0]
+    : approvals
+        .flatMap((row) => row.distance_contract ?? [])
+        .find((entry) => entry.withdrawn_at);
   return contract
     ? {
         early_start_requested: contract.early_start_requested,
@@ -244,6 +252,7 @@ export function toWorkshopEstimateDto(params: {
   sendEnabled: boolean;
   intakeQuestionRequired: boolean;
   remoteLinkBlocked: boolean;
+  remoteLinkOrderPossible: boolean;
   thresholdPct: string;
   liveTotalGross: string;
   customerSendBlockers: EstimateCustomerSendBlocker[];
@@ -271,6 +280,7 @@ export function toWorkshopEstimateDto(params: {
     send_enabled: params.sendEnabled,
     intake_question_required: params.intakeQuestionRequired,
     remote_link_blocked: params.remoteLinkBlocked,
+    remote_link_order_possible: params.remoteLinkOrderPossible,
     overrun_threshold_pct: params.thresholdPct,
     live_total_gross: params.liveTotalGross,
     customer_send_blockers: params.customerSendBlockers,

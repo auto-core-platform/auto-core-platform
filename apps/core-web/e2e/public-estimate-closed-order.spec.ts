@@ -24,11 +24,14 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 async function checkClosedLink(page: Page, message: string, approveLabel: string) {
   const errors = trackErrors(page, CLOSED)
   await open375(page)
-  await page.route('**/api/public/estimate-approvals/**', (route) =>
-    route.request().url().endsWith('/contact')
-      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ phone: '+43 1 234 56 78' }) })
-      : route.fulfill({ status: 410, contentType: 'application/json', body: closedBody }),
-  )
+  const ok = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route('**/api/public/estimate-approvals/**', (route) => {
+    const url = route.request().url()
+    if (url.endsWith('/contact')) return route.fulfill(ok({ phone: '+43 1 234 56 78' }))
+    // AUT-4239: a dead link still answers whether there is something to withdraw from.
+    if (url.endsWith('/withdrawal')) return route.fulfill(ok({ withdrawal: null }))
+    return route.fulfill({ status: 410, contentType: 'application/json', body: closedBody })
+  })
   await page.goto(`/approve/${TOKEN}`)
   await expect(page.getByRole('alert')).toContainText(message)
   await expect(page.getByRole('button', { name: approveLabel })).toHaveCount(0)

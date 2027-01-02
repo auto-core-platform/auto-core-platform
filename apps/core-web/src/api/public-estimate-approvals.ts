@@ -103,8 +103,37 @@ export interface PublicEstimateView {
   decision: PublicEstimateDecisionResult | null
   /** False for a private customer who was never in the shop: no online order (AUT-3885). */
   online_order_available: boolean
+  /** AUT-4239: withdrawal information to show before a private customer's remote order; otherwise null. */
+  distance_contract?: PublicDistanceContractTerms | null
+  /** AUT-4239: a decided link that concluded a distance contract. */
+  has_distance_contract?: boolean
   /** The workshop's phone, or null; without it the page shows no call button. */
   workshop_phone?: string | null
+}
+
+/** Server-provided, versioned legal texts; the web app never words them itself. */
+export interface PublicWithdrawalTexts {
+  information: string[]
+  instruction: string[]
+  modelForm: string[]
+  earlyStartConsent: string
+}
+
+export interface PublicDistanceContractTerms {
+  /** Sent back with the order, so the server knows which texts were shown. */
+  text_sha256: string
+  de: PublicWithdrawalTexts
+  en: PublicWithdrawalTexts | null
+}
+
+export interface PublicWithdrawal {
+  /** First instant after the withdrawal period. */
+  ends_at: string
+  open: boolean
+  withdrawn_at: string | null
+  receipt_email: boolean
+  order_number: string
+  plate: string | null
 }
 
 export type PublicEstimateDeclineReason = NonNullable<PublicEstimateDecisionRequest['decline_reason']>
@@ -247,4 +276,23 @@ export function quotePublicEstimateSelection(token: string, declinedTaskKeys: st
     },
     '/selection',
   )
+}
+
+/** Null when there is nothing to withdraw from. Works for expired and replaced links too. */
+export async function fetchPublicEstimateWithdrawal(token: string, signal?: AbortSignal): Promise<PublicWithdrawal | null> {
+  const status = await request<{ withdrawal?: PublicWithdrawal | null }>(
+    token,
+    { method: 'GET', headers: { Accept: 'application/json' }, signal },
+    '/withdrawal',
+  )
+  return status.withdrawal ?? null
+}
+
+export async function submitPublicEstimateWithdrawal(token: string): Promise<PublicWithdrawal | null> {
+  const status = await request<{ withdrawal?: PublicWithdrawal | null }>(
+    token,
+    { method: 'POST', headers: { Accept: 'application/json' } },
+    '/withdrawal',
+  )
+  return status.withdrawal ?? null
 }

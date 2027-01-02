@@ -31769,6 +31769,8 @@ export interface components {
             intake_question_required: boolean;
             /** @description AUT-3885: a private customer who was never in the shop, so no signing link may be created. */
             remote_link_blocked: boolean;
+            /** @description AUT-4239: withdrawal texts exist for the country of the site, so a private customer who was never in the shop can order online by an emailed link. */
+            remote_link_order_possible: boolean;
             overrun_threshold_pct: string;
             /** @description Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874). */
             live_total_gross: string;

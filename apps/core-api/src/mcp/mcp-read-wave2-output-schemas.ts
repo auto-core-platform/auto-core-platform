@@ -101,6 +101,13 @@ export const mcpWave2ReadOutputSchemas: Record<
         amount_quoted_gross: z.string().nullable(),
       })
       .nullable(),
+    distance_contract: z
+      .object({
+        early_start_requested: z.boolean(),
+        withdrawal_ends_at: mcpOutputIsoDateTime,
+        withdrawn_at: mcpOutputNullableIsoDateTime,
+      })
+      .nullable(),
   }),
   list_estimate_lines: mcpOutputResultOf({
     site_id: mcpOutputIdString,

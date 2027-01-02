@@ -98606,6 +98606,10 @@
             "type": "boolean",
             "description": "AUT-3885: a private customer who was never in the shop, so no signing link may be created."
           },
+          "remote_link_order_possible": {
+            "type": "boolean",
+            "description": "AUT-4239: withdrawal texts exist for the country of the site, so a private customer who was never in the shop can order online by an emailed link."
+          },
           "overrun_threshold_pct": {
             "type": "string"
           },
@@ -98646,6 +98650,7 @@
           "send_enabled",
           "intake_question_required",
           "remote_link_blocked",
+          "remote_link_order_possible",
           "overrun_threshold_pct",
           "live_total_gross",
           "current_total_gross",

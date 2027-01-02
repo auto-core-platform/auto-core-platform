@@ -66,6 +66,14 @@ describe('read-only estimate card for accounting (AUT-3896)', () => {
     expect(screen.getByText('KV-7')).toBeInTheDocument()
   })
 
+  it('shows the customer withdrawal on the approved version (AUT-4239)', () => {
+    const contract = { early_start_requested: false, withdrawal_ends_at: '2027-01-16T23:00:00Z', withdrawn_at: '2027-01-04T13:30:00Z' }
+    mockQuery({ data: { ...approvedEstimate, versions: [{ ...approvedEstimate.versions[0], distance_contract: contract }] } })
+    renderCard()
+
+    expect(screen.getByTestId('estimate-withdrawal-1')).toHaveTextContent('Widerrufen am 04.01.2027')
+  })
+
   it('offers the stored PDF and no send, decision or new version button', async () => {
     const download = vi.spyOn(asyncPdf, 'downloadPdfFromGetUrl').mockResolvedValue(new Blob())
     renderCard()

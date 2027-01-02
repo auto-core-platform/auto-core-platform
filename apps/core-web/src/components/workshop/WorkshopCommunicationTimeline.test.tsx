@@ -281,6 +281,17 @@ describe('describeCommunication for AUT-355 entries', () => {
     expect(text).toBe(sentence)
   })
 
+  it('describes a withdrawal by the customer with its own icon (AUT-4239)', () => {
+    const withdrawal = entry({ id: 'a1:withdrawn', kind: 'ESTIMATE_WITHDRAWN', channel: 'LINK', status: null })
+    expect(describeCommunication(withdrawal)).toBe(
+      'Der Vertrag zu dem Kostenvoranschlag (Version 1) wurde vom Kunden widerrufen',
+    )
+
+    useCommunications.mockReturnValue(queryState({ data: [withdrawal] }))
+    const { container } = render(<WorkshopCommunicationTimeline orderId="o1" />)
+    expect(container.querySelector('li svg.lucide-ban')).toHaveClass('text-destructive')
+  })
+
   it('describes an overrun notice with its channel', () => {
     expect(
       describeCommunication(

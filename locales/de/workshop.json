@@ -2198,6 +2198,7 @@
     "visitYes": "Ja",
     "visitNo": "Nein",
     "visitNoHint": "Bei Nein kein Online-Auftrag.",
+    "visitNoWithdrawalHint": "Bei Nein: Online-Auftrag mit Widerrufsrecht.",
     "visitRequired": "Frage zum Besuch beantworten."
   },
   "kpi": {
@@ -2984,6 +2985,7 @@
       "default": "Bestätigung zu {{dative}} per E-Mail"
     },
     "confirmationSkipped": "Keine Bestätigungs-Mail zu {{dative}}: keine bestätigte E-Mail-Adresse",
+    "withdrawn": "Der Vertrag zu {{dative}} wurde vom Kunden widerrufen",
     "title": "Kommunikation mit dem Kunden",
     "loadErrorTitle": "Kommunikation konnte nicht geladen werden.",
     "retry": "Erneut versuchen",
@@ -4777,7 +4779,9 @@
         "ESTIMATE_SELECTION_INVALID": "Die Auswahl passt nicht zum Kostenvoranschlag. Bitte neu laden.",
         "ESTIMATE_ORDER_REMOTE_ONLY": "Online kann dieser Auftrag nicht erteilt werden.",
         "ESTIMATE_QUESTION_EMPTY": "Bitte schreiben Sie Ihre Frage.",
-        "ESTIMATE_QUESTION_LIMIT_REACHED": "Schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an."
+        "ESTIMATE_QUESTION_LIMIT_REACHED": "Schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an.",
+        "ESTIMATE_WITHDRAWAL_TEXT_CHANGED": "Die Informationen haben sich geändert. Bitte neu lesen und erneut beauftragen.",
+        "ESTIMATE_WITHDRAWAL_PERIOD_ENDED": "Die Frist für den Widerruf ist abgelaufen. Bitte rufen Sie die Werkstatt an."
       }
     },
     "workshop": "Werkstatt",
@@ -4851,7 +4855,24 @@
       "ELSEWHERE": "Anderswo"
     },
     "lineDiscountPercent": "Rabatt {{percent}} % −{{amount}}",
-    "lineDiscountAmount": "Rabatt −{{amount}}"
+    "lineDiscountAmount": "Rabatt −{{amount}}",
+    "withdrawal": {
+      "information": "Pflichtinformationen",
+      "instruction": "Widerrufsbelehrung",
+      "modelForm": "Muster-Widerrufsformular",
+      "voluntary": "Freiwillig. Ohne Häkchen schlagen wir Termine erst nach der Widerrufsfrist vor.",
+      "start": "Vertrag widerrufen",
+      "confirm": "Widerruf bestätigen",
+      "order": "Auftrag {{number}}",
+      "until": "Widerruf möglich bis {{date}} Uhr.",
+      "received": "Widerruf eingegangen am {{date}} Uhr.",
+      "receiptMailed": "Die Eingangsbestätigung haben wir Ihnen per E-Mail geschickt.",
+      "receiptPageOnly": "Es wurde keine E-Mail geschickt. Bitte speichern Sie diese Seite als Nachweis.",
+      "failed": "Der Widerruf wurde nicht gespeichert. Bitte versuchen Sie es erneut.",
+      "unknown": "Keine Verbindung. Ihr Widerruf ist vielleicht schon angekommen. Bitte neu laden.",
+      "unreadable": "Ob ein Widerruf möglich ist, konnte nicht geprüft werden.",
+      "retry": "Erneut prüfen"
+    }
   },
   "estimateList": {
     "changedSinceSend": "Auftrag geändert",
@@ -5517,6 +5538,11 @@
     "issueQtyAria": "{{qty}} entnehmen: {{label}}",
     "finishedOrderNote": "Auftrag ist fertig. Aufgabe auf „In Bearbeitung“ setzen, dann Teil kommissionieren und entnehmen.",
     "finishedOrderLink": "Zur Aufgabe"
+  },
+  "estimateWithdrawal": {
+    "withdrawnOn": "Widerrufen am {{date}}",
+    "startOnlyFrom": "Beginn erst ab {{date}} (Widerrufsfrist)",
+    "earlyStartRequested": "Vorzeitiger Beginn innerhalb der Widerrufsfrist verlangt"
   },
   "intakeUndo": {
     "action": "Annahme zurücknehmen",

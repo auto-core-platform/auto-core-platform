@@ -18,6 +18,7 @@ import { OnlineBookingRequestService } from '../../online-booking/online-booking
 import { ONLINE_BOOKING_THROTTLER_OPTIONS } from '../../online-booking/online-booking.constants.js';
 import { ESTIMATE_APPROVAL_THROTTLER_OPTIONS } from '../../workshop/public-estimate-approval/public-estimate-approval.constants.js';
 import { PublicEstimateApprovalController } from '../../workshop/public-estimate-approval/public-estimate-approval.controller.js';
+import { PublicWithdrawalService } from '../../workshop/distance-contract/public-withdrawal.service.js';
 import { PublicEstimateApprovalService } from '../../workshop/public-estimate-approval/public-estimate-approval.service.js';
 import { GlobalExceptionFilter } from '../filters/global-exception.filter.js';
 import {
@@ -75,6 +76,7 @@ class PlainTooManyController {
         decide: jest.fn().mockResolvedValue({}),
       },
     },
+    { provide: PublicWithdrawalService, useValue: {} },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
   ],

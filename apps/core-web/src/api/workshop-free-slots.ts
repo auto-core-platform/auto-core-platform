@@ -10,6 +10,8 @@ export type FreeSlotSearch = {
   durationMinutes: number
   fromDate?: string
   bayId?: string
+  /** The existing order the slot is for: the server holds back days inside its withdrawal period. */
+  orderId?: string
   timeOfDay?: 'morning' | 'afternoon'
   /** "3,5": 1 = Monday to 7 = Sunday. */
   weekdays?: string

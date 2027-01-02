@@ -1302,6 +1302,7 @@
       "rawData": "Raw data"
     },
     "entityTypes": {
+      "WorkshopDistanceContract": "Distance contract",
       "MarginRule": "Margin rule",
       "LegalEntityAccountingProfile": "Accounting profile",
       "AccountingExport": "Accounting export",

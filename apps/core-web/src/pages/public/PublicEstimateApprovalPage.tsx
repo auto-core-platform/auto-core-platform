@@ -34,6 +34,9 @@ import {
 import { useEstimateDecision } from './use-estimate-decision'
 import { LanguageSwitch, showPageLanguage } from './public-estimate-language'
 import { PublicEstimateLegalText } from './PublicEstimateLegalText'
+import { PublicEstimateDistanceTerms } from './PublicEstimateDistanceTerms'
+import { PublicEstimateLinkWithdraw } from './PublicEstimateWithdraw'
+import { useDistanceTerms } from './use-distance-terms'
 import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
 import { isTerminal } from './public-estimate-recovery'
 import {
@@ -284,6 +287,8 @@ interface DecisionFormProps {
   selection: EstimateSelectionState
   /** A failed call turned out to have an answer on record; `attempted` is what was just tapped. */
   onRecorded: (view: PublicEstimateView, attempted: 'APPROVE' | 'DECLINE') => void
+  /** The link was read again without an answer on record. */
+  onReloaded: (view: PublicEstimateView) => void
 }
 
 /** The order itself: confirmations, name, statement with price and the button. */
@@ -399,11 +404,12 @@ function declineFields({ reason, comment }: DeclineReasonValue) {
   return { ...(reason ? { decline_reason: reason } : {}), ...(text ? { decline_comment: text } : {}) }
 }
 
-function DecisionForm({ token, view, selection, onDecided, onTerminalError, onRecorded }: DecisionFormProps) {
+function DecisionForm({ token, view, selection, onDecided, onTerminalError, onRecorded, onReloaded }: DecisionFormProps) {
   const { t, i18n: instance } = useTranslation('workshop')
   const legalLanguage = instance.language === 'en' ? 'en' : 'de'
   const [confirmingDecline, setConfirmingDecline] = useState(false)
   const [declineReason, setDeclineReason] = useState<DeclineReasonValue>({ reason: null, comment: '' })
+  const distance = useDistanceTerms(view.distance_contract)
   const { submit, submitting, error, refusedRemote } = useEstimateDecision({
     token,
     describeStatus: (failure) => errorMessageForStatus((failure as PublicEstimateApprovalError).status),
@@ -411,6 +417,10 @@ function DecisionForm({ token, view, selection, onDecided, onTerminalError, onRe
     onTerminalError,
     onRecorded,
     onRefused: () => setConfirmingDecline(false),
+    onTextChanged: (current) => {
+      distance.setEarlyStart(false)
+      onReloaded(current)
+    },
   })
   const alert = error ? (
     <Alert variant='destructive'>
@@ -426,6 +436,7 @@ function DecisionForm({ token, view, selection, onDecided, onTerminalError, onRe
       b2c_declaration_accepted: true,
       ...(selection.declinedKeys.length > 0 ? { declined_task_keys: selection.declinedKeys } : {}),
       legal_language: legalLanguage,
+      ...distance.body,
     })
   const decline = () =>
     void submit({
@@ -446,14 +457,24 @@ function DecisionForm({ token, view, selection, onDecided, onTerminalError, onRe
           {alert}
         </>
       ) : (
-        <OrderForm
-          view={view}
-          selection={selection}
-          submitting={submitting}
-          ordering={submitting && !confirmingDecline}
-          alert={alert}
-          onOrder={order}
-        />
+        <>
+          {view.distance_contract && (
+            <PublicEstimateDistanceTerms
+              terms={view.distance_contract}
+              earlyStart={distance.earlyStart}
+              disabled={submitting}
+              onEarlyStart={distance.setEarlyStart}
+            />
+          )}
+          <OrderForm
+            view={view}
+            selection={selection}
+            submitting={submitting}
+            ordering={submitting && !confirmingDecline}
+            alert={alert}
+            onOrder={order}
+          />
+        </>
       )}
 
       <DeclineControls
@@ -564,7 +585,8 @@ function OpenEstimateCard({
   onDecided,
   onTerminalError,
   onRecorded,
-}: Pick<DecisionFormProps, 'token' | 'view' | 'onTerminalError' | 'onRecorded'> & {
+  onReloaded,
+}: Pick<DecisionFormProps, 'token' | 'view' | 'onTerminalError' | 'onRecorded' | 'onReloaded'> & {
   keptEarlier?: boolean
   onDecided: (result: PublicEstimateDecisionResult, decidedView: PublicEstimateView, declined: string[]) => void
 }) {
@@ -600,6 +622,7 @@ function OpenEstimateCard({
               }
               onTerminalError={onTerminalError}
               onRecorded={onRecorded}
+              onReloaded={onReloaded}
             />
             <QuestionForm
               token={token}
@@ -660,7 +683,10 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
         )}
 
         {state.kind === 'error' && (
-          <LinkError token={token} message={describeError(state.error)} />
+          <div className='space-y-3'>
+            <LinkError token={token} message={describeError(state.error)} />
+            <PublicEstimateLinkWithdraw token={token} />
+          </div>
         )}
 
         {state.kind === 'view' && (
@@ -673,6 +699,7 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
             onDecided={(result, view, declined) => setState({ kind: 'decided', result, view, declined })}
             onTerminalError={(error) => setState({ kind: 'error', error })}
             onRecorded={(view, attempted) => setState(recordedState(view, attempted))}
+            onReloaded={(view) => setState({ kind: 'view', view })}
           />
         )}
 

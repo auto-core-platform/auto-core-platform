@@ -33,7 +33,11 @@ const TABLET = 'Am Tablet'
 const LINKS = ['Link per E-Mail', 'Link übergeben']
 const REASON = 'Kunde war nicht im Betrieb.'
 
-function renderDialog(props: { intakeQuestionRequired?: boolean; remoteLinkBlocked?: boolean }) {
+function renderDialog(props: {
+  intakeQuestionRequired?: boolean
+  remoteLinkBlocked?: boolean
+  remoteLinkOrderPossible?: boolean
+}) {
   render(
     <MemoryRouter>
       <EstimateSendDialog
@@ -77,5 +81,21 @@ describe('signing links in the send dialog (AUT-3885)', () => {
 
     for (const name of LINKS) expect(button(name).disabled).toBe(false)
     expect(screen.queryByText(REASON)).toBeNull()
+  })
+
+  it('WHEN no online order is possible THEN the hint on "Nein" says so', () => {
+    renderDialog({ intakeQuestionRequired: true })
+
+    expect(screen.getByText('Bei Nein kein Online-Auftrag.')).toBeTruthy()
+    expect(screen.queryByText('Bei Nein: Online-Auftrag mit Widerrufsrecht.')).toBeNull()
+  })
+
+  it('AUT-4239: WHEN the workshop has withdrawal texts THEN the hint offers the order and the link stays locked for signing', () => {
+    renderDialog({ intakeQuestionRequired: true, remoteLinkOrderPossible: true })
+
+    expect(screen.getByText('Bei Nein: Online-Auftrag mit Widerrufsrecht.')).toBeTruthy()
+    expect(screen.queryByText('Bei Nein kein Online-Auftrag.')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Nein' }))
+    for (const name of LINKS) expect(button(name).disabled).toBe(true)
   })
 })

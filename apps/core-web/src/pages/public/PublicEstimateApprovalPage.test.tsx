@@ -17,6 +17,7 @@ vi.mock('@/api/public-estimate-approvals', async () => {
     fetchPublicEstimateContact: vi.fn(),
     quotePublicEstimateSelection: vi.fn(),
     fetchPublicEstimatePdf: vi.fn(),
+    fetchPublicEstimateWithdrawal: vi.fn(),
   }
 })
 

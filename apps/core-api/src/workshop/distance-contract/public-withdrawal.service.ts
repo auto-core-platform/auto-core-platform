@@ -79,6 +79,7 @@ const CONTRACT_SELECT = {
   approval: {
     select: {
       workshop_estimate_version_id: true,
+      revoked_at: true,
       version: {
         select: {
           snapshot: true,
@@ -135,7 +136,12 @@ export class PublicWithdrawalService {
       now,
     );
     const contract = await this.findContract(this.prisma, link);
-    return { withdrawal: contract ? statusOf(contract, now) : null };
+    return {
+      withdrawal:
+        contract && isStillShown(contract, now)
+          ? statusOf(contract, now)
+          : null,
+    };
   }
 
   /** Repeating it answers with the first receipt and records nothing new. */
@@ -371,17 +377,37 @@ export class PublicWithdrawalService {
     return { tenantId: row.tenant_id, tokenId: row.id };
   }
 
-  private findContract(
+  /**
+   * The contract of this link. If staff revoked that decision and the customer ordered the version again, the
+   * old link acts on the order that exists now.
+   */
+  private async findContract(
     client: Pick<Prisma.TransactionClient, 'workshopDistanceContract'>,
     link: { tenantId: string; tokenId: string },
   ): Promise<Contract | null> {
-    return client.workshopDistanceContract.findFirst({
+    const own = await client.workshopDistanceContract.findFirst({
       where: {
         tenant_id: link.tenantId,
         approval: { approval_token_id: link.tokenId },
       },
       select: CONTRACT_SELECT,
     });
+    if (!own?.approval.revoked_at || own.withdrawn_at) {
+      return own;
+    }
+    const current = await client.workshopDistanceContract.findFirst({
+      where: {
+        tenant_id: link.tenantId,
+        approval: {
+          workshop_estimate_version_id:
+            own.approval.workshop_estimate_version_id,
+          revoked_at: null,
+        },
+      },
+      orderBy: { concluded_at: 'desc' },
+      select: CONTRACT_SELECT,
+    });
+    return current ?? own;
   }
 
   private notFound(): HttpException {
@@ -390,6 +416,16 @@ export class PublicWithdrawalService {
       HttpStatus.NOT_FOUND,
     );
   }
+}
+
+/** How long after the period a link still shows the receipt of a withdrawal. */
+const RECEIPT_SHOWN_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A link says nothing about the order once there is nothing left to do with it. */
+function isStillShown(contract: Contract, now: Date): boolean {
+  const end = contract.withdrawal_ends_at.getTime();
+  const shownUntil = contract.withdrawn_at ? end + RECEIPT_SHOWN_MS : end;
+  return now.getTime() < shownUntil;
 }
 
 function snapshotOf(contract: Contract): WorkshopEstimateSnapshot {

@@ -97,7 +97,7 @@
     },
     "withdrawalReceipt": {
       "subject": "Eingangsbestätigung Ihres Widerrufs – Auftrag {{orderNumber}}",
-      "received": "Wir haben Ihren Widerruf zum Auftrag {{order}} am {{receivedAt}} erhalten.",
+      "received": "Wir haben Ihren Widerruf zum Auftrag {{order}} am {{receivedAt}} Uhr erhalten.",
       "next": "Wir melden uns bei Ihnen. Wurde auf Ihren Wunsch schon gearbeitet, kann ein anteiliger Betrag anfallen."
     }
   },

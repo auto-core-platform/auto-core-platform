@@ -114,6 +114,22 @@ Post-send order edits do **not** mutate the snapshot and do **not** by themselve
 - **Evidence package** on link approval: `estimate_version_id`, snapshot and PDF `content_sha256`, `token_id` (not raw token), decision, `decided_at`, IP, user-agent, `accept-language`, legal-text hash/version, typed full name + checkbox, recipient email, confirmation email sent_at + provider message id, open tracking (disabled until D26 / TKG § 165 Abs 3 is cleared), channel `LINK` | `ADVISOR_RECORDED`. UI: “elektronisch bestätigt”, never “digital signiert”.
 - **FAGG / distance contract:** `WorkshopOrder.intake_channel` enum `IN_PERSON` | `REMOTE_ONLY`. For B2C `REMOTE_ONLY`, enable distance-contract mode (FAGG info, withdrawal instruction, “Vertrag widerrufen” from 2026-10-01, early-start request). Customer sending stays behind feature flag until lawyer confirms scenario A.
 
+**Amendment (AUT-4239, 2027-01-02):** The distance-contract mode of the bullet above is built as follows. **It is off:** the official wording is not in the code yet. It stays off until the official texts are in `apps/core-api/src/workshop/distance-contract/withdrawal-text.source.ts`; until then a private customer's remote order cannot be ordered online (AUT-3885). No other switch belongs to this feature, so adding the texts turns it on; customer estimate sending must also be enabled.
+
+- **Who:** private customers whose order is `REMOTE_ONLY` and whose car is not in the shop. Companies and in-shop customers see nothing of it. It also stays blocked without a text bundle for the seller's country (AT, DE), with an incomplete seller address or e-mail, or without a customer e-mail to send to.
+- **Before ordering:** the approval page gets the mandatory information, withdrawal instruction and model form, plus a voluntary, unticked request to start before the 14 days end (ordering works without it). The order sends back the hash of the texts; changed texts are refused. The confirmation mail carries the texts; if it cannot be queued, the decision is rolled back.
+- **Evidence:** `workshop_distance_contracts` keeps the rendered texts, version, SHA-256, shown language, checkbox and times. A database trigger blocks changes; a withdrawal is recorded once.
+- **Withdrawal:** `GET/POST /api/public/estimate-approvals/:token/withdrawal`, no login, in two steps (“Vertrag widerrufen”, “Widerruf bestätigen”), with an immediate receipt showing date and time, also mailed when possible. It works on an expired or replaced link and on a closed order until the period ends. The workshop sees it on the order and gets a task.
+- **Period:** 14 days after the day of the contract, in the site's time zone; an end on a Saturday or Sunday moves to Monday.
+- **Planner:** without the early-start request, slot proposals for the order begin after the period.
+
+Open:
+
+- Public holidays do not move the end of the period.
+- Manual planner drag and work start are not blocked; only proposals are limited.
+- No lawyer has reviewed the function; scenario A (feature spec D20) is still open.
+- A withdrawal leaves the estimate version `APPROVED`; what this means for further work and invoicing is not decided.
+
 ### 8. Consent and contact (Epic 7 owns ledger)
 
 - Epic 7 ([AUT-374](https://linear.app/auto-core-platform/issue/AUT-374)) owns `CustomerConsent` ledger (TRANSACTIONAL vs MARKETING). Epic 3 builds **no** marketing consent UI and sends **no** marketing.

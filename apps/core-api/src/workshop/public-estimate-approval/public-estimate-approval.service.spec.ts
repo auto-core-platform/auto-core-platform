@@ -13,6 +13,11 @@ import {
   type PublicEstimateDecisionDto,
 } from './public-estimate-approval.dto.js';
 import { DistanceContractService } from '../distance-contract/distance-contract.service.js';
+import {
+  FakeWithdrawalTextSource,
+  fakeSeller,
+} from '../distance-contract/distance-contract.spec.support.js';
+import type { WithdrawalTextSource } from '../distance-contract/withdrawal-text.source.js';
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval.rate-limit.js';
 import { PublicEstimateApprovalService } from './public-estimate-approval.service.js';
 import { memberRow } from '../../permissions/member-row.spec.support.js';
@@ -99,7 +104,7 @@ function versionRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function build() {
+function build(texts: WithdrawalTextSource = { find: () => null }) {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
     workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
@@ -125,6 +130,9 @@ function build() {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     workshopEstimateApproval: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+    workshopDistanceContract: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
   };
@@ -183,7 +191,7 @@ function build() {
     partialApprovals as never,
     confirmations as never,
     pdfs as never,
-    new DistanceContractService({ find: () => null }),
+    new DistanceContractService(texts),
   );
   return {
     service,
@@ -1017,6 +1025,108 @@ describe('PublicEstimateApprovalService online order (AUT-3885)', () => {
   );
 });
 
+describe('PublicEstimateApprovalService distance contract (AUT-4239)', () => {
+  const previous = process.env.CUSTOMER_ESTIMATE_SEND_ENABLED;
+  const order = {
+    status: 'INTAKE',
+    intake_channel: 'REMOTE_ONLY',
+    customer: {
+      id: 'customer-1',
+      email: 'erika@example.at',
+      contact_email_ok: true,
+    },
+  };
+
+  beforeEach(() => {
+    process.env.CUSTOMER_ESTIMATE_SEND_ENABLED = 'true';
+  });
+
+  afterAll(() => {
+    if (previous === undefined) {
+      delete process.env.CUSTOMER_ESTIMATE_SEND_ENABLED;
+    } else {
+      process.env.CUSTOMER_ESTIMATE_SEND_ENABLED = previous;
+    }
+  });
+
+  function remote() {
+    const built = build(new FakeWithdrawalTextSource());
+    const snapshot = { ...snapshotFixture(), seller: fakeSeller() };
+    const row = versionRow({ snapshot });
+    built.prisma.workshopEstimateVersion.findFirst.mockResolvedValue({
+      ...row,
+      estimate: {
+        ...row.estimate,
+        workshop_order: order,
+        site: { ...row.estimate.site, timezone: 'Europe/Vienna' },
+      },
+    });
+    built.tx.workshopOrder.findFirstOrThrow.mockResolvedValue(order);
+    const create = jest.fn().mockResolvedValue({ id: 'contract-1' });
+    Object.assign(built.tx, { workshopDistanceContract: { create } });
+    return { ...built, create };
+  }
+
+  it('WHEN a remote order can be informed THEN read offers it with the texts', async () => {
+    const view = await remote().service.read(TOKEN, NOW);
+
+    expect(view.online_order_available).toBe(true);
+    expect(view.distance_contract?.text_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(view.distance_contract?.de.instruction[0]).toContain(
+      'FAKE instruction paragraph',
+    );
+  });
+
+  it('WHEN the order is placed THEN the evidence and the mail get the same terms', async () => {
+    const { service, create, confirmations } = remote();
+    const view = await service.read(TOKEN, NOW);
+
+    await service.decide(
+      TOKEN,
+      approval({
+        withdrawal_text_sha256: view.distance_contract!.text_sha256,
+      }),
+      REQUEST,
+      NOW,
+    );
+
+    expect(create.mock.calls[0][0].data).toMatchObject({
+      approval_id: 'approval-1',
+      early_start_requested: false,
+    });
+    expect(confirmations.queueInTx.mock.calls[0][1]).toMatchObject({
+      distanceContract: {
+        earlyStartRequested: false,
+        texts: { sha256: view.distance_contract!.text_sha256 },
+      },
+    });
+  });
+
+  it('WHEN the mail with the information cannot be written THEN the decision rolls back', async () => {
+    const { service, confirmations, estimateRealtime } = remote();
+    const view = await service.read(TOKEN, NOW);
+    confirmations.queueInTx.mockResolvedValue(null);
+
+    const error = await failureOf(
+      service.decide(
+        TOKEN,
+        approval({
+          withdrawal_text_sha256: view.distance_contract!.text_sha256,
+        }),
+        REQUEST,
+        NOW,
+      ),
+    );
+
+    // Thrown inside the transaction callback, so nothing of it commits.
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_ORDER_REMOTE_ONLY',
+    });
+    expect(estimateRealtime.emitVersion).not.toHaveBeenCalled();
+    expect(confirmations.wakeUp).not.toHaveBeenCalled();
+  });
+});
+
 describe('PublicEstimateApprovalService confirmation and PDF (AUT-3882)', () => {
   it('queues the confirmation in the decision transaction and wakes it after the commit', async () => {
     const { service, confirmations, tx } = build();
@@ -1369,5 +1479,59 @@ describe('PublicEstimateApprovalService decline reason (AUT-3887)', () => {
         }),
       }),
     );
+  });
+});
+
+describe('PublicEstimateApprovalService decided link and distance contract (AUT-4239)', () => {
+  function decided(decision: string, contract: { id: string } | null) {
+    const built = build();
+    built.lookup.findByTokenHash.mockResolvedValue(
+      tokenRow({ consumed_at: NOW }),
+    );
+    built.prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: decision }),
+    );
+    built.prisma.workshopEstimateApproval.findFirst.mockResolvedValue({
+      decision,
+      decided_at: NOW,
+    });
+    built.prisma.workshopDistanceContract.findFirst.mockResolvedValue(contract);
+    return built;
+  }
+
+  it.each([
+    ['APPROVED', { id: 'contract-1' }, true],
+    ['APPROVED', null, false],
+    ['DECLINED', { id: 'contract-1' }, false],
+  ])(
+    'WHEN the link is %s with contract %p THEN has_distance_contract is %p',
+    async (decision, contract, expected) => {
+      const { service } = decided(decision, contract);
+
+      const view = await service.read(TOKEN, NOW);
+
+      expect(view.has_distance_contract).toBe(expected);
+    },
+  );
+
+  it('asks for the contract of this link only', async () => {
+    const { service, prisma } = decided('APPROVED', null);
+
+    await service.read(TOKEN, NOW);
+
+    expect(prisma.workshopDistanceContract.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          approval: { approval_token_id: 'token-1' },
+        },
+      }),
+    );
+  });
+
+  it('is false on a link that can still be decided', async () => {
+    const { service } = build();
+
+    expect((await service.read(TOKEN, NOW)).has_distance_contract).toBe(false);
   });
 });

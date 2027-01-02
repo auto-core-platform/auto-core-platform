@@ -88,8 +88,12 @@ export class DistanceContractService {
         country_iso: input.countryIso,
         text_version: texts.version,
         text_sha256: sha256,
-        texts: texts as unknown as Prisma.InputJsonValue,
-        shown_language: input.shownLanguage,
+        texts,
+        // Without a translation the page showed German, whatever language it was in.
+        shown_language:
+          input.shownLanguage === 'en' && !texts.en
+            ? 'de'
+            : input.shownLanguage,
         early_start_requested: input.earlyStartRequested,
         concluded_at: input.concludedAt,
         withdrawal_ends_at: withdrawalEndsAt(input.concludedAt, input.timeZone),

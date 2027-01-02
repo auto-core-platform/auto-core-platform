@@ -56,6 +56,8 @@ export function toMcpEstimateDetail(version: WorkshopEstimateVersionDetailDto) {
           amount_quoted_gross: version.approval.amount_quoted_gross,
         }
       : null,
+    // AUT-4239: a withdrawn order keeps the status APPROVED, so an agent needs this to tell.
+    distance_contract: version.distance_contract ?? null,
   };
 }
 

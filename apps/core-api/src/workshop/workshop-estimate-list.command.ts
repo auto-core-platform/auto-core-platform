@@ -1,4 +1,5 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { WithdrawalTextSource } from './distance-contract/withdrawal-text.source.js';
 import type { WorkshopEstimateListResponseDto } from './dto/workshop-estimate-response.dto.js';
 import { findOrderInScope } from './workshop-estimate-order-access.js';
 import { readWorkshopEstimate } from './workshop-estimate-read.js';
@@ -8,6 +9,7 @@ import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun
 export async function listEstimatesForOrder(
   prisma: PrismaService,
   overruns: WorkshopEstimateOverrunService,
+  withdrawalTexts: WithdrawalTextSource,
   scope: EstimateScope,
   orderId: string,
 ): Promise<WorkshopEstimateListResponseDto> {
@@ -24,6 +26,14 @@ export async function listEstimatesForOrder(
     return { data: [] };
   }
   return {
-    data: [await readWorkshopEstimate(prisma, overruns, scope, estimate.id)],
+    data: [
+      await readWorkshopEstimate(
+        prisma,
+        overruns,
+        withdrawalTexts,
+        scope,
+        estimate.id,
+      ),
+    ],
   };
 }

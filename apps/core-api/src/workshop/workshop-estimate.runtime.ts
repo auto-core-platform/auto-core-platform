@@ -5,6 +5,7 @@ import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-over
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { WithdrawalTextSource } from './distance-contract/withdrawal-text.source.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import type {
@@ -55,6 +56,8 @@ export class WorkshopEstimateService {
     private readonly overruns: WorkshopEstimateOverrunService,
     @Inject(EstimateRealtimeService)
     private readonly estimateRealtime: EstimateRealtimeService,
+    @Inject(WithdrawalTextSource)
+    private readonly withdrawalTexts: WithdrawalTextSource,
     @Optional()
     @Inject(AuditService)
     private readonly auditService?: AuditService,
@@ -84,6 +87,7 @@ export class WorkshopEstimateService {
     const created = await readWorkshopEstimate(
       this.prisma,
       this.overruns,
+      this.withdrawalTexts,
       scope,
       estimateId,
     );
@@ -101,7 +105,13 @@ export class WorkshopEstimateService {
     orderId: string,
   ): Promise<WorkshopEstimateListResponseDto> {
     const scope = await this.resolveReadScope();
-    return listEstimatesForOrder(this.prisma, this.overruns, scope, orderId);
+    return listEstimatesForOrder(
+      this.prisma,
+      this.overruns,
+      this.withdrawalTexts,
+      scope,
+      orderId,
+    );
   }
 
   async listCommunicationsForOrder(

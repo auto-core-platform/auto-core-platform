@@ -8,6 +8,7 @@ import { WeeklyReportMcpService } from '../reports/weekly-report/weekly-report-m
 import { WeeklyReportPdfService } from '../reports/weekly-report/weekly-report-pdf.service.js';
 import { WorkshopEstimateSendProposeService } from '../workshop/workshop-estimate-send-propose.service.js';
 import { WorkshopEstimateService } from '../workshop/workshop-estimate.service.js';
+import { CodeWithdrawalTextSource } from '../workshop/distance-contract/withdrawal-text.source.js';
 import { WorkshopOrderCompletionService } from '../workshop/workshop-order-completion.service.js';
 
 const ORDER_ID = '00000000-0000-4000-8000-000000000001';
@@ -244,6 +245,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
     new NotificationCloudTasksService(),
     { observe: jest.fn().mockResolvedValue(null) } as never,
     { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
+    new CodeWithdrawalTextSource(),
   );
   const estimateSendVersion = jest.spyOn(workshopEstimates, 'sendVersion');
   const estimateCreateForOrder = jest.spyOn(

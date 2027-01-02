@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { createMockPublicEstimateView } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 
@@ -102,6 +103,78 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
     await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toHaveCount(0)
     await testInfo.attach('approval-lost-response-recovered-de-375', {
       body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-4239: a private customer's remote order, then the withdrawal on the same link. The texts are fake on purpose.
+  test('remote order without early start, then withdraw in two steps', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open375(page)
+    const texts = {
+      information: ['FAKE information paragraph'],
+      instruction: ['FAKE instruction paragraph'],
+      modelForm: ['FAKE model form paragraph'],
+      earlyStartConsent: 'FAKE early start request',
+    }
+    const open = {
+      ends_at: '2026-12-21T23:00:00.000Z',
+      open: true,
+      withdrawn_at: null,
+      receipt_email: false,
+      order_number: 'WO-2026-0805',
+      plate: 'W-805-AT',
+    }
+    let decided = false
+    let withdrawnAt: string | null = null
+    let orderBody: unknown = null
+    await page.route('**/api/public/estimate-approvals/**', async (route) => {
+      const url = route.request().url()
+      const post = route.request().method() === 'POST'
+      const json = (body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+      if (url.endsWith('/withdrawal')) {
+        if (post) withdrawnAt = '2026-12-07T08:30:00.000Z'
+        const withdrawal = withdrawnAt ? { ...open, open: false, withdrawn_at: withdrawnAt, receipt_email: true } : open
+        return json({ withdrawal: decided ? withdrawal : null })
+      }
+      if (post) {
+        decided = true
+        orderBody = route.request().postDataJSON()
+        return json({ decision: 'APPROVED', decided_at: DECIDED_AT, confirmation_email: 'max.mustermann@example.at' })
+      }
+      return json(
+        createMockPublicEstimateView(
+          decided
+            ? { decision: { decision: 'APPROVED', decided_at: DECIDED_AT } }
+            : { distance_contract: { text_sha256: 'fake-sha', de: texts, en: null } },
+        ),
+      )
+    })
+
+    await page.goto(`/approve/${TOKEN}`)
+    await expect(page.getByText('FAKE instruction paragraph')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'FAKE early start request' })).not.toBeChecked()
+    await page.getByRole('checkbox', { name: /Hinweise gelesen/ }).click()
+    await page.getByRole('checkbox', { name: /unverbindliche Erklärung/ }).click()
+    const order = page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })
+    await expect(order).toBeEnabled()
+    await testInfo.attach('public-estimate-distance-terms-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+    await order.click()
+    await expect(page.getByText('Danke, Ihr Auftrag ist bei uns.')).toBeVisible()
+    expect(orderBody).toMatchObject({ withdrawal_text_sha256: 'fake-sha', early_start_requested: false })
+
+    // The same link later: still without a login.
+    await page.reload()
+    await page.getByRole('button', { name: 'Vertrag widerrufen' }).click()
+    await page.getByRole('button', { name: 'Widerruf bestätigen' }).click()
+    await expect(page.getByTestId('withdrawal-receipt')).toContainText('Widerruf eingegangen am 07.12.2026, 09:30 Uhr.')
+    await expect(page.getByText('Wir melden uns wegen des Termins.')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('public-estimate-withdrawal-de-375', {
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
   })

@@ -11,6 +11,13 @@ import { deWorkshop } from '@/test/de-workshop'
 import { PlannerCreateSheet, type PlannerCreatePrefill } from './PlannerCreateSheet'
 
 vi.mock('@/api/workshop')
+vi.mock('@/api/workshop-free-slots', () => ({
+  // Only order wo-held is inside its withdrawal period.
+  useWorkshopFreeSlots: (search: { orderId?: string } | null) => ({
+    data: search?.orderId === 'order-held' ? { earliestStartDate: '2027-01-19', slots: [] } : undefined,
+    isFetching: false,
+  }),
+}))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-wien' } }) }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: [] }) }))
@@ -213,5 +220,16 @@ describe('PlannerCreateSheet on a bay the order cannot use (AUT-4141)', () => {
     renderSheet('ready', { ...PREFILL, orderId: 'order-1' })
 
     expect(screen.queryByTestId('planner-bay-fit')).not.toBeInTheDocument()
+  })
+})
+
+describe('PlannerCreateSheet for an order inside its withdrawal period (AUT-4239)', () => {
+  beforeEach(mockSheetApi)
+  afterEach(cleanup)
+
+  it('WHEN "Termin planen" opens the sheet with only vehicle and order THEN it says from when work can start', () => {
+    renderSheet('ready', { vehicleId: 'veh-1', orderId: 'order-held' })
+
+    expect(screen.getByText(/Beginn erst ab 19\.01\.2027 \(Widerrufsfrist\)/)).toBeInTheDocument()
   })
 })

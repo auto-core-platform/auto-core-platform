@@ -14,6 +14,7 @@ import {
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
 import { EstimateCustomerFeedback } from '@/components/workshop/EstimateCustomerFeedback'
+import { EstimateWithdrawalNotice } from '@/components/workshop/EstimateWithdrawalNotice'
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import type { WorkshopOrder } from '@/api/types'
 import { EstimateSendBlockerNote, type SendBlockers } from '@/components/workshop/EstimateSendBlockerNote'
@@ -715,6 +716,7 @@ export function VersionDetails({
           {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
         </p>
       )}
+      <EstimateWithdrawalNotice version={version} />
       <EstimateCustomerFeedback version={version} />
       <RevokedDecisions approvals={version.revoked_approvals} />
       {version.pdf_generation_error && (
@@ -1338,6 +1340,7 @@ function EstimateDialogs({ orderId, customer, estimate, refreshing, overrun, han
         totalRefreshing={refreshing}
         intakeQuestionRequired={estimate?.intake_question_required}
         remoteLinkBlocked={estimate?.remote_link_blocked}
+        remoteLinkOrderPossible={estimate?.remote_link_order_possible}
         onSend={handlers.handleSend}
         onClose={() => handlers.setSendTarget(null)}
       />

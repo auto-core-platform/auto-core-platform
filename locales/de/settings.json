@@ -1302,6 +1302,7 @@
       "rawData": "Rohdaten"
     },
     "entityTypes": {
+      "WorkshopDistanceContract": "Fernabsatzvertrag",
       "MarginRule": "Margenregel",
       "LegalEntityAccountingProfile": "Buchhaltungsprofil",
       "AccountingExport": "Buchhaltungsexport",

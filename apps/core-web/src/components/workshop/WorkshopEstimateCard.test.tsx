@@ -144,6 +144,7 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
     deviates: false,
     intake_question_required: false,
     remote_link_blocked: false,
+    remote_link_order_possible: false,
     overrun_threshold_pct: '15.00',
     ...extra,
   }

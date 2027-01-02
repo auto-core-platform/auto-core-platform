@@ -36,7 +36,7 @@ export function usePlannerFreeTimeSuggestion({ open, prefill, bayId, baysLoading
   // Only while the link's bay is the chosen one: a bay of another site (AUT-3823) is never looked up.
   const date = open && !baysLoading && bayId === prefill?.bayId ? prefill?.suggestDate : undefined
   const { data, isFetching } = useWorkshopFreeSlots(
-    date ? { durationMinutes: SUGGESTED_MINUTES, fromDate: date, bayId } : null,
+    date ? { durationMinutes: SUGGESTED_MINUTES, fromDate: date, bayId, orderId: prefill?.orderId } : null,
   )
   const handled = useRef<PlannerCreatePrefill | null>(null)
   const answer = isFetching ? undefined : data

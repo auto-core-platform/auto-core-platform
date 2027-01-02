@@ -41,6 +41,7 @@ import { PlannerPickupField } from '@/components/workshop/planner/PlannerPickupF
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerWhenFields } from '@/components/workshop/planner/PlannerWhenFields'
+import { PlannerWithdrawalStartNote } from '@/components/workshop/planner/PlannerWithdrawalStartNote'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
@@ -305,6 +306,8 @@ export function PlannerCreateSheet({
           />
 
           <PlannerPickerlType visible={pickerl.active} />
+
+          <PlannerWithdrawalStartNote orderId={scheduledOrderId} />
 
           <PlannerWhenFields
             selection={typeSelection}

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useWorkshopFreeSlots } from '@/api/workshop-free-slots'
+import { WithdrawalStartNote } from '@/components/workshop/WithdrawalStartNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -16,7 +17,7 @@ type IntakeSlotDialogProps = {
 /** AUT-3915: the old time is taken, so the take-back asks for a new one. */
 export function IntakeSlotDialog({ undo, start, end }: IntakeSlotDialogProps) {
   const { t } = useTranslation('workshop')
-  const search = undo.slotTaken ? { durationMinutes: slotSearchMinutes(start, end) } : null
+  const search = undo.slotTaken ? { durationMinutes: slotSearchMinutes(start, end), orderId: undo.orderId } : null
   const { data, isLoading, isError } = useWorkshopFreeSlots(search)
 
   return (
@@ -29,6 +30,7 @@ export function IntakeSlotDialog({ undo, start, end }: IntakeSlotDialogProps) {
           <p role="alert" className="text-sm">{t('intakeUndo.slotTaken')}</p>
           {isLoading ? <p className="text-sm text-muted-foreground">{t('intakeUndo.slotsLoading')}</p> : null}
           {isError ? <p className="text-sm text-destructive">{t('intakeUndo.slotsError')}</p> : null}
+          <WithdrawalStartNote date={data?.earliestStartDate} />
           {data && data.slots.length === 0 ? <p className="text-sm text-muted-foreground">{t('intakeUndo.slotsEmpty')}</p> : null}
           {data?.slots.map((slot) => (
             <Button

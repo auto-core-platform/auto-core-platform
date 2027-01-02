@@ -8,6 +8,7 @@ import {
 import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
 import { computeEstimateDeviation } from './workshop-estimate-list-deviation.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { WithdrawalTextSource } from './distance-contract/withdrawal-text.source.js';
 import type {
   WorkshopEstimateDraftPreviewDto,
   WorkshopEstimateResponseDto,
@@ -85,6 +86,7 @@ function estimateDeviationOf(
 export async function readWorkshopEstimate(
   prisma: PrismaService,
   overruns: WorkshopEstimateOverrunService,
+  withdrawalTexts: WithdrawalTextSource,
   scope: EstimateScope,
   estimateId: string,
 ): Promise<WorkshopEstimateResponseDto> {
@@ -103,6 +105,7 @@ export async function readWorkshopEstimate(
       estimate_number: true,
       year: true,
       createdAt: true,
+      site: { select: { legal_entity: { select: { country_iso: true } } } },
       versions: {
         orderBy: { version: 'asc' },
         select: workshopEstimateVersionSummarySelect(scope.tenantId),
@@ -205,6 +208,8 @@ export async function readWorkshopEstimate(
       resolveEstimateRecipient(order)?.type ?? '',
       order,
     ),
+    remoteLinkOrderPossible:
+      withdrawalTexts.find(estimate.site.legal_entity.country_iso) !== null,
     thresholdPct,
     liveTotalGross,
     customerSendBlockers,

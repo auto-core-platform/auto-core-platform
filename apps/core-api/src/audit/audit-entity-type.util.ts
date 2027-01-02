@@ -92,6 +92,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'WarrantyClaim',
   'WebhookEndpoint',
   'WorkshopBookingRequest',
+  'WorkshopDistanceContract',
   'WorkshopEstimateApproval',
 ];
 

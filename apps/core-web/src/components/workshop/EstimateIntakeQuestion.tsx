@@ -15,9 +15,12 @@ export function useIntakeQuestion(required = false) {
 export function EstimateIntakeQuestion({
   question,
   disabled,
+  remoteLinkOrderPossible = false,
 }: {
   question: ReturnType<typeof useIntakeQuestion>
   disabled: boolean
+  /** AUT-4239: "Nein" still allows an online order, with the right of withdrawal. */
+  remoteLinkOrderPossible?: boolean
 }) {
   const { t } = useTranslation('workshop')
   if (!question.required) return null
@@ -42,7 +45,7 @@ export function EstimateIntakeQuestion({
           </label>
         ))}
       </div>
-      <p className='text-muted-foreground'>{t('estimateSend.visitNoHint')}</p>
+      <p className='text-muted-foreground'>{t(remoteLinkOrderPossible ? 'estimateSend.visitNoWithdrawalHint' : 'estimateSend.visitNoHint')}</p>
     </fieldset>
   )
 }

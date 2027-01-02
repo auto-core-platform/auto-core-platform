@@ -2198,6 +2198,7 @@
     "visitYes": "Yes",
     "visitNo": "No",
     "visitNoHint": "With No there is no online order.",
+    "visitNoWithdrawalHint": "With No: online order with a right of withdrawal.",
     "visitRequired": "Answer the visit question."
   },
   "kpi": {
@@ -2984,6 +2985,7 @@
       "default": "Confirmation for {{dative}} by email"
     },
     "confirmationSkipped": "No confirmation email for {{dative}}: no confirmed email address",
+    "withdrawn": "The customer withdrew from the contract for {{dative}}",
     "title": "Customer communication",
     "loadErrorTitle": "Could not load communication.",
     "retry": "Try again",
@@ -4777,7 +4779,9 @@
         "ESTIMATE_SELECTION_INVALID": "The selection does not match the estimate. Please reload.",
         "ESTIMATE_ORDER_REMOTE_ONLY": "This work cannot be ordered online.",
         "ESTIMATE_QUESTION_EMPTY": "Please write your question.",
-        "ESTIMATE_QUESTION_LIMIT_REACHED": "Many questions already. Please call the workshop."
+        "ESTIMATE_QUESTION_LIMIT_REACHED": "Many questions already. Please call the workshop.",
+        "ESTIMATE_WITHDRAWAL_TEXT_CHANGED": "The information has changed. Please read it again and order again.",
+        "ESTIMATE_WITHDRAWAL_PERIOD_ENDED": "The withdrawal period has ended. Please call the workshop."
       }
     },
     "workshop": "Workshop",
@@ -4851,7 +4855,24 @@
       "ELSEWHERE": "Elsewhere"
     },
     "lineDiscountPercent": "Discount {{percent}}% −{{amount}}",
-    "lineDiscountAmount": "Discount −{{amount}}"
+    "lineDiscountAmount": "Discount −{{amount}}",
+    "withdrawal": {
+      "information": "Required information",
+      "instruction": "Withdrawal instruction",
+      "modelForm": "Model withdrawal form",
+      "voluntary": "Voluntary. If you leave this unticked, we propose appointments only after the withdrawal period.",
+      "start": "Withdraw from contract",
+      "confirm": "Confirm withdrawal",
+      "order": "Order {{number}}",
+      "until": "You can withdraw until {{date}}.",
+      "received": "Withdrawal received on {{date}}.",
+      "receiptMailed": "We sent you the acknowledgement of receipt by email.",
+      "receiptPageOnly": "No email was sent. Please save this page as proof.",
+      "failed": "Your withdrawal was not saved. Please try again.",
+      "unknown": "No connection. Your withdrawal may already have arrived. Please reload.",
+      "unreadable": "We could not check whether you can still withdraw.",
+      "retry": "Check again"
+    }
   },
   "estimateList": {
     "changedSinceSend": "Job changed",
@@ -5517,6 +5538,11 @@
     "issueQtyAria": "Issue {{qty}}: {{label}}",
     "finishedOrderNote": "The order is finished. Set the task to “In Progress”, then pick and issue the part.",
     "finishedOrderLink": "Go to task"
+  },
+  "estimateWithdrawal": {
+    "withdrawnOn": "Withdrawn on {{date}}",
+    "startOnlyFrom": "Start only from {{date}} (withdrawal period)",
+    "earlyStartRequested": "Early start within the withdrawal period requested"
   },
   "intakeUndo": {
     "action": "Undo check-in",

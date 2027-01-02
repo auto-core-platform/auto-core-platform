@@ -4,6 +4,8 @@ import { fetchPublicEstimatePdf } from '@/api/public-estimate-approvals'
 import type { PublicEstimateView } from '@/api/public-estimate-approvals'
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/format'
+import { PublicEstimateWithdraw } from './PublicEstimateWithdraw'
+import { useEstimateWithdrawal } from './use-estimate-withdrawal'
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -20,6 +22,7 @@ export function EstimateApprovedNextSteps({ token, view }: { token: string; view
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const phone = view.seller.phone?.trim()
+  const withdrawal = useEstimateWithdrawal(token)
 
   const savePdf = async () => {
     setSaving(true)
@@ -36,7 +39,7 @@ export function EstimateApprovedNextSteps({ token, view }: { token: string; view
 
   return (
     <div className='space-y-2 pt-2 text-sm' data-testid='approved-next-steps'>
-      <p>{t('publicEstimateApproval.nextStep')}</p>
+      {!withdrawal.withdrawal?.withdrawn_at && <p>{t('publicEstimateApproval.nextStep')}</p>}
       <p className='font-semibold'>
         {t('publicEstimateApproval.approvedAmount', { amount: formatCurrency(Number(view.totals.total_gross)) })}
       </p>
@@ -53,6 +56,13 @@ export function EstimateApprovedNextSteps({ token, view }: { token: string; view
           {t('publicEstimateApproval.pdfFailed')}
         </p>
       )}
+      {/* A failed status check only matters where there can be a contract: this link has one, or the order just placed showed the terms. */}
+      <PublicEstimateWithdraw
+        state={{
+          ...withdrawal,
+          unreadable: withdrawal.unreadable && Boolean(view.has_distance_contract || view.distance_contract),
+        }}
+      />
     </div>
   )
 }

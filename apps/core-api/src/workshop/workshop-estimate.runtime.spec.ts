@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { CodeWithdrawalTextSource } from './distance-contract/withdrawal-text.source.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 
@@ -56,6 +57,7 @@ function buildService(role: string | undefined) {
     wakeUps as never,
     overruns as never,
     { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
+    new CodeWithdrawalTextSource(),
   );
   return { service, prisma, tenantContext, pdf };
 }
