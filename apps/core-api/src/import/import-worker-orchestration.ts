@@ -551,6 +551,7 @@ export class ImportWorkerOrchestration {
         useApplySequence: true,
         maxApplySeq: context.maxApplySeq,
         leaseToken: context.worker.lease_token,
+        batchSize: context.batchSize,
         chunkDeadlineMs: Date.now() + IMPORT_APPLY_UNIT_BUDGET_MS,
       },
     });
@@ -600,6 +601,7 @@ export class ImportWorkerOrchestration {
     tenantId: string,
     jobId: string,
     worker: NonNullable<ReturnType<typeof readWorkerState>>,
+    batchSize: number,
   ) {
     const jobStore = this.deps.jobStore;
     const resumeAfter = worker.last_committed_apply_seq ?? 0;
@@ -612,19 +614,14 @@ export class ImportWorkerOrchestration {
       tenantId,
       jobId,
       resumeAfter,
-      IMPORT_APPLY_BATCH_SIZE + 1,
+      batchSize + 1,
     );
-    const merged = mergeTechnicalRetryBatch(
-      retryRows,
-      page,
-      IMPORT_APPLY_BATCH_SIZE,
-    );
+    const merged = mergeTechnicalRetryBatch(retryRows, page, batchSize);
     return {
       resumeAfter,
       rows: merged.rows,
       page,
-      hasMoreRowsAfterBatch:
-        merged.hasMore || page.length > IMPORT_APPLY_BATCH_SIZE,
+      hasMoreRowsAfterBatch: merged.hasMore || page.length > batchSize,
     };
   }
 
@@ -657,12 +654,21 @@ export class ImportWorkerOrchestration {
     if (!worker || worker.phase !== 'apply') {
       return null;
     }
-    const batch = await this.readBackgroundApplyBatch(tenantId, jobId, worker);
+    const batchSize =
+      handlers[job.entity_type as ImplementedImportEntityType]
+        ?.applyBatchSize ?? IMPORT_APPLY_BATCH_SIZE;
+    const batch = await this.readBackgroundApplyBatch(
+      tenantId,
+      jobId,
+      worker,
+      batchSize,
+    );
     const { resumeAfter, rows, page, hasMoreRowsAfterBatch } = batch;
-    const [maxApplySeq, rowCount] = await Promise.all([
-      jobStore.maxApplySeq(tenantId, jobId),
-      jobStore.countApplyRows(tenantId, jobId),
-    ]);
+    const maxApplySeq = await jobStore.maxApplySeq(tenantId, jobId);
+    // apply_seq runs from 1 over all rows, so the highest one is the row count. Counting the rows again for every
+    // batch takes longer the larger the job is.
+    const rowCount =
+      maxApplySeq || (await jobStore.countApplyRows(tenantId, jobId));
     if (
       await this.failBackgroundApplyWhenApplySeqMissing(
         tenantId,
@@ -693,6 +699,7 @@ export class ImportWorkerOrchestration {
     };
     return {
       job: jobForApply,
+      batchSize,
       worker,
       rows,
       page,

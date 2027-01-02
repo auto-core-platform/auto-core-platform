@@ -12,6 +12,8 @@ export const IMPORT_UPLOAD_TOO_LARGE_MESSAGE =
   'Datei zu groß (max. 30 MB), bitte aufteilen';
 export const IMPORT_WORKER_BATCH_SIZE = readImportWorkerBatchSize();
 export const IMPORT_APPLY_BATCH_SIZE = readImportApplyBatchSize();
+/** Apply rows per worker call for types that write a batch with one statement per table. */
+export const IMPORT_SET_APPLY_BATCH_SIZE = 200;
 
 export const IMPORT_SERIALIZABLE_TX = {
   isolationLevel: 'Serializable' as const,
