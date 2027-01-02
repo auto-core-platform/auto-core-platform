@@ -440,4 +440,33 @@ describe('CustomFieldsService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
   });
+
+  it('WHEN values of a workshop order are written THEN the order is locked and read (AUT-4280)', async () => {
+    const { service, prisma } = makeMocks();
+    const tx = {
+      workshopOrder: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: jest.fn().mockResolvedValue({ custom_fields: { a: 'x' } }),
+      },
+      customFieldDefinition: prisma.customFieldDefinition,
+    };
+    prisma.customFieldDefinition.findMany.mockResolvedValue([
+      { key: 'a', type: CustomFieldType.TEXT, options: null, archived: false },
+      { key: 'b', type: CustomFieldType.TEXT, options: null, archived: false },
+    ]);
+
+    await expect(
+      service.prepareEntityCustomFieldsWriteInTx(
+        tx as never,
+        CustomFieldEntity.WORKSHOP_ORDER,
+        'order-1',
+        { b: 'y' },
+      ),
+    ).resolves.toEqual({ a: 'x', b: 'y' });
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'order-1', tenant_id: tenantId },
+      }),
+    );
+  });
 });
