@@ -74,11 +74,7 @@ describe('audit diff utilities', () => {
         optional: undefined,
         amount: new Decimal('5.50'),
       },
-      items: [
-        new Decimal('1.25'),
-        undefined,
-        new Date('2026-01-01T00:00:00.000Z'),
-      ],
+      items: [new Decimal('1.25'), undefined, new Date('2026-01-01T00:00:00.000Z')],
     });
 
     expect(normalized).toEqual({

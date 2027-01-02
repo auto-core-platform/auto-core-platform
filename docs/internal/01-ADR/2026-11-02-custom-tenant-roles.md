@@ -18,6 +18,12 @@ tags: [adr, auth, permissions, multi-tenancy, mcp]
 
 **Phase 3 as built (AUT-869):** the resolver takes the union of every held role, and the permissions of the system roles come from the code, not from the stored role rows. Writers still take the legacy role as input and mirror it into flags and assignments. The session, the token claim and the role checks by name that remain in services see the strongest held role (DEMO, OWNER, ADMIN, SALES, ACCOUNTING, TECH in this order). No API can assign a second role yet; those checks have to move to permissions before phase 4 does. The shadow backfill (both steps) and the reconciliation report must pass on an online system before this revision serves it: a member without an assignment or flag has no domain access.
 
+**Phase 4a as built (AUT-870):** role CRUD and archive (`/api/tenant-roles`) and the role set of a member (`/api/tenant-members/:id/roles`). Points that the product owner still has to decide, because the server is stricter than it may need to be:
+
+- The subset rule of section 4 applies to system roles too. OWNER and ADMIN hold no `mechanic.*` permission, so neither can assign TECH (or keep it in a new role set) through this API; the legacy role change still can.
+- Role-name checks inside services (phase 3 note above) are unchanged, except that receiving stock now asks for `stock.receive`. Other permissions of a custom role can still be refused by such a check.
+- A member cannot change their own role set, and only an owner changes an owner's.
+
 ## Context
 
 Tenant membership currently has one `TenantMemberRole`: OWNER, ADMIN, TECH, SALES, or DEMO. Backend services and frontend predicates repeat role lists. A parts manager cannot receive stock and work on purchasing without inheriting unrelated rights from a broad existing role.
@@ -99,11 +105,11 @@ Decided by Claude for the Product Owner (2026-12-26, 2026-12-30). A person can b
 | Vehicle orders | `VehicleOrderController` | `findAll`, `findOne`, `create`, `copy`, `update`, `markOrdered`, `changeDate`, `cancel`, `setCustomer`, `withdraw`, `reopen`, `uploadDocument`, `downloadDocument` |
 | Test drives | `VehicleTestDriveController` | `list`, `protocol`, `create` |
 
-**Listed, but also checked by role name.** Some listed operations check the role name inside the service (workshop task and part writes, picking, back-office actions such as resuming waiting tasks, accounting writes). There the site assignment only supplies the permission: the member also needs a role without a site that passes the name check. A member whose roles are all site-bound is refused. AUT-870 must close this before it offers site-only assignments.
+**Listed, but also checked by role name.** Some listed operations check the role name inside the service (workshop task and part writes, picking, back-office actions such as resuming waiting tasks, accounting writes). There the site assignment only supplies the permission: the member also needs a role without a site that passes the name check. A member whose roles are all site-bound is refused. AUT-870 therefore does not offer site-only assignments: a role set with a site-bound assignment also needs a system role without a site (or the OWNER flag), else `TENANT_MEMBER_ROLES_SITE_ONLY`. A custom role without a site does not pass a role-name check.
 
 **Permission answer.** `GET /api/me/permissions` names the site it holds for (`siteId`, the session's active site). It adds what that site's assignments give to listed operations. The web app asks again after a site change or a membership change. It gates by the active site while the API decides by the document's site, so a control on another site's document can be shown and then refused. The same happens on the active site for a permission that also gates an unlisted operation (`invoice.issue` covers discounts, which are listed, and issuing, which is not; likewise order lists and some vehicle-sale views) and for the role-name checks above. The answer over-offers; the API decides.
 
-**Writers.** No API creates a site-bound assignment yet (AUT-870). The legacy-role writer removes a role the member no longer holds at every site. Earlier revisions ignore `site_id` and would read a site-bound row as tenant-wide: roll back below this revision only after removing such rows.
+**Writers.** `PUT /api/tenant-members/:id/roles` (AUT-870) is the only API that creates a site-bound assignment. The legacy-role writer acts only when a write sets a legacy role; it then replaces the whole role set, custom roles included, and removes a role the member no longer holds at every site. Earlier revisions ignore `site_id` and would read a site-bound row as tenant-wide: roll back below this revision only after removing such rows.
 
 ### 3. Data model and protected baselines
 

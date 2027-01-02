@@ -1,8 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  assignInviteSites,
-  replaceMemberSites,
-} from './tenant-member.sites.js';
+import { assignInviteSites, replaceMemberSites } from './tenant-member.sites.js';
 
 function makeDb(existing: { site_id: string; is_active: boolean }[] = []) {
   return {

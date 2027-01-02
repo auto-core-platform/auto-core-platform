@@ -98,8 +98,7 @@ describe('tenant roles (AUT-870 e2e)', () => {
       roles.map(async ({ roleId, siteId: at, expectedRoleVersion }) => ({
         roleId,
         siteId: at,
-        expectedRoleVersion:
-          expectedRoleVersion ?? (await roleVersion(roleId)),
+        expectedRoleVersion: expectedRoleVersion ?? (await roleVersion(roleId)),
       })),
     );
     const { authorization_version } = await memberRow(person);
@@ -240,7 +239,10 @@ describe('tenant roles (AUT-870 e2e)', () => {
     expect(byAdmin.body.code).toBe('TENANT_MEMBER_OWNER_ONLY');
     const bySelf = await assign(owner, [], owner.bearer);
     expect(bySelf.body.code).toBe('TENANT_MEMBER_SELF_CHANGE_FORBIDDEN');
-    const legacy = await as(admin, api().patch(`/api/tenant-members/${owner.id}`))
+    const legacy = await as(
+      admin,
+      api().patch(`/api/tenant-members/${owner.id}`),
+    )
       .send({ role: 'ADMIN' })
       .expect(403);
     expect(legacy.body.code).toBe('TENANT_MEMBER_OWNER_ONLY');
@@ -297,7 +299,9 @@ describe('tenant roles (AUT-870 e2e)', () => {
 
     await as(admin, api().patch(`/api/tenant-members/${person.id}`))
       .send({ canCollectPayment: true })
-      .then((r) => expect([r.status, r.body]).toEqual([200, expect.anything()]));
+      .then((r) =>
+        expect([r.status, r.body]).toEqual([200, expect.anything()]),
+      );
     await as(admin, api().patch(`/api/tenant-members/${person.id}`))
       .send({ isActive: false })
       .expect(200);
@@ -348,10 +352,7 @@ describe('tenant roles (AUT-870 e2e)', () => {
     const epoch = (await memberRow(second)).scope_epoch;
     claimsEvents.mockClear();
 
-    const updated = await as(
-      admin,
-      api().patch(`/api/tenant-roles/${role.id}`),
-    )
+    const updated = await as(admin, api().patch(`/api/tenant-roles/${role.id}`))
       .send({
         expectedVersion: role.version,
         permissionIds: ['stock.read', 'stock.receive'],
@@ -434,11 +435,8 @@ describe('tenant roles (AUT-870 e2e)', () => {
     const foreignMember = await member('SALES', other.tenantId);
     const own = await member('SALES');
     expect(
-      (
-        await assign(own, [
-          { roleId: foreignRole.id, expectedRoleVersion: 1 },
-        ])
-      ).status,
+      (await assign(own, [{ roleId: foreignRole.id, expectedRoleVersion: 1 }]))
+        .status,
     ).toBe(404);
     await as(
       admin,
@@ -467,26 +465,24 @@ describe('tenant roles (AUT-870 e2e)', () => {
       }
       const id = randomUUID();
       const requests = [
-        () =>
-          api().get('/api/tenant-roles'),
-        () =>
-          api()
-          .post('/api/tenant-roles')
-          .send({ name: 'No', permissionIds: [] }),
+        () => api().get('/api/tenant-roles'),
         () =>
           api()
-          .patch(`/api/tenant-roles/${id}`)
-          .send({ expectedVersion: 1, name: 'No' }),
+            .post('/api/tenant-roles')
+            .send({ name: 'No', permissionIds: [] }),
         () =>
           api()
-          .post(`/api/tenant-roles/${id}/archive`)
-          .send({ expectedVersion: 1 }),
-        () =>
-          api().get(`/api/tenant-members/${person.id}/roles`),
+            .patch(`/api/tenant-roles/${id}`)
+            .send({ expectedVersion: 1, name: 'No' }),
         () =>
           api()
-          .put(`/api/tenant-members/${person.id}/roles`)
-          .send({ expectedMemberVersion: 0, assignments: [] }),
+            .post(`/api/tenant-roles/${id}/archive`)
+            .send({ expectedVersion: 1 }),
+        () => api().get(`/api/tenant-members/${person.id}/roles`),
+        () =>
+          api()
+            .put(`/api/tenant-members/${person.id}/roles`)
+            .send({ expectedMemberVersion: 0, assignments: [] }),
       ];
       for (const send of requests) {
         const response = await as(person.bearer, send());
