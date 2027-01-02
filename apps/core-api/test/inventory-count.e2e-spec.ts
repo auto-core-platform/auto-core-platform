@@ -16,6 +16,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import { StockMoveService } from '../src/inventory/stock-move.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -29,8 +30,9 @@ import { openAccountingExportFinancePeriod } from './accounting-export-test-util
 import { teardownTestApp } from './test-lifecycle.js';
 import type { InventoryCountProtocolDto } from '../src/inventory-count/dto/inventory-count-protocol.dto.js';
 
+/** The Vienna day, as the API counts; the UTC day is yesterday for the first hour after midnight. */
 function isoDaysFromNow(days: number): string {
-  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  return viennaIsoDay(new Date(Date.now() + days * 86_400_000));
 }
 
 type CountBody = {
