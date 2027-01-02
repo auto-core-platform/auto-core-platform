@@ -4,7 +4,8 @@ import type { TenantMember, TenantMemberRole } from '@/api/tenant-members'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { MemberRoleField, MemberStatusToggle } from './team-member-confirm'
+import { MemberStatusToggle } from './team-member-confirm'
+import { MemberRoleControls } from './roles/MemberRoleControls'
 
 import { MemberApiKeysNotice } from './MemberApiKeysNotice'
 import { MemberPaymentRight } from './MemberPaymentRight'
@@ -24,6 +25,8 @@ type TeamMemberSheetContentProps = {
   onRoleChange: (role: TenantMemberRole) => void
   onToggleActive: () => void
   onMemberSaved: (member: TenantMember) => void
+  onRolesSaved: () => void
+  onRolesDirtyChange: (dirty: boolean) => void
   onResend: () => void
   isResending: boolean
 }
@@ -36,6 +39,8 @@ export function TeamMemberSheetContent({
   onRoleChange,
   onToggleActive,
   onMemberSaved,
+  onRolesSaved,
+  onRolesDirtyChange,
   onResend,
   isResending,
 }: TeamMemberSheetContentProps) {
@@ -48,12 +53,14 @@ export function TeamMemberSheetContent({
         <p className='text-sm text-muted-foreground'>{member.email}</p>
       </div>
 
-      <MemberRoleField
+      <MemberRoleControls
         member={member}
         access={access}
         callerRole={callerRole}
         isPending={isPending}
         onRoleChange={onRoleChange}
+        onRolesSaved={onRolesSaved}
+        onDirtyChange={onRolesDirtyChange}
       />
 
       <MemberPaymentRight member={member} locked={access.locked} onSaved={onMemberSaved} />

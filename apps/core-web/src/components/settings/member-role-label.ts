@@ -1,0 +1,25 @@
+import type { TFunction } from 'i18next'
+
+import type { TenantMember } from '@/api/tenant-members'
+import { formatTenantMemberRole } from '@/lib/i18n'
+
+import { roleName } from './roles/role-name'
+
+/**
+ * The roles a member holds, for the list. The stored `role` column alone would show "Mechanic" for a member with
+ * custom roles or none (ADR-0034); owner and demo are flags on top of the assigned roles.
+ */
+export function memberRoleLabel(member: TenantMember, t: TFunction<'settings'>): string {
+  const assigned = member.assignedRoles
+  if (!assigned) return formatTenantMemberRole(member.role)
+  const flags = member.role === 'OWNER' || member.role === 'DEMO' ? [formatTenantMemberRole(member.role)] : []
+  const names = [...flags, ...assigned.map(roleName)]
+  return names.length > 0 ? names.join(', ') : t('team.roles.none')
+}
+
+/** True when the single-role change would remove roles that the role column does not show. */
+export function hasRolesBesideColumn(member: TenantMember): boolean {
+  const assigned = member.assignedRoles
+  if (!assigned) return false
+  return assigned.length > 1 || assigned.some((role) => !role.systemKey)
+}

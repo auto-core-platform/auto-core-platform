@@ -22,7 +22,9 @@ export function MemberPaymentRight({
   const { t } = useTranslation('settings')
   const update = useUpdateTenantMember()
   const id = useId()
-  if (!canBeGrantedPayments(member.role)) return null
+  // AUT-870: the granting role may be one of several, beside a stronger one.
+  const holdsRole = member.assignedRoles?.some((role) => role.systemKey === 'SALES')
+  if (!holdsRole && !canBeGrantedPayments(member.role)) return null
 
   const save = async (canCollectPayment: boolean) => {
     try {

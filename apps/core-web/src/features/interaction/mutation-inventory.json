@@ -1489,6 +1489,34 @@
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
     },
     {
+      "operationId": "tenant-role.create",
+      "owningHook": "useCreateTenantRole",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the actor's role and grants before a role exists; the list shows it only after the confirmation."
+    },
+    {
+      "operationId": "tenant-role.update",
+      "owningHook": "useUpdateTenantRole",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A role edit changes the rights of every holder and is version-checked, so the editor shows it only after the server confirms."
+    },
+    {
+      "operationId": "tenant-role.archive",
+      "owningHook": "useArchiveTenantRole",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Archiving is refused while a member holds the role; the list drops it only after the server confirms."
+    },
+    {
+      "operationId": "tenant-member.setRoles",
+      "owningHook": "useReplaceMemberRoles",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Replacing a member's roles changes their rights and is version-checked, so the saved set shows only after the server confirms."
+    },
+    {
       "operationId": "tenant-member.setSites",
       "owningHook": "useSetTenantMemberSites",
       "sourceFile": "api/tenant-members.ts",

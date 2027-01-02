@@ -35,6 +35,7 @@ import { authSessionKeys } from "@/api/auth-session";
 import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { TYRE_STORAGE_QUERY_ROOT } from "@/api/tyre-storage-query-root";
 import { siteKeys } from "@/api/sites";
+import { mePermissionKeys } from "@/api/me-permissions";
 import { savedViewKeys } from "@/api/saved-views";
 import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
 import type {
@@ -344,7 +345,13 @@ export function getRealtimeResyncQueryKeys(): QueryKey[] {
   for (const target of Object.values(entityInvalidationMap)) {
     target.domainQueryKeys.forEach(add);
   }
-  [dashboardWidgetKeys.all, authSessionKeys.all, siteKeys.all].forEach(add);
+  // AUT-871: a role revoked while the socket was away closes its views after the reconnect.
+  [
+    dashboardWidgetKeys.all,
+    authSessionKeys.all,
+    siteKeys.all,
+    mePermissionKeys.all,
+  ].forEach(add);
 
   // A key under a shorter prefix in the list is covered by it: invalidating both would restart the same refetch.
   const keys = [...unique.values()];

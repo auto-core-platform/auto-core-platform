@@ -24,7 +24,9 @@ export function MemberDunningRight({
   const update = useUpdateTenantMember()
   const id = useId()
   const dunningEnabled = useAuthSession().data?.dunningEnabled === true
-  if (!dunningEnabled || !canBeGrantedDunningApproval(member.role)) return null
+  // AUT-870: the granting role may be one of several, beside a stronger one.
+  const holdsRole = member.assignedRoles?.some((role) => role.systemKey === 'ACCOUNTING')
+  if (!dunningEnabled || (!holdsRole && !canBeGrantedDunningApproval(member.role))) return null
 
   const save = async (canApproveDunning: boolean) => {
     try {

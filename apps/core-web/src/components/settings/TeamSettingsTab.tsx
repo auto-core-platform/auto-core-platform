@@ -41,6 +41,9 @@ import { InviteSitesField } from '@/components/settings/InviteSitesField'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
+import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog'
+import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
+import { memberRoleLabel } from './member-role-label'
 
 import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from '@/access/team-member-access'
 import { isInvitePending, TeamMemberSheetContent } from './TeamMemberSheetContent'
@@ -93,7 +96,7 @@ function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'s
     member.lastName ?? '',
     getDisplayName(member),
     member.role,
-    formatTenantMemberRole(member.role),
+    memberRoleLabel(member, t),
     member.isActive ? t('team.search.active') : t('team.search.inactive'),
     isInvitePending(member) ? t('team.status.invited') : '',
   ]
@@ -103,8 +106,9 @@ function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'s
 
 function sortMembers(
   members: TenantMember[],
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'asc',
+  sortField: string | undefined,
+  sortDirection: 'asc' | 'desc',
+  t: TFunction<'settings'>,
 ) {
   if (!sortField) return members
 
@@ -116,7 +120,7 @@ function sortMembers(
     }
 
     if (sortField === 'role') {
-      return direction * formatTenantMemberRole(left.role).localeCompare(formatTenantMemberRole(right.role))
+      return direction * memberRoleLabel(left, t).localeCompare(memberRoleLabel(right, t))
     }
 
     if (sortField === 'isActive') {
@@ -145,6 +149,12 @@ export function TeamSettingsTab() {
   const invite = useTeamInviteFlow({ onResent: () => setSheetOpen(false) })
   const [selectedMember, setSelectedMember] = React.useState<TenantMember | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+  // The role draft lives in the sheet; closing it with unsaved roles asks first.
+  const rolesDirty = React.useRef(false)
+  const onRolesDirtyChange = React.useCallback((dirty: boolean) => {
+    rolesDirty.current = dirty
+  }, [])
+  const discard = useDiscardConfirm({ isOpen: sheetOpen, extras: () => [rolesDirty.current, false], onOpenChange: setSheetOpen })
 
   const selectedAccess = selectedMember
     ? getTeamMemberAccess(selectedMember, { email: user?.email, role: callerRole })
@@ -158,8 +168,8 @@ export function TeamSettingsTab() {
   }, [members, queryParams.search, t])
 
   const sortedMembers = React.useMemo(
-    () => sortMembers(filteredMembers, queryParams.sortField, queryParams.sortDirection),
-    [filteredMembers, queryParams.sortDirection, queryParams.sortField],
+    () => sortMembers(filteredMembers, queryParams.sortField, queryParams.sortDirection ?? 'asc', t),
+    [filteredMembers, queryParams.sortDirection, queryParams.sortField, t],
   )
 
   const pageSize = queryParams.pageSize
@@ -188,7 +198,8 @@ export function TeamSettingsTab() {
       toast.success(
         updatedMember.isActive ? t('team.toast.reactivated') : t('team.toast.deactivated'),
       )
-      setSelectedMember(updatedMember)
+      // The roles stay; the update answers without them.
+      setSelectedMember({ ...member, ...updatedMember })
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('team.toast.statusFailed')))
     }
@@ -205,6 +216,12 @@ export function TeamSettingsTab() {
     }
   }
 
+  /** The role set changed: the row in the list carries the roles, the display role and the grants. */
+  const handleRolesSaved = async (memberId: string) => {
+    const fresh = (await refetch()).data?.data.find((member) => member.id === memberId)
+    if (fresh) setSelectedMember((current) => (current?.id === memberId ? fresh : current))
+  }
+
   const columns = React.useMemo<ColumnDef<TenantMember>[]>(
     () => [
       {
@@ -217,7 +234,7 @@ export function TeamSettingsTab() {
         accessorKey: 'role',
         meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('team.columns.role')} />,
-        cell: ({ row }) => formatTenantMemberRole(row.original.role),
+        cell: ({ row }) => memberRoleLabel(row.original, t),
       },
       {
         accessorKey: 'isActive',
@@ -354,8 +371,8 @@ export function TeamSettingsTab() {
         </DialogContent>
       </Dialog>
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side='right' className='w-full sm:max-w-xl'>
+      <Sheet open={sheetOpen} onOpenChange={discard.requestOpenChange}>
+        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl' onFocusCapture={discard.onFocusCapture}>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('team.sheet.title')}</SheetTitle>
             <SheetDescription>
@@ -374,13 +391,16 @@ export function TeamSettingsTab() {
               onToggleActive={() => void handleToggleActive(selectedMember)}
               onMemberSaved={(saved) =>
                 // A late answer must not switch the sheet to a member that is no longer open.
-                setSelectedMember((current) => (current?.id === saved.id ? saved : current))
+                setSelectedMember((current) => (current?.id === saved.id ? { ...current, ...saved } : current))
               }
+              onRolesSaved={() => void handleRolesSaved(selectedMember.id)}
+              onRolesDirtyChange={onRolesDirtyChange}
               onResend={() => void invite.resend(selectedMember)}
               isResending={invite.isResending}
             />
           ) : null}
         </SheetContent>
+        <DiscardChangesDialog {...discard.confirmProps} />
       </Sheet>
     </div>
   )
