@@ -195,6 +195,16 @@ describe('planVehicleNoticeRows', () => {
     );
   });
 
+  it('keeps the reference of a date converted to HU/AU taken (AUT-4309)', () => {
+    const [result] = plan(
+      [row(1, { type: 'SERVICE_DUE', due_date: '2027-05-01' })],
+      { notices: [stored({ type: VehicleNoticeType.HU_AU_DUE })] },
+    );
+    expect(result.errors[0].code).toBe(
+      CANONICAL_ROW_ISSUE_CODES.NATURAL_KEY_CONFLICT,
+    );
+  });
+
   describe('replay against a mapped notice', () => {
     const mapped = {
       noticeIdByExternalId: new Map([['NOTICE-1', 'notice-1']]),

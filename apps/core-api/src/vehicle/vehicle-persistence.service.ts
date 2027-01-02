@@ -44,6 +44,7 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from './vehicle-party.writer.js';
+import type { ClearedCustomFieldDto } from './dto/cleared-custom-field.dto.js';
 
 /** Merges incoming custom_fields against the row state locked inside `tx`. */
 export type ResolveCustomFields = (
@@ -222,6 +223,8 @@ export class VehiclePersistenceService {
     today: string;
     ownerValidFrom?: string;
     keepPartyIds?: string[];
+    keepCustomFieldKeys?: string[];
+    clearedCustomFields?: ClearedCustomFieldDto[];
     resolveCustomFields?: ResolveCustomFields;
     expectedWhere?: Prisma.VehicleWhereInput;
   }): Promise<number> {
@@ -253,7 +256,12 @@ export class VehiclePersistenceService {
       if (count > 0 && current?.customer_id !== customerId) {
         await setOwnerInTx(
           tx,
-          { tenantId, today },
+          {
+            tenantId,
+            today,
+            keepCustomFieldKeys: input.keepCustomFieldKeys,
+            clearedCustomFields: input.clearedCustomFields,
+          },
           id,
           customerId,
           VehicleRecordSource.MANUAL,
@@ -550,7 +558,7 @@ export class VehiclePersistenceService {
           this.prisma.vehicle
             .findMany({
               where: bucket.where,
-              orderBy: pickerlDueOrderBy(bucket, filter.today),
+              orderBy: pickerlDueOrderBy(bucket),
               skip: from - bucketStart,
               take: to - from,
               select: { id: true },

@@ -63,7 +63,9 @@ describe('buildPickerlDueCsv', () => {
       { ...companyRow, customer: null, plate: 'P-9' },
     ]).split('\n');
 
-    expect(line).toBe('P-9,Volkswagen Golf,,2026-11,IN_GRACE,2025-11-02,,,2027-03-31,,');
+    expect(line).toBe(
+      'P-9,Volkswagen Golf,,2026-11,IN_GRACE,2025-11-02,,,2027-03-31,,',
+    );
   });
 
   it('quotes values that contain commas or quotes', () => {
@@ -78,9 +80,9 @@ describe('buildPickerlDueCsv', () => {
   });
 
   it('neutralizes spreadsheet formulas in exported cells', () => {
-    const [, line] = buildPickerlDueCsv([{ ...companyRow, plate: '=HYPERLINK' }]).split(
-      '\n',
-    );
+    const [, line] = buildPickerlDueCsv([
+      { ...companyRow, plate: '=HYPERLINK' },
+    ]).split('\n');
 
     expect(line.startsWith("'=HYPERLINK,")).toBe(true);
   });

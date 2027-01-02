@@ -2,6 +2,10 @@
   "legal": {
     "authoritativeGermanNotice": "Die deutsche Fassung der Rechtstexte ist maßgeblich. Die englische Übersetzung dient der Information. Ein Fehler in der Übersetzung geht nicht zu Ihren Lasten als Verbraucher. Zwingende gesetzliche Rechte bleiben unberührt."
   },
+  "customField": {
+    "yes": "Ja",
+    "no": "Nein"
+  },
   "workshop": {
     "jobCardTitle": "Werkstattkarte",
     "pickupLabel": "Fertig bis",

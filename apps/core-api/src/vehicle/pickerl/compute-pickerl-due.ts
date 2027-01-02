@@ -45,7 +45,8 @@ export type PickerlDueResult = {
   latest_valid_until: string | null;
   /** Whole days from `onDate` (UTC day) to `latest_valid_until`; only while DUE_SOON or IN_GRACE. */
   days_remaining: number | null;
-  rule_id: PickerlRuleSetId;
+  /** `de-hu-au`: a German HU/AU date, not a §57a computation (AUT-4309). */
+  rule_id: PickerlRuleSetId | 'de-hu-au';
   warnings: PickerlWarning[];
 };
 

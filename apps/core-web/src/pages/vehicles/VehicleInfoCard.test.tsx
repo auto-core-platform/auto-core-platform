@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
   it('shows the Pickerl section but never the NoVA preview when both capabilities are on (AUT-2488)', () => {
-    mocks.capabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
+    mocks.capabilities = { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true }
 
     renderCard()
 
@@ -81,7 +81,7 @@ describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
 
   // Regression guard: the card used to render these sections regardless of the capability.
   it.each([
-    ['pickerl57a and nova are off', { nova: false, pickerl57a: false, kaufvertragAt: false, willhabenExport: false }],
+    ['pickerl57a and nova are off', { nova: false, pickerl57a: false, huAu: false, kaufvertragAt: false, willhabenExport: false }],
     ['capabilities are null', null],
   ])('hides the Pickerl section and NoVA preview when %s', (_case, capabilities) => {
     mocks.capabilities = capabilities
@@ -102,6 +102,23 @@ describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
     const labelEl = screen.getByText('CO₂ WLTP (g/km)')
     expect(labelEl.parentElement?.querySelector('button')).toHaveTextContent(deCommon.placeholders.missing)
     expect(screen.queryByText(deCommon.inlineEdit.emptyText)).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleInfoCard German HU/AU date (AUT-4309)', () => {
+  const german = {
+    ...vehicle,
+    pickerl_due: { rule_id: 'de-hu-au', status: 'OVERDUE', due_month: '2026-03', warnings: [] },
+  } as unknown as VehicleDetailResponse
+
+  // A viewer at an Austrian site of a mixed tenant has pickerl57a; the German vehicle still gets no §57a.
+  it.each([true, false])('shows the HU/AU state and no §57a section (pickerl57a %s)', (pickerl57a) => {
+    mocks.capabilities = { nova: true, pickerl57a, huAu: !pickerl57a, kaufvertragAt: true, willhabenExport: true }
+
+    renderCard(german)
+
+    expect(screen.getByTestId('vehicle-hu-au')).toHaveTextContent('HU/AU03/2026Abgelaufen')
+    expect(screen.queryByText('Pickerl section')).not.toBeInTheDocument()
   })
 })
 

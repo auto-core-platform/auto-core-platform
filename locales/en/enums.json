@@ -451,6 +451,14 @@
       "amount": "Net amount",
       "cost_category": "Cost type",
       "notes": "Note"
+    },
+    "stockOpening": {
+      "external_id": "Stock row no.",
+      "part_external_id": "Part number",
+      "site_code": "Site code",
+      "bin_code": "Storage location code",
+      "quantity": "Quantity",
+      "unit_cost": "Unit cost"
     }
   },
   "documentBrandAssetState": {
@@ -645,6 +653,7 @@
     "ORDER_COMMUNICATION": "Order communication",
     "INVOICE_DELIVERY": "Invoice delivery",
     "PICKERL_REMINDER": "Pickerl reminder",
+    "PICKERL_REMINDER_huAu": "HU/AU reminder",
     "SERVICE_REMINDER": "Service reminder",
     "REVIEW_REQUEST": "Review request",
     "SEASONAL_OFFERS": "Seasonal offers",
@@ -688,7 +697,8 @@
     "RECALL": "Recall",
     "REMARK": "Remark",
     "WARNING": "Warning",
-    "SERVICE_DUE": "Service due"
+    "SERVICE_DUE": "Service due",
+    "HU_AU_DUE": "HU/AU due"
   },
   "vehicleNoticeResolutionReason": {
     "OTHER_DEALER": "Done at another dealer",
@@ -714,6 +724,7 @@
     "COMPANY": "Company",
     "generic": "Unknown"
   },
+  "auditCustomField": "Custom field: {{key}}",
   "auditField": {
     "refiled_from_claim_id": "Filed again from claim",
     "credit_number": "Credit note number",

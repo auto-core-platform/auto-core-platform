@@ -85,6 +85,8 @@ Regenerate OpenAPI and web types under [ADR-0010](../../01-ADR/2026-04-12-openap
 
 Send only changed keys. A missing key keeps its value, `null` clears it. Merge under the row lock as for customers and vehicles. When two people change the same field, use the existing pattern of expected values, so that the second save gets a conflict and keeps its input. Today it covers custom fields of customers only. Vehicles and workshop orders get the same check. Guards for permission, state and site come first, also when only a custom field changes. One invalid field rejects the whole save.
 
+A workshop order save with `custom_fields` cannot also change the schedule, move the order to another customer or vehicle, or change intake values. It is rejected with `WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE`.
+
 ## Print contract
 
 Follow [ADR-0023](../../01-ADR/2026-09-20-legal-invoicing-and-accounting-export.md) and the [document language rules](i18n-de-en.md).

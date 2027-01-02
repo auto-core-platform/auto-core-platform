@@ -14,7 +14,8 @@ export function withStockPickerl<T extends StockPickerlRow>(
   onDate: Date,
 ) {
   const attached = attachPickerlDue(vehicle, onDate);
-  if (!vehicle.pickerl_forced_unknown) return attached;
+  // The forced state is a §57a one; a German vehicle only shows its HU/AU date.
+  if (!vehicle.pickerl_forced_unknown || vehicle.hu_au_applies) return attached;
   return {
     ...attached,
     pickerl_due: { ...attached.pickerl_due, status: 'UNKNOWN' as const },

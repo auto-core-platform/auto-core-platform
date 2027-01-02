@@ -56,6 +56,12 @@ import { fillEmptyServiceAdvisor } from './workshop-service-advisor.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
+  /** AUT-4283: validated values for a new order, and the keys sent, for a taken-over appointment. */
+  customFields?: Prisma.InputJsonObject;
+  mergeCustomFields?: (
+    tx: Prisma.TransactionClient,
+    orderId: string,
+  ) => Promise<void>;
   tx: Prisma.TransactionClient;
   tenantId: string;
   siteId: string;
@@ -95,6 +101,8 @@ export interface InsertWorkshopOrderParams {
   billToCustomerId?: string | null;
   serviceAdvisorId: string | null;
   bringColumns?: Awaited<ReturnType<typeof planNewOrderBringTime>>;
+  /** AUT-4283: validated values of a new order. */
+  customFields?: Prisma.InputJsonObject;
 }
 
 export async function assertNoLiveOrderForVehicle(
@@ -406,21 +414,22 @@ export async function insertWorkshopOrder(
       reason: 'NEW_INTERACTION',
     });
   }
-  // AUT-4030: an accepted order overwrites the car's mileage right after this; an appointment does not.
-  const vehicle = booked
-    ? null
-    : await tx.vehicle.findFirst({
-        where: { id: dto.vehicleId, tenant_id: tenantId },
-        select: { mileage: true },
-      });
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: dto.vehicleId, tenant_id: tenantId },
+    select: { mileage: true, owner_change_count: true },
+  });
   return tx.workshopOrder.create({
     data: {
       tenant_id: tenantId,
       site_id: siteId,
       order_number: orderNumber,
-      ...(vehicle
+      // AUT-4030: an accepted order overwrites the car's mileage right after this; an appointment does not.
+      ...(vehicle && !booked
         ? { mileage_before_intake: { mileage: vehicle.mileage } }
         : {}),
+      // AUT-4283: vehicle fields are only printed while the owner is the one of this moment.
+      vehicle_owner_change_count: vehicle?.owner_change_count ?? 0,
+      ...(params.customFields ? { custom_fields: params.customFields } : {}),
       purpose,
       customer_id:
         purpose === WorkshopOrderPurpose.CUSTOMER_REPAIR
@@ -555,6 +564,8 @@ export async function executeCreateOrder(
     serviceAdvisorId,
     receivingAdvisorId,
     afterPromoteScheduledOrder,
+    customFields,
+    mergeCustomFields,
   } = params;
 
   await lockTasksOfCheckedInAppointment(params);
@@ -578,6 +589,7 @@ export async function executeCreateOrder(
       receivingAdvisorId,
     );
     if (promoted) {
+      await mergeCustomFields?.(tx, promoted.id);
       await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);
       if (afterPromoteScheduledOrder) {
         await afterPromoteScheduledOrder(tx, promoted.id);
@@ -634,6 +646,7 @@ export async function executeCreateOrder(
     billToCustomerId,
     serviceAdvisorId,
     bringColumns,
+    customFields,
   });
   if (!isScheduled) {
     await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);

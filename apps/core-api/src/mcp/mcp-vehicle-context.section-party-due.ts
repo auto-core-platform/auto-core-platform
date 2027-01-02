@@ -17,6 +17,8 @@ export async function loadPartyAndDueSections(
     id: string;
     first_registration_date: Date | null;
     pickerl_annual: boolean;
+    hu_au_applies: boolean;
+    hu_au_due_date: Date | null;
   },
   asOf: Date,
 ): Promise<VehicleContextSections> {

@@ -1,9 +1,9 @@
 ---
 title: "Eigene Felder"
-description: "Zusatzfelder für Kunden und Fahrzeuge anlegen, auf den Karten pflegen und in Listen filtern."
+description: "Zusatzfelder für Kunden, Fahrzeuge und Aufträge anlegen, auf den Karten pflegen und in Listen filtern."
 ---
 
-**Eigene Felder** sind Zusatzangaben, die Ihre Werkstatt selbst benennt — zum Beispiel eine Flottennummer. Sie gelten für **Kunden** oder **Fahrzeuge**, nicht für Aufträge oder Rechnungen.
+**Eigene Felder** sind Zusatzangaben, die Ihre Werkstatt selbst benennt — zum Beispiel eine Flottennummer. Sie gelten für **Kunden**, **Fahrzeuge** oder Werkstatt-**Aufträge**.
 
 <Info>
 Die Karte **Eigene Felder** steht unter **Einstellungen** in der Gruppe **System** nur, wenn eigene Felder für den Mandanten aktiviert sind, und nur für **OWNER** und **ADMIN**. Fehlt die Karte, ist die Funktion aus. Es gibt dafür keinen Schalter in der Werkstatt-Oberfläche.
@@ -18,10 +18,10 @@ Hinweis auf dem Bildschirm: Ihre Werkstatt ist Verantwortlicher für diese Felde
     Zahnrad → Übersicht **Einstellungen**. **Einstellungen durchsuchen…** oder Gruppe **System** → **Eigene Felder**.
   </Step>
   <Step title="Feld anlegen">
-    **Eigenes Feld**. **Bezeichnung**, **Feldtyp** (**Text**, **Zahl**, **Datum**, **Auswahl**, **Ja/Nein**) und **Zweckbindung (Pflichtfeld)**. Den Schlüssel bildet das System aus der Bezeichnung; unter **Für Schnittstellen** können Sie ihn selbst setzen (a–z, 0–9, `_`, erst ein Buchstabe). Nach dem Anlegen bleibt er fest. Bei **Auswahl** eine Option pro Zeile. Speichern bestätigt **Eigenes Feld angelegt.** Schlüssel, die das System für die Werbesperre nutzt (`mail_stop`, `privacy_objection` und deren Verlaufsschlüssel wie `mail_stop_at`), sind reserviert.
+    **Eigenes Feld**. **Bezeichnung**, **Feldtyp** (**Text**, **Zahl**, **Datum**, **Auswahl**, **Ja/Nein**) und **Zweckbindung (Pflichtfeld)**. Den Schlüssel bildet das System aus der Bezeichnung; unter **Für Schnittstellen** können Sie ihn selbst setzen (a–z, 0–9, `_`, erst ein Buchstabe). Nach dem Anlegen bleibt er fest. Bei **Auswahl** eine Option pro Zeile. Optional: **Englische Bezeichnung** und je Option ein englischer Text. Speichern bestätigt **Eigenes Feld angelegt.** Schlüssel, die das System für die Werbesperre nutzt (`mail_stop`, `privacy_objection` und deren Verlaufsschlüssel wie `mail_stop_at`), sind reserviert.
   </Step>
   <Step title="Auf der Karte ausfüllen">
-    Auf der Kunden- oder Fahrzeugdetailkarte erscheint der Abschnitt **Eigene Felder**. Leere Werte zeigen **Nicht angegeben**.
+    Auf der Kunden- oder Fahrzeugdetailkarte und im Werkstattauftrag erscheint der Abschnitt **Eigene Felder**, sobald ein Feld angelegt ist. Leere Werte zeigen **Nicht angegeben**. Bei abgerechneten und stornierten Aufträgen sind die Werte nur lesbar.
   </Step>
   <Step title="In der Liste nutzen">
     In [Kunden](/workflows/customers) und [Fahrzeugen](/workflows/vehicles): Filter **Eigene Felder**, dann **Anwenden**. Unter **Spalten** die Felder einblenden. **CSV exportieren** übernimmt die sichtbaren Spalten.
@@ -38,6 +38,12 @@ Hinweis auf dem Bildschirm: Ihre Werkstatt ist Verantwortlicher für diese Felde
 <AccordionGroup>
   <Accordion title="Personenbezug">
     **Personenbezogene Daten (Art. 15 / Löschung)** markiert ein Feld als personenbezogen. Ohne Haken prüft der Dialog, ob der Bezug trotzdem besteht (Kunde, Kennzeichen, Halter). Die Bestätigung lautet: *Ich bestätige ausdrücklich, dass in diesem Feld keine besonderen Kategorien personenbezogener Daten (Art. 9 DSGVO) gespeichert werden.*
+  </Accordion>
+  <Accordion title="Auf Rechnungen drucken">
+    **Auf Rechnungen drucken** merkt ein Feld für den Rechnungsdruck vor (höchstens fünf je Bereich). Rechnungen drucken diese Werte noch nicht. Haben Fahrzeuge schon einen Wert, wählen Sie **Werte behalten und drucken** oder **Alle Werte leeren**. Bekommt ein Fahrzeug einen neuen Halter, leert ACP die vorgemerkten Felder und nennt sie in der Meldung.
+  </Accordion>
+  <Accordion title="Gleichzeitige Änderungen">
+    Hat jemand anderer den Wert oder das Feld inzwischen geändert, bleibt Ihre Eingabe stehen. **Neu laden** holt den gespeicherten Stand; danach speichern Sie erneut.
   </Accordion>
   <Accordion title="Auswahloption entfernen">
     Haben Kunden oder Fahrzeuge die entfernte Option, nennt ACP beim Speichern die Anzahl. Wählen Sie **Behalten, nicht mehr anbieten** oder **Umstellen auf** eine andere Option und speichern Sie erneut. Behaltene Werte bleiben in Akte, Liste, Filter und Export sichtbar; Akte und Filter zeigen sie als **(nicht mehr wählbar)**.

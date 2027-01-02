@@ -63,13 +63,13 @@ describe('vehicle write mapper', () => {
     const existing = { id: 'vehicle-1', vin: 'VIN-1', plate: 'PLATE-1' };
 
     it('resets identity-derived fields and the resolution token when the plate changes', () => {
-      expect(
-        buildVehicleUpdatePayload(existing, { plate: 'PLATE-2' }),
-      ).toEqual({
-        plate: 'PLATE-2',
-        ...VEHICLE_IDENTITY_RESET,
-        identity_resolution_token: null,
-      });
+      expect(buildVehicleUpdatePayload(existing, { plate: 'PLATE-2' })).toEqual(
+        {
+          plate: 'PLATE-2',
+          ...VEHICLE_IDENTITY_RESET,
+          identity_resolution_token: null,
+        },
+      );
     });
 
     it('keeps identity fields for an equivalent normalized plate', () => {
@@ -82,7 +82,9 @@ describe('vehicle write mapper', () => {
     });
 
     it('passes an explicit customer_id through, including null to detach', () => {
-      expect(buildVehicleUpdatePayload(existing, { customer_id: null })).toEqual({
+      expect(
+        buildVehicleUpdatePayload(existing, { customer_id: null }),
+      ).toEqual({
         customer_id: null,
       });
       expect(buildVehicleUpdatePayload(existing, {})).toEqual({});
@@ -98,7 +100,9 @@ describe('vehicle write mapper', () => {
     });
 
     it('treats a VIN that differs only by case and whitespace as unchanged', () => {
-      expect(hasVehicleIdentityChanged(existing, { vin: ' vin-1 ' })).toBe(false);
+      expect(hasVehicleIdentityChanged(existing, { vin: ' vin-1 ' })).toBe(
+        false,
+      );
     });
 
     it('detects a changed VIN or plate', () => {

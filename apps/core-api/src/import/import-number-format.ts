@@ -26,6 +26,7 @@ const NUMBER_FIELDS: Partial<Record<ImportEntityType, readonly string[]>> = {
   LABOR_STANDARD_TIME: ['standard_aw'],
   LABOR_PRICE_GROUP: ['hourly_rate'],
   LABOR_PACKAGE: ['fixed_price_net', 'quantity', 'unit_price'],
+  STOCK_OPENING_BALANCE: ['quantity', 'unit_cost'],
   VEHICLE_STOCK_OPENING: ['purchase_price'],
   VEHICLE_STOCK_OPENING_COST: ['amount'],
 };

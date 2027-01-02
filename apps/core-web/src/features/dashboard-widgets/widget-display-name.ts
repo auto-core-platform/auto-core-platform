@@ -64,11 +64,11 @@ const BUILTIN_TITLE_KEY: Record<BuiltInTitleVariant, BuiltInTitleKey> = {
 }
 
 function labelCandidates(sourceKey: string, storedSourceLabel: string): string[] {
-  const enLabel = EN_SOURCE_LABELS[sourceKey]
-  const deLabel = DE_SOURCE_LABELS[sourceKey]
   const candidates = new Set<string>()
-  if (enLabel) candidates.add(enLabel)
-  if (deLabel) candidates.add(deLabel)
+  // A source may have a German HU/AU wording; a widget saved under either name stays a built-in one.
+  for (const key of [sourceKey, `${sourceKey}_huAu`]) {
+    for (const label of [EN_SOURCE_LABELS[key], DE_SOURCE_LABELS[key]]) if (label) candidates.add(label)
+  }
   if (storedSourceLabel.trim()) candidates.add(storedSourceLabel.trim())
   return [...candidates]
 }

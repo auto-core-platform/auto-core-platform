@@ -2656,6 +2656,22 @@
         "parts"
       ]
     },
+    "IMPORT_BIN_CODE_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_BIN_MAPPED_TO_DEFAULT": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_BIN_UNUSABLE": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_BIN_WILL_BE_CREATED": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_BRAND_CONFLICT": {
       "public": true,
       "params": []
@@ -2739,6 +2755,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CUTOVER_DATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUTOVER_DATE_REQUIRED": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -2798,6 +2822,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_DUPLICATE_STOCK_OPENING_KEY": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_DUPLICATE_VALUE": {
       "public": true,
       "params": []
@@ -2851,6 +2879,10 @@
       "params": []
     },
     "IMPORT_INVALID_COST_PRICE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_CUTOVER_DATE": {
       "public": true,
       "params": []
     },
@@ -2996,12 +3028,24 @@
       "public": true,
       "params": []
     },
+    "IMPORT_MOVEMENT_AFTER_OPENING": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_NATURAL_KEY_CONFLICT": {
       "public": true,
       "params": []
     },
+    "IMPORT_NEGATIVE_QUANTITY": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
       "public": true,
+      "params": []
+    },
+    "IMPORT_OPENING_COST_DIFFERS": {
+      "public": false,
       "params": []
     },
     "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
@@ -3426,6 +3470,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_STOCK_OUT_OF_BOUNDS": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_STORAGE_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -3505,6 +3553,12 @@
     "IMPORT_UNKNOWN_LEGAL_ENTITY": {
       "public": true,
       "params": []
+    },
+    "IMPORT_UNKNOWN_OPTIONS": {
+      "public": true,
+      "params": [
+        "options"
+      ]
     },
     "IMPORT_UNKNOWN_OWNER": {
       "public": true,
@@ -3685,6 +3739,10 @@
       "params": []
     },
     "IMPORT_YEAR_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_YEAR_UNKNOWN": {
       "public": true,
       "params": []
     },
@@ -7393,7 +7451,10 @@
     },
     "TENANT_ROLE_PERMISSION_NOT_HELD": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "missingPermissionIds"
+      ]
     },
     "TENANT_ROLE_PROTECTED": {
       "public": true,
@@ -9742,6 +9803,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_CLOSED_WITHOUT_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE": {
       "public": true,
       "params": []
     },

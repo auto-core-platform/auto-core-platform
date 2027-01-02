@@ -14,3 +14,8 @@ export function canEditCustomerBlock(role: string | null | undefined): boolean {
 export function canOverridePayerReferences(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN'
 }
+
+/** Working time limits are company settings: the API lets only owner and admin read and change them. */
+export function canManageAttendanceRules(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN'
+}

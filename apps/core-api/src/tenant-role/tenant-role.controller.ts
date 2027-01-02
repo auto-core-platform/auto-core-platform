@@ -16,6 +16,8 @@ import {
   ArchiveTenantRoleDto,
   CreateTenantRoleDto,
   ListTenantRolesQueryDto,
+  RoleTemplatesResponseDto,
+  TenantRoleMembersResponseDto,
   TenantRoleResponseDto,
   TenantRolesListResponseDto,
   UpdateTenantRoleDto,
@@ -34,10 +36,22 @@ export class TenantRoleController {
     return this.roles.findAll(query);
   }
 
+  @Get('templates')
+  @ApiOkResponse({ type: RoleTemplatesResponseDto })
+  findTemplates() {
+    return this.roles.findTemplates();
+  }
+
   @Post()
   @ApiCreatedResponse({ type: TenantRoleResponseDto })
   create(@Body() dto: CreateTenantRoleDto) {
     return this.roles.create(dto);
+  }
+
+  @Get(':id/members')
+  @ApiOkResponse({ type: TenantRoleMembersResponseDto })
+  findMembers(@Param('id', ResourceIdPipe) id: string) {
+    return this.roles.findMembers(id);
   }
 
   @Patch(':id')

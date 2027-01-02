@@ -6,6 +6,7 @@ import { useReceiveVehiclePurchase, type VehiclePurchase } from '@/api/vehicle-s
 import { getErrorMessage } from '@/lib/error-utils'
 import { readStockDataWarning, type StockDataWarning } from './stock-data-warning'
 import { useSignedCopyMissing } from './use-signed-copy-missing'
+import { toastSaved } from '@/components/custom-fields/cleared-fields'
 
 /** Receives a purchase; a "known vehicle differs" refusal opens the confirmation instead of failing. */
 export function useReceiveWithStockDiff(
@@ -31,7 +32,7 @@ export function useReceiveWithStockDiff(
           ...(keepPartyIds.length > 0 && { keepPartyIds }),
         })
         setStockWarning(null)
-        toast.success(t('purchase.receivedSuccess'))
+        toastSaved(t('purchase.receivedSuccess'), received.cleared_custom_fields)
         if (signedCopyMissing) toast.warning(t('purchaseContract.signed.receivedWithout'))
         if (received.vehicle_id) {
           navigate(`/vehicle-stock/${received.vehicle_id}`)

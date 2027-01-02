@@ -1,3 +1,5 @@
+import { asPlainRecord } from '../custom-fields/custom-fields.validation.js';
+import { applyOwnerChange } from '../vehicle/vehicle-owner-change.js';
 import { BadRequestException } from '@nestjs/common';
 import { VehiclePartyRole, VehicleRecordSource } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
@@ -41,6 +43,44 @@ async function customerRestoreData(
   };
 }
 
+/**
+ * AUT-4283: the only restore that writes a vehicle's main contact directly, so it counts the change of
+ * owner itself. Restored custom field values belong to the restored owner and stay.
+ */
+async function restoreVehicle(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  data: Record<string, unknown>,
+) {
+  const where = { tenant_id: tenantId, id };
+  const writesContact = data.customer_id !== undefined;
+  // Locks the row, so the contact read here is the one the restore replaces.
+  if (writesContact) {
+    await tx.vehicle.updateMany({ where, data: { updatedAt: new Date() } });
+  }
+  const current = writesContact
+    ? await tx.vehicle.findFirst({ where, select: { customer_id: true } })
+    : null;
+  const result = await tx.vehicle.updateMany({
+    where,
+    data: {
+      ...data,
+      first_registration_date: parseDateOrNull(data.first_registration_date),
+    },
+  });
+  if (result.count > 0 && writesContact) {
+    await applyOwnerChange(tx, {
+      tenantId,
+      vehicleId: id,
+      previousCustomerId: current?.customer_id ?? null,
+      nextCustomerId: data.customer_id as string | null,
+      keepKeys: Object.keys(asPlainRecord(data.custom_fields)),
+    });
+  }
+  return result;
+}
+
 const ENTITY_RESTORERS: Record<string, EntityRestorer> = {
   CUSTOMER: async (tx, tenantId, id, snapshot) => {
     const data = await customerRestoreData(tx, tenantId, id, snapshot);
@@ -49,14 +89,7 @@ const ENTITY_RESTORERS: Record<string, EntityRestorer> = {
       data,
     });
   },
-  VEHICLE: (tx, tenantId, id, data) =>
-    tx.vehicle.updateMany({
-      where: { tenant_id: tenantId, id },
-      data: {
-        ...data,
-        first_registration_date: parseDateOrNull(data.first_registration_date),
-      },
-    }),
+  VEHICLE: restoreVehicle,
   LABOR_OPERATION: (tx, tenantId, id, data) =>
     tx.laborOperation.updateMany({
       where: { tenant_id: tenantId, id },

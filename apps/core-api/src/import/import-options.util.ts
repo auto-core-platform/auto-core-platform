@@ -1,6 +1,97 @@
+import { BadRequestException } from '@nestjs/common';
 import { parseIsoDay } from './canonical-csv-cell.util.js';
+import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type { ImportJobOptions } from './import.types.js';
 import { normalizeLaborMakePrefixes } from './labor-operation-make.js';
+import type { MigrationManifest } from './migration-manifest.types.js';
+
+/** Keys of `ImportJobOptions` that the server sets itself or that only apply accepts. */
+type NotADryRunOption =
+  | 'same_customer_row_numbers'
+  | 'accept_older_snapshot'
+  | 'accept_snapshot_replacement'
+  | 'thousands_dot_fields'
+  | 'stock_value_control'
+  | 'document_totals_control'
+  | 'apply_failure_reason'
+  | 'apply_failure_code'
+  | 'apply_failure_message'
+  | 'technical_retry_row_nos'
+  | 'technical_error_rows';
+
+/** Every option a dry run accepts; the type makes a new `ImportJobOptions` key choose a side. */
+const DRY_RUN_OPTION_KEYS: Record<
+  Exclude<keyof ImportJobOptions, NotADryRunOption> | 'migration_manifest',
+  true
+> = {
+  migration_manifest: true,
+  cutover_date: true,
+  update_existing: true,
+  fill_empty_only: true,
+  allow_missing_vin: true,
+  invalid_vat_as_error: true,
+  create_new_catalog_items: true,
+  use_as_part_price: true,
+  brand_id: true,
+  confirm_unbranded_brand: true,
+  rrp_is_net: true,
+  include_returned_history: true,
+  allow_bin_label_only: true,
+  accept_all_price_jumps: true,
+  accept_all_price_losses: true,
+  accepted_loss_row_numbers: true,
+  accepted_row_numbers: true,
+  price_jump_threshold_percent: true,
+  ambiguous_number_reading: true,
+  vendor_id: true,
+  labor_make_prefixes: true,
+  missing_bin_mode: true,
+  default_location_code: true,
+  open_order_quotes: true,
+  open_order_quotes_from: true,
+  open_order_reimport_cancelled: true,
+  open_order_tax_codes: true,
+  gdpr_activity_filter: true,
+};
+
+/** A misspelled or unsupported option is refused, so that it never looks applied. */
+export function assertKnownImportOptions(options: object): void {
+  const unknown = Object.keys(options).filter(
+    (key) => !Object.hasOwn(DRY_RUN_OPTION_KEYS, key),
+  );
+  if (unknown.length === 0) {
+    return;
+  }
+  const names = unknown.join(', ').slice(0, 200);
+  throw new BadRequestException({
+    code: IMPORT_ERROR_CODES.UNKNOWN_OPTIONS,
+    message: `Unknown import options: ${names}`,
+    options: names,
+  });
+}
+
+/** The cutover day of a dry run: the manifest date, else a valid `cutover_date` option. */
+export function resolveCutoverDate(
+  option: unknown,
+  manifest?: MigrationManifest,
+): string | undefined {
+  if (option === undefined) {
+    return manifest?.cutover_date;
+  }
+  if (typeof option !== 'string' || !parseIsoDay(option)) {
+    throw new BadRequestException({
+      code: IMPORT_ERROR_CODES.INVALID_CUTOVER_DATE,
+      message: 'cutover_date must be a calendar date (YYYY-MM-DD)',
+    });
+  }
+  if (manifest && option !== manifest.cutover_date) {
+    throw new BadRequestException({
+      code: IMPORT_ERROR_CODES.CUTOVER_DATE_CONFLICT,
+      message: 'cutover_date contradicts the manifest cutover_date',
+    });
+  }
+  return option;
+}
 
 function rowNumbersOrUndefined(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) {

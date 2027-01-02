@@ -271,7 +271,16 @@ describe('TenantMemberService', () => {
     expect(mockSystemPrisma.tenantMember.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { tenant_id: 'tenant-a', is_active: true },
-        include: { user: true },
+      }),
+    );
+    expect(mockSystemPrisma.tenantMember.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          user: true,
+          roleAssignments: expect.objectContaining({
+            where: { tenant_id: 'tenant-a' },
+          }),
+        }),
       }),
     );
     expect(result).toEqual({
@@ -290,6 +299,7 @@ describe('TenantMemberService', () => {
           invitationStatus: 'INVITED',
           createdAt: new Date('2026-04-23T10:00:00.000Z'),
           updatedAt: new Date('2026-04-23T11:00:00.000Z'),
+          assignedRoles: expect.any(Array),
         },
       ],
       meta: {

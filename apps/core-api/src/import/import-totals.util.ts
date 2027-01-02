@@ -1,6 +1,6 @@
 import { ImportRowAction } from '@prisma/client';
 import { CUSTOMER_EMAIL_IN_USE } from './customer-import.email-match.js';
-import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { IMPORT_ERROR_CODES, IMPORT_YEAR_UNKNOWN } from './import.constants.js';
 import { extractCustomFieldMappings } from './import-custom-fields.util.js';
 import type { ImportJobTotals } from './import.types.js';
 import { SUPPLIER_ONLY_SCOPE } from './supplier-price-list-main-supplier.js';
@@ -39,6 +39,19 @@ export function countSharedEmail(
   }
 }
 
+/** New vehicles the file gives no model year for. */
+export function countUnknownYear(
+  totals: ImportJobTotals,
+  row: DryRunTotalsRow,
+): void {
+  if (
+    row.action === ImportRowAction.CREATE &&
+    row.warnings?.some((w) => w.code === IMPORT_YEAR_UNKNOWN)
+  ) {
+    totals.unknown_year = (totals.unknown_year ?? 0) + 1;
+  }
+}
+
 export function countSupplierRow(
   totals: ImportJobTotals,
   row: DryRunTotalsRow,
@@ -55,16 +68,17 @@ export function countSupplierRow(
 }
 
 /**
- * The dry run's loss and shared e-mail row counts. Apply totals start over, but a retry needs the
+ * The dry run's loss, shared e-mail and unknown year row counts. Apply totals start over, but a retry needs the
  * same confirmation and the report keeps the count, so every rebuild of the totals carries them along.
  */
 export function priceLossTotals(
   totals: ImportJobTotals | null | undefined,
 ): Pick<
   ImportJobTotals,
-  'price_below_cost' | 'price_no_markup' | 'shared_email'
+  'price_below_cost' | 'price_no_markup' | 'shared_email' | 'unknown_year'
 > {
   return {
+    ...(totals?.unknown_year ? { unknown_year: totals.unknown_year } : {}),
     ...(totals?.shared_email ? { shared_email: totals.shared_email } : {}),
     ...(totals?.price_below_cost
       ? { price_below_cost: totals.price_below_cost }
@@ -145,6 +159,7 @@ export function computeDryRunTotals(
     countPriceCheck(totals, row.normalized?.price_check);
     countSupplierRow(totals, row);
     countSharedEmail(totals, row);
+    countUnknownYear(totals, row);
     if (isPriceJumpFlagged(row)) {
       totals.flagged_jumps = (totals.flagged_jumps ?? 0) + 1;
     }

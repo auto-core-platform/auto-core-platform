@@ -3035,7 +3035,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "type": "string",
             "enum": [
               "m1-legacy-pre-2027",
-              "m1-kfg42-from-2027-05-19"
+              "m1-kfg42-from-2027-05-19",
+              "de-hu-au"
             ]
           },
           "warnings": {
@@ -3885,7 +3886,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "type": "string",
                         "enum": [
                           "m1-legacy-pre-2027",
-                          "m1-kfg42-from-2027-05-19"
+                          "m1-kfg42-from-2027-05-19",
+                          "de-hu-au"
                         ]
                       },
                       "warnings": {
@@ -4079,7 +4081,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "type": "string",
                         "enum": [
                           "m1-legacy-pre-2027",
-                          "m1-kfg42-from-2027-05-19"
+                          "m1-kfg42-from-2027-05-19",
+                          "de-hu-au"
                         ]
                       },
                       "warnings": {
@@ -5193,7 +5196,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "type": "string",
             "enum": [
               "m1-legacy-pre-2027",
-              "m1-kfg42-from-2027-05-19"
+              "m1-kfg42-from-2027-05-19",
+              "de-hu-au"
             ]
           },
           "warnings": {
@@ -14037,7 +14041,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "type": "string",
             "enum": [
               "m1-legacy-pre-2027",
-              "m1-kfg42-from-2027-05-19"
+              "m1-kfg42-from-2027-05-19",
+              "de-hu-au"
             ]
           },
           "warnings": {
@@ -14887,7 +14892,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "type": "string",
                         "enum": [
                           "m1-legacy-pre-2027",
-                          "m1-kfg42-from-2027-05-19"
+                          "m1-kfg42-from-2027-05-19",
+                          "de-hu-au"
                         ]
                       },
                       "warnings": {
@@ -15081,7 +15087,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "type": "string",
                         "enum": [
                           "m1-legacy-pre-2027",
-                          "m1-kfg42-from-2027-05-19"
+                          "m1-kfg42-from-2027-05-19",
+                          "de-hu-au"
                         ]
                       },
                       "warnings": {
@@ -16195,7 +16202,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "type": "string",
             "enum": [
               "m1-legacy-pre-2027",
-              "m1-kfg42-from-2027-05-19"
+              "m1-kfg42-from-2027-05-19",
+              "de-hu-au"
             ]
           },
           "warnings": {

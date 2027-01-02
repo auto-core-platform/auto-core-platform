@@ -6,6 +6,7 @@ import {
   createVehiclePageActions,
   createVehiclePartyEndAction,
 } from '../customer-vehicle-page-actions'
+import { createHuAuConvertAction } from '../hu-au-actions'
 import {
   createOpenCampaignsBulkActions,
   createOpenCampaignsFollowUpAction,
@@ -35,6 +36,7 @@ export const registeredVehiclesActions = () => [
   createOpenCampaignsResetAction(t),
   createOpenCampaignsFollowUpAction(t),
   createPickerlExportAction(t),
+  createHuAuConvertAction(t),
   ...Object.values(createOldPayerActions(t)),
   ...Object.values(createVehicleInspectionActions(t)),
   ...Object.values(createVehicleNoticeActions(t)),

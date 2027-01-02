@@ -11,7 +11,12 @@ const record = {
 describe('withStockPickerl', () => {
   it('computes the due month from the records and drops the rows', () => {
     const result = withStockPickerl(
-      { id: 'v1', inspection_records: [record] },
+      {
+        id: 'v1',
+        inspection_records: [record],
+        hu_au_applies: false,
+        hu_au_due_date: null,
+      },
       NOW,
     );
 
@@ -24,7 +29,12 @@ describe('withStockPickerl', () => {
 
   it('reports unknown when the vehicle is flagged as forced unknown', () => {
     const result = withStockPickerl(
-      { inspection_records: [record], pickerl_forced_unknown: true },
+      {
+        inspection_records: [record],
+        pickerl_forced_unknown: true,
+        hu_au_applies: false,
+        hu_au_due_date: null,
+      },
       NOW,
     );
 

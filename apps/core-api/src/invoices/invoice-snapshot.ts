@@ -1,3 +1,4 @@
+import type { SnapshotCustomFieldBlock } from './invoice-snapshot-custom-fields.js';
 import type { InvoicePayerReference } from './invoice-payer-reference.helpers.js';
 import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import {
@@ -142,6 +143,8 @@ export type InvoiceSnapshot = {
     reason: string;
     snapshot_version: number;
   };
+  /** AUT-4285: frozen printable custom fields; absent on older documents. */
+  custom_field_blocks?: SnapshotCustomFieldBlock[];
 } & Partial<DocumentSnapshotLocaleFields>;
 
 type InvoiceForSnapshot = Invoice & {

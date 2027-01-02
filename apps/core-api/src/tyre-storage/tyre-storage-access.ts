@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantMemberRole } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 /** Workshop desk write: Linear SERVICE_ADVISOR maps to tenant role SALES in ACP. */
 const WRITE_ROLES: ReadonlySet<TenantMemberRole> = new Set([
@@ -27,7 +28,10 @@ export function isTyreStorageManager(
 export function assertTyreSettingsWrite(
   tenantContext: TenantContextService,
 ): void {
-  if (!isTyreStorageManager(tenantContext)) {
+  if (
+    !isTyreStorageManager(tenantContext) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException(
       'Tyre storage settings are changed by managers only.',
     );
@@ -46,7 +50,10 @@ export function assertTyreStorageRead(
 ): void {
   const role = tenantContext.getAuthenticatedUser()?.role as
     TenantMemberRole | undefined;
-  if (!role || !READ_ROLES.has(role)) {
+  if (
+    (!role || !READ_ROLES.has(role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException('Tyre storage access is not permitted.');
   }
 }
@@ -56,7 +63,29 @@ export function assertTyreStorageWrite(
 ): void {
   const role = tenantContext.getAuthenticatedUser()?.role as
     TenantMemberRole | undefined;
-  if (!role || !WRITE_ROLES.has(role)) {
+  if (
+    (!role || !WRITE_ROLES.has(role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
+    throw new ForbiddenException(
+      'Tyre storage changes are restricted to workshop desk roles.',
+    );
+  }
+}
+
+/**
+ * A stronger desk check inside a route that a weaker right opens (booking the fee at check-in, set photos): a
+ * custom role needs the right to edit tyre sets, not only the route's right (AUT-4919).
+ */
+export function assertTyreStorageDesk(
+  tenantContext: TenantContextService,
+): void {
+  const role = tenantContext.getAuthenticatedUser()?.role as
+    TenantMemberRole | undefined;
+  if (
+    (!role || !WRITE_ROLES.has(role)) &&
+    !TenantContextStorage.getCustomRolePermissions().has('tyre.set.update')
+  ) {
     throw new ForbiddenException(
       'Tyre storage changes are restricted to workshop desk roles.',
     );
@@ -87,11 +116,9 @@ export function assertTyreStorageEvent(
 ): void {
   if (eventType === 'INSPECTED') {
     assertTyreStorageInspect(tenantContext);
-  } else if (
-    eventType === 'DISPOSED' ||
-    eventType === 'DISPOSAL_REVERTED' ||
-    billsStorageFee
-  ) {
+  } else if (billsStorageFee) {
+    assertTyreStorageDesk(tenantContext);
+  } else if (eventType === 'DISPOSED' || eventType === 'DISPOSAL_REVERTED') {
     assertTyreStorageWrite(tenantContext);
   } else {
     assertTyreStorageRead(tenantContext);
@@ -104,5 +131,9 @@ export function canSeeTyreStorageFee(
 ): boolean {
   const role = tenantContext.getAuthenticatedUser()?.role as
     TenantMemberRole | undefined;
-  return Boolean(role && WRITE_ROLES.has(role));
+  return (
+    Boolean(role && WRITE_ROLES.has(role)) ||
+    // A custom role that edits tyre sets bills the fee.
+    TenantContextStorage.getCustomRolePermissions().has('tyre.set.update')
+  );
 }

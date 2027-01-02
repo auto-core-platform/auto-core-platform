@@ -91,7 +91,7 @@ for (const viewport of [
         .getByRole("button", { name: "Eigenes Feld" })
         .click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByLabel("Bezeichnung").fill("Schlüsselnummer");
+      await dialog.getByLabel("Bezeichnung", { exact: true }).fill("Schlüsselnummer");
       await dialog
         .getByLabel("Zweckbindung (Pflichtfeld)")
         .fill("Schlüsselverwaltung");

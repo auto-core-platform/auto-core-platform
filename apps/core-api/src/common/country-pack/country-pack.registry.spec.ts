@@ -10,6 +10,7 @@ const expectedPacks = [
     capabilities: {
       nova: true,
       pickerl57a: true,
+      huAu: false,
       kaufvertragAt: true,
       willhabenExport: true,
     },
@@ -31,6 +32,7 @@ const expectedPacks = [
     capabilities: {
       nova: false,
       pickerl57a: false,
+      huAu: true,
       kaufvertragAt: true,
       willhabenExport: false,
     },

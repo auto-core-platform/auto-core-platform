@@ -1,9 +1,12 @@
+import { isHuAuDue } from '@/lib/i18n/inspection-wording'
+import { VehicleHuAuStatus } from '@/components/vehicles/VehicleHuAuStatus'
 import { getErrorMessage } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { z, type ZodType } from 'zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { InlineDateEdit } from '@/components/inline-edit/InlineDateEdit'
@@ -28,12 +31,13 @@ import {
 } from './vehicle-detail-model'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
-import { useUpdateVehicle } from '@/api/vehicles'
+import { useUpdateVehicle, vehicleKeys } from '@/api/vehicles'
 import { VehicleDataFetch } from './VehicleDataFetch'
 import { VehicleMileageSection } from './VehicleMileageSection'
 import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
+import { saveCustomFieldValue } from '@/components/custom-fields/save-custom-field'
 
 type VehicleInfoCardProps = {
   vehicle: VehicleDetailResponse
@@ -142,6 +146,20 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
 export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
+  const queryClient = useQueryClient()
+  const vehicleKey = vehicleKeys.detail(vehicle.id)
+  const saveCustomField = (key: string, value: string | number | boolean | null, seen: unknown) =>
+    saveCustomFieldValue<VehicleDetailResponse>({
+      client: queryClient,
+      queryKey: vehicleKey,
+      key,
+      value,
+      send: () =>
+        updateVehicle.mutateAsync({
+          id: vehicle.id,
+          data: { custom_fields: { [key]: value }, expected_values: { custom_fields: { [key]: seen } } },
+        }),
+    })
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
   const plateSave = useVehiclePlateInlineSave({
     vehicleId: vehicle.id,
@@ -214,13 +232,17 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
 
         <VehicleTechnicalSection vehicle={vehicle} onSave={saveRegulatoryField} />
 
-        <CapabilityGate capability="pickerl57a">
-          <PickerlAnnualField
-            checked={vehicle.pickerl_annual === true}
-            onChange={(pickerl_annual) => saveRegulatory({ pickerl_annual })}
-          />
-          <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />
-        </CapabilityGate>
+        {isHuAuDue(vehicle.pickerl_due) ? (
+          <VehicleHuAuStatus due={vehicle.pickerl_due} />
+        ) : (
+          <CapabilityGate capability="pickerl57a">
+            <PickerlAnnualField
+              checked={vehicle.pickerl_annual === true}
+              onChange={(pickerl_annual) => saveRegulatory({ pickerl_annual })}
+            />
+            <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />
+          </CapabilityGate>
+        )}
 
         <VehicleGewaehrleistungSection sales={vehicle.sales ?? []} />
 
@@ -264,12 +286,8 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
         <CustomFieldsSection
           entity='VEHICLE'
           values={vehicle.custom_fields}
-          onSaveField={(key, value) =>
-            updateVehicle.mutateAsync({
-              id: vehicle.id,
-              data: { custom_fields: { [key]: value } },
-            })
-          }
+          onSaveField={saveCustomField}
+          onReload={() => queryClient.refetchQueries({ queryKey: vehicleKey, exact: true }, { throwOnError: true })}
         />
       </CardContent>
     </Card>

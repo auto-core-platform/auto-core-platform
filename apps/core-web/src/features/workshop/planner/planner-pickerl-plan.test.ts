@@ -23,6 +23,16 @@ describe('§57a planner link (AUT-3662)', () => {
     expect(parseCreatePrefillParams(params(href))?.orderId).toBe('wo-1')
   })
 
+  it('keeps the way back for a HU/AU appointment without an order to plan (AUT-4309)', () => {
+    const href = buildPickerlPlanHref({ vehicleId: 'v-1', reason: 'HU/AU', returnTo: '/vehicles/pickerl-due', orderId: 'wo-1', plain: true })
+
+    expect(parseCreatePrefillParams(params(href))).toEqual({
+      vehicleId: 'v-1',
+      reportedProblem: 'HU/AU',
+      pickerlPlan: { returnTo: '/vehicles/pickerl-due', plain: true },
+    })
+  })
+
   it('leaves other planner links alone', () => {
     expect(parsePickerlPlanParams(new URLSearchParams('vehicleId=v-1'))).toEqual({})
   })

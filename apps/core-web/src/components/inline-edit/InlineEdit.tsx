@@ -17,6 +17,10 @@ type InlineEditProps = {
   onSave: (nextValue: string, startValue: string) => Promise<void> | void
   /** Called when the editor opens, with the value the edit starts from. */
   onEditStart?: (value: string) => void
+  /** Called when the editor closes without saving: cancelled, or left as it was. */
+  onDiscard?: () => void
+  /** While true an open draft counts as changed against `value`, not against the value it started from (after a reload). */
+  compareWithStored?: boolean
   /** Optional Zod schema to validate the draft value before committing. */
   schema?: ZodType<string>
   /** Character cap for the editor, matching the limit the API enforces on the field. */
@@ -149,6 +153,8 @@ type InlineEditSessionOptions = {
   emptyText?: string
   onSave: (nextValue: string, startValue: string) => Promise<void> | void
   onEditStart?: (value: string) => void
+  onDiscard?: () => void
+  compareWithStored?: boolean
   schema?: ZodType<string>
   describeSaveError?: (error: unknown) => React.ReactNode
   saveOnLeave?: boolean
@@ -163,6 +169,8 @@ function useInlineEditSession({
   emptyText,
   onSave,
   onEditStart,
+  onDiscard,
+  compareWithStored = false,
   schema,
   describeSaveError,
   saveOnLeave = false,
@@ -206,6 +214,10 @@ function useInlineEditSession({
     })
   }, [isEditing, mode])
 
+  React.useEffect(() => {
+    if (compareWithStored) startValueRef.current = normalizedValue
+  }, [compareWithStored, normalizedValue])
+
   const closeEditor = React.useCallback(() => {
     skipBlurCommitRef.current = true
     setIsEditing(false)
@@ -216,7 +228,8 @@ function useInlineEditSession({
     setDraftValue(normalizedValue)
     setValidationError(null)
     closeEditor()
-  }, [closeEditor, normalizedValue])
+    onDiscard?.()
+  }, [closeEditor, normalizedValue, onDiscard])
 
   const rejectDraft = React.useCallback(
     (message: string) => {
@@ -244,6 +257,7 @@ function useInlineEditSession({
     if (draftValue === normalizedValue || draftValue === startValueRef.current) {
       setValidationError(null)
       closeEditor()
+      onDiscard?.()
       return true
     }
 
@@ -268,7 +282,7 @@ function useInlineEditSession({
       savingRef.current = false
       setIsSaving(false)
     }
-  }, [closeEditor, draftValue, keepRefusedDraft, normalizedValue, onSave, rejectDraft, schema, t])
+  }, [closeEditor, draftValue, keepRefusedDraft, normalizedValue, onDiscard, onSave, rejectDraft, schema, t])
 
   useSaveOnLeave(saveOnLeave && isEditing && !isSaving && draftValue !== normalizedValue, () => {
     if (draftValue !== startValueRef.current) void onSave(draftValue, startValueRef.current)
@@ -588,6 +602,8 @@ export function InlineEdit({
   value,
   onSave,
   onEditStart,
+  onDiscard,
+  compareWithStored,
   schema,
   mode = 'text',
   emptyText,
@@ -610,6 +626,8 @@ export function InlineEdit({
     emptyText,
     onSave,
     onEditStart,
+    onDiscard,
+    compareWithStored,
     schema,
     describeSaveError,
     startEditing,

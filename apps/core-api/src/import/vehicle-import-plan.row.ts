@@ -6,9 +6,10 @@ import type {
 } from './import.types.js';
 import type { NormalizedVehicleRow } from './vehicle-import.types.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import { normalizeVehicleIdentityValueOrNull } from '../vehicle/vehicle-identity.util.js';
 import { recordsEqual } from './customer-import.logic.js';
-import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { IMPORT_ERROR_CODES, IMPORT_YEAR_UNKNOWN } from './import.constants.js';
 
 export type VehicleMatchContext = {
   mappingByExternalId: Map<string, string>;
@@ -68,6 +69,30 @@ function buildVehiclePayload(
     customer_id: customerId,
     owner_external_id_provided: row.owner_external_id_provided,
     ...(row.custom_fields ? { custom_fields: row.custom_fields } : {}),
+  };
+}
+
+function planNewVehicle(
+  rowNo: number,
+  row: NormalizedVehicleRow,
+  normalized: Record<string, unknown>,
+  warnings: ImportRowIssue[],
+): DryRunRowResult {
+  if (row.year === null) {
+    warnings.push({
+      code: IMPORT_YEAR_UNKNOWN,
+      message: 'year is empty (imported as unknown)',
+      field: 'year',
+    });
+  }
+  return {
+    row_no: rowNo,
+    external_id: row.external_id,
+    action: ImportRowAction.CREATE,
+    entity_id: null,
+    errors: [],
+    warnings,
+    normalized,
   };
 }
 
@@ -173,15 +198,7 @@ export function planVehicleDryRunRow(
   const normalized = { ...payload, external_id: row.external_id };
 
   if (!entityId) {
-    return {
-      row_no: rowNo,
-      external_id: row.external_id,
-      action: ImportRowAction.CREATE,
-      entity_id: null,
-      errors: [],
-      warnings,
-      normalized,
-    };
+    return planNewVehicle(rowNo, row, normalized, warnings);
   }
 
   if (!options.update_existing) {
@@ -206,7 +223,8 @@ export function planVehicleDryRunRow(
   if (existing) {
     const comparable = vehicleComparableForUpdate(normalized);
     const unchanged = recordsEqual(
-      existing,
+      // A stored unknown year counts as empty, so "fill empty only" can fill it.
+      { ...existing, year: knownVehicleYear(existing.year as number) },
       comparable,
       options.fill_empty_only === true,
     );

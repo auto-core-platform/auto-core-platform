@@ -23,7 +23,7 @@ A vehicle has more than one relevant party over time: owner, driver, bill-to, le
 | Table | Purpose |
 |---|---|
 | `vehicle_parties` | `role` (`OWNER`, `DRIVER`, `USER`, `BILL_TO`, `LEASING`, `INSURANCE`, `WARRANTY_PROVIDER`, `SERVICE_CONTRACT`, `PREVIOUS_OWNER`), `valid_from` / `valid_to` as dates, `source` (`MANUAL` or `LEGACY_IMPORT`), `notes`. Composite tenant FKs to vehicles and customers, `ON DELETE RESTRICT`. |
-| `vehicle_notices` | `type` (`CAMPAIGN`, `RECALL`, `REMARK`, `WARNING`, `SERVICE_DUE`), `title`, `body`, `status` (`OPEN`, `DONE`, `DISMISSED`), `due_date`, `due_mileage`, `external_ref`, `source`, `created_by_user_id`, `resolved_at`, `resolved_by_user_id`, `resolved_workshop_order_id`. Carries every column the notices work (AUT-642) needs. |
+| `vehicle_notices` | `type` (`CAMPAIGN`, `RECALL`, `REMARK`, `WARNING`, `SERVICE_DUE`, `HU_AU_DUE`), `title`, `body`, `status` (`OPEN`, `DONE`, `DISMISSED`), `due_date`, `due_mileage`, `external_ref`, `source`, `created_by_user_id`, `resolved_at`, `resolved_by_user_id`, `resolved_workshop_order_id`. Carries every column the notices work (AUT-642) needs. |
 | `vehicle_inspection_records.source` | gains `LEGACY_IMPORT`. |
 
 The interval is half-open: a party is active on day D when `valid_from <= D < valid_to`. A blank bound is unbounded. SQL-only constructs (documented on the Prisma models): the `valid_from < valid_to` check, a partial unique index that allows one open-ended OWNER, BILL_TO and LEASING per vehicle, and a partial unique index on `(vehicle, type, external_ref)` for notices.
@@ -50,7 +50,7 @@ All routes are tenant-wide; they grant no site rights. Writes need OWNER, ADMIN 
 | `PUT /vehicles/:vehicleId/parties/payer` | Sets the payer for all future orders (`vehicle.party.manage`). |
 | `POST /vehicles/:vehicleId/parties` | Adds a party (`customer_id`, `role`, optional `valid_from`, `valid_to`, `notes`). |
 | `PATCH /vehicles/:vehicleId/parties/:partyId` | Ends an open-ended party (`valid_to`, default today). |
-| `GET /vehicles/:id` | Adds `parties` (active today) and `open_due_dates` (open `SERVICE_DUE` notices). |
+| `GET /vehicles/:id` | Adds `parties` (active today) and `open_due_dates` (open `SERVICE_DUE` and `HU_AU_DUE` notices). |
 | `GET /customers/:id` | Adds `vehicle_parties` (vehicles by role, with history). |
 | `GET /vehicles/:vehicleId/inspection-records` | Shows `source: LEGACY_IMPORT`; such rows are immutable (403 on PATCH and DELETE), like `EBV_IMPORTED`. |
 
@@ -88,6 +88,7 @@ The codes are listed in `CLIENT_SAFE_HTTP_ERROR_CODES`, otherwise the global fil
 
 - Parties: the file is checked against itself and the untouched target parties. An owner transfer is an UPDATE that ends the old interval plus a CREATE for the new owner; updates apply first. Blank cells never clear a stored value. A changed vehicle, customer or role on a mapped id blocks. An active OWNER that differs from a main contact without an OWNER party is a reconciliation conflict.
 - `INSPECTION_57A` creates a `VehicleInspectionRecord` (`PICKERL_57A`, `LEGACY_IMPORT`) with no `ExternalInspectionResult` and no tolerance months. It appears in the Pickerl due list. Evidence is immutable: a changed replay blocks. The optional report reference is checked for uniqueness per vehicle but has no target column.
+- `HU_AU` creates one `OPEN` `HU_AU_DUE` notice (title `HU/AU`, German vehicles only), see [HU/AU due dates](hu-au-due-dates.md).
 - `SERVICE` creates one `OPEN` `SERVICE_DUE` notice (title `Service`, `LEGACY_IMPORT`). `external_ref` is required and unique per vehicle; a natural-key match without a mapping is a conflict. A locally resolved notice is never reopened or overwritten.
 
 - `vehicle_notices.csv` (`VEHICLE_NOTICE`, API-only, not in the wizard) creates notices with source `LEGACY_IMPORT`, no resolver and no order. `external_ref` is required for CAMPAIGN, RECALL and SERVICE_DUE; `resolved_at` is required for DONE and DISMISSED and blank for OPEN. Identical REMARK or WARNING tuples and a repeated natural key (vehicle, type, `external_ref`) block. A mapped id cannot change type or vehicle. A resolved notice is immutable and an identical replay is skipped; an OPEN notice is updated, or moved to DONE or DISMISSED, only with `update_existing`. Undo restores the before snapshot.

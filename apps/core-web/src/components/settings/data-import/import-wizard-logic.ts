@@ -46,6 +46,26 @@ export function supplierOptionsDiffer(
   )
 }
 
+function cutoverDateDiffers(job: ImportJob, chosen: ImportWizardOptions): boolean {
+  if (job.entity_type !== 'STOCK_OPENING_BALANCE') return false
+  return ((job.options as ImportWizardOptions).cutover_date ?? '') !== (chosen.cutover_date ?? '')
+}
+
+/** An opening stock dry run needs a date, and not the one typed before an unreadable entry. */
+export function isCutoverDateMissing(
+  entityType: string,
+  options: ImportWizardOptions,
+  typedInvalid: boolean,
+): boolean {
+  return entityType === 'STOCK_OPENING_BALANCE' && (typedInvalid || !options.cutover_date)
+}
+
+/** Only opening stock asks for a date; on other jobs it came from a manifest and is not restored. */
+export function restoredCutoverDate(job: ImportJob): Pick<ImportWizardOptions, 'cutover_date'> {
+  const { cutover_date } = (job.options ?? {}) as ImportWizardOptions
+  return job.entity_type === 'STOCK_OPENING_BALANCE' && cutover_date ? { cutover_date } : {}
+}
+
 export function isDryRunStale(params: {
   dryRunJob: ImportJob | null
   mapping: Record<string, string>
@@ -71,6 +91,7 @@ export function isDryRunStale(params: {
     Boolean(jobOptions.allow_missing_vin) !== params.options.allow_missing_vin ||
     Boolean(jobOptions.invalid_vat_as_error) !== params.options.invalid_vat_as_error ||
     supplierOptionsDiffer(jobOptions, params.options) ||
+    cutoverDateDiffers(params.dryRunJob, params.options) ||
     Boolean(jobOptions.include_returned_history) !== Boolean(params.options.include_returned_history) ||
     (jobOptions.vendor_id ?? '') !== (params.options.vendor_id ?? '')
   )

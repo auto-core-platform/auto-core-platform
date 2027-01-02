@@ -35,6 +35,7 @@ import {
   anonymizeSalesDeliveries,
   anonymizeVehicleOrderTexts,
   clearOrderCallbackPhones,
+  clearOrderCustomFields,
   clearUnsignedRepairOrders,
 } from './customer-erasure-residue.js';
 import {
@@ -227,9 +228,16 @@ export class CustomFieldsGdprService {
         .map((d) => [d.key, d]),
     );
 
+    const workshopOrderDefs = new Map(
+      definitions
+        .filter((d) => d.entity === CustomFieldEntity.WORKSHOP_ORDER)
+        .map((d) => [d.key, d]),
+    );
+
     return {
       customer,
       phoneNumbers: customerPhones(customer),
+      workshopOrderDefs,
       customerDefs,
       vehicles: vehicles.map((v) => ({
         id: v.id,
@@ -324,6 +332,7 @@ export class CustomFieldsGdprService {
           scheduled_end_at: true,
           pickup_promised_at: true,
           callback_phone: true,
+          custom_fields: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -453,9 +462,13 @@ export class CustomFieldsGdprService {
       consent_events: portable.consentEvents,
       sales_orders: salesOrders,
       // Another requester's details on the customer's order are not disclosed (Art. 15(4)).
-      workshop_orders: workshopOrders.map((order) =>
-        discloseOrder(order, customer, linked.withheldPhones.get(order.id)),
-      ),
+      workshop_orders: workshopOrders.map(({ custom_fields, ...order }) => ({
+        ...discloseOrder(order, customer, linked.withheldPhones.get(order.id)),
+        custom_fields: this.mapCustomFieldEntries(
+          custom_fields,
+          portable.workshopOrderDefs,
+        ),
+      })),
       invoices,
       customer_notes: customerNotes,
       tasks,
@@ -547,6 +560,8 @@ export class CustomFieldsGdprService {
           where: { tenant_id: tenantId, customer_id: customerId },
           data: { custom_fields: {} },
         });
+        // Before the customer row for the same reason: a custom field save locks its order first.
+        await clearOrderCustomFields(tx, tenantId, customerId);
 
         // Waits for orders and invoices that are being created for this customer, so the re-check below sees them.
         await lockSingleTenantTableRow(tx, 'customers', tenantId, customerId);

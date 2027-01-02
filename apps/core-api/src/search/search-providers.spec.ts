@@ -10,6 +10,7 @@ import {
   listReadRoles,
   SEARCH_READ_OPERATIONS,
   SEARCH_ROLE_EXEMPTIONS,
+  customRoleMayRead,
 } from './provider-read-roles.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
@@ -3214,6 +3215,22 @@ function readFrontendSearchRoles(): Record<string, string[]> {
   return roles;
 }
 
+function readFrontendSearchPermissions(): Record<string, string> {
+  const source = fs.readFileSync(
+    path.join(
+      REPO_ROOT,
+      'apps/core-web/src/components/global-search/global-search-types.ts',
+    ),
+    'utf8',
+  );
+  const table = /const SEARCH_TYPE_PERMISSIONS[^{]*\{([^}]*)\}/.exec(
+    source,
+  )![1];
+  return Object.fromEntries(
+    [...table.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]]),
+  );
+}
+
 describe('search roles follow list read access (AUT-2941)', () => {
   const providers = createSearchProviders({} as never);
 
@@ -3261,6 +3278,17 @@ describe('search roles follow list read access (AUT-2941)', () => {
     expect(provider(providers, 'credit_note').allowedRoles).not.toContain(
       'DEMO',
     );
+  });
+
+  it('opens for a custom role exactly the types the web prefix help lists', () => {
+    const web = readFrontendSearchPermissions();
+    for (const p of providers) {
+      const permission = web[p.type];
+      expect([
+        p.type,
+        customRoleMayRead(p.type, new Set([permission])),
+      ]).toEqual([p.type, permission !== undefined]);
+    }
   });
 
   it('mirrors every provider allowedRoles in the frontend SEARCH_TYPE_ROLES', () => {

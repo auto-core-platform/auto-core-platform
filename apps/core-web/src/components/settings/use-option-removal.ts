@@ -29,6 +29,13 @@ export function useDefinitionUpdate() {
     setTargets({})
   }, [])
 
+  /** After a reload the next save is based on the version just read. */
+  const rebase = React.useCallback((version: number) => {
+    written.current = version
+    setQuestion(null)
+    setTargets({})
+  }, [])
+
   /** The question shown for exactly these options; editing the list again withdraws it. */
   const questionFor = (nextOptions: string[]) =>
     question?.signature === JSON.stringify(nextOptions) ? question.used : null
@@ -90,5 +97,5 @@ export function useDefinitionUpdate() {
 
   const setTarget = (value: string, to: string) => setTargets((current) => ({ ...current, [value]: to }))
 
-  return { questionFor, targets, setTarget, save, reset, isPending: mutation.isPending || checking }
+  return { questionFor, targets, setTarget, save, reset, rebase, isPending: mutation.isPending || checking }
 }

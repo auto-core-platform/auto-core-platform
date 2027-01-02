@@ -188,3 +188,71 @@ describe('Vehicle import of a plate that is taken (e2e, AUT-3490)', () => {
     ).toBe(4);
   });
 });
+
+describe('Vehicle import without a model year (e2e, AUT-4306)', () => {
+  const suite = setupImportE2eSuite('vehicle-import-year');
+  const client = createImportTestClient(suite, {
+    entityType: ImportEntityType.VEHICLE,
+    sourceSystem: 'legacy-dms',
+    headers: ['external_id', 'make', 'model', 'year', 'color'],
+    auditEntityTypes: ['Vehicle'],
+  });
+
+  const row = (external_id: string, year: string, color = 'Blau') => ({
+    external_id,
+    make: 'VW',
+    model: 'Golf',
+    year,
+    color,
+  });
+  const dryRun = (rows: Record<string, string>[], fill_empty_only = false) =>
+    client.dryRun(rows, {
+      allow_missing_vin: true,
+      update_existing: true,
+      fill_empty_only,
+    });
+
+  const storedYears = async () => {
+    const vehicles = await suite.prisma.vehicle.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      orderBy: { color: 'asc' },
+    });
+    return vehicles.map((vehicle) => [vehicle.color, vehicle.year]);
+  };
+
+  it('creates it as unknown, keeps a known year and fills an unknown one', async () => {
+    const created = await dryRun([
+      row('V-1', '', 'A'),
+      row('V-2', '2019', 'B'),
+      row('V-3', '18', 'C'),
+    ]);
+
+    expect(created.totals).toMatchObject({
+      create: 2,
+      error: 1,
+      unknown_year: 1,
+    });
+    await client.applyJob(created.id);
+    expect(await storedYears()).toEqual([
+      ['A', 0],
+      ['B', 2019],
+    ]);
+
+    const emptied = await dryRun([row('V-2', '', 'B2')]);
+    expect(emptied.totals).toMatchObject({ update: 1 });
+    expect(emptied.totals).not.toHaveProperty('unknown_year');
+    await client.applyJob(emptied.id);
+    expect(await storedYears()).toEqual([
+      ['A', 0],
+      ['B2', 2019],
+    ]);
+
+    const filled = await dryRun([row('V-1', '2015', 'A')], true);
+    expect(filled.totals).toMatchObject({ update: 1 });
+    await client.applyJob(filled.id);
+    expect(await storedYears()).toEqual([
+      ['A', 2015],
+      ['B2', 2019],
+    ]);
+  });
+});

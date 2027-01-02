@@ -48,6 +48,7 @@ import {
   assertCampaignCodeFree,
   toCampaignConflict,
 } from './vehicle-notice-campaign.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 export const VEHICLE_NOTICE_ERROR_CODES = {
   WRITE_FORBIDDEN: 'VEHICLE_NOTICE_WRITE_FORBIDDEN',
@@ -496,7 +497,11 @@ export class VehicleNoticeService {
 
   private assertWriteAccess(): string {
     const user = this.tenantContext.getAuthenticatedUser();
-    if (!user?.role || !NOTICE_WRITE_ROLES.has(user.role)) {
+    if (
+      !user ||
+      (!NOTICE_WRITE_ROLES.has(user.role ?? '') &&
+        !TenantContextStorage.isGrantedByCustomRole())
+    ) {
       throw new ForbiddenException({
         code: VEHICLE_NOTICE_ERROR_CODES.WRITE_FORBIDDEN,
         message: 'Only OWNER, ADMIN, or SALES may modify vehicle notices.',

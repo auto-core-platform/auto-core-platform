@@ -100,7 +100,7 @@ export class HrAttendanceRulesService {
   }
 
   async getRules(): Promise<AttendanceRulesResponseDto> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertTenantAdminRole();
     const tenantId = await this.tenantContext.getTenantId();
     const [{ country, rules }, youths] = await Promise.all([
       this.loadRules(tenantId),
@@ -131,7 +131,7 @@ export class HrAttendanceRulesService {
   async updateRules(
     dto: UpdateAttendanceRulesDto,
   ): Promise<AttendanceRulesResponseDto> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertTenantAdminRole();
     const tenantId = await this.tenantContext.getTenantId();
     await this.siteScope.assertEmployees(
       (dto.youthEmployees ?? []).map(({ employeeId }) => employeeId),
@@ -170,7 +170,7 @@ export class HrAttendanceRulesService {
       query,
       await this.siteScope.employeeFilter(query.employeeId),
     );
-    if (this.identity.isOwnerAdmin()) return rows;
+    if (this.identity.seesAttendanceDetails()) return rows;
     // The payroll files only need the break limit; the other limits can tell that someone is a youth (AUT-3018).
     return rows.map((row) => ({
       ...row,

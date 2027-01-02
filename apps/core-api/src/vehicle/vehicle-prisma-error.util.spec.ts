@@ -19,7 +19,9 @@ describe('rethrowVehiclePrismaError', () => {
 
   it('names the conflicting fields for P2002 with a field target', () => {
     expect(() =>
-      rethrowVehiclePrismaError(prismaError('P2002', { target: ['vin', 'plate'] })),
+      rethrowVehiclePrismaError(
+        prismaError('P2002', { target: ['vin', 'plate'] }),
+      ),
     ).toThrow(
       new ConflictException('Unique constraint failed on fields: vin, plate'),
     );
@@ -27,7 +29,9 @@ describe('rethrowVehiclePrismaError', () => {
 
   it('falls back to a generic conflict message for P2002 without a field list', () => {
     expect(() =>
-      rethrowVehiclePrismaError(prismaError('P2002', { target: 'vehicles_vin_key' })),
+      rethrowVehiclePrismaError(
+        prismaError('P2002', { target: 'vehicles_vin_key' }),
+      ),
     ).toThrow(new ConflictException('Unique constraint violation'));
   });
 
@@ -43,7 +47,9 @@ describe('rethrowVehiclePrismaError', () => {
   });
 
   it('rethrows non-Prisma errors unchanged', () => {
-    const error = new ConflictException('Vehicle VIN or plate changed while updating; please retry');
+    const error = new ConflictException(
+      'Vehicle VIN or plate changed while updating; please retry',
+    );
 
     try {
       rethrowVehiclePrismaError(error);

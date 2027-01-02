@@ -127,8 +127,8 @@
     "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
   },
   "CUSTOM_FIELD_VERSION_CONFLICT": {
-    "en": "The field was changed in the meantime. Open it again.",
-    "de": "Das Feld wurde inzwischen geändert. Bitte erneut öffnen.",
+    "en": "The field was changed in the meantime.",
+    "de": "Das Feld wurde inzwischen geändert.",
     "public": true,
     "note": "AUT-4281, AUT-3532"
   }

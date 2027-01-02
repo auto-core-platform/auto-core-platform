@@ -7,6 +7,19 @@ import { lazyWithRetry } from './lazyWithRetry'
 const chunkError = () =>
   new TypeError('Failed to fetch dynamically imported module: https://example/assets/Dashboard.js')
 
+/** Catches the final import error like the route boundary in the app; uncaught it fails the whole test run. */
+class ErrorCatcher extends React.Component<{ children: React.ReactNode }, { message: string | null }> {
+  state = { message: null }
+
+  static getDerivedStateFromError(error: Error) {
+    return { message: error.message }
+  }
+
+  render() {
+    return this.state.message ? <div role='alert'>{this.state.message}</div> : this.props.children
+  }
+}
+
 describe('lazyWithRetry', () => {
   beforeEach(() => {
     sessionStorage.clear()
@@ -60,15 +73,15 @@ describe('lazyWithRetry', () => {
     const LazyComponent = lazyWithRetry(factory)
 
     render(
-      <React.Suspense fallback={<div>loading</div>}>
-        <LazyComponent />
-      </React.Suspense>,
+      <ErrorCatcher>
+        <React.Suspense fallback={<div>loading</div>}>
+          <LazyComponent />
+        </React.Suspense>
+      </ErrorCatcher>,
     )
 
-    await waitFor(() => {
-      expect(factory).toHaveBeenCalledTimes(2)
-    })
-
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch dynamically imported module')
+    expect(factory).toHaveBeenCalledTimes(2)
     expect(reload).not.toHaveBeenCalled()
   })
 

@@ -1,4 +1,5 @@
 import { assertInvoiceRecipient } from './invoice-recipient.js';
+import { loadCustomFieldBlocks } from './invoice-snapshot-custom-fields.js';
 import {
   BadRequestException,
   Injectable,
@@ -331,7 +332,14 @@ export class InvoiceSnapshotCommitService {
       tenantId,
       invoice,
     );
+    const customFieldBlocks = await loadCustomFieldBlocks(
+      tx,
+      tenantId,
+      invoice,
+      documentLocale,
+    );
     const snapshot = buildInvoiceSnapshotV2({
+      customFieldBlocks,
       warrantyClaims,
       orderingCustomer,
       documentReferences,

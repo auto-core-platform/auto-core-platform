@@ -131,6 +131,8 @@ describe('getRealtimeResyncQueryKeys', () => {
     expect(new Set(keys.map((queryKey) => JSON.stringify(queryKey))).size).toBe(keys.length)
     expect(keys).toContainEqual(['dashboard-widget-data'])
     expect(keys).toContainEqual(['auth-session'])
+    // AUT-871: a revocation missed while the socket was away is caught up.
+    expect(keys).toContainEqual(['me-permissions'])
   })
 
   it('drops keys that a shorter prefix in the list already covers', () => {

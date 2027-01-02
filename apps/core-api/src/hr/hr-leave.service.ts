@@ -294,7 +294,7 @@ export class HrLeaveService {
       hired_on: Date | null;
     };
     if (query.employeeId) {
-      this.identityService.assertOwnerAdmin();
+      this.identityService.assertOtherEmployeeLeave();
       target = await this.requireEmployee(tenantId, query.employeeId);
     } else {
       target = await this.identityService.resolveMe();

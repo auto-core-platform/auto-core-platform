@@ -44,9 +44,15 @@ import {
   toVehicleListResponse,
 } from './vehicle-response.mapper.js';
 import { VehicleWriteService } from './vehicle-write.service.js';
+import {
+  assertNoVehicleCustomFieldConflict,
+  keptCustomFieldKeys,
+} from './vehicle-field-conflict.js';
 import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { clearRegistrationEvidenceForVehicle } from '../registration-intake/registration-intake-evidence-cleanup.js';
+import type { ClearedCustomFieldDto } from './dto/cleared-custom-field.dto.js';
+import { withClearedCustomFields } from './vehicle-cleared-fields.js';
 
 export { clearRegistrationEvidenceForVehicle };
 
@@ -352,6 +358,10 @@ export class VehicleService {
               CustomFieldEntity.VEHICLE,
               id,
               incomingCustomFields,
+              assertNoVehicleCustomFieldConflict(
+                incomingCustomFields,
+                updateVehicleDto.expected_values?.custom_fields,
+              ),
             )
         : undefined;
     const data = await this.writes.prepareUpdate(
@@ -362,6 +372,7 @@ export class VehicleService {
       tenantId,
     );
 
+    const cleared: ClearedCustomFieldDto[] = [];
     try {
       const updatedVehicle = await this.writes.applyUpdate(
         id,
@@ -372,12 +383,17 @@ export class VehicleService {
         updateVehicleDto.owner_valid_from,
         updateVehicleDto.expected_values,
         updateVehicleDto.keep_party_ids,
+        keptCustomFieldKeys(incomingCustomFields),
+        cleared,
       );
 
-      return withRegistrationWarnings(
-        await this.maskVehicleCustomFields(
-          stripVehicleIdentityResolutionState(updatedVehicle),
+      return withClearedCustomFields(
+        withRegistrationWarnings(
+          await this.maskVehicleCustomFields(
+            stripVehicleIdentityResolutionState(updatedVehicle),
+          ),
         ),
+        cleared,
       );
     } catch (error: unknown) {
       await throwIfVinDuplicate(

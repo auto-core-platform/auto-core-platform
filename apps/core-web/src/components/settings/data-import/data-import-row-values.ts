@@ -1,3 +1,4 @@
+import { getSessionInspectionContext } from "@/lib/i18n/inspection-wording";
 import type { TFunction } from "i18next";
 
 import type { ImportJobRow } from "@/api/imports";
@@ -75,7 +76,11 @@ function codeLabel(field: string, value: string): string {
   const key = (CODE_LABEL_KEYS[field] ?? [])
     .map((prefix) => `${prefix}.${value}`)
     .find((candidate) => i18n.exists(candidate));
-  return key ? (i18n.t as (key: string) => string)(key) : value;
+  return key
+    ? (i18n.t as (key: string, options: object) => string)(key, {
+        context: getSessionInspectionContext(),
+      })
+    : value;
 }
 
 /** Columns whose label differs from the wizard's field key. */

@@ -118,7 +118,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('plate', false),
       col('make', true),
       col('model', true),
-      col('year', true),
+      col('year', false),
       col('engine_code', false),
       col('first_registration_date', false),
       col('mileage', false),
@@ -271,7 +271,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
     columns: [
       col('external_id', true),
       col('vehicle_external_id', true),
-      enumCol('kind', true, ['INSPECTION_57A', 'SERVICE']),
+      enumCol('kind', true, ['INSPECTION_57A', 'SERVICE', 'HU_AU']),
       col('inspected_on', false),
       col('plaketten_valid_until_year', false),
       col('plaketten_valid_until_month', false),

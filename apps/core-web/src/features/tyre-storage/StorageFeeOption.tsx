@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { useAccess } from '@/access/use-access'
+import { canBillTyreStorageFee } from '@/features/actions/action-role-predicates'
 import { useTyreStorageSettings } from '@/api/tyre-storage'
 import { useWorkshopOrderVatRates } from '@/api/workshop'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -17,7 +19,8 @@ export function useStorageFeeOffer(orderId: string, feeOpen: boolean | undefined
 /** Fee amount to show (null = not offered) and whether the save should bill it. */
 export function useStorageFeeChoice(active: boolean, orderId: string, feeOpen: boolean | undefined, ticked: boolean) {
   const offer = useStorageFeeOffer(orderId, feeOpen)
-  const feeCents = active && offer.offered ? offer.cents : null
+  const mayBill = canBillTyreStorageFee(useAccess())
+  const feeCents = active && mayBill && offer.offered ? offer.cents : null
   return { feeCents, billFee: feeCents !== null && ticked }
 }
 

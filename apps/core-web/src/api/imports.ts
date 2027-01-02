@@ -49,6 +49,8 @@ export type ImportWizardOptions = {
   accepted_row_numbers?: number[]
   price_jump_threshold_percent?: number
   vendor_id?: string
+  /** Opening stock: the day the stock counts from (`YYYY-MM-DD`). */
+  cutover_date?: string
   ambiguous_number_reading?: 'thousands' | 'decimal'
 }
 

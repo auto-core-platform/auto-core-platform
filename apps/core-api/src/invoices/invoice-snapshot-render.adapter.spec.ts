@@ -1,6 +1,4 @@
-import {
-  I18N_TRANSLATION_BUNDLE_VERSION,
-} from '../common/i18n/display-language.js';
+import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language.js';
 import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
@@ -81,7 +79,9 @@ describe('toRenderableInvoiceSnapshot', () => {
         },
       },
     ],
-    tax_breakdown: [{ rate: '20.00', net: '100.00', tax: '20.00', gross: '120.00' }],
+    tax_breakdown: [
+      { rate: '20.00', net: '100.00', tax: '20.00', gross: '120.00' },
+    ],
     total_net: '100.00',
     total_tax: '20.00',
     total_gross: '120.00',
@@ -173,7 +173,9 @@ describe('toRenderableInvoiceSnapshot', () => {
       {
         ...v2Snapshot,
         tax_mode: 'MARGIN_SCHEME',
-        tax_breakdown: [{ rate: '20.00', net: '15000.00', tax: '3000.00', gross: '18000.00' }],
+        tax_breakdown: [
+          { rate: '20.00', net: '15000.00', tax: '3000.00', gross: '18000.00' },
+        ],
         total_gross: '15000.00',
         total_tax: '0.00',
         items: [
@@ -302,4 +304,37 @@ describe('toRenderableInvoiceSnapshot', () => {
       expect(JSON.stringify(blocks).replace(/\u00a0/g, ' ')).toMatch(expected);
     },
   );
+
+  it('CF14: WHEN an invoice from before this feature is reprinted THEN it shows no custom fields', () => {
+    const rendered = toRenderableInvoiceSnapshot(v2Snapshot, 'RE-1', 'inv-1');
+
+    expect(rendered).not.toHaveProperty('custom_field_blocks');
+  });
+
+  it('reads the frozen custom field blocks of a snapshot', () => {
+    const custom_field_blocks = [
+      {
+        source_type: 'CUSTOMER',
+        source_id: 'customer-1',
+        fields: [
+          {
+            key: 'kundennummer',
+            type: 'TEXT',
+            value: 'K-1',
+            label: 'Kundennummer',
+            formatted: 'K-1',
+            order: 0,
+          },
+        ],
+      },
+    ];
+
+    const rendered = toRenderableInvoiceSnapshot(
+      { ...v2Snapshot, custom_field_blocks },
+      'RE-1',
+      'inv-1',
+    );
+
+    expect(rendered?.custom_field_blocks).toEqual(custom_field_blocks);
+  });
 });

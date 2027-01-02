@@ -5,6 +5,7 @@ vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } } }),
 }))
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -153,11 +154,13 @@ function mockVehicleQuery(state: Record<string, unknown>) {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/vehicles/veh-12345678-abcd']}>
-      <Routes>
-        <Route path='/vehicles/:id' element={<VehicleDetail />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/vehicles/veh-12345678-abcd']}>
+        <Routes>
+          <Route path='/vehicles/:id' element={<VehicleDetail />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -583,6 +586,16 @@ describe('VehicleDetail', () => {
       await waitFor(() =>
         expect(screen.queryByText(d.changeCustomerDialog.title)).not.toBeInTheDocument(),
       )
+    })
+
+    it('names the fields the change of holder cleared (AUT-4284)', async () => {
+      mutateAsync.mockResolvedValue({ cleared_custom_fields: [{ key: 'flotte', label: 'Flottennummer', label_en: null }] })
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.customerUpdated, { description: 'Geleerte Felder: Flottennummer', duration: 10_000 }))
     })
 
     it.each([

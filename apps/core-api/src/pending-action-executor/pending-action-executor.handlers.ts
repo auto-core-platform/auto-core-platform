@@ -1,3 +1,4 @@
+import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
   BadRequestException,
   ConflictException,
@@ -67,9 +68,10 @@ export async function createWorkshopOrder(
     notes: record.notes,
   };
   const siteId = context?.site_id;
+  // AUT-4283: the answer reaches the agent, which has no access to custom fields (`createAtSite` adds none).
   return typeof siteId === 'string'
     ? deps.workshopIntake.createAtSite(dto, siteId)
-    : deps.workshopIntake.create(dto);
+    : omitCustomFields(await deps.workshopIntake.create(dto));
 }
 
 export async function reservePolicyContext(

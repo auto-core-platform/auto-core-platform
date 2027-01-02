@@ -3,6 +3,8 @@ import { attachPickerlDue } from './attach-pickerl-due.js';
 /** AUT-4238: the Austauschplakette hint is never shown after a heavy defect. */
 describe('attachPickerlDue Austauschplakette hint', () => {
   const vehicle = {
+    hu_au_applies: false,
+    hu_au_due_date: null,
     first_registration_date: '2019-09-10',
     inspection_records: [
       {

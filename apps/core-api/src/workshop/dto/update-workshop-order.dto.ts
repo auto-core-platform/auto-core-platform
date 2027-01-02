@@ -9,6 +9,7 @@ import {
   IsEnum,
   IsInt,
   IsISO8601,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -334,6 +335,26 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsUUID()
   expectedServiceAdvisorId?: string | null;
+
+  @ApiPropertyOptional({
+    type: Object,
+    additionalProperties: true,
+    description:
+      'AUT-4283: custom field values by key; only sent keys change, null clears. Not together with schedule, move or intake changes.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsObject()
+  custom_fields?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    type: Object,
+    additionalProperties: true,
+    description:
+      'AUT-4283: the custom field values the editor saw; a value changed meanwhile answers 409 WORKSHOP_ORDER_FIELD_STALE.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsObject()
+  expectedCustomFields?: Record<string, unknown>;
 
   @CreditLimitReasonField()
   creditLimitReason?: string;

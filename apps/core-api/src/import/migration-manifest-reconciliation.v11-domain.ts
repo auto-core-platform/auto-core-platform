@@ -38,6 +38,17 @@ function countEnumBuckets(
   return buckets;
 }
 
+/** A count that may be left out is declared as 0. */
+function withOptionalCounts(
+  declared: object,
+  optionalKeys: readonly string[] = [],
+): Record<string, number> {
+  return {
+    ...Object.fromEntries(optionalKeys.map((key) => [key, 0])),
+    ...(declared as Record<string, number>),
+  };
+}
+
 export function validateMigrationDomainCounts(
   manifest: MigrationManifest,
   files: Record<string, Buffer>,
@@ -108,7 +119,7 @@ export function validateMigrationDomainCounts(
       continue;
     }
 
-    const declaredMap = declared as Record<string, number>;
+    const declaredMap = withOptionalCounts(declared, spec.optionalKeys);
     for (const key of spec.enumKeys) {
       if (!(key in declaredMap)) {
         pushMigrationIssue(issues, {

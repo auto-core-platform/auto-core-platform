@@ -11,7 +11,9 @@ import { toast } from 'sonner'
 
 import type { components } from '@/api/generated/openapi'
 import { can } from '@/access/access'
+import { canManageAttendanceRules } from '@/access/legacy-roles'
 import { useAccess } from '@/access/use-access'
+import { useAuthSession } from '@/api/auth-session'
 import {
   type AttendanceEvent,
   type HrApiError,
@@ -269,6 +271,7 @@ function ManagerAttendanceHeader({ t, employeeId, day, onAction }: {
   day: string
   onAction: (target: AttendanceEntryTarget) => void
 }) {
+  const canBook = can(useAccess(), 'hr.attendance.punch')
   return (
     <div className='flex flex-col justify-between gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end'>
       <div>
@@ -277,7 +280,7 @@ function ManagerAttendanceHeader({ t, employeeId, day, onAction }: {
           <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
         </div>
       </div>
-      {employeeId ? <AddEntryButton t={t} employeeId={employeeId} day={day} onAction={onAction} /> : null}
+      {employeeId && canBook ? <AddEntryButton t={t} employeeId={employeeId} day={day} onAction={onAction} /> : null}
     </div>
   )
 }
@@ -305,6 +308,8 @@ function AttendanceDetailSection({
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
   const { siteName, ready: sitesReady } = useHomeSiteFilter(selectedDay)
+
+  const canBook = can(useAccess(), 'hr.attendance.punch')
 
   const attendanceRows = useMemo<AttendanceTableRow[]>(
     () => dayEvents.map((event) => ({
@@ -378,10 +383,10 @@ function AttendanceDetailSection({
       {
         id: 'actions',
         header: () => <span className='sr-only'>{t('clock.actions')}</span>,
-        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} />,
+        cell: ({ row }) => canBook ? <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} /> : null,
       },
     ],
-    [reviewNotes, t, timezone, dayEvents, onAction],
+    [reviewNotes, t, timezone, dayEvents, onAction, canBook],
   )
 
   return (
@@ -525,14 +530,16 @@ type ManagerAttendanceViewProps = ManagerAttendanceSectionProps & {
 }
 
 function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewProps) {
-  const { view, setView, openDay } = useAttendanceView()
+  const { view: requestedView, setView, openDay } = useAttendanceView()
+  const showsRules = canManageAttendanceRules(useAuthSession().data?.activeRole)
+  const view = requestedView === 'rules' && !showsRules ? 'day' : requestedView
   const activeStaff = useMemo(() => buildActiveStaff(props.employeeNames, props.inactiveIds), [props.employeeNames, props.inactiveIds])
   const hasDayView = Boolean(props.selectedEmployeeId) || props.employeeNames.size > 0
   const dayView = dayNotice ?? (hasDayView ? <ManagerAttendanceSection {...props} /> : null)
   return (
     <div className='space-y-4'>
       <PendingAttendanceRequests timezone={props.timezone} />
-      <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
+      <AttendanceViewSwitch view={view} onChange={setView} t={props.t} withRules={showsRules} />
       {view === 'month' ? (
         <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} knownNames={props.employeeNames} onOpenDay={openDay} />
       ) : view === 'rules' ? <AttendanceRulesSettings names={activeStaff} /> : dayView}
@@ -758,6 +765,9 @@ type ManagerPunchControlsProps = {
 }
 
 function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps) {
+  const access = useAccess()
+  // Reading the team's attendance does not include punching; one's own clock has its own right.
+  const canPunch = can(access, 'hr.attendance.punch') || (selection.isSelfSelected && can(access, 'hr.self.clock.punch'))
   return (
     <div className='flex flex-wrap items-end gap-3 max-sm:flex-col max-sm:items-stretch max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11' data-testid='hr-clock-manager-actions'>
       <ClockEmployeeSelect
@@ -766,15 +776,17 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
         disabled={selection.isEmployeesLoading}
         onChange={selection.setSelectedEmployeeId}
       />
-      <AttendancePunchBar
-        state={selection.state ?? 'CLOCKED_OUT'}
-        statusLabel={selection.state ? undefined : t('clock.unavailable')}
-        clockInBlockedByLeave={selection.response?.leaveBlocksClockIn === true}
-        clockInBlockedReason={selection.isSelectedInactive ? t('punchBar.clockInInactive') : undefined}
-        disabled={selection.unavailable}
-        pending={punch.isManagerPunchPending}
-        onPunch={punch.handleManagerPunch}
-      />
+      {canPunch ? (
+        <AttendancePunchBar
+          state={selection.state ?? 'CLOCKED_OUT'}
+          statusLabel={selection.state ? undefined : t('clock.unavailable')}
+          clockInBlockedByLeave={selection.response?.leaveBlocksClockIn === true}
+          clockInBlockedReason={selection.isSelectedInactive ? t('punchBar.clockInInactive') : undefined}
+          disabled={selection.unavailable}
+          pending={punch.isManagerPunchPending}
+          onPunch={punch.handleManagerPunch}
+        />
+      ) : null}
     </div>
   )
 }

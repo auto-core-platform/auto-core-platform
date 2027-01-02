@@ -63,6 +63,8 @@ export type ImportApplyBatchOptions = {
   useApplySequence?: boolean;
   maxApplySeq?: number;
   leaseToken?: string;
+  /** Rows of one worker call. `IMPORT_APPLY_BATCH_SIZE` when absent. */
+  batchSize?: number;
   chunkDeadlineMs?: number;
   onRowCommitted?: (
     tx: Prisma.TransactionClient,
@@ -89,6 +91,9 @@ export interface ImportTypeHandler {
 
   /** The planner refuses groups that are too large itself; otherwise stored rows of such a group are not planned. */
   readonly limitsOwnGroups?: boolean;
+
+  /** Rows per apply worker call. `IMPORT_APPLY_BATCH_SIZE` when the handler names none. */
+  readonly applyBatchSize?: number;
 
   /** Runs before the dry run. Supplier imports resolve the vendor and store its id on options. */
   prepareCreate(

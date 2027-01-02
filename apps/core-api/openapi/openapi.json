@@ -39283,6 +39283,71 @@
         ]
       }
     },
+    "/api/vehicles/hu-au/service-dates": {
+      "get": {
+        "operationId": "VehicleHuAuController_previewServiceDates",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Plate, VIN, vehicle, customer, reference or note.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuAuServiceDatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview the imported SERVICE dates that can become HU/AU dates",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/hu-au/service-dates/convert": {
+      "post": {
+        "operationId": "VehicleHuAuController_convertServiceDates",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertHuAuServiceDatesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertHuAuServiceDatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Convert the selected SERVICE dates to HU/AU",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
     "/api/vehicles/capped-count": {
       "get": {
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
@@ -47236,6 +47301,57 @@
         ]
       }
     },
+    "/api/tenant-roles/templates": {
+      "get": {
+        "operationId": "TenantRoleController_findTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleTemplatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-roles/{id}/members": {
+      "get": {
+        "operationId": "TenantRoleController_findMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleMembersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
     "/api/tenant-roles/{id}": {
       "patch": {
         "operationId": "TenantRoleController_update",
@@ -47374,6 +47490,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MemberRolesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/roles/preview": {
+      "post": {
+        "operationId": "TenantMemberRoleController_previewRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMemberRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRolesPreviewResponseDto"
                 }
               }
             }
@@ -48016,7 +48172,7 @@
                   },
                   "options": {
                     "type": "string",
-                    "description": "JSON import options"
+                    "description": "JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest."
                   }
                 }
               }
@@ -59377,6 +59533,9 @@
           "pickerl57a": {
             "type": "boolean"
           },
+          "huAu": {
+            "type": "boolean"
+          },
           "kaufvertragAt": {
             "type": "boolean"
           },
@@ -59387,6 +59546,7 @@
         "required": [
           "nova",
           "pickerl57a",
+          "huAu",
           "kaufvertragAt",
           "willhabenExport"
         ]
@@ -71618,6 +71778,26 @@
           "last_name"
         ]
       },
+      "ClearedCustomFieldDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "label_en"
+        ]
+      },
       "OpenPickerlOrderDto": {
         "type": "object",
         "properties": {
@@ -72039,7 +72219,8 @@
           "RECALL",
           "REMARK",
           "WARNING",
-          "SERVICE_DUE"
+          "SERVICE_DUE",
+          "HU_AU_DUE"
         ]
       },
       "VehicleOpenNoticeDto": {
@@ -72200,6 +72381,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
             }
           },
           "legacy_ids": {
@@ -89556,6 +89744,13 @@
               "$ref": "#/components/schemas/WouldChangeItemDto"
             }
           },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
+            }
+          },
           "legacy_ids": {
             "readOnly": true,
             "type": "array",
@@ -89937,6 +90132,13 @@
               "$ref": "#/components/schemas/WouldChangeItemDto"
             }
           },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
+            }
+          },
           "legacy_ids": {
             "readOnly": true,
             "type": "array",
@@ -90283,6 +90485,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
             }
           },
           "legacy_ids": {
@@ -91928,6 +92137,11 @@
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: custom field values by key; only sent keys change, null clears."
+          },
           "creditLimitReason": {
             "type": "string",
             "maxLength": 500,
@@ -93006,6 +93220,11 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: values of the active custom fields; absent while custom fields are off and in lists."
           },
           "status": {
             "type": "string",
@@ -94312,6 +94531,16 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: custom field values by key; only sent keys change, null clears. Not together with schedule, move or intake changes."
+          },
+          "expectedCustomFields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: the custom field values the editor saw; a value changed meanwhile answers 409 WORKSHOP_ORDER_FIELD_STALE."
           },
           "creditLimitReason": {
             "type": "string",
@@ -107392,6 +107621,13 @@
                 "$ref": "#/components/schemas/VehicleSaleTradeInReturnDto"
               }
             ]
+          },
+          "cleared_custom_fields": {
+            "description": "Only on a reversal that removed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
+            }
           }
         },
         "required": [
@@ -118748,6 +118984,111 @@
           "reason"
         ]
       },
+      "HuAuServiceDateDto": {
+        "type": "object",
+        "properties": {
+          "notice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "notice_id",
+          "vehicle_id",
+          "plate",
+          "vehicle",
+          "customer_name",
+          "title",
+          "due_date",
+          "due_mileage",
+          "external_ref",
+          "note"
+        ]
+      },
+      "HuAuServiceDatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HuAuServiceDateDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "All convertible dates that match, not only the listed ones."
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "ConvertHuAuServiceDatesDto": {
+        "type": "object",
+        "properties": {
+          "notice_ids": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "notice_ids"
+        ]
+      },
+      "ConvertHuAuServiceDatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "converted": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number",
+            "description": "Selected dates that were no longer convertible."
+          }
+        },
+        "required": [
+          "converted",
+          "skipped"
+        ]
+      },
       "VehiclePaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -118977,6 +119318,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
             }
           },
           "legacy_ids": {
@@ -119591,6 +119939,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
           }
         }
       },
@@ -125873,6 +126225,23 @@
           "review_valid_until"
         ]
       },
+      "TenantMemberAssignedRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "systemKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set for the protected system roles."
+          }
+        },
+        "required": [
+          "name",
+          "systemKey"
+        ]
+      },
       "TenantMemberResponseDto": {
         "type": "object",
         "properties": {
@@ -125931,6 +126300,13 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "assignedRoles": {
+            "description": "The assigned roles; sent by the member list only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberAssignedRoleDto"
+            }
           }
         },
         "required": [
@@ -126073,6 +126449,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "assignedRoles": {
+            "description": "The assigned roles; sent by the member list only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberAssignedRoleDto"
+            }
+          },
           "inviteLink": {
             "type": "string",
             "nullable": true,
@@ -126122,6 +126505,10 @@
                 "$ref": "#/components/schemas/TenantMemberRole"
               }
             ]
+          },
+          "replaceRoles": {
+            "type": "boolean",
+            "description": "With `role`: drop every other role of the member, also when `role` is the one already shown."
           },
           "isActive": {
             "type": "boolean"
@@ -129222,6 +129609,18 @@
           "memberCount": {
             "type": "number",
             "description": "Members holding the role, at any site."
+          },
+          "templateKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "The ready-made role this one was copied from."
+          },
+          "newTemplatePermissionIds": {
+            "description": "Rights the template gained since the copy that this role does not hold; never added by themselves.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -129231,7 +129630,9 @@
           "systemKey",
           "version",
           "isActive",
-          "memberCount"
+          "memberCount",
+          "templateKey",
+          "newTemplatePermissionIds"
         ]
       },
       "TenantRolesListMetaDto": {
@@ -129275,6 +129676,46 @@
           "meta"
         ]
       },
+      "RoleTemplateDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "PARTS",
+              "RECEPTION",
+              "WORKSHOP_MANAGER",
+              "CAR_SALES",
+              "VEHICLE_DISPOSITION",
+              "MANAGEMENT"
+            ]
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "permissionIds"
+        ]
+      },
+      "RoleTemplatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "CreateTenantRoleDto": {
         "type": "object",
         "properties": {
@@ -129287,11 +129728,67 @@
             "items": {
               "type": "string"
             }
+          },
+          "templateKey": {
+            "type": "string",
+            "enum": [
+              "PARTS",
+              "RECEPTION",
+              "WORKSHOP_MANAGER",
+              "CAR_SALES",
+              "VEHICLE_DISPOSITION",
+              "MANAGEMENT"
+            ],
+            "description": "The ready-made role this one is copied from."
           }
         },
         "required": [
           "name",
           "permissionIds"
+        ]
+      },
+      "TenantRoleMemberDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memberId",
+          "email",
+          "firstName",
+          "lastName",
+          "isActive"
+        ]
+      },
+      "TenantRoleMembersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Every member holding the role, at any site.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantRoleMemberDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "UpdateTenantRoleDto": {
@@ -129377,6 +129874,91 @@
           "memberId",
           "authorizationVersion",
           "assignments"
+        ]
+      },
+      "PreviewRoleAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "roleId"
+        ]
+      },
+      "PreviewMemberRolesDto": {
+        "type": "object",
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewRoleAssignmentDto"
+            }
+          }
+        },
+        "required": [
+          "assignments"
+        ]
+      },
+      "SitePermissionsDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "permissionIds": {
+            "description": "What the member may additionally do at this site.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteId",
+          "permissionIds"
+        ]
+      },
+      "MemberPermissionSetDto": {
+        "type": "object",
+        "properties": {
+          "permissionIds": {
+            "description": "Effective permissions at every site.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitePermissionsDto"
+            }
+          }
+        },
+        "required": [
+          "permissionIds",
+          "sites"
+        ]
+      },
+      "MemberRolesPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/MemberPermissionSetDto"
+          },
+          "after": {
+            "$ref": "#/components/schemas/MemberPermissionSetDto"
+          }
+        },
+        "required": [
+          "before",
+          "after"
         ]
       },
       "MemberRoleAssignmentDto": {
@@ -130896,6 +131478,10 @@
             "type": "number",
             "description": "Customer dry run: rows whose e-mail another customer uses too; they keep it."
           },
+          "unknown_year": {
+            "type": "number",
+            "description": "Vehicle dry run: new vehicles imported with an unknown model year."
+          },
           "price_below_cost": {
             "type": "number"
           },
@@ -131538,8 +132124,7 @@
                 "required_fields": [
                   "external_id",
                   "make",
-                  "model",
-                  "year"
+                  "model"
                 ]
               },
               {
@@ -131702,7 +132287,7 @@
               },
               {
                 "entity_type": "STOCK_OPENING_BALANCE",
-                "wizard": false,
+                "wizard": true,
                 "required_fields": [
                   "external_id",
                   "part_external_id",

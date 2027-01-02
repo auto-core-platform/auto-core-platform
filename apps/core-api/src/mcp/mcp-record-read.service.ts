@@ -1,3 +1,4 @@
+import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import { Injectable } from '@nestjs/common';
 import { CustomerService } from '../customer/customer.service.js';
 import { pickFields, projectLocationLink } from './mcp-output-projection.js';
@@ -176,8 +177,11 @@ export class McpRecordReadService {
   }
 
   async getWorkshopOrder(input: { workshop_order_id: string }) {
-    return withoutFurtherPhones(
-      await this.workshopIntakeService.findOne(input.workshop_order_id),
+    // AUT-4283: custom fields are no part of what MCP clients may read.
+    return omitCustomFields(
+      withoutFurtherPhones(
+        await this.workshopIntakeService.findOne(input.workshop_order_id),
+      ),
     );
   }
 }

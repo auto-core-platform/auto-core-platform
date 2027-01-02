@@ -15,6 +15,7 @@ import type { OperationEntry } from './operation-types.js';
 import {
   PermissionResolver,
   isMemberAllowed,
+  isOperationAllowed,
   type EffectiveAccess,
   type OperationRequest,
 } from './permission-resolver.js';
@@ -27,6 +28,22 @@ function requestOf(request: MemberRequest): OperationRequest {
   return {
     method: request.method,
     path: request.path ?? request.url?.split('?')[0] ?? '',
+  };
+}
+
+/** What the custom roles add on their own; a DEMO member gets nothing beyond the demo mask. */
+function customRoleGrant(
+  operation: OperationEntry,
+  access: EffectiveAccess,
+  request: OperationRequest,
+) {
+  const permissions = access.customPermissions;
+  if (!permissions?.size || access.roles?.includes('DEMO')) return undefined;
+  return {
+    permissions,
+    operation:
+      operation.kind === 'protected' &&
+      isOperationAllowed(operation, { role: null, permissions }, request),
   };
 }
 
@@ -77,6 +94,9 @@ export class PermissionGuard implements CanActivate {
       await this.admitAtSites(id, operation, request, user);
     }
     TenantContextStorage.setMemberPermissions(access.permissions);
+    TenantContextStorage.setCustomRoleGrant(
+      customRoleGrant(operation, access, requestOf(request)),
+    );
     return true;
   }
 

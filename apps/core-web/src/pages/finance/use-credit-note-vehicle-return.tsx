@@ -24,6 +24,7 @@ import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { VehicleReturnDialog } from './VehicleReturnDialog'
+import { toastSaved } from '@/components/custom-fields/cleared-fields'
 
 function blockedText(t: TFunction<'finance'>, code: NonNullable<VehicleSaleReversalStatus['blockedCode']>): string {
   switch (code) {
@@ -46,9 +47,9 @@ function useVehicleTakeBack(vehicleSaleId: string | null | undefined, reversal: 
   const takeBack = useStableRun(async (tradeInChoice?: VehicleSaleTradeInChoice) => {
     if (!vehicleSaleId) return
     try {
-      await reverse.mutateAsync({ id: vehicleSaleId, tradeIn: tradeInChoice })
+      const returned = await reverse.mutateAsync({ id: vehicleSaleId, tradeIn: tradeInChoice })
       setOpen(false)
-      toast.success(t('creditNotes.detail.vehicleReturn.toast.done'))
+      toastSaved(t('creditNotes.detail.vehicleReturn.toast.done'), returned.cleared_custom_fields)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('creditNotes.detail.vehicleReturn.toast.failed')))
     }

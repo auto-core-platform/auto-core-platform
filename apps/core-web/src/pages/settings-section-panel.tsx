@@ -25,7 +25,7 @@ const SECTIONS: Record<SettingsTab, React.LazyExoticComponent<React.ComponentTyp
     "custom-fields": lazyWithRetry(() => import("@/components/settings/CustomFieldsSettingsTab").then((m) => ({ default: m.CustomFieldsSettingsTab }))),
     "online-booking": lazyWithRetry(() => import("@/components/settings/OnlineBookingSettingsTab").then((m) => ({ default: m.OnlineBookingSettingsTab }))),
     "tyre-storage": lazyWithRetry(() => import("@/components/settings/small-settings-sections").then((m) => ({ default: m.TyreStorageSettingsTab }))),
-    "team": lazyWithRetry(() => import("@/components/settings/TeamSettingsTab").then((m) => ({ default: m.TeamSettingsTab }))),
+    "team": lazyWithRetry(() => import("@/components/settings/TeamSettingsPanel").then((m) => ({ default: m.TeamSettingsPanel }))),
     "api-keys": lazyWithRetry(() => import("@/components/settings/ApiKeysSettingsTab").then((m) => ({ default: m.ApiKeysSettingsTab }))),
     "webhooks": lazyWithRetry(() => import("@/components/settings/WebhooksSection").then((m) => ({ default: m.WebhooksSection }))),
     "scanner": lazyWithRetry(() => import("@/components/settings/scanner/ScannerSettingsTab").then((m) => ({ default: m.ScannerSettingsTab }))),

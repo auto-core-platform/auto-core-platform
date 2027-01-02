@@ -1142,6 +1142,7 @@
         "ORDER_COMMUNICATION": "Order communication",
         "INVOICE_DELIVERY": "Invoice delivery",
         "PICKERL_REMINDER": "Inspection reminder",
+        "PICKERL_REMINDER_huAu": "HU/AU reminder",
         "SERVICE_REMINDER": "Service reminder",
         "REVIEW_REQUEST": "Review request",
         "SEASONAL_OFFERS": "Seasonal offers",
@@ -1351,7 +1352,9 @@
       "PartsRequisitionLine": "Requisition line",
       "PartsReservation": "Parts reservation",
       "PickerlContactLog": "Inspection contact",
+      "PickerlContactLog_huAu": "HU/AU contact",
       "PickerlHiddenVehicle": "Inspection hidden",
+      "PickerlHiddenVehicle_huAu": "HU/AU hidden",
       "PurchaseInvoice": "Purchase invoice",
       "PurchaseInvoiceItem": "Purchase invoice item",
       "PurchaseInvoiceLine": "Purchase invoice line",
@@ -2144,7 +2147,9 @@
       "roleChange": {
         "title": "Change role?",
         "body": "{{name}} changes from {{from}} to {{to}}. Sessions end and the person signs in again.",
-        "confirm": "Change role"
+        "confirm": "Change role",
+        "choose": "Choose a role",
+        "replaceBody": "{{name}}: {{from}} will be replaced by {{to}}. All other roles are removed."
       },
       "deactivateDialog": {
         "title": "Deactivate {{name}}?",
@@ -2208,6 +2213,142 @@
       "empty": "No sites available",
       "loadFailed": "Sites could not be loaded",
       "loading": "Loading sites …"
+    },
+    "roles": {
+      "tab": "Roles",
+      "membersTab": "Members",
+      "none": "No role",
+      "create": "New role",
+      "search": "Search roles",
+      "empty": "No roles found.",
+      "protected": "System",
+      "memberCount_one": "{{count}} member",
+      "memberCount_other": "{{count}} members",
+      "loading": "Loading…",
+      "loadFailed": "Roles could not be loaded.",
+      "conflict": "Changed in the meantime.",
+      "reload": "Reload",
+      "sort": {
+        "label": "Sort by",
+        "name": "Name",
+        "members": "Members"
+      },
+      "areas": {
+        "workshop": "Workshop",
+        "warehouse": "Warehouse & parts",
+        "purchasing": "Purchasing",
+        "sales": "Sales & customers",
+        "vehicles": "Vehicles",
+        "billing": "Invoices & payments",
+        "finance": "Accounting & reports",
+        "staff": "Staff",
+        "administration": "Administration",
+        "general": "General & agents"
+      },
+      "editor": {
+        "newTitle": "New role",
+        "editTitle": "Edit role",
+        "viewTitle": "System role",
+        "name": "Name",
+        "permissions": "Permissions",
+        "permissionsInfo": "You can only grant permissions that you hold yourself.",
+        "permissionsInfoAria": "About permissions",
+        "permissionSearch": "Search permissions",
+        "noPermissionMatch": "No matching permission."
+      },
+      "blocked": {
+        "name": "Name is missing",
+        "conflict": "Reload first",
+        "notHeld": "Contains permissions you do not hold",
+        "unchanged": "No changes",
+        "assigned_one": "Still assigned to {{count}} member",
+        "assigned_other": "Still assigned to {{count}} members",
+        "roleNotHeld": "A role has permissions you do not hold",
+        "needsSystemRole": "A site role needs a system role everywhere"
+      },
+      "confirm": {
+        "title_one": "Change for {{count}} member",
+        "title_other": "Change for {{count}} members",
+        "members": "Affected members",
+        "added": "Added permissions",
+        "removed": "Removed permissions",
+        "apply": "Apply"
+      },
+      "archive": {
+        "button": "Archive",
+        "title": "Archive role “{{name}}”?",
+        "confirm": "Archive"
+      },
+      "toast": {
+        "saved": "Role saved.",
+        "saveFailed": "The role could not be saved.",
+        "archived": "Role archived.",
+        "archiveFailed": "The role could not be archived.",
+        "gone": "The role has been archived in the meantime.",
+        "assigned": "Roles saved.",
+        "assignFailed": "The roles could not be saved."
+      },
+      "member": {
+        "info": "Permissions of all roles add up. A role for one site applies only there, and only if the member works there.",
+        "infoAria": "About roles",
+        "save": "Save roles",
+        "allSites": "All sites",
+        "sitesOf": "Sites for {{role}}",
+        "inactiveSite": "Inactive site",
+        "rights": "Permissions: {{before}} → {{after}}",
+        "showAll": "Show all",
+        "showChanges": "Changes only",
+        "atSite": "Additionally: {{site}}",
+        "previewFailed": "Permissions could not be loaded.",
+        "replace": "Replace role"
+      },
+      "templates": {
+        "start": "Start",
+        "empty": "Start empty",
+        "fromTemplate": "From a template",
+        "select": "Template",
+        "placeholder": "Choose a template",
+        "loadFailed": "Templates could not be loaded.",
+        "PARTS": {
+          "name": "Parts and warehouse",
+          "audience": "For people who order, store and sell parts."
+        },
+        "RECEPTION": {
+          "name": "Service reception",
+          "audience": "For the front desk: customers, appointments, orders and payments."
+        },
+        "WORKSHOP_MANAGER": {
+          "name": "Workshop management",
+          "audience": "For whoever runs the workshop: planning, orders and team."
+        },
+        "CAR_SALES": {
+          "name": "Car sales",
+          "audience": "For vehicle salespeople, from the order to the invoice."
+        },
+        "VEHICLE_DISPOSITION": {
+          "name": "Vehicle disposition",
+          "audience": "For disposition: buy, prepare and list vehicles."
+        },
+        "MANAGEMENT": {
+          "name": "Management (read only)",
+          "audience": "For management: see figures and records, change nothing."
+        }
+      },
+      "sensitive": {
+        "discount": "Discounts",
+        "purchasePrice": "Purchase prices",
+        "cancel": "Cancelling",
+        "stockCorrection": "Stock correction",
+        "monthClose": "Month-end closing",
+        "inArea_one": "{{count}} sensitive",
+        "inArea_other": "{{count}} sensitive"
+      },
+      "missing": "You do not hold these permissions:",
+      "newInTemplate": {
+        "title": "New in the template",
+        "add": "Add",
+        "notHeld": "You do not hold these permissions yourself."
+      }
     }
   },
   "legalEntities": {
@@ -3001,7 +3142,8 @@
         "PART_SITE_MONTHLY_QUANTITY": "Import the opening stock first. One row per part, site and month, e.g. 11/2026, at most 36 months. Deduct returns; minus is allowed. Months missing from the file stay; “delete” removes a month.",
         "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY).",
         "VEHICLE_STOCK_OPENING": "Kind: USED, NEW, DEMO. Tax: PRIVATE_SELLER, VAT_SHOWN (gross price), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Price 0 = not known yet.",
-        "VEHICLE_STOCK_OPENING_COST": "Cost type: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Amount net, negative for reductions."
+        "VEHICLE_STOCK_OPENING_COST": "Cost type: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Amount net, negative for reductions.",
+        "STOCK_OPENING_BALANCE": "Import the parts from the same source system first. Quantity, for example 2 or 1,5. Net unit cost, for example 12,50."
       },
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
@@ -3078,7 +3220,11 @@
         "rrpNet": "RRP is net",
         "fileBrand": "Brand of the file",
         "fileBrandNone": "Not specified",
-        "fileBrandReason": "Choose a brand or map the brand column"
+        "fileBrandReason": "Choose a brand or map the brand column",
+        "cutoverDate": "Cutover date",
+        "cutoverDateHintLabel": "About the cutover date",
+        "cutoverDateHint": "The opening stock counts from this day.",
+        "cutoverDateReason": "Enter the cutover date"
       },
       "previewTitle": "Preview (first 20 rows)",
       "uploadProgress": "Uploading CSV… {{percent}}%",
@@ -3136,11 +3282,14 @@
         "create": "Create: {{value}}",
         "update": "Update: {{value}}",
         "sharedEmail": "Shared email: {{value}}",
+        "unknownYear": "Year unknown: {{value}}",
         "skip": "Skip: {{value}}",
         "error": "Error: {{value}}",
         "partPrices": "Part prices change: {{value}}",
         "offerOnly": "Supplier offer only: {{value}}",
-        "openingOtherDate": "Opening stock of {{dates}} exists. Rows: {{value}}"
+        "openingOtherDate": "Opening stock of {{dates}} exists. Rows: {{value}}",
+        "stockValue": "Stock value: {{value}}",
+        "cutoverDate": "Cutover date: {{value}}"
       },
       "customFields": {
         "title": "Mapped custom fields",
@@ -3321,6 +3470,7 @@
           "PAINT": "Paint shop",
           "TRANSPORT": "Transport",
           "INSPECTION": "External inspection",
+          "INSPECTION_huAu": "External HU/AU",
           "REPAIR": "External repair",
           "OTHER": "Other",
           "DEPRECIATION": "Depreciation",
@@ -3812,7 +3962,8 @@
     "columnBadge": "Column",
     "entities": {
       "CUSTOMER": "Customers",
-      "VEHICLE": "Vehicles"
+      "VEHICLE": "Vehicles",
+      "WORKSHOP_ORDER": "Orders"
     },
     "types": {
       "TEXT": "Text",
@@ -3853,7 +4004,14 @@
       "created": "Custom field created.",
       "updated": "Custom field updated.",
       "archived": "Custom field archived.",
-      "unarchived": "Custom field restored."
+      "unarchived": "Custom field restored.",
+      "labelEn": "English label (optional)",
+      "optionsEn": "English option texts (optional)",
+      "optionEn": "English for “{{option}}”",
+      "print": "Print on invoices",
+      "printRetention": "The printed value is kept with the invoice for the statutory period.",
+      "workshopOrderPersonalReviewHint": "Please check that this order field really holds no personal data (e.g. through the customer or the licence plate).",
+      "reload": "Reload"
     },
     "removal": {
       "used": {
@@ -3880,6 +4038,29 @@
         "WORKSHOP_ORDER_one": "{{count}} order has a value. It is hidden, not deleted.",
         "WORKSHOP_ORDER_other": "{{count}} orders have a value. It is hidden, not deleted."
       }
+    },
+    "printBadge": "Print",
+    "print": {
+      "legend": "Stored values",
+      "existing_one": "{{count}} vehicle holds a value. It may come from an earlier owner.",
+      "existing_other": "{{count}} vehicles hold a value. It may come from an earlier owner.",
+      "KEEP": "Keep and print the values",
+      "CLEAR": "Clear all values",
+      "choose": "Choose keep or clear.",
+      "unsupportedTexts": "Unprintable characters in: {{texts}}",
+      "texts": {
+        "label": "Label",
+        "label_en": "English label",
+        "options": "Options",
+        "option_labels_en": "English option texts"
+      },
+      "record": {
+        "CUSTOMER": "Open customer {{number}}",
+        "VEHICLE": "Open vehicle {{number}}",
+        "WORKSHOP_ORDER": "Open order {{number}}"
+      },
+      "more_one": "{{count}} more record.",
+      "more_other": "{{count}} more records."
     }
   },
   "onlineBooking": {

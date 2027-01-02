@@ -42,6 +42,16 @@ describe('audit log display helpers', () => {
     expect(auditFieldLabel(tEn, 'type', 'WorkshopTaskLineItem')).toBe('Type')
   })
 
+  it('names a custom field with its unchanged key in both languages and never hides it', () => {
+    const tEn = instance.getFixedT('en', 'enums')
+    expect(auditFieldLabel(t, 'custom_fields.auftrag_text', 'WorkshopOrder')).toBe('Zusatzfeld: auftrag_text')
+    expect(auditFieldLabel(tEn, 'custom_fields.flottennummer', 'Vehicle')).toBe('Custom field: flottennummer')
+    expect(visibleChangedFields(['custom_fields.reifen_search', 'custom_fields.foto_hash'])).toEqual([
+      'custom_fields.reifen_search',
+      'custom_fields.foto_hash',
+    ])
+  })
+
   it('translates actor types', () => {
     expect(auditActorTypeLabel(t, 'USER')).toBe('Benutzer')
     expect(auditActorTypeLabel(t, 'API_KEY')).toBe('API-Schlüssel')

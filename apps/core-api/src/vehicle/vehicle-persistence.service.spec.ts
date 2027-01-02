@@ -457,7 +457,7 @@ describe('VehiclePersistenceService', () => {
       expect(prisma.vehicle.count).toHaveBeenCalledTimes(6);
       for (const [args] of prisma.vehicle.count.mock.calls) {
         expect(JSON.stringify(args.where)).toContain(
-          '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER","decommissioned_at":null}',
+          '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER","decommissioned_at":null,"hu_au_applies":false}',
         );
       }
     });
@@ -586,6 +586,7 @@ describe('VehiclePersistenceService', () => {
           }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-2' }) },
+        customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
       };
       (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
         .fn()

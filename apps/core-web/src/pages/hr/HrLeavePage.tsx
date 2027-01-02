@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useEmployees } from '@/api/employees'
 import {
@@ -80,13 +81,15 @@ export default function HrLeavePage() {
   const timezone = hrMeQuery.data?.timezone ?? DEFAULT_TIMEZONE
   const access = useAccess()
   const isManager = canManageHr(access)
+  // A reader of team leave without the own-leave rights has no own section and no booking, but the calendar.
+  const hasOwnLeave = can(access, 'hr.self.leave.read')
   const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
   const { month, shiftMonthBy, goToCurrentMonth, goToMonth, editMonthParams } = useLeaveMonth(getTenantMonth(timezone))
   const { focus: calendarFocus, showPeriod } = useShowLeavePeriod(goToMonth)
   const [leaveYear, setLeaveYear] = useState<number | null>(null)
 
-  const isMissingEmployee = !isManager && getErrorStatus(hrMeQuery.error) === 403
+  const isMissingEmployee = hasOwnLeave && !isManager && getErrorStatus(hrMeQuery.error) === 403
 
   useEffect(() => {
     if (!hrMeQuery.error || getErrorStatus(hrMeQuery.error) === 403) return
@@ -168,7 +171,7 @@ export default function HrLeavePage() {
           <h2 className='text-2xl font-semibold tracking-tight'>{t('leave.pageTitle')}</h2>
         </div>
         <div className='flex items-center gap-3 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
-          <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} averageWorkdayMinutes={meAverageWorkdayMinutes} />
+          {hasOwnLeave ? <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} averageWorkdayMinutes={meAverageWorkdayMinutes} /> : null}
           <RegistryActionButton
             action={leaveActions.yearEnd}
             record={{}}
@@ -191,41 +194,43 @@ export default function HrLeavePage() {
 
       <LeavePendingSection employees={leaveEmployees} timezone={timezone} employeesLoading={employeesQuery.isLoading} onShowPeriod={showPeriod} />
 
-      <section className='space-y-4' aria-labelledby='my-leave-heading'>
-        <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
-          <div>
-            <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave', { year })}</h3>
+      {hasOwnLeave ? (
+        <section className='space-y-4' aria-labelledby='my-leave-heading'>
+          <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
+            <div>
+              <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave', { year })}</h3>
+            </div>
+            <LeaveYearSwitcher
+              year={year}
+              previous={leaveActions.previousYear}
+              next={leaveActions.nextYear}
+              runContext={leaveRunContext}
+              access={access}
+            />
           </div>
-          <LeaveYearSwitcher
-            year={year}
-            previous={leaveActions.previousYear}
-            next={leaveActions.nextYear}
-            runContext={leaveRunContext}
-            access={access}
-          />
-        </div>
-        <LeaveLoadState area='own' queries={[myLeaveQuery]} ignoreForbidden>
-          <DataTable
-            columns={tableColumns}
-            data={pagedBookings}
-            pageCount={pageCount}
-            isLoading={myLeaveQuery.isLoading}
-            searchColumn='startOn'
-            searchPlaceholder={t('leave.searchPlaceholder')}
-            columnFilters={columnFilters}
-            setColumnFilters={setColumnFilters}
-            sorting={sorting}
-            setSorting={setSorting}
-            pagination={pagination}
-            setPagination={setPagination}
-            rowBehaviour={{
-              onRowClick: openBookingDetail,
-              getRowContextActions: leaveCancelActions,
-              hasOwnActionsColumn: true,
-            }}
-          />
-        </LeaveLoadState>
-      </section>
+          <LeaveLoadState area='own' queries={[myLeaveQuery]} ignoreForbidden>
+            <DataTable
+              columns={tableColumns}
+              data={pagedBookings}
+              pageCount={pageCount}
+              isLoading={myLeaveQuery.isLoading}
+              searchColumn='startOn'
+              searchPlaceholder={t('leave.searchPlaceholder')}
+              columnFilters={columnFilters}
+              setColumnFilters={setColumnFilters}
+              sorting={sorting}
+              setSorting={setSorting}
+              pagination={pagination}
+              setPagination={setPagination}
+              rowBehaviour={{
+                onRowClick: openBookingDetail,
+                getRowContextActions: leaveCancelActions,
+                hasOwnActionsColumn: true,
+              }}
+            />
+          </LeaveLoadState>
+        </section>
+      ) : null}
 
       {showsTeamLeave ? (
         <section className='space-y-4' aria-labelledby='team-leave-heading'>

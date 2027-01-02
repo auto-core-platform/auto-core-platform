@@ -32,6 +32,13 @@ describe('IntakePickerlLine (AUT-3922)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it.each([true, false])('names a due HU/AU as HU/AU, with §57a %s (AUT-4309)', (pickerl57a) => {
+    session.pickerl57a = pickerl57a
+    render(<IntakePickerlLine due={{ due_month: '2020-06', status: 'OVERDUE', rule_id: 'de-hu-au' } as never} />)
+
+    expect(screen.getByText('HU/AU fällig 06/2020')).toBeInTheDocument()
+  })
+
   it('shows nothing where the company has no §57a', () => {
     session.pickerl57a = false
     const { container } = render(<IntakePickerlLine due={{ due_month: '2020-06', status: 'OVERDUE' }} />)

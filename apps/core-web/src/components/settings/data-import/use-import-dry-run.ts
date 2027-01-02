@@ -18,9 +18,14 @@ function effectiveOptions(params: {
   configuredThreshold: number
   reading: ImportWizardOptions['ambiguous_number_reading'] | null | undefined
 }): ImportWizardOptions {
+  // The date stays chosen while the data type changes, but only opening stock takes it.
+  const chosen =
+    params.entityType === 'STOCK_OPENING_BALANCE'
+      ? params.options
+      : { ...params.options, cutover_date: undefined }
   const options = params.reading
-    ? { ...params.options, ambiguous_number_reading: params.reading }
-    : params.options
+    ? { ...chosen, ambiguous_number_reading: params.reading }
+    : chosen
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
     return options
   }

@@ -258,7 +258,7 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
   [ImportEntityType.STOCK_OPENING_BALANCE]: {
     template: STOCK_OPENING_TEMPLATE,
     applyOrder: 'row_no',
-    wizard: false,
+    wizard: true,
     createHandler: (deps) =>
       new StockOpeningImportHandler(
         deps.prisma,

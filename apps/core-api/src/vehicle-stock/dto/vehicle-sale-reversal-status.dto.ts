@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VehicleSaleStatus } from '@prisma/client';
 import { FISCAL_PERIOD_CLOSED_CODES } from '../../finance/fiscal-lock.helpers.js';
 import { VehicleBankPaymentDto } from './vehicle-bank-payment.dto.js';
+import { ClearedCustomFieldDto } from '../../vehicle/dto/cleared-custom-field.dto.js';
 
 export const VEHICLE_SALE_REVERSAL_BLOCKED_CODES = [
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
@@ -60,4 +61,10 @@ export class VehicleSaleReversalStatusDto {
   blockedCode!: (typeof VEHICLE_SALE_REVERSAL_BLOCKED_CODES)[number] | null;
   @ApiProperty({ type: VehicleSaleTradeInReturnDto, nullable: true })
   tradeIn!: VehicleSaleTradeInReturnDto | null;
+  @ApiPropertyOptional({
+    type: () => [ClearedCustomFieldDto],
+    description:
+      'Only on a reversal that removed the owner: the custom fields it cleared.',
+  })
+  cleared_custom_fields?: ClearedCustomFieldDto[];
 }

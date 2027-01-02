@@ -222,6 +222,13 @@ export const AUDIT_MASKED_FIELDS: AuditFieldPolicyTables['masked'] = {
   Vendor: { iban: maskString(maskIban), bic: maskString(maskBic) },
   // Free text of the reservation note never reaches the log: a set note shows as the marker, null stays null.
   VehicleReservation: { note: () => AUDIT_OMITTED_MARKER },
+  // AUT-4285: the audit log never stores custom field values; the rest of the snapshot is kept.
+  Invoice: {
+    snapshot: (value) =>
+      isRecord(value) && 'custom_field_blocks' in value
+        ? { ...value, custom_field_blocks: AUDIT_OMITTED_MARKER }
+        : value,
+  },
   // AUT-2819: no column, the erasure request journals that it locked marketing. Only the flag itself is kept.
   Customer: {
     marketing_locked: (value) =>

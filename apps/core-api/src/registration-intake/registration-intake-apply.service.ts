@@ -55,6 +55,8 @@ import {
 } from './registration-intake-byte-storage.js';
 import type { ApplyRegistrationIntakeDto } from './dto/apply-registration-intake.dto.js';
 import { assertRegistrationIntakeRole } from './registration-intake.authorization.js';
+import type { ClearedCustomFieldDto } from '../vehicle/dto/cleared-custom-field.dto.js';
+import { withClearedCustomFields } from '../vehicle/vehicle-cleared-fields.js';
 
 function holdersEqual(
   a: { firstName: string; lastName: string },
@@ -215,6 +217,7 @@ export class RegistrationIntakeApplyService {
       }
 
       let vehicleId = targets.vehicleId;
+      const cleared: ClearedCustomFieldDto[] = [];
       let createdVehicle = false;
       const createdCustomer = targets.createCustomer;
 
@@ -246,6 +249,7 @@ export class RegistrationIntakeApplyService {
           vehicleId!,
           customerId!,
           dto,
+          cleared,
         );
       }
 
@@ -279,17 +283,20 @@ export class RegistrationIntakeApplyService {
         }
       }
 
-      return {
-        state: 'APPLIED' as const,
-        createdCustomer,
-        createdVehicle,
-        customerId,
-        vehicleId,
-        workshopOrderId: null,
-        capturedSiteId: updated.site_id,
-        bytesDeleted: false,
-        bytePurgeQueued: !DryRunStorage.isDryRun(),
-      };
+      return withClearedCustomFields(
+        {
+          state: 'APPLIED' as const,
+          createdCustomer,
+          createdVehicle,
+          customerId,
+          vehicleId,
+          workshopOrderId: null,
+          capturedSiteId: updated.site_id,
+          bytesDeleted: false,
+          bytePurgeQueued: !DryRunStorage.isDryRun(),
+        },
+        cleared,
+      );
     });
 
     return result;
@@ -449,6 +456,7 @@ export class RegistrationIntakeApplyService {
     vehicleId: string,
     customerId: string,
     dto: ApplyRegistrationIntakeDto,
+    cleared: ClearedCustomFieldDto[],
   ) {
     const vehicle = await tx.vehicle.findFirst({
       where: { id: vehicleId, tenant_id: tenantId },
@@ -514,7 +522,7 @@ export class RegistrationIntakeApplyService {
       );
     }
 
-    await this.applyOwnershipCorrection(tx, tenantId, vehicleId, dto);
+    await this.applyOwnershipCorrection(tx, tenantId, vehicleId, dto, cleared);
     await this.applyRegulatoryFieldUpdates(tx, tenantId, vehicleId, dto);
   }
 
@@ -524,13 +532,14 @@ export class RegistrationIntakeApplyService {
     tenantId: string,
     vehicleId: string,
     dto: ApplyRegistrationIntakeDto,
+    cleared: ClearedCustomFieldDto[],
   ) {
     if (!dto.ownershipCorrection) {
       return;
     }
     await setOwnerInTx(
       tx,
-      partyWriteContext(tenantId),
+      { ...partyWriteContext(tenantId), clearedCustomFields: cleared },
       vehicleId,
       dto.ownershipCorrection.nextCustomerId,
       VehicleRecordSource.MANUAL,

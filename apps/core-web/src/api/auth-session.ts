@@ -1,5 +1,6 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { fetchWithRateLimitRetry } from "./rate-limit-wait";
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
@@ -9,6 +10,7 @@ import { resolveE2ETestTokenIdentity } from '@/auth/e2e-test-token-user'
 import { isMechanicPath } from '@/lib/shell-paths'
 import { reportTenantMoved } from './tenant-write-context'
 import { createHttpError } from '@/lib/error-utils'
+import { setSessionInspectionContext } from '@/lib/i18n/inspection-wording'
 import { TENANT_INACTIVE_CODE } from '@/auth/tenant-inactive-session-error'
 
 export type AuthSession = components['schemas']['AuthSessionResponseDto']
@@ -43,7 +45,7 @@ const e2eAuthSession: AuthSession = {
   effectiveLocale: 'de',
   defaultLocale: 'de',
   formatLocale: 'de-AT',
-  effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+  effectiveCapabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
   companyCountryIso: 'AT',
   bankReconciliationEnabled: false,
   dunningEnabled: false,
@@ -98,6 +100,8 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
 
   const pickerlDisabled =
     window.localStorage.getItem('e2e-pickerl-disabled') === 'true'
+  // A German active site: HU/AU instead of §57a (AUT-4309).
+  const huAu = window.localStorage.getItem('e2e-hu-au') === 'true'
 
   // Two memberships, so a tenant-context notice can name the other tenant (AUT-3220).
   const memberships =
@@ -122,9 +126,10 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   return {
     ...e2eAuthSession,
     activeTenant,
-    effectiveCapabilities: pickerlDisabled
-      ? { nova: true, pickerl57a: false, kaufvertragAt: true, willhabenExport: true }
-      : e2eAuthSession.effectiveCapabilities,
+    effectiveCapabilities:
+      pickerlDisabled || huAu
+        ? { nova: true, pickerl57a: false, huAu, kaufvertragAt: true, willhabenExport: true }
+        : e2eAuthSession.effectiveCapabilities,
     activeRole,
     memberships,
     platformRole,
@@ -175,7 +180,7 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
   const queryClient = useQueryClient()
   const resolvedUserKey = getCurrentUserKey(userKey)
 
-  return useQuery<AuthSession>({
+  const query = useQuery<AuthSession>({
     queryKey: authSessionKeys.user(resolvedUserKey),
     enabled: enabled && Boolean(resolvedUserKey),
     queryFn: async ({ signal, queryKey }) => {
@@ -203,6 +208,12 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
       return keepShownTenant(queryClient.getQueryData<AuthSession>(queryKey), next)
     },
   });
+  // AUT-4309: the wording of the due dates follows the shown session.
+  const capabilities = query.data?.effectiveCapabilities
+  useEffect(() => {
+    if (capabilities !== undefined) setSessionInspectionContext(capabilities?.huAu ? 'huAu' : undefined)
+  }, [capabilities])
+  return query
 }
 
 /**

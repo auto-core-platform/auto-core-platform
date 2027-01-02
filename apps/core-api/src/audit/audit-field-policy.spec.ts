@@ -306,7 +306,30 @@ describe('audit field policy (AUT-2667)', () => {
 
   it('models with an explicit full-row entry are unchanged', () => {
     const row = { id: 'x', name: 'Keep' };
-    expect(applyAuditFieldPolicy('Invoice', row)).toBe(row);
+    expect(applyAuditFieldPolicy('PurchaseOrder', row)).toBe(row);
+  });
+
+  it('AUT-4285: an invoice row keeps its snapshot but none of the frozen custom field values', () => {
+    const row = {
+      id: 'x',
+      snapshot: {
+        total_gross: '12.00',
+        custom_field_blocks: [{ fields: [{ value: 'Geheim' }] }],
+      },
+    };
+    const kept = {
+      id: 'x',
+      snapshot: {
+        total_gross: '12.00',
+        custom_field_blocks: AUDIT_OMITTED_MARKER,
+      },
+    };
+    expect(applyAuditFieldPolicy('Invoice', row)).toEqual(kept);
+    expect(
+      applyAuditFieldPolicyToDiff('Invoice', {
+        snapshot: { before: null, after: row.snapshot },
+      }),
+    ).toEqual({ snapshot: { before: null, after: kept.snapshot } });
   });
 
   it('diff keeps the changed field name with markers instead of values', () => {

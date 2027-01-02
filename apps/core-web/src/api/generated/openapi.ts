@@ -12727,6 +12727,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/hu-au/service-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview the imported SERVICE dates that can become HU/AU dates */
+        get: operations["VehicleHuAuController_previewServiceDates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/hu-au/service-dates/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert the selected SERVICE dates to HU/AU */
+        post: operations["VehicleHuAuController_convertServiceDates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/capped-count": {
         parameters: {
             query?: never;
@@ -15437,6 +15471,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-roles/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantRoleController_findTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-roles/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantRoleController_findMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-roles/{id}": {
         parameters: {
             query?: never;
@@ -15479,6 +15545,22 @@ export interface paths {
         get: operations["TenantMemberRoleController_findRoles"];
         put: operations["TenantMemberRoleController_replaceRoles"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/roles/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantMemberRoleController_previewRoles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19668,6 +19750,7 @@ export interface components {
         EffectiveCapabilitiesDto: {
             nova: boolean;
             pickerl57a: boolean;
+            huAu: boolean;
             kaufvertragAt: boolean;
             willhabenExport: boolean;
         };
@@ -23352,6 +23435,11 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        ClearedCustomFieldDto: {
+            key: string;
+            label: string;
+            label_en: string | null;
+        };
         OpenPickerlOrderDto: {
             id: string;
             order_number: string;
@@ -23481,7 +23569,7 @@ export interface components {
             source: components["schemas"]["VehicleRecordSource"];
         };
         /** @enum {string} */
-        VehicleNoticeType: "CAMPAIGN" | "RECALL" | "REMARK" | "WARNING" | "SERVICE_DUE";
+        VehicleNoticeType: "CAMPAIGN" | "RECALL" | "REMARK" | "WARNING" | "SERVICE_DUE" | "HU_AU_DUE";
         VehicleOpenNoticeDto: {
             id: string;
             type: components["schemas"]["VehicleNoticeType"];
@@ -23525,6 +23613,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -28911,6 +29001,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -29022,6 +29114,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -29121,6 +29215,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -29623,6 +29719,10 @@ export interface components {
             confirmedOpenOrderIds?: string[];
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            /** @description AUT-4283: custom field values by key; only sent keys change, null clears. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
             /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
             creditLimitReason?: string;
         };
@@ -29959,6 +30059,10 @@ export interface components {
             /** @description Bay kind the appointment type of the order needs (AUT-4141); order detail only. */
             bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             order_number: string;
+            /** @description AUT-4283: values of the active custom fields; absent while custom fields are off and in lists. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
@@ -30364,6 +30468,14 @@ export interface components {
             expectedPickupPromisedAt?: string | null;
             /** Format: uuid */
             expectedServiceAdvisorId?: string | null;
+            /** @description AUT-4283: custom field values by key; only sent keys change, null clears. Not together with schedule, move or intake changes. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
+            /** @description AUT-4283: the custom field values the editor saw; a value changed meanwhile answers 409 WORKSHOP_ORDER_FIELD_STALE. */
+            expectedCustomFields?: {
+                [key: string]: unknown;
+            };
             /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
             creditLimitReason?: string;
         };
@@ -34276,6 +34388,8 @@ export interface components {
             /** @enum {string|null} */
             blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
             tradeIn: components["schemas"]["VehicleSaleTradeInReturnDto"] | null;
+            /** @description Only on a reversal that removed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
         };
         ReverseVehicleSaleDto: {
             /**
@@ -37536,6 +37650,34 @@ export interface components {
             reason: components["schemas"]["PickerlHideReason"];
             note?: string;
         };
+        HuAuServiceDateDto: {
+            /** Format: uuid */
+            notice_id: string;
+            /** Format: uuid */
+            vehicle_id: string;
+            plate: string | null;
+            vehicle: string;
+            customer_name: string | null;
+            title: string;
+            /** Format: date */
+            due_date: string;
+            due_mileage: number | null;
+            external_ref: string | null;
+            note: string | null;
+        };
+        HuAuServiceDatesResponseDto: {
+            data: components["schemas"]["HuAuServiceDateDto"][];
+            /** @description All convertible dates that match, not only the listed ones. */
+            total: number;
+        };
+        ConvertHuAuServiceDatesDto: {
+            notice_ids: string[];
+        };
+        ConvertHuAuServiceDatesResponseDto: {
+            converted: number;
+            /** @description Selected dates that were no longer convertible. */
+            skipped: number;
+        };
         VehiclePaginatedResponseDto: {
             data: components["schemas"]["VehicleListItemDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -37609,6 +37751,8 @@ export interface components {
             dry_run?: boolean;
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
+            /** @description Only on an update that changed the owner: the custom fields it cleared. */
+            cleared_custom_fields?: components["schemas"]["ClearedCustomFieldDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
             id: string;
@@ -37780,6 +37924,9 @@ export interface components {
             pickerl_annual?: boolean;
             /** Format: uuid */
             customer_id?: string | null;
+            custom_fields?: {
+                [key: string]: unknown;
+            };
         };
         UpdateVehicleDto: {
             /**
@@ -39736,6 +39883,11 @@ export interface components {
             /** @description Source review freshness bound (max ~30 days) */
             review_valid_until: string;
         };
+        TenantMemberAssignedRoleDto: {
+            name: string;
+            /** @description Set for the protected system roles. */
+            systemKey: string | null;
+        };
         TenantMemberResponseDto: {
             /** Format: uuid */
             id: string;
@@ -39759,6 +39911,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The assigned roles; sent by the member list only. */
+            assignedRoles?: components["schemas"]["TenantMemberAssignedRoleDto"][];
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -39799,6 +39953,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The assigned roles; sent by the member list only. */
+            assignedRoles?: components["schemas"]["TenantMemberAssignedRoleDto"][];
             /** @description Link to set the password; null when none could be created. */
             inviteLink: string | null;
             /** @description True when the invitation e-mail was sent. */
@@ -39809,6 +39965,8 @@ export interface components {
         };
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
+            /** @description With `role`: drop every other role of the member, also when `role` is the one already shown. */
+            replaceRoles?: boolean;
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;
@@ -40725,6 +40883,10 @@ export interface components {
             isActive: boolean;
             /** @description Members holding the role, at any site. */
             memberCount: number;
+            /** @description The ready-made role this one was copied from. */
+            templateKey: string | null;
+            /** @description Rights the template gained since the copy that this role does not hold; never added by themselves. */
+            newTemplatePermissionIds: string[];
         };
         TenantRolesListMetaDto: {
             total: number;
@@ -40736,9 +40898,33 @@ export interface components {
             data: components["schemas"]["TenantRoleResponseDto"][];
             meta: components["schemas"]["TenantRolesListMetaDto"];
         };
+        RoleTemplateDto: {
+            /** @enum {string} */
+            key: "PARTS" | "RECEPTION" | "WORKSHOP_MANAGER" | "CAR_SALES" | "VEHICLE_DISPOSITION" | "MANAGEMENT";
+            permissionIds: string[];
+        };
+        RoleTemplatesResponseDto: {
+            data: components["schemas"]["RoleTemplateDto"][];
+        };
         CreateTenantRoleDto: {
             name: string;
             permissionIds: string[];
+            /**
+             * @description The ready-made role this one is copied from.
+             * @enum {string}
+             */
+            templateKey?: "PARTS" | "RECEPTION" | "WORKSHOP_MANAGER" | "CAR_SALES" | "VEHICLE_DISPOSITION" | "MANAGEMENT";
+        };
+        TenantRoleMemberDto: {
+            memberId: string;
+            email: string;
+            firstName: string | null;
+            lastName: string | null;
+            isActive: boolean;
+        };
+        TenantRoleMembersResponseDto: {
+            /** @description Every member holding the role, at any site. */
+            data: components["schemas"]["TenantRoleMemberDto"][];
         };
         UpdateTenantRoleDto: {
             expectedVersion: number;
@@ -40759,6 +40945,27 @@ export interface components {
             memberId: string;
             authorizationVersion: number;
             assignments: components["schemas"]["MemberRoleResponseItemDto"][];
+        };
+        PreviewRoleAssignmentDto: {
+            roleId: string;
+            siteId?: string | null;
+        };
+        PreviewMemberRolesDto: {
+            assignments: components["schemas"]["PreviewRoleAssignmentDto"][];
+        };
+        SitePermissionsDto: {
+            siteId: string;
+            /** @description What the member may additionally do at this site. */
+            permissionIds: string[];
+        };
+        MemberPermissionSetDto: {
+            /** @description Effective permissions at every site. */
+            permissionIds: string[];
+            sites: components["schemas"]["SitePermissionsDto"][];
+        };
+        MemberRolesPreviewResponseDto: {
+            before: components["schemas"]["MemberPermissionSetDto"];
+            after: components["schemas"]["MemberPermissionSetDto"];
         };
         MemberRoleAssignmentDto: {
             roleId: string;
@@ -41234,6 +41441,8 @@ export interface components {
             flagged_jumps?: number;
             /** @description Customer dry run: rows whose e-mail another customer uses too; they keep it. */
             shared_email?: number;
+            /** @description Vehicle dry run: new vehicles imported with an unknown model year. */
+            unknown_year?: number;
             price_below_cost?: number;
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
@@ -41441,8 +41650,7 @@ export interface components {
              *         "required_fields": [
              *           "external_id",
              *           "make",
-             *           "model",
-             *           "year"
+             *           "model"
              *         ]
              *       },
              *       {
@@ -41605,7 +41813,7 @@ export interface components {
              *       },
              *       {
              *         "entity_type": "STOCK_OPENING_BALANCE",
-             *         "wizard": false,
+             *         "wizard": true,
              *         "required_fields": [
              *           "external_id",
              *           "part_external_id",
@@ -68973,6 +69181,51 @@ export interface operations {
             };
         };
     };
+    VehicleHuAuController_previewServiceDates: {
+        parameters: {
+            query?: {
+                /** @description Plate, VIN, vehicle, customer, reference or note. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuAuServiceDatesResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleHuAuController_convertServiceDates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertHuAuServiceDatesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertHuAuServiceDatesResponseDto"];
+                };
+            };
+        };
+    };
     VehicleController_cappedCount: {
         parameters: {
             query?: {
@@ -73898,6 +74151,46 @@ export interface operations {
             };
         };
     };
+    TenantRoleController_findTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleTemplatesResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_findMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleMembersResponseDto"];
+                };
+            };
+        };
+    };
     TenantRoleController_update: {
         parameters: {
             query?: never;
@@ -73990,6 +74283,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberRolesResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberRoleController_previewRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMemberRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRolesPreviewResponseDto"];
                 };
             };
         };
@@ -74441,7 +74759,7 @@ export interface operations {
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
                     mapping: string;
-                    /** @description JSON import options */
+                    /** @description JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest. */
                     options?: string;
                 };
             };

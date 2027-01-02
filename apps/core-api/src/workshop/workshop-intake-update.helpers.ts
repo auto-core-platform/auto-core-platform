@@ -82,6 +82,12 @@ import type { AuditService } from '../audit/audit.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { DefaultLocationsLookup } from './workshop-parts-return-location.helpers.js';
 import { orderPayerOf } from '../invoices/payer/order-payer.js';
+import {
+  customFieldsSeparateError,
+  mergeOrderCustomFields,
+  requireOrderCustomFields,
+  type OrderCustomFields,
+} from './workshop-order-custom-fields.js';
 
 export interface WorkshopIntakeServices {
   prisma: PrismaService;
@@ -106,6 +112,7 @@ export interface WorkshopIntakeServices {
     'enqueueCancelledInTx' | 'wakeUp'
   >;
   outbox?: Pick<NotificationOutboxService, 'enqueueInTx'>;
+  customFields?: OrderCustomFields;
 }
 
 export interface ExecuteBasicOrderUpdateParams {
@@ -114,6 +121,8 @@ export interface ExecuteBasicOrderUpdateParams {
   siteId: string;
   id: string;
   dto: UpdateWorkshopOrderDto;
+  customFields?: OrderCustomFields;
+  auditService?: AuditService;
 }
 
 export interface ExecuteRescheduleOrderParams {
@@ -348,6 +357,17 @@ export async function executeBasicOrderUpdate(
 ) {
   const { prisma, tenantId, siteId, id, dto } = params;
   const write = async (db: Prisma.TransactionClient) => {
+    const customFields =
+      dto.custom_fields === undefined
+        ? undefined
+        : await mergeOrderCustomFields({
+            tx: db,
+            customFields: requireOrderCustomFields(params.customFields),
+            auditService: params.auditService,
+            scope: { tenantId, siteId, id },
+            incoming: dto.custom_fields,
+            expected: dto.expectedCustomFields,
+          });
     const updateResult = await db.workshopOrder.updateMany({
       where: {
         id,
@@ -355,7 +375,10 @@ export async function executeBasicOrderUpdate(
         site_id: siteId,
         ...expectedFieldsWhere(dto),
       },
-      data: basicOrderUpdateData(dto),
+      data: {
+        ...basicOrderUpdateData(dto),
+        ...(customFields ? { custom_fields: customFields } : {}),
+      },
     });
     if (updateResult.count === 0) {
       await assertOrderFieldsNotStale(db, { id, tenantId, siteId }, dto);
@@ -370,8 +393,8 @@ export async function executeBasicOrderUpdate(
       include: ORDER_WITH_INVOICE_RELATIONS,
     });
   };
-  // A payer change and the sheets it drops are one write.
-  return dto.billToCustomerId === undefined
+  // A payer change and the sheets it drops are one write; custom fields need the row lock.
+  return dto.billToCustomerId === undefined && dto.custom_fields === undefined
     ? write(prisma)
     : prisma.$transaction(write);
 }
@@ -517,6 +540,13 @@ export async function executeUpdateOrder(
       id,
       dto,
     });
+  }
+
+  if (
+    dto.custom_fields !== undefined &&
+    (isRetargeting || hasIntakeValueFields(dto) || hasScheduleUpdateFields(dto))
+  ) {
+    throw customFieldsSeparateError();
   }
 
   // AUT-4624: whoever pays after the change is checked, also the ordering customer once the payer is removed.
@@ -665,6 +695,8 @@ async function applyOrderUpdate(params: {
 
   return executeBasicOrderUpdate({
     prisma: services.prisma,
+    customFields: services.customFields,
+    auditService: services.auditService,
     tenantId,
     siteId: persistedSiteId,
     id,

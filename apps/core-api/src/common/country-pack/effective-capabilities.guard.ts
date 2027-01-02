@@ -14,7 +14,8 @@ import type { CountryCapabilities } from './country-pack.registry.js';
 
 const CAPABILITY_KEY = 'requiredCountryCapability';
 type CapabilityRule = {
-  capability: keyof CountryCapabilities;
+  /** One of these must be on. */
+  capability: readonly (keyof CountryCapabilities)[];
   profile?: string;
   bodyFlag?: string;
 };
@@ -65,8 +66,8 @@ export class CapabilityGuard implements CanActivate {
     if (rule.profile && !profileMatches(request.query.profile, rule.profile))
       return true;
     if (rule.bodyFlag && request.body?.[rule.bodyFlag] !== true) return true;
-    if ((await this.capabilities.resolve())?.[rule.capability] === true)
-      return true;
+    const active = await this.capabilities.resolve();
+    if (rule.capability.some((name) => active?.[name] === true)) return true;
     throw new ForbiddenException({
       code: 'CAPABILITY_UNAVAILABLE',
       message: 'This feature is unavailable for the active legal entity.',
@@ -75,11 +76,14 @@ export class CapabilityGuard implements CanActivate {
 }
 
 export function RequireCapability(
-  capability: keyof CountryCapabilities,
+  capability: keyof CountryCapabilities | (keyof CountryCapabilities)[],
   options: { profile?: string; bodyFlag?: string } = {},
 ) {
   return applyDecorators(
-    SetMetadata(CAPABILITY_KEY, { capability, ...options }),
+    SetMetadata(CAPABILITY_KEY, {
+      capability: [capability].flat(),
+      ...options,
+    }),
     UseGuards(CapabilityGuard),
   );
 }

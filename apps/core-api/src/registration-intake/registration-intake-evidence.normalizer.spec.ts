@@ -20,7 +20,10 @@ describe('normalizeRegistrationEvidenceFields', () => {
         source: null,
       },
     };
-    const { cases } = normalizeRegistrationEvidenceFields(fields, 'WVWZZZSYNTH000001');
+    const { cases } = normalizeRegistrationEvidenceFields(
+      fields,
+      'WVWZZZSYNTH000001',
+    );
     expect(cases).toContain('CO2_CYCLE_UNKNOWN');
   });
 

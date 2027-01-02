@@ -58,6 +58,7 @@ function car(initial: Row[], holder: string | null, inStock = false) {
     },
     customer: { findFirst: jest.fn(async () => ({ id: 'x' })) },
     auditLog: { create: jest.fn(async () => ({})) },
+    customFieldDefinition: { findMany: jest.fn(async () => []) },
     vehicleParty: {
       findMany: jest.fn(async () => rows.map((entry) => ({ ...entry }))),
       create: jest.fn(async ({ data }: { data: Omit<Row, 'id'> }) => {

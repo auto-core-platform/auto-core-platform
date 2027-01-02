@@ -55,6 +55,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
+  assertCanBookOpeningStock,
   assertCanMutateInventoryStock,
   inventoryMutationForbidden,
 } from './inventory-access.guards.js';
@@ -145,9 +146,7 @@ export class InventoryItemMutationsService {
       initial_stock: { locationId: string; quantity: number };
     },
   ) {
-    assertCanMutateInventoryStock(
-      this.tenantContext.getAuthenticatedUser()?.role,
-    );
+    assertCanBookOpeningStock(this.tenantContext.getAuthenticatedUser()?.role);
     assertStockQuantityWithinLimit(dto.initial_stock.quantity);
     const { initial_stock: initialStock, ...itemData } = dto;
     assertStockQuantityValid({

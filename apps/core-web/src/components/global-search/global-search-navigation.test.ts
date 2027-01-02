@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { toAccess } from '@/access/access'
-import { accessForRole } from '@/access/test-access'
+import { accessForRole, accessWith } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
 import { filterQuickActionSections } from './global-search-quick-actions'
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
@@ -11,6 +11,7 @@ type Role = Parameters<typeof accessForRole>[0]
 const context = (role: Role, platformRole: string | null = null) => ({
   access: accessForRole(role),
   platformRole,
+  tenantRole: role,
 })
 const hrefs = (section: { items: { href: string }[] }) => section.items.map((item) => item.href)
 
@@ -19,7 +20,7 @@ describe('global search navigation targets', () => {
   afterEach(() => vi.unstubAllEnvs())
 
   it.each([true, false, null])('matches Pickerl navigation to the capability %s', (enabled) => {
-    const capabilities = enabled === null ? null : { nova: true, pickerl57a: enabled, kaufvertragAt: true, willhabenExport: true }
+    const capabilities = enabled === null ? null : { nova: true, pickerl57a: enabled, huAu: false, kaufvertragAt: true, willhabenExport: true }
     const links = hrefs(getNavigationSection({ ...context('ADMIN'), capabilities }))
     expect(links.includes('/vehicles/pickerl-due')).toBe(enabled === true)
   })
@@ -537,6 +538,13 @@ describe('palette time clock links (AUT-3020)', () => {
     expect(found(term)).toContain('/hr/clock?view=rules')
     expect(found(term, 'SALES')).not.toContain('/hr/clock?view=rules')
     expect(found(term, 'ACCOUNTING')).not.toContain('/hr/clock?view=rules')
+  })
+
+  it('WHEN a custom-role member reads team attendance THEN no limits link is offered (AUT-4919)', () => {
+    const member = { access: accessWith(['hr.attendance.read', 'hr.attendance.punch']), platformRole: null, tenantRole: '' }
+    const offered = getPaletteSections(member, 'Ruhezeit').flatMap((section) => hrefs(section))
+
+    expect(offered).not.toContain('/hr/clock?view=rules')
   })
 
   it('WHEN a member may not read team attendance THEN no month evaluation is offered', () => {

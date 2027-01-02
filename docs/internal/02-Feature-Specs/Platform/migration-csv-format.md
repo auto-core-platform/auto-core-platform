@@ -27,7 +27,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 
 ## Contract scope and file registry
 
-**Version `1.1`.** [Version 1.0](migration-csv-format-v1.0.md) is preserved as accepted in PR #900, apart from the AUT-4338 clarification of rule 8 (column meaning unchanged); validators select the exact version and never reinterpret a 1.0 bundle with these new dictionaries. Existing 1.0 core column meanings are unchanged. The four normative domain specifications below are part of this revision, not unimplemented outlines.
+**Version `1.1`.** [Version 1.0](migration-csv-format-v1.0.md) is preserved as accepted in PR #900, apart from the AUT-4338 clarification of rule 8 (column meaning unchanged) and AUT-4306 (`year` in `vehicles.csv` is optional); validators select the exact version and never reinterpret a 1.0 bundle with these new dictionaries. Existing 1.0 core column meanings are unchanged. The four normative domain specifications below are part of this revision, not unimplemented outlines.
 
  One bundle represents one source company, one extraction snapshot and one cutover date. Multiple companies require separate bundles and namespaces, mapped to separate legal entities in the same tenant. The bundle may contain a subset of files for rehearsal or staged migration. Missing files mean **not supplied**, not empty or deleted; every supplied file must be listed exactly once in the manifest, including header-only files.
 
@@ -136,7 +136,7 @@ Restricted/objection/mail-stop records never gain marketing consent. There are n
 | plate | O text | Existing plate normalization; same plate on several rows warns but never merges vehicles. |
 | make | R text | Plain make name; resolve via existing VehicleMakeAlias/Brand policy, not a source code. |
 | model | R text | Plain model name. |
-| year | R year | Vehicle year. |
+| year | O year | Vehicle year. Empty: a new vehicle is imported with an unknown year (dry-run warning, AUT-4306); an update keeps the stored year. Never derived from first_registration_date. |
 | engine_code | O text | Exact Vehicle.engine_code; required to select an engine-qualified labor standard time. No inferred value from VIN/model. A nonempty value requires vehicle-handler support; otherwise block with unsupported capability, never discard it. |
 | first_registration_date | O date | Actual date; no day/month inference. |
 | mileage | O integer | 0–2147483647 km. |
@@ -195,9 +195,9 @@ Only actual parts belong here; vehicles/equipment are excluded upstream. Externa
 | quantity | R qty | Absolute physical on-hand snapshot, zero allowed; negative is error. Items in a piece unit (e.g. `Stk`) need a whole number. |
 | unit_cost | R money | Net cost per part unit; quantity unit is the referenced part.unit. |
 
-One row per resolved `(part, site, location, cutover_date)`; two external IDs resolving to the same tuple error. Effective date is manifest cutover_date; reference_id is `migration-opening:<cutover_date>`. AUT-626 posts INITIAL_BALANCE through inventory services, never direct stock-cache writes. Replay unchanged is no-op; changed rehearsal quantity posts only the authorized delta and is refused after any subsequent non-opening movement. Cost-only differences also block automatic apply pending explicit reconciliation; do not disguise them as quantity deltas. Missing bins follow a reviewed AUT-626 site-local creation/default mapping with warning, not creation of a site or legal entity.
+One row per resolved `(part, site, location, cutover_date)`; two external IDs resolving to the same tuple error. Effective date is manifest cutover_date (without a manifest: the `cutover_date` import option); reference_id is `migration-opening:<cutover_date>`. AUT-626 posts INITIAL_BALANCE through inventory services, never direct stock-cache writes. Replay unchanged is no-op; changed rehearsal quantity posts only the authorized delta and is refused after any subsequent non-opening movement. Cost-only differences also block automatic apply pending explicit reconciliation; do not disguise them as quantity deltas. Missing bins follow a reviewed AUT-626 site-local creation/default mapping with warning, not creation of a site or legal entity.
 
-AUT-626 handler: the handler is API-only (no wizard) and needs the manifest `cutover_date`. Bin handling is set with the job option `missing_bin_mode` (`create` by default; `default_location` with `default_location_code`), always with a warning per row. Each row's delta against the posted `migration-opening:<cutover_date>` entries is posted as `INITIAL_BALANCE` with the row's `unit_cost` as `cost_basis`, through `LedgerService`. A row is refused (dry run and apply) while an opening of **another** cutover date exists for the same part and location that is still in stock. The ledger of that part and location is read in booking order: an earlier opening is settled once nothing is left there (on hand 0, whether sold, used, transferred or corrected), or once counter entries of that date and stock corrections booked after it cancel it. A later stock correction does not reopen a settled opening; the reversal of a balancing correction does. Stock that left without a correction and comes back before the new opening (transfer in, reversed issue, credit note return) reopens it up to that quantity; a new purchase receipt does not. Reversing or revaluing a correction that never counted (for example one older than the opening) changes nothing. The idempotency key per (part, location, cutover date) is stored in `ExternalIdMapping`. The dry-run totals carry `stock_value` with the planned total, the manifest control sum and their difference.
+AUT-626 handler: the wizard offers the type (AUT-4307) and asks for the cutover date. The date comes from the manifest or, without one, from the `cutover_date` option (`YYYY-MM-DD`); an invalid option or one that contradicts the manifest is a 400. `quantity` and `unit_cost` also accept a German decimal comma. Bin handling is set with the job option `missing_bin_mode` (`create` by default; `default_location` with `default_location_code`), always with a warning per row. Each row's delta against the posted `migration-opening:<cutover_date>` entries is posted as `INITIAL_BALANCE` with the row's `unit_cost` as `cost_basis`, through `LedgerService`. A row is refused (dry run and apply) while an opening of **another** cutover date exists for the same part and location that is still in stock. The ledger of that part and location is read in booking order: an earlier opening is settled once nothing is left there (on hand 0, whether sold, used, transferred or corrected), or once counter entries of that date and stock corrections booked after it cancel it. A later stock correction does not reopen a settled opening; the reversal of a balancing correction does. Stock that left without a correction and comes back before the new opening (transfer in, reversed issue, credit note return) reopens it up to that quantity; a new purchase receipt does not. Reversing or revaluing a correction that never counted (for example one older than the opening) changes nothing. The idempotency key per (part, location, cutover date) is stored in `ExternalIdMapping`. The dry-run totals carry `stock_value` with the planned total, the manifest control sum and their difference.
 
 Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up to two decimals **per row**, then summed, in EUR; include zero rows. Target quantity bounds and total stock capacity must be checked, not only each row. Manifest totals describe this canonical valuation, not an unconverted source gross valuation.
 
@@ -714,6 +714,11 @@ New-file scalar exceptions (signed historical amounts, strict JSON cells and dom
               "maximum": 2147483647
             },
             "SERVICE": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "HU_AU": {
               "type": "integer",
               "minimum": 0,
               "maximum": 2147483647

@@ -41,6 +41,7 @@ import { OrderPayerApproval, useOrderPayerApproval } from './OrderPayerApproval'
 import { OrderStockTransfers } from './OrderStockTransfers'
 import { WorkshopNote } from './WorkshopNote'
 import { useNotesUndoRunner } from '../hooks/useNotesUndoRunner'
+import { OrderCustomFields } from './OrderCustomFields'
 
 /** How many parts are still open and when the last one comes; nothing once all of them are there. */
 export function PartsCard({ order }: { order: WorkshopOrder }) {
@@ -273,6 +274,7 @@ export function WorkshopOrderSide({
         <OrderHandoverState order={order} />
         <OrderInvoices order={order} />
         <NotesCard order={order} isLocked={taskWriteBlocked} orderActions={orderActions} />
+        <OrderCustomFields order={order} />
       </SidePanel>
       {/* Needed now and then. */}
       <SidePanel>

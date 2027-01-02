@@ -67,6 +67,7 @@ export function stripVehicleIdentityResolutionState<
     pickerl_forced_unknown?: boolean;
     pickerl_due_idx_legacy?: number | null;
     pickerl_due_idx_kfg42?: number | null;
+    hu_au_due_idx?: number | null;
   },
 >(vehicle: T) {
   const {
@@ -77,6 +78,8 @@ export function stripVehicleIdentityResolutionState<
     pickerl_forced_unknown: pickerlForcedUnknown,
     pickerl_due_idx_legacy: pickerlDueIdxLegacy,
     pickerl_due_idx_kfg42: pickerlDueIdxKfg42,
+    // AUT-4309: `hu_au_applies` and the date are read by the due attach step, which drops them.
+    hu_au_due_idx: huAuDueIdx,
     ...publicVehicle
   } = vehicle;
   void identityResolutionGeneration;
@@ -85,6 +88,7 @@ export function stripVehicleIdentityResolutionState<
   void pickerlForcedUnknown;
   void pickerlDueIdxLegacy;
   void pickerlDueIdxKfg42;
+  void huAuDueIdx;
   return publicVehicle;
 }
 

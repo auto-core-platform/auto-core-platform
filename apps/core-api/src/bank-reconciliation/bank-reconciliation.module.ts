@@ -16,7 +16,10 @@ import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankReconciliationController } from './bank-reconciliation.controller.js';
-import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
+import {
+  BankReconciliationEnabledGuard,
+  BankReconciliationRoleGuard,
+} from './bank-reconciliation.guard.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
 
 @Module({
@@ -32,6 +35,7 @@ import { BankReconciliationService } from './bank-reconciliation.service.js';
     BankPayableService,
     BankReconciliationService,
     BankReconciliationEnabledGuard,
+    BankReconciliationRoleGuard,
     BankSuggestionsService,
     BankReturnSuggestionsService,
     BankCandidatesService,

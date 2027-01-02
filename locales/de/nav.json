@@ -80,6 +80,7 @@
     "customers": "Kunden",
     "vehicles": "Fahrzeuge",
     "pickerlDue": "Pickerl fällig",
+    "pickerlDue_huAu": "HU/AU fällig",
     "gewaehrleistungDue": "Gewährleistung fällig",
     "vehicleStock": "Fahrzeugbestand",
     "vehicleStockReports": "Fahrzeug-Auswertungen",

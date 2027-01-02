@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { EmployeeRole, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 export interface ResolvedEmployeeMe {
   id: string;
@@ -78,14 +79,62 @@ export class HrIdentityService {
   /** Who may read the month report of the whole team (hr.attendance.report.read). */
   assertAttendanceReportReader(): void {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    if (role !== 'OWNER' && role !== 'ADMIN' && role !== 'ACCOUNTING') {
+    if (
+      role !== 'OWNER' &&
+      role !== 'ADMIN' &&
+      role !== 'ACCOUNTING' &&
+      !TenantContextStorage.isGrantedByCustomRole()
+    ) {
       throw new ForbiddenException('Attendance report access is required.');
     }
   }
 
+  /**
+   * Entry notes, void reasons, change history and the non-break hints (AUT-3018). The payroll report right alone
+   * does not show them; a custom role needs the attendance read right.
+   */
+  seesAttendanceDetails(): boolean {
+    return (
+      this.isOwnerAdminRole() ||
+      TenantContextStorage.getCustomRolePermissions().has('hr.attendance.read')
+    );
+  }
+
+  /**
+   * Another employee's leave on an own-leave route: the own right that opened the route is not enough, a custom
+   * role needs a team leave right.
+   */
+  assertOtherEmployeeLeave(): void {
+    const custom = TenantContextStorage.getCustomRolePermissions();
+    if (
+      !this.isOwnerAdminRole() &&
+      ![
+        'hr.leave.read',
+        'hr.leave.create',
+        'hr.leave.decide',
+        'hr.leave.update',
+      ].some((right) => custom.has(right))
+    ) {
+      throw new ForbiddenException('Tenant admin access is required.');
+    }
+  }
+
   isOwnerAdmin(): boolean {
+    return (
+      this.isOwnerAdminRole() || TenantContextStorage.isGrantedByCustomRole()
+    );
+  }
+
+  private isOwnerAdminRole(): boolean {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
     return role === 'OWNER' || role === 'ADMIN';
+  }
+
+  /** Company settings, which no operation permission opens: owners and admins only. */
+  assertTenantAdminRole(): void {
+    if (!this.isOwnerAdminRole()) {
+      throw new ForbiddenException('Tenant admin access is required.');
+    }
   }
 
   assertOwnerAdmin(): void {

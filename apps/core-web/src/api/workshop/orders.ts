@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, replaceEqualDeep } from '@tanstack/react-query'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { DETAIL_PREFETCH_GC_MS } from '@/lib/intent-prefetch'
 import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
@@ -110,7 +110,19 @@ export function workshopOrderDetailQueryOptions(id: string) {
     },
     staleTime: WORKSHOP_ORDER_DETAIL_STALE_MS,
     gcTime: DETAIL_PREFETCH_GC_MS,
+    structuralSharing: (previous: unknown, next: unknown) =>
+      replaceEqualDeep(previous, keepOrderCustomFields(previous, next)),
   }
+}
+
+/**
+ * AUT-4284: only some order answers carry the custom fields. One without them (a task or line change) must not
+ * blank the shown values; the order read itself always has them while the tenant uses custom fields.
+ */
+function keepOrderCustomFields(previous: unknown, next: unknown) {
+  const shown = (previous as WorkshopOrder | undefined)?.custom_fields
+  const answer = next as WorkshopOrder | undefined
+  return shown && answer && answer.custom_fields === undefined ? { ...answer, custom_fields: shown } : next
 }
 
 /** The stored order right now, past the cache: the other person's version after a 409 (AUT-4018). */

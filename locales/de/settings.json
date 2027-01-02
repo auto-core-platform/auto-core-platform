@@ -1142,6 +1142,7 @@
         "ORDER_COMMUNICATION": "Auftragskommunikation",
         "INVOICE_DELIVERY": "Rechnungsversand",
         "PICKERL_REMINDER": "Pickerl-Erinnerung",
+        "PICKERL_REMINDER_huAu": "HU/AU-Erinnerung",
         "SERVICE_REMINDER": "Service-Erinnerung",
         "REVIEW_REQUEST": "Bewertungsanfrage",
         "SEASONAL_OFFERS": "Saisonangebote",
@@ -1351,7 +1352,9 @@
       "PartsRequisitionLine": "Teileanforderungszeile",
       "PartsReservation": "Teilereservierung",
       "PickerlContactLog": "Pickerl-Kontakt",
+      "PickerlContactLog_huAu": "HU/AU-Kontakt",
       "PickerlHiddenVehicle": "Pickerl ausgeblendet",
+      "PickerlHiddenVehicle_huAu": "HU/AU ausgeblendet",
       "PurchaseInvoice": "Eingangsrechnung",
       "PurchaseInvoiceItem": "Eingangsrechnungsposition",
       "PurchaseInvoiceLine": "Eingangsrechnungszeile",
@@ -2144,7 +2147,9 @@
       "roleChange": {
         "title": "Rolle ändern?",
         "body": "{{name}} wechselt von {{from}} zu {{to}}. Sitzungen werden beendet, die Person meldet sich neu an.",
-        "confirm": "Rolle ändern"
+        "confirm": "Rolle ändern",
+        "choose": "Rolle wählen",
+        "replaceBody": "{{name}}: {{from}} wird durch {{to}} ersetzt. Alle anderen Rollen entfallen."
       },
       "deactivateDialog": {
         "title": "{{name}} deaktivieren?",
@@ -2208,6 +2213,142 @@
       "empty": "Keine Standorte vorhanden",
       "loadFailed": "Standorte konnten nicht geladen werden",
       "loading": "Standorte werden geladen …"
+    },
+    "roles": {
+      "tab": "Rollen",
+      "membersTab": "Mitglieder",
+      "none": "Keine Rolle",
+      "create": "Neue Rolle",
+      "search": "Rollen suchen",
+      "empty": "Keine Rollen gefunden.",
+      "protected": "System",
+      "memberCount_one": "{{count}} Mitglied",
+      "memberCount_other": "{{count}} Mitglieder",
+      "loading": "Wird geladen …",
+      "loadFailed": "Rollen konnten nicht geladen werden.",
+      "conflict": "Inzwischen geändert.",
+      "reload": "Neu laden",
+      "sort": {
+        "label": "Sortierung",
+        "name": "Name",
+        "members": "Mitglieder"
+      },
+      "areas": {
+        "workshop": "Werkstatt",
+        "warehouse": "Lager & Teile",
+        "purchasing": "Einkauf",
+        "sales": "Verkauf & Kunden",
+        "vehicles": "Fahrzeuge",
+        "billing": "Rechnungen & Zahlungen",
+        "finance": "Buchhaltung & Berichte",
+        "staff": "Personal",
+        "administration": "Verwaltung",
+        "general": "Allgemein & Agenten"
+      },
+      "editor": {
+        "newTitle": "Neue Rolle",
+        "editTitle": "Rolle bearbeiten",
+        "viewTitle": "Systemrolle",
+        "name": "Name",
+        "permissions": "Rechte",
+        "permissionsInfo": "Sie können nur Rechte vergeben, die Sie selbst haben.",
+        "permissionsInfoAria": "Hinweis zu Rechten",
+        "permissionSearch": "Rechte suchen",
+        "noPermissionMatch": "Kein passendes Recht."
+      },
+      "blocked": {
+        "name": "Name fehlt",
+        "conflict": "Zuerst neu laden",
+        "notHeld": "Enthält Rechte, die Sie nicht haben",
+        "unchanged": "Keine Änderungen",
+        "assigned_one": "Noch {{count}} Mitglied zugewiesen",
+        "assigned_other": "Noch {{count}} Mitgliedern zugewiesen",
+        "roleNotHeld": "Eine Rolle hat Rechte, die Sie nicht haben",
+        "needsSystemRole": "Standortrolle braucht eine Systemrolle überall"
+      },
+      "confirm": {
+        "title_one": "Änderung für {{count}} Mitglied",
+        "title_other": "Änderung für {{count}} Mitglieder",
+        "members": "Betroffene Mitglieder",
+        "added": "Neue Rechte",
+        "removed": "Entzogene Rechte",
+        "apply": "Anwenden"
+      },
+      "archive": {
+        "button": "Archivieren",
+        "title": "Rolle „{{name}}“ archivieren?",
+        "confirm": "Archivieren"
+      },
+      "toast": {
+        "saved": "Rolle gespeichert.",
+        "saveFailed": "Rolle konnte nicht gespeichert werden.",
+        "archived": "Rolle archiviert.",
+        "archiveFailed": "Rolle konnte nicht archiviert werden.",
+        "gone": "Die Rolle wurde inzwischen archiviert.",
+        "assigned": "Rollen gespeichert.",
+        "assignFailed": "Rollen konnten nicht gespeichert werden."
+      },
+      "member": {
+        "info": "Rechte aus allen Rollen werden addiert. Eine Rolle für einen Standort wirkt nur dort und nur, wenn das Mitglied dort arbeitet.",
+        "infoAria": "Hinweis zu Rollen",
+        "save": "Rollen speichern",
+        "allSites": "Alle Standorte",
+        "sitesOf": "Standorte für {{role}}",
+        "inactiveSite": "Inaktiver Standort",
+        "rights": "Rechte: {{before}} → {{after}}",
+        "showAll": "Alle anzeigen",
+        "showChanges": "Nur Änderungen",
+        "atSite": "Zusätzlich: {{site}}",
+        "previewFailed": "Rechte konnten nicht geladen werden.",
+        "replace": "Rolle ersetzen"
+      },
+      "templates": {
+        "start": "Start",
+        "empty": "Leer beginnen",
+        "fromTemplate": "Aus Vorlage",
+        "select": "Vorlage",
+        "placeholder": "Vorlage wählen",
+        "loadFailed": "Vorlagen konnten nicht geladen werden.",
+        "PARTS": {
+          "name": "Teile und Lager",
+          "audience": "Für alle, die Teile bestellen, lagern und verkaufen."
+        },
+        "RECEPTION": {
+          "name": "Serviceannahme",
+          "audience": "Für die Annahme: Kunden, Termine, Aufträge und Kassieren."
+        },
+        "WORKSHOP_MANAGER": {
+          "name": "Werkstattleitung",
+          "audience": "Für die Leitung der Werkstatt: Planung, Aufträge und Team."
+        },
+        "CAR_SALES": {
+          "name": "Autoverkauf",
+          "audience": "Für Verkäufer von Fahrzeugen, von der Bestellung bis zur Rechnung."
+        },
+        "VEHICLE_DISPOSITION": {
+          "name": "Disposition Fahrzeuge",
+          "audience": "Für die Disposition: Fahrzeuge ankaufen, aufbereiten und inserieren."
+        },
+        "MANAGEMENT": {
+          "name": "Geschäftsführung (nur lesen)",
+          "audience": "Für die Geschäftsführung: Zahlen und Vorgänge ansehen, nichts ändern."
+        }
+      },
+      "sensitive": {
+        "discount": "Rabatt",
+        "purchasePrice": "Einkaufspreise",
+        "cancel": "Storno",
+        "stockCorrection": "Bestandskorrektur",
+        "monthClose": "Monatsabschluss",
+        "inArea_one": "{{count}} sensibel",
+        "inArea_other": "{{count}} sensibel"
+      },
+      "missing": "Diese Rechte haben Sie nicht:",
+      "newInTemplate": {
+        "title": "Neu in der Vorlage",
+        "add": "Hinzufügen",
+        "notHeld": "Diese Rechte haben Sie selbst nicht."
+      }
     }
   },
   "legalEntities": {
@@ -3001,7 +3142,8 @@
         "PART_SITE_MONTHLY_QUANTITY": "Zuerst den Anfangsbestand importieren. Eine Zeile je Teil, Standort und Monat, z. B. 11/2026, höchstens 36 Monate. Rücknahmen abziehen; Minus ist erlaubt. Monate, die in der Datei fehlen, bleiben; „löschen“ entfernt einen Monat.",
         "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ).",
         "VEHICLE_STOCK_OPENING": "Art: USED, NEW, DEMO. Steuer: PRIVATE_SELLER, VAT_SHOWN (Bruttopreis), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Preis 0 = noch unbekannt.",
-        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ."
+        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ.",
+        "STOCK_OPENING_BALANCE": "Zuerst die Teile aus demselben Quellsystem importieren. Menge z. B. 2 oder 1,5. Einstandspreis netto, z. B. 12,50."
       },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
@@ -3078,7 +3220,11 @@
         "rrpNet": "UVP ist netto",
         "fileBrand": "Marke der Datei",
         "fileBrandNone": "Keine Angabe",
-        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen"
+        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen",
+        "cutoverDate": "Stichtag",
+        "cutoverDateHintLabel": "Zum Stichtag",
+        "cutoverDateHint": "Der Anfangsbestand zählt ab diesem Tag.",
+        "cutoverDateReason": "Stichtag eingeben"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
@@ -3136,11 +3282,14 @@
         "create": "Neu: {{value}}",
         "update": "Aktualisiert: {{value}}",
         "sharedEmail": "Gemeinsame E-Mail: {{value}}",
+        "unknownYear": "Baujahr unbekannt: {{value}}",
         "skip": "Übersprungen: {{value}}",
         "error": "Fehler: {{value}}",
         "partPrices": "Teilepreise ändern: {{value}}",
         "offerOnly": "Nur Lieferantenangebot: {{value}}",
-        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}"
+        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}",
+        "stockValue": "Bestandswert: {{value}}",
+        "cutoverDate": "Stichtag: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",
@@ -3321,6 +3470,7 @@
           "PAINT": "Lackierer",
           "TRANSPORT": "Transport",
           "INSPECTION": "Pickerl extern",
+          "INSPECTION_huAu": "HU/AU extern",
           "REPAIR": "Reparatur extern",
           "OTHER": "Sonstiges",
           "DEPRECIATION": "Abschreibung",
@@ -3812,7 +3962,8 @@
     "columnBadge": "Spalte",
     "entities": {
       "CUSTOMER": "Kunden",
-      "VEHICLE": "Fahrzeuge"
+      "VEHICLE": "Fahrzeuge",
+      "WORKSHOP_ORDER": "Aufträge"
     },
     "types": {
       "TEXT": "Text",
@@ -3853,7 +4004,14 @@
       "created": "Eigenes Feld angelegt.",
       "updated": "Eigenes Feld aktualisiert.",
       "archived": "Eigenes Feld archiviert.",
-      "unarchived": "Eigenes Feld wiederhergestellt."
+      "unarchived": "Eigenes Feld wiederhergestellt.",
+      "labelEn": "Englische Bezeichnung (optional)",
+      "optionsEn": "Englische Auswahltexte (optional)",
+      "optionEn": "Englisch für „{{option}}“",
+      "print": "Auf Rechnungen drucken",
+      "printRetention": "Der gedruckte Wert bleibt mit der Rechnung für die gesetzliche Frist gespeichert.",
+      "workshopOrderPersonalReviewHint": "Bitte prüfen Sie, ob dieses Auftragsfeld wirklich keinen Personenbezug hat (z. B. über den Kunden oder das Kennzeichen).",
+      "reload": "Neu laden"
     },
     "removal": {
       "used": {
@@ -3880,6 +4038,29 @@
         "WORKSHOP_ORDER_one": "{{count}} Auftrag hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
         "WORKSHOP_ORDER_other": "{{count}} Aufträge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
       }
+    },
+    "printBadge": "Druck",
+    "print": {
+      "legend": "Vorhandene Werte",
+      "existing_one": "{{count}} Fahrzeug hat einen Wert. Er kann von einem früheren Halter stammen.",
+      "existing_other": "{{count}} Fahrzeuge haben einen Wert. Er kann von einem früheren Halter stammen.",
+      "KEEP": "Werte behalten und drucken",
+      "CLEAR": "Alle Werte leeren",
+      "choose": "Behalten oder leeren wählen.",
+      "unsupportedTexts": "Nicht druckbare Zeichen in: {{texts}}",
+      "texts": {
+        "label": "Bezeichnung",
+        "label_en": "Englische Bezeichnung",
+        "options": "Auswahloptionen",
+        "option_labels_en": "Englische Auswahltexte"
+      },
+      "record": {
+        "CUSTOMER": "Kunde {{number}} öffnen",
+        "VEHICLE": "Fahrzeug {{number}} öffnen",
+        "WORKSHOP_ORDER": "Auftrag {{number}} öffnen"
+      },
+      "more_one": "{{count}} weiterer Datensatz.",
+      "more_other": "{{count}} weitere Datensätze."
     }
   },
   "onlineBooking": {
