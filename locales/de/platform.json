@@ -130,7 +130,7 @@
       "hintLabel": "Hinweis zu Funktionen",
       "customFieldsEnabled": {
         "label": "Zusatzfelder",
-        "description": "Eigene Felder an Kunden und Fahrzeugen."
+        "description": "Eigene Felder an Kunden, Fahrzeugen und Aufträgen."
       },
       "publicApiWriteEnabled": {
         "label": "API-Schreibzugriff",

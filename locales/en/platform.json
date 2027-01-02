@@ -130,7 +130,7 @@
       "hintLabel": "About features",
       "customFieldsEnabled": {
         "label": "Custom fields",
-        "description": "Own fields on customers and vehicles."
+        "description": "Own fields on customers, vehicles and orders."
       },
       "publicApiWriteEnabled": {
         "label": "API write access",
