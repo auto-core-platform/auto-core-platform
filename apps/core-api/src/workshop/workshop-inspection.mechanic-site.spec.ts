@@ -55,9 +55,7 @@ describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
       workshop_order: { status: orderStatus },
     });
     beforeEach(() =>
-      taskFindFirst.mockResolvedValue(
-        taskRecord('IN_PROGRESS', 'IN_PROGRESS'),
-      ),
+      taskFindFirst.mockResolvedValue(taskRecord('IN_PROGRESS', 'IN_PROGRESS')),
     );
     const tx = {
       workshopOrder: { findFirst: orderFindFirst },

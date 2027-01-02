@@ -13,9 +13,9 @@ describe('workshop-media-purpose helpers', () => {
     expect(mechanicFindingMediaPurposeFilter()).toEqual({
       in: [WorkshopMediaPurpose.GENERAL],
     });
-    expect(WORKSHOP_CHECK_IN_MEDIA_PURPOSES.has(WorkshopMediaPurpose.CHECK_IN)).toBe(
-      true,
-    );
+    expect(
+      WORKSHOP_CHECK_IN_MEDIA_PURPOSES.has(WorkshopMediaPurpose.CHECK_IN),
+    ).toBe(true);
     expect(
       WORKSHOP_CHECK_IN_MEDIA_PURPOSES.has(WorkshopMediaPurpose.GENERAL),
     ).toBe(false);

@@ -156,6 +156,11 @@ export class PrismaService
           further_phones: true,
           further_phone_digits: true,
         },
+        // AUT-4283: no new access through answers that spread whole order rows (MCP, nested history).
+        workshopOrder: {
+          custom_fields: true,
+          vehicle_owner_change_count: true,
+        },
       },
     });
 

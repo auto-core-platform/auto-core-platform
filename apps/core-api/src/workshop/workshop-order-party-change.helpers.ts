@@ -280,11 +280,11 @@ async function assertVehicleChangeable(
   params: { tenantId: string; siteId: string; order: PartyOrder },
   dto: UpdateWorkshopOrderDto,
   vehicleId: string,
-): Promise<{ mileage: number | null }> {
+): Promise<{ mileage: number | null; owner_change_count: number }> {
   const { tenantId, siteId, order } = params;
   const vehicle = await tx.vehicle.findFirst({
     where: { id: vehicleId, tenant_id: tenantId },
-    select: { mileage: true },
+    select: { mileage: true, owner_change_count: true },
   });
   if (!vehicle) throw new NotFoundException(`Vehicle ${vehicleId} not found`);
   if (await hasVehicleRecords(tx, { tenantId, orderId: order.id })) {
@@ -490,7 +490,9 @@ async function partyData(
 ): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
   const { tenantId, siteId, dto } = params;
   const scope = { tenantId, siteId, order };
-  let vehicle: { mileage: number | null } | undefined;
+  let vehicle:
+    | { mileage: number | null; owner_change_count: number }
+    | undefined;
   if (vehicleId !== undefined) {
     vehicle = await assertVehicleChangeable(tx, scope, dto, vehicleId);
     await moveMileage(tx, tenantId, order, vehicleId);
@@ -500,7 +502,12 @@ async function partyData(
       ? {}
       : await payerColumnsFor(tx, tenantId, order, customerId);
   return {
-    ...(vehicleId === undefined ? {} : { vehicle_id: vehicleId }),
+    ...(vehicle === undefined
+      ? {}
+      : {
+          vehicle_id: vehicleId,
+          vehicle_owner_change_count: vehicle.owner_change_count,
+        }),
     ...(customerId === undefined ? {} : { customer_id: customerId }),
     ...payer,
     ...(await keptValuesData(tx, tenantId, order, customerId, vehicle)),

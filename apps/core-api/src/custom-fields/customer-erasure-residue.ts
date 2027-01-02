@@ -315,3 +315,23 @@ export async function anonymizeImportRows(
   });
   return result.count;
 }
+
+/**
+ * AUT-4283: all custom field values of the customer's workshop orders, whatever their personal data marker,
+ * the order's state or whether the field is still active.
+ */
+export async function clearOrderCustomFields(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.workshopOrder.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      NOT: { custom_fields: { equals: {} } },
+    },
+    data: { custom_fields: {} },
+  });
+}

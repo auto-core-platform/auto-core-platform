@@ -264,10 +264,13 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
         <CustomFieldsSection
           entity='VEHICLE'
           values={vehicle.custom_fields}
-          onSaveField={(key, value) =>
+          onSaveField={(key, value, seen) =>
             updateVehicle.mutateAsync({
               id: vehicle.id,
-              data: { custom_fields: { [key]: value } },
+              data: {
+                custom_fields: { [key]: value },
+                expected_values: { custom_fields: { [key]: seen } },
+              },
             })
           }
         />

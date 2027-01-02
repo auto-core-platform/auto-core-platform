@@ -47,7 +47,13 @@ describe('WorkshopOrdersController', () => {
     }).compile();
 
     const controller = module.get(WorkshopOrdersController);
-    await controller.pickList({ search: 'WO-1', page: '2', pageSize: '10', sortField: 'orderNo', sortDirection: 'asc' });
+    await controller.pickList({
+      search: 'WO-1',
+      page: '2',
+      pageSize: '10',
+      sortField: 'orderNo',
+      sortDirection: 'asc',
+    });
     expect(intakeService.pickList).toHaveBeenCalledWith({
       search: 'WO-1',
       page: 2,

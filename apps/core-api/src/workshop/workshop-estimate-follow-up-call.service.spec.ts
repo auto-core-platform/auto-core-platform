@@ -92,7 +92,9 @@ describe('WorkshopEstimateFollowUpCallService (AUT-2539)', () => {
   });
 
   it('refuses after the validity and, without validity, after 30 days', async () => {
-    const expired = setup({ valid_until: new Date('2026-12-01T00:00:00.000Z') });
+    const expired = setup({
+      valid_until: new Date('2026-12-01T00:00:00.000Z'),
+    });
     expect(await reasonOf(expired.service.assertCallAllowed('v1', NOW))).toBe(
       'WINDOW_PASSED',
     );

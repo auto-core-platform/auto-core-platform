@@ -138,9 +138,9 @@ describe('WorkshopEstimateService characterization', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
-        { code: 'ESTIMATE_NO_LINES' },
-      );
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({ code: 'ESTIMATE_NO_LINES' });
     });
 
     it('emits no ESTIMATE realtime event when the send is rejected (AUT-2530)', async () => {
@@ -152,9 +152,9 @@ describe('WorkshopEstimateService characterization', () => {
         tasks: [{ id: 'task-1', line_items: [] }],
       });
 
-      await expect(service.sendVersion(HARNESS_VERSION_ID)).rejects.toBeInstanceOf(
-        UnprocessableEntityException,
-      );
+      await expect(
+        service.sendVersion(HARNESS_VERSION_ID),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
 
       expect(estimateRealtime.emitVersion).not.toHaveBeenCalled();
     });
@@ -172,9 +172,9 @@ describe('WorkshopEstimateService characterization', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
-        { code: 'ESTIMATE_CUSTOMER_REQUIRED' },
-      );
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({ code: 'ESTIMATE_CUSTOMER_REQUIRED' });
     });
 
     it('rejects send with 422 and missingFields when the customer address is incomplete (AUT-2461)', async () => {
@@ -196,13 +196,13 @@ describe('WorkshopEstimateService characterization', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
-        {
-          code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
-          customerId: order.customer.id,
-          missingFields: ['address_street', 'address_zip', 'address_city'],
-        },
-      );
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
+        code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+        customerId: order.customer.id,
+        missingFields: ['address_street', 'address_zip', 'address_city'],
+      });
       // Nothing was frozen: no status change, so no snapshot and no customer PDF can follow.
       expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
     });
@@ -220,9 +220,9 @@ describe('WorkshopEstimateService characterization', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
-        { code: 'SELLER_IDENTITY_INCOMPLETE' },
-      );
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({ code: 'SELLER_IDENTITY_INCOMPLETE' });
     });
 
     it('rejects a validity end that is not after the issue time', async () => {
@@ -241,9 +241,9 @@ describe('WorkshopEstimateService characterization', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
-        { code: 'ESTIMATE_VALID_UNTIL_INVALID' },
-      );
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({ code: 'ESTIMATE_VALID_UNTIL_INVALID' });
     });
 
     it('commits send, queues PDF best-effort, and skips customer email when not requested', async () => {
@@ -254,7 +254,9 @@ describe('WorkshopEstimateService characterization', () => {
 
       expect(result.status).toBe(WorkshopEstimateStatus.SENT);
       expect(harness.tx.workshopEstimateVersion.updateMany).toHaveBeenCalled();
-      expect(harness.tx.workshopEstimateVersion.updateMany).toHaveBeenCalledWith(
+      expect(
+        harness.tx.workshopEstimateVersion.updateMany,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ sent_by_user_id: 'user-1' }),
         }),
@@ -319,9 +321,9 @@ describe('WorkshopEstimateService characterization', () => {
       tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
       tx.workshopEstimate.findFirst.mockResolvedValue(null);
 
-      await expect(service.createRevision(HARNESS_ORDER_ID)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.createRevision(HARNESS_ORDER_ID),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
@@ -330,9 +332,9 @@ describe('WorkshopEstimateService characterization', () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopEstimateVersion.findFirst.mockResolvedValue(null);
 
-      await expect(service.getVersion(HARNESS_VERSION_ID)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.getVersion(HARNESS_VERSION_ID),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
@@ -341,7 +343,13 @@ describe('WorkshopEstimateService characterization', () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
       tx.workshopEstimateVersion.findMany.mockResolvedValue([
-        { id: HARNESS_VERSION_ID, version: 1, sent_at: null, sent_channel: null, sent_by_user: null },
+        {
+          id: HARNESS_VERSION_ID,
+          version: 1,
+          sent_at: null,
+          sent_channel: null,
+          sent_by_user: null,
+        },
       ]);
       tx.notificationOutbox.findMany.mockResolvedValue([]);
 

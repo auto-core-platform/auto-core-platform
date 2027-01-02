@@ -91541,6 +91541,11 @@
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: custom field values by key; only sent keys change, null clears."
+          },
           "creditLimitReason": {
             "type": "string",
             "maxLength": 500,
@@ -92619,6 +92624,11 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: values of the active custom fields; absent while custom fields are off and in lists."
           },
           "status": {
             "type": "string",
@@ -93925,6 +93935,16 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: custom field values by key; only sent keys change, null clears. Not together with schedule, move or intake changes."
+          },
+          "expectedCustomFields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: the custom field values the editor saw; a value changed meanwhile answers 409 WORKSHOP_ORDER_FIELD_STALE."
           },
           "creditLimitReason": {
             "type": "string",
@@ -119154,6 +119174,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
           }
         }
       },

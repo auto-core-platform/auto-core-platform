@@ -2,9 +2,9 @@ import { isWarrantyOrder } from './workshop-board-warranty.js';
 
 describe('isWarrantyOrder (AUT-3741)', () => {
   it('is true for a warranty task', () => {
-    expect(
-      isWarrantyOrder([{ cost_bearer: 'WARRANTY', line_items: [] }]),
-    ).toBe(true);
+    expect(isWarrantyOrder([{ cost_bearer: 'WARRANTY', line_items: [] }])).toBe(
+      true,
+    );
   });
 
   it('is true for a single warranty line in a customer task', () => {

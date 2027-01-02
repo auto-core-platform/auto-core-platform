@@ -9668,6 +9668,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_FIELD_STALE": {
       "public": true,
       "params": []

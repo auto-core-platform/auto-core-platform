@@ -2,6 +2,7 @@ import {
   IsBoolean,
   IsInt,
   IsISO8601,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -146,4 +147,10 @@ export class VehicleExpectedValuesDto {
   @IsOptional()
   @IsUUID()
   customer_id?: string | null;
+
+  /** AUT-4283: the custom field values the editor saw, by key, for the keys it now changes. */
+  @ApiPropertyOptional({ type: Object, additionalProperties: true })
+  @NotUndefined()
+  @IsObject()
+  custom_fields?: Record<string, unknown>;
 }

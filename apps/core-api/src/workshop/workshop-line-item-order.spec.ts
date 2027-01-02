@@ -1,6 +1,9 @@
 import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
 import { ORDER_FOR_ESTIMATE_SELECT } from './workshop-estimate-order.select.js';
-import { buildOrderDetailInclude, ORDER_WITH_RELATIONS } from './workshop-intake-query.helpers.js';
+import {
+  buildOrderDetailInclude,
+  ORDER_WITH_RELATIONS,
+} from './workshop-intake-query.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 describe('workshop line item capture order (AUT-1934)', () => {

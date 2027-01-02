@@ -142,9 +142,11 @@ import { McpWorkshopOrderDetailReadService } from '../mcp/mcp-workshop-order-det
 import { InspectionCatalogModule } from '../inspection-catalog/inspection-catalog.module.js';
 import { InspectionMeasurementModule } from '../inspection-measurement/inspection-measurement.module.js';
 import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-capabilities.module.js';
+import { CustomFieldsModule } from '../custom-fields/custom-fields.module.js';
 @Module({
   imports: [
     PrismaModule,
+    CustomFieldsModule,
     ScopeContextModule,
     InspectionCatalogModule,
     InspectionMeasurementModule,

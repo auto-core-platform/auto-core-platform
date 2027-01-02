@@ -55,6 +55,11 @@ export { clearRegistrationEvidenceForVehicle };
  * persistence lives in VehiclePersistenceService, create/update validation in
  * VehicleWriteService, and the Pickerl due pipeline in VehiclePickerlDueService.
  */
+import {
+  assertNoVehicleCustomFieldConflict,
+  keptCustomFieldKeys,
+} from './vehicle-field-conflict.js';
+
 @Injectable()
 export class VehicleService {
   constructor(
@@ -352,6 +357,10 @@ export class VehicleService {
               CustomFieldEntity.VEHICLE,
               id,
               incomingCustomFields,
+              assertNoVehicleCustomFieldConflict(
+                incomingCustomFields,
+                updateVehicleDto.expected_values?.custom_fields,
+              ),
             )
         : undefined;
     const data = await this.writes.prepareUpdate(
@@ -372,6 +381,7 @@ export class VehicleService {
         updateVehicleDto.owner_valid_from,
         updateVehicleDto.expected_values,
         updateVehicleDto.keep_party_ids,
+        keptCustomFieldKeys(incomingCustomFields),
       );
 
       return withRegistrationWarnings(

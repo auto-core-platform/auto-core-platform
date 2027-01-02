@@ -27,7 +27,9 @@ describe('WorkshopCheckIn Prisma schema', () => {
     const block =
       schema.match(/model WorkshopMedia \{[\s\S]*?\n\}/m)?.[0] ?? '';
 
-    expect(block).toContain('purpose                 WorkshopMediaPurpose     @default(GENERAL)');
+    expect(block).toContain(
+      'purpose                 WorkshopMediaPurpose     @default(GENERAL)',
+    );
     expect(block).toContain('check_in_id             String?');
     expect(block).toContain(
       'check_in                WorkshopCheckIn?         @relation(fields: [tenant_id, check_in_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)',

@@ -180,7 +180,9 @@ describe('WorkshopPartRequestsService', () => {
       catalog_item_id: null,
       standard_fee_id: null,
       workshop_task: {
-        workshop_order: { status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] } },
+        workshop_order: {
+          status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+        },
       },
     });
   });
@@ -233,12 +235,15 @@ describe('WorkshopPartRequestsService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it.each(['TECH', 'ACCOUNTING'])('refuses role %s with 403', async (role) => {
-      tenantContext.getAuthenticatedUser.mockReturnValue({ role });
-      await expect(
-        service.setPickExclusion('li-2', true),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-    });
+    it.each(['TECH', 'ACCOUNTING'])(
+      'refuses role %s with 403',
+      async (role) => {
+        tenantContext.getAuthenticatedUser.mockReturnValue({ role });
+        await expect(
+          service.setPickExclusion('li-2', true),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      },
+    );
   });
 
   it('returns an empty list when nothing is requested', async () => {

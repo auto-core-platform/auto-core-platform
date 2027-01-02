@@ -641,6 +641,11 @@
     "de": "Notizen inzwischen geändert. Beide Fassungen prüfen.",
     "public": true
   },
+  "WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE": {
+    "en": "Save custom fields on their own.",
+    "de": "Zusatzfelder einzeln speichern.",
+    "public": true
+  },
   "WORKSHOP_ORDER_FIELD_STALE": {
     "en": "Changed in the meantime. Check both versions.",
     "de": "Inzwischen geändert. Beide Fassungen prüfen.",

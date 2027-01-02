@@ -100,13 +100,7 @@ function figures(
   return {
     bay: bays[0].days,
     days: buildCapacityDays(pool, orders, siteBays.length, staffing),
-    totals: buildCapacityTotals(
-      pool,
-      orders,
-      siteBays.length,
-      TODAY,
-      staffing,
-    ),
+    totals: buildCapacityTotals(pool, orders, siteBays.length, TODAY, staffing),
     mechanics: buildCapacityMechanics({
       mechanics,
       days,

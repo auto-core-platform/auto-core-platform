@@ -42,7 +42,10 @@ describe('buildCustomerEstimateEmail greeting (AUT-1168)', () => {
   };
 
   it('greets by salutation, title and last name', () => {
-    const { draft } = buildCustomerEstimateEmail({ ...INPUT, customer: person });
+    const { draft } = buildCustomerEstimateEmail({
+      ...INPUT,
+      customer: person,
+    });
     expect(draft.text).toMatch(/^Sehr geehrter Herr Dr\. Muster,/);
   });
 
@@ -57,7 +60,10 @@ describe('buildCustomerEstimateEmail greeting (AUT-1168)', () => {
   it('keeps the neutral greeting when letter_salutation has a line break', () => {
     const { draft } = buildCustomerEstimateEmail({
       ...INPUT,
-      customer: { ...person, letter_salutation: 'Sehr geehrter Herr\nDr. Muster' },
+      customer: {
+        ...person,
+        letter_salutation: 'Sehr geehrter Herr\nDr. Muster',
+      },
     });
     expect(draft.text).toMatch(/^Sehr geehrte Damen und Herren,/);
   });
@@ -91,10 +97,18 @@ describe('pinCustomerEstimateRecipientEmail', () => {
       'user@example.com',
     );
     expect(
-      pinCustomerEstimateRecipientEmail('tenant-1', 'customer-2', 'user@example.com'),
+      pinCustomerEstimateRecipientEmail(
+        'tenant-1',
+        'customer-2',
+        'user@example.com',
+      ),
     ).not.toBe(base);
     expect(
-      pinCustomerEstimateRecipientEmail('tenant-1', 'customer-1', 'other@example.com'),
+      pinCustomerEstimateRecipientEmail(
+        'tenant-1',
+        'customer-1',
+        'other@example.com',
+      ),
     ).not.toBe(base);
   });
 });

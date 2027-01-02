@@ -193,8 +193,6 @@ describe('WorkshopCalendarImpactService', () => {
   });
 
   it('requires holiday or openingHours', async () => {
-    await expect(service.check({})).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(service.check({})).rejects.toBeInstanceOf(BadRequestException);
   });
 });

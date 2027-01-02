@@ -46,7 +46,9 @@ describe('workshop-planner.bookings', () => {
   it('passes the promised pickup on and omits it without one (AUT-4140)', () => {
     const [promised, open] = buildPlannerBookings(
       [
-        bookableOrder({ pickup_promised_at: new Date('2026-08-21T14:00:00.000Z') }),
+        bookableOrder({
+          pickup_promised_at: new Date('2026-08-21T14:00:00.000Z'),
+        }),
         bookableOrder({ id: 'order-2' }),
       ],
       todayWindow,

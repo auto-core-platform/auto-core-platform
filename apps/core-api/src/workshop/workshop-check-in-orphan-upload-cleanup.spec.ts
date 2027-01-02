@@ -41,17 +41,18 @@ describe('purgeOrphanCheckInUpload', () => {
 
   function createPrismaMock(options: {
     lockRows: Array<
-      (Omit<typeof lockedRow, 'check_in_id'> & { check_in_id: string | null }) | null
+      | (Omit<typeof lockedRow, 'check_in_id'> & { check_in_id: string | null })
+      | null
     >;
     existsAfter?: boolean;
   }) {
     let lockCall = 0;
     const deleteMock = jest.fn().mockResolvedValue(undefined);
-    const findFirstMock = jest.fn().mockImplementation(() =>
-      Promise.resolve(
-        options.existsAfter === false ? null : { id: mediaId },
-      ),
-    );
+    const findFirstMock = jest
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(options.existsAfter === false ? null : { id: mediaId }),
+      );
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const row = options.lockRows[lockCall] ?? null;

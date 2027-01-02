@@ -2224,6 +2224,7 @@
     "WORKSHOP_ORDER_CANCELLED": "The order is cancelled and cannot be changed.",
     "WORKSHOP_ORDER_CLOSED": "A closed job does not need another notice.",
     "WORKSHOP_ORDER_CLOSED_WITHOUT_INVOICE": "The order was closed without an invoice. If a part comes back, correct the stock in the inventory.",
+    "WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE": "Save custom fields on their own.",
     "WORKSHOP_ORDER_FIELD_STALE": "Changed in the meantime. Check both versions.",
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "The vehicle can only be handed over on a completed or invoiced order.",
     "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "The handover of an invoiced order cannot be undone.",

@@ -54,9 +54,7 @@ describe('enoughPeople (AUT-3975)', () => {
   });
 
   it('hides sold figures of one person even when three clocked', () => {
-    const data = people([
-      ['productive', week1, ['a', 'b', 'c']],
-    ]);
+    const data = people([['productive', week1, ['a', 'b', 'c']]]);
     addShare(data, 'laborRevenue', week1, 'a', new Prisma.Decimal(400));
     expect(enoughPeople(data, [week1])).toBe(false);
   });
