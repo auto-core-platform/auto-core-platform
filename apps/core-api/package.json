@@ -86,7 +86,7 @@
     "@nestjs/websockets": "^12.7.6",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@sentry/node": "^11.4.0",
+    "@sentry/node": "^11.30.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
