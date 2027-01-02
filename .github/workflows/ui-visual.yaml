@@ -36,8 +36,8 @@ jobs:
     name: UI Visual Regression (advisory)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Baselines are Linux Chromium from this image. Keep the tag equal to build.yaml and the playwright version in
-    # package-lock.json (check-playwright-docker-version.spec.ts guards build.yaml only, so bump this file with it).
+    # Baselines are Linux Chromium from this image. The tag has to match the playwright version in package-lock.json
+    # (checked by check-playwright-docker-version.spec.ts).
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-resolute
       options: --ipc=host
