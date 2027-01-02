@@ -43,33 +43,36 @@ export class VehicleHuAuConversionService {
     if (!eligibility.available) {
       return { data: [], total: 0 };
     }
-    const where = convertibleWhere(tenantId, eligibility, search);
-    const [total, notices] = await Promise.all([
-      this.prisma.vehicleNotice.count({ where }),
-      this.prisma.vehicleNotice.findMany({
-        where,
-        orderBy: [{ due_date: 'asc' }, { id: 'asc' }],
-        take: HU_AU_CONVERSION_LIMIT,
-        include: {
-          vehicle: {
-            select: {
-              plate: true,
-              make: true,
-              model: true,
-              customer: {
-                select: {
-                  company_name: true,
-                  first_name: true,
-                  last_name: true,
-                },
+    const ids = await convertibleIds(
+      this.prisma,
+      tenantId,
+      convertibleWhere(tenantId, eligibility, search),
+    );
+    const notices = await this.prisma.vehicleNotice.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: ids.slice(0, HU_AU_CONVERSION_LIMIT) },
+      },
+      orderBy: [{ due_date: 'asc' }, { id: 'asc' }],
+      include: {
+        vehicle: {
+          select: {
+            plate: true,
+            make: true,
+            model: true,
+            customer: {
+              select: {
+                company_name: true,
+                first_name: true,
+                last_name: true,
               },
             },
           },
         },
-      }),
-    ]);
+      },
+    });
     return {
-      total,
+      total: ids.length,
       data: notices.map((notice) => ({
         notice_id: notice.id,
         vehicle_id: notice.vehicle_id,
@@ -95,13 +98,14 @@ export class VehicleHuAuConversionService {
         if (!eligibility.available) {
           return 0;
         }
+        const ids = await convertibleIds(tx, tenantId, {
+          AND: [
+            convertibleWhere(tenantId, eligibility),
+            { id: { in: noticeIds } },
+          ],
+        });
         const notices = await tx.vehicleNotice.findMany({
-          where: {
-            AND: [
-              convertibleWhere(tenantId, eligibility),
-              { id: { in: noticeIds } },
-            ],
-          },
+          where: { tenant_id: tenantId, id: { in: ids } },
           orderBy: { id: 'asc' },
         });
         let count = 0;
@@ -124,8 +128,8 @@ export class VehicleHuAuConversionService {
           if (result.count === 0) {
             continue;
           }
-          const after = await tx.vehicleNotice.findUniqueOrThrow({
-            where: { id: before.id },
+          const after = await tx.vehicleNotice.findFirstOrThrow({
+            where: { id: before.id, tenant_id: tenantId },
           });
           await writeNoticeAudit(tx, {
             tenantId,
@@ -142,6 +146,40 @@ export class VehicleHuAuConversionService {
     );
     return { converted, skipped: noticeIds.length - converted };
   }
+}
+
+/**
+ * Ids of the matching dates, earliest first. A date whose reference already is a HU/AU date of the
+ * same vehicle stays out: converting it would break the reference's uniqueness.
+ */
+async function convertibleIds(
+  db: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  where: Prisma.VehicleNoticeWhereInput,
+): Promise<string[]> {
+  const candidates = await db.vehicleNotice.findMany({
+    where,
+    orderBy: [{ due_date: 'asc' }, { id: 'asc' }],
+    select: { id: true, vehicle_id: true, external_ref: true },
+  });
+  const refs = candidates.flatMap((row) => row.external_ref ?? []);
+  if (refs.length === 0) {
+    return candidates.map((row) => row.id);
+  }
+  const taken = await db.vehicleNotice.findMany({
+    where: {
+      tenant_id: tenantId,
+      type: VehicleNoticeType.HU_AU_DUE,
+      external_ref: { in: refs },
+    },
+    select: { vehicle_id: true, external_ref: true },
+  });
+  const keys = new Set(
+    taken.map((row) => `${row.vehicle_id}|${row.external_ref}`),
+  );
+  return candidates
+    .filter((row) => !keys.has(`${row.vehicle_id}|${row.external_ref}`))
+    .map((row) => row.id);
 }
 
 /** Open imported SERVICE dates of vehicles that may carry a HU/AU date. */
@@ -184,7 +222,12 @@ function searchWhere(
   };
   return [
     {
-      OR: [{ vehicle }, { external_ref: text }, { body: text }, { title: text }],
+      OR: [
+        { vehicle },
+        { external_ref: text },
+        { body: text },
+        { title: text },
+      ],
     },
   ];
 }

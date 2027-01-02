@@ -30,6 +30,7 @@ describe('VehiclePickerlDueService', () => {
   };
   let contactHints: { loadHints: jest.Mock };
   let prisma: {
+    legalEntity: { findMany: jest.Mock<any> };
     vehicle: { findFirst: jest.Mock };
     tenantMember: { findFirst: jest.Mock };
     pickerlHiddenVehicle: {
@@ -99,6 +100,9 @@ describe('VehiclePickerlDueService', () => {
       recordTenantMutation: jest.fn(),
     };
     prisma = {
+      legalEntity: {
+        findMany: jest.fn().mockResolvedValue([{ country_iso: 'AT' }]),
+      },
       vehicle: { findFirst: jest.fn() },
       tenantMember: { findFirst: jest.fn() },
       pickerlHiddenVehicle: {

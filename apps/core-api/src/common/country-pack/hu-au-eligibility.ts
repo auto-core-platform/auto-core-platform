@@ -46,3 +46,26 @@ export async function loadHuAuEligibility(
     allows: (siteId) => available && (siteId === null || !blocked.has(siteId)),
   };
 }
+
+/**
+ * Whether the due list of this active site shows the HU/AU dates instead of the §57a ones: the site
+ * belongs to a German legal entity. Without a site, every legal entity of the tenant must be German.
+ * Read from the site, not the session, so that API keys and jobs get the same list.
+ */
+export async function isHuAuSite(
+  db: Pick<Prisma.TransactionClient, 'legalEntity'>,
+  tenantId: string,
+  siteId: string | null,
+): Promise<boolean> {
+  const entities = await db.legalEntity.findMany({
+    where: {
+      tenant_id: tenantId,
+      ...(siteId ? { sites: { some: { id: siteId } } } : {}),
+    },
+    select: { country_iso: true },
+  });
+  return (
+    entities.length > 0 &&
+    entities.every((entity) => entity.country_iso === 'DE')
+  );
+}

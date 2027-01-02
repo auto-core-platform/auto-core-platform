@@ -20,12 +20,14 @@ const atCapabilities = {
   pickerl57a: true,
   kaufvertragAt: true,
   willhabenExport: true,
+  huAu: false,
 };
 const deCapabilities = {
   nova: false,
   pickerl57a: false,
   kaufvertragAt: true,
   willhabenExport: false,
+  huAu: true,
 };
 
 describe('Country pack session capabilities', () => {
@@ -96,27 +98,66 @@ describe('Country pack session capabilities', () => {
   // Each row must be refused while its capability is off. The padded and
   // repeated profile rows guard against a bypass of the willhaben gate; the
   // inspection-records and Pickerl workshop-order rows guard their decorators.
+  // The due list is shared with the German HU/AU (vehicle-hu-au.e2e-spec.ts).
   it.each([
     ['NoVA', 'post', '/api/vehicles/nova/calculate', {}],
-    ['Pickerl list', 'get', '/api/vehicles/pickerl-due', undefined],
-    ['Pickerl CSV', 'get', '/api/vehicles/pickerl-due/export', undefined],
-    ['Pickerl order', 'get', '/api/vehicles/00000000-0000-4000-8000-000000000000/pickerl-open-order', undefined],
-    ['inspection records', 'get', '/api/vehicles/00000000-0000-4000-8000-000000000000/inspection-records', undefined],
-    ['Pickerl workshop order', 'post', '/api/workshop/orders', { createPickerlTask: true }],
-    ['Pickerl registration order', 'post', '/api/workshop/registration-intakes/00000000-0000-4000-8000-000000000000/order', { createPickerlTask: true }],
-    ['Pickerl task', 'post', '/api/workshop/orders/00000000-0000-4000-8000-000000000000/tasks', { title: '§57a Begutachtung', isPickerl: true }],
-    ['willhaben export', 'get', '/api/vehicle-stock/00000000-0000-4000-8000-000000000000/listing/export/download?profile=WILLHABEN_GENERIC_V1', undefined],
-    ['willhaben export with padded profile', 'get', '/api/vehicle-stock/00000000-0000-4000-8000-000000000000/listing/export/download?profile=%20WILLHABEN_GENERIC_V1', undefined],
-    ['willhaben export with repeated profile', 'get', '/api/vehicle-stock/00000000-0000-4000-8000-000000000000/listing/export/download?profile=WILLHABEN_GENERIC_V1&profile=OTHER', undefined],
-  ] as const)('rejects %s when its capability is unavailable', async (_feature, method, path, body) => {
-    const response = await request(app.getHttpServer())
-      [method](path)
-      .set('Authorization', `Bearer ${createTestAuthToken(app.get(AuthService), tenantB)}`)
-      .send(body ?? {});
+    [
+      'inspection records',
+      'get',
+      '/api/vehicles/00000000-0000-4000-8000-000000000000/inspection-records',
+      undefined,
+    ],
+    [
+      'Pickerl workshop order',
+      'post',
+      '/api/workshop/orders',
+      { createPickerlTask: true },
+    ],
+    [
+      'Pickerl registration order',
+      'post',
+      '/api/workshop/registration-intakes/00000000-0000-4000-8000-000000000000/order',
+      { createPickerlTask: true },
+    ],
+    [
+      'Pickerl task',
+      'post',
+      '/api/workshop/orders/00000000-0000-4000-8000-000000000000/tasks',
+      { title: '§57a Begutachtung', isPickerl: true },
+    ],
+    [
+      'willhaben export',
+      'get',
+      '/api/vehicle-stock/00000000-0000-4000-8000-000000000000/listing/export/download?profile=WILLHABEN_GENERIC_V1',
+      undefined,
+    ],
+    [
+      'willhaben export with padded profile',
+      'get',
+      '/api/vehicle-stock/00000000-0000-4000-8000-000000000000/listing/export/download?profile=%20WILLHABEN_GENERIC_V1',
+      undefined,
+    ],
+    [
+      'willhaben export with repeated profile',
+      'get',
+      '/api/vehicle-stock/00000000-0000-4000-8000-000000000000/listing/export/download?profile=WILLHABEN_GENERIC_V1&profile=OTHER',
+      undefined,
+    ],
+  ] as const)(
+    'rejects %s when its capability is unavailable',
+    async (_feature, method, path, body) => {
+      const response = await request(app.getHttpServer())
+        [method](path)
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(app.get(AuthService), tenantB)}`,
+        )
+        .send(body ?? {});
 
-    expect(response.status).toBe(403);
-    expect(response.body.code).toBe('CAPABILITY_UNAVAILABLE');
-  });
+      expect(response.status).toBe(403);
+      expect(response.body.code).toBe('CAPABILITY_UNAVAILABLE');
+    },
+  );
 
   it('uses server-side tenant membership rather than token tenant claims', async () => {
     const res = await session(tenantA, tenantB.tenantId);
