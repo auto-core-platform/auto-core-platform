@@ -47,4 +47,6 @@ Wording used in the product: "HU/AU", "HU/AU fällig" (DE) and "HU/AU due" (EN).
 - Import: `vehicle_due_dates.csv` with kind `HU_AU` ([dictionary](../Platform/migration-csv-vehicles.md)).
 - Conversion of dates that were imported as `SERVICE` before this kind existed: `GET /api/vehicles/hu-au/service-dates` lists the open imported ones, `POST /api/vehicles/hu-au/service-dates/convert` converts the picked ones, at most 500 per request, each with an audit row. Nothing is converted without a selection. Permission: `vehicle.notice.manage`.
 
-There is no manual entry of an HU/AU date yet.
+In a tenant that also has a non-German legal entity, a vehicle without a site that has a §57a record is not offered for conversion.
+
+After the inspection the HU/AU notice on the vehicle page is marked done. There is no manual entry of an HU/AU date yet: the next one comes from an import.

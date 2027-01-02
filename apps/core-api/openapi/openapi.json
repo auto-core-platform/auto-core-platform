@@ -118793,6 +118793,9 @@
             "type": "string",
             "nullable": true
           },
+          "title": {
+            "type": "string"
+          },
           "due_date": {
             "type": "string",
             "format": "date"
@@ -118816,6 +118819,7 @@
           "plate",
           "vehicle",
           "customer_name",
+          "title",
           "due_date",
           "due_mileage",
           "external_ref",

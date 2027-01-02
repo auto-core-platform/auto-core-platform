@@ -28,6 +28,7 @@ const row = (id: string, plate: string) => ({
   due_date: "2027-05-31",
   due_mileage: null,
   external_ref: `REF-${id}`,
+  title: "Service",
   note: null,
 });
 
@@ -119,6 +120,26 @@ describe("HuAuServiceDatesDialog (AUT-4309)", () => {
       expect(screen.queryByText("M-AB 1 · VW Golf")).not.toBeInTheDocument(),
     );
     expect(submit(1)).toBeEnabled();
+  });
+
+  it("WHEN all shown dates are ticked during a search THEN hidden picks stay", async () => {
+    vi.mocked(fetchJsonWithAuth).mockImplementation(async (path) =>
+      String(path).includes("search=REF-n2")
+        ? { data: [row("n2", "M-AB 2")], total: 1 }
+        : { data: [row("n1", "M-AB 1"), row("n2", "M-AB 2")], total: 2 },
+    );
+    renderDialog();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /M-AB 1/ }));
+    const search = screen.getByRole("searchbox", { name: texts.search });
+    fireEvent.change(search, { target: { value: "REF-n2" } });
+    await waitFor(() =>
+      expect(screen.queryByText("M-AB 1 · VW Golf")).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: texts.selectAll }));
+
+    fireEvent.change(search, { target: { value: "" } });
+
+    await waitFor(() => expect(submit(2)).toBeEnabled());
   });
 
   it("WHEN there is nothing to convert THEN it says so", async () => {

@@ -24,6 +24,7 @@ const notice = (id: string, overrides: Row = {}): Row => ({
 
 function setup(options: {
   country?: 'DE' | 'AT';
+  mixed?: boolean;
   candidates?: Row[];
   taken?: Row[];
 }) {
@@ -47,6 +48,7 @@ function setup(options: {
     legalEntity: {
       findMany: jest.fn(async () => [
         { id: 'le-1', country_iso: options.country ?? 'DE' },
+        ...(options.mixed ? [{ id: 'le-2', country_iso: 'AT' }] : []),
       ]),
     },
     site: { findMany: jest.fn(async () => []) },
@@ -79,6 +81,20 @@ describe('VehicleHuAuConversionService', () => {
     expect(vehicleNotice.updateMany).not.toHaveBeenCalled();
   });
 
+  it('leaves out siteless vehicles with a §57a record only in a mixed tenant', async () => {
+    const german = setup({});
+    await german.service.preview();
+    expect(
+      JSON.stringify(german.vehicleNotice.findMany.mock.calls),
+    ).not.toContain('PICKERL_57A');
+
+    const mixed = setup({ mixed: true });
+    await mixed.service.preview();
+    expect(JSON.stringify(mixed.vehicleNotice.findMany.mock.calls)).toContain(
+      '{"site_id":null,"inspection_records":{"none":{"inspection_type":"PICKERL_57A"}}}',
+    );
+  });
+
   it('previews the dates without the ones whose reference is already a HU/AU date', async () => {
     const { service } = setup({
       candidates: [notice('n-1'), notice('n-2')],
@@ -92,6 +108,7 @@ describe('VehicleHuAuConversionService', () => {
       expect.objectContaining({
         notice_id: 'n-1',
         vehicle: 'Synthetic One',
+        title: 'Service',
         customer_name: 'Ada Muster',
         due_date: '2099-01-15',
       }),

@@ -79,6 +79,7 @@ export class VehicleHuAuConversionService {
         plate: notice.vehicle.plate,
         vehicle: `${notice.vehicle.make} ${notice.vehicle.model}`,
         customer_name: customerName(notice.vehicle.customer),
+        title: notice.title,
         due_date: dateToDay(notice.due_date) as string,
         due_mileage: notice.due_mileage,
         external_ref: notice.external_ref,
@@ -199,13 +200,27 @@ function convertibleWhere(
         vehicle: {
           decommissioned_at: null,
           OR: [
-            { site_id: null },
+            siteless(eligibility),
             { site_id: { notIn: eligibility.blockedSiteIds } },
           ],
         },
       },
       ...searchWhere(search),
     ],
+  };
+}
+
+/**
+ * Vehicles without a site. In a tenant that also works in another country, one with a §57a record is
+ * Austrian: converting its date would take the Pickerl away from it.
+ */
+function siteless(eligibility: HuAuEligibility): Prisma.VehicleWhereInput {
+  if (!eligibility.mixed) {
+    return { site_id: null };
+  }
+  return {
+    site_id: null,
+    inspection_records: { none: { inspection_type: 'PICKERL_57A' } },
   };
 }
 

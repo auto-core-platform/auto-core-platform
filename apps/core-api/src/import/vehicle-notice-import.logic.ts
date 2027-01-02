@@ -365,8 +365,11 @@ function referenceKey(
   type: VehicleNoticeType,
   ref: string | null,
 ): string | null {
-  return ref && REFERENCE_REQUIRED_TYPES.includes(type)
-    ? `${vehicleId}|${type}|ref|${ref}`
+  // A SERVICE_DUE date converted to HU/AU keeps its reference taken (AUT-4309).
+  const referenceType =
+    type === VehicleNoticeType.HU_AU_DUE ? VehicleNoticeType.SERVICE_DUE : type;
+  return ref && REFERENCE_REQUIRED_TYPES.includes(referenceType)
+    ? `${vehicleId}|${referenceType}|ref|${ref}`
     : null;
 }
 

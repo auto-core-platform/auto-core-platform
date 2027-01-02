@@ -41,6 +41,9 @@ export class HuAuServiceDateDto {
   @ApiProperty({ type: String, nullable: true })
   customer_name!: string | null;
 
+  @ApiProperty()
+  title!: string;
+
   @ApiProperty({ format: 'date' })
   due_date!: string;
 

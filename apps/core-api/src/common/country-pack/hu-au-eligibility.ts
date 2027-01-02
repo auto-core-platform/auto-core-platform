@@ -5,6 +5,8 @@ type Db = Pick<Prisma.TransactionClient, 'legalEntity' | 'site'>;
 export type HuAuEligibility = {
   /** False without a German legal entity: then no vehicle may get a HU/AU date. */
   available: boolean;
+  /** The tenant also has a legal entity of another country. */
+  mixed: boolean;
   /** Sites of other countries; their vehicles may not get one either. */
   blockedSiteIds: string[];
   /** Whether a vehicle at this site may get a HU/AU date. */
@@ -42,6 +44,7 @@ export async function loadHuAuEligibility(
   const blocked = new Set(blockedSiteIds);
   return {
     available,
+    mixed: otherEntityIds.length > 0,
     blockedSiteIds,
     allows: (siteId) => available && (siteId === null || !blocked.has(siteId)),
   };

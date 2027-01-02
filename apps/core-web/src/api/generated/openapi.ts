@@ -37577,6 +37577,7 @@ export interface components {
             plate: string | null;
             vehicle: string;
             customer_name: string | null;
+            title: string;
             /** Format: date */
             due_date: string;
             due_mileage: number | null;

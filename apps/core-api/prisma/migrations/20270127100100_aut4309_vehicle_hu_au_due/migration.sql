@@ -91,7 +91,7 @@ RETURNS VOID LANGUAGE sql AS $$
   UPDATE "vehicles" v
      SET "hu_au_applies" = acp_vehicle_hu_au_applies(v."tenant_id", v."site_id", v."hu_au_due_date")
    WHERE v."tenant_id" = p_tenant_id
-     AND (v."site_id" IS NULL OR v."site_id" = p_site_id)
+     AND (p_site_id IS NULL OR v."site_id" IS NULL OR v."site_id" = p_site_id)
      AND v."hu_au_applies" IS DISTINCT FROM
          acp_vehicle_hu_au_applies(v."tenant_id", v."site_id", v."hu_au_due_date");
 $$;

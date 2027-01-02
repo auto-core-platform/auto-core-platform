@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { CapabilityGate } from '@/components/CapabilityGate'
+import { isHuAuDue } from '@/hooks/useInspectionWording'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { vehiclePickerl, type PickerlDue, type VehiclePickerl } from '@/features/vehicle-stock/pickerl-month'
 
@@ -15,7 +16,7 @@ function PickerlValue({ pickerl }: { pickerl: VehiclePickerl }) {
 /** Key figure on the stock detail; absent where §57a does not apply. */
 export function PickerlFigure({ due }: { due: PickerlDue | undefined }) {
   const { t } = useTranslation('vehicleStock')
-  if (!due) return null
+  if (!due || isHuAuDue(due)) return null
   return (
     <CapabilityGate capability="pickerl57a">
       <div data-testid="stock-figure-pickerl" className="min-w-0">
@@ -46,7 +47,7 @@ function SaleHint({ pickerl }: { pickerl: VehiclePickerl }) {
 
 /** On the sale: a hint only, an expired sticker never blocks the sale. */
 export function VehicleSalePickerlNotice({ due }: { due: PickerlDue | undefined }) {
-  if (!due) return null
+  if (!due || isHuAuDue(due)) return null
   return (
     <CapabilityGate capability="pickerl57a">
       <SaleHint pickerl={vehiclePickerl(due)} />

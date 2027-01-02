@@ -59,6 +59,7 @@ function ServiceDateRow({
           <span className="block text-muted-foreground">
             {details.join(" · ")}
           </span>
+          <span className="block">{row.title}</span>
           {row.note ? (
             <span className="block text-muted-foreground">{row.note}</span>
           ) : null}
@@ -123,11 +124,14 @@ function ServiceDateList({
       <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 text-sm font-medium">
         <Checkbox
           checked={allShown}
-          onCheckedChange={(value) =>
-            setSelected(
-              new Set(value === true ? rows.map((row) => row.notice_id) : []),
-            )
-          }
+          onCheckedChange={(value) => {
+            const next = new Set(selected);
+            for (const row of rows) {
+              if (value === true) next.add(row.notice_id);
+              else next.delete(row.notice_id);
+            }
+            setSelected(next);
+          }}
         />
         {t("huAu.convert.selectAll")}
       </label>
@@ -198,7 +202,7 @@ export function HuAuServiceDatesDialog({ onClose }: { onClose: () => void }) {
             <div className="flex items-center gap-2">
               <DialogTitle>{t("vehicles:huAu.convert.title")}</DialogTitle>
               <InfoHint label={t("vehicles:huAu.convert.hintAria")}>
-                {t("vehicles:huAu.convert.hint")}
+                {t("vehicles:huAu.convert.info")}
               </InfoHint>
             </div>
           </DialogHeader>

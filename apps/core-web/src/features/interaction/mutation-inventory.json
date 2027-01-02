@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "vehicle.huAu.convert",
+      "owningHook": "useConvertHuAuServiceDates",
+      "sourceFile": "api/hu-au.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides which picked dates are still convertible and audits each one."
+    },
+    {
       "operationId": "workshop.order.credit-limit-confirm",
       "owningHook": "useCreditLimitNotice",
       "sourceFile": "pages/workshop/components/use-credit-limit-notice.tsx",

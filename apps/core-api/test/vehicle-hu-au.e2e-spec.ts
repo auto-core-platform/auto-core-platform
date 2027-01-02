@@ -7,6 +7,7 @@ import {
 import {
   createMemberBearer,
   createTenantAwarePrisma,
+  resolveTestMainSiteId,
 } from './tenant-test-utils.js';
 
 const SOURCE = 'synthetic-import';
@@ -166,6 +167,24 @@ describe('German HU/AU due dates (e2e)', () => {
     ]);
   });
 
+  it('marks a performed HU/AU done and takes the vehicle off the list', async () => {
+    await importDue([dueRow('HU_AU', dayInMonth(-1))]);
+    const [notice] = await notices();
+
+    await request(suite.app.getHttpServer())
+      .post(`/api/vehicles/${germanVehicleId}/notices/${notice.id}/resolve`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      // Without a workshop order the dialog asks for a reason.
+      .send({ status: 'DONE', resolution_reason: 'OTHER' })
+      .expect(201);
+
+    expect((await germanVehicle()).hu_au_due_date).toBeNull();
+    const list = await get('/api/vehicles/pickerl-due?status=OVERDUE').expect(
+      200,
+    );
+    expect(list.body.data).toEqual([]);
+  });
+
   it('drops the HU/AU state when the date is resolved and when the workshop stops being German', async () => {
     await importDue([dueRow('HU_AU', dayInMonth(1))]);
     const [notice] = await notices();
@@ -176,6 +195,17 @@ describe('German HU/AU due dates (e2e)', () => {
     });
     expect((await germanVehicle()).hu_au_due_date).toBeNull();
 
+    // A vehicle at a site follows the change of that site's legal entity too.
+    await suite.prisma.vehicle.updateMany({
+      where: { tenant_id: suite.tenant.tenantId, id: germanVehicleId },
+      data: {
+        site_id: await resolveTestMainSiteId(
+          suite.basePrisma,
+          suite.tenant.tenantId,
+        ),
+      },
+    });
+    expect((await germanVehicle()).hu_au_applies).toBe(true);
     await suite.prisma.legalEntity.updateMany({
       where: { tenant_id: suite.tenant.tenantId },
       data: { country_iso: 'AT' },
