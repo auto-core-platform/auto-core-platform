@@ -4,9 +4,9 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAuthSession } from '@/api/auth-session'
-import type { SearchGroup, SearchResult } from '@/api/search'
+import type { SearchGroup, SearchResult, SearchResultType } from '@/api/search'
 import type { MeSite } from '@/api/sites'
-import { isMechanicProfile } from '@/access/access'
+import { can, isMechanicProfile, type Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Badge } from '@/components/ui/badge'
 import { CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command'
@@ -25,7 +25,7 @@ import type { RecentSearchItem } from './global-search-recent'
 import {
   getSearchPrefixes,
   SEARCH_TYPE_REGISTRY,
-  searchTypesForPermissions,
+  SEARCH_TYPE_PERMISSIONS,
   searchTypesForRole,
 } from './global-search-types'
 
@@ -256,6 +256,16 @@ export function RecentItemsGroup({
         </ResultRow>
       ))}
     </CommandGroup>
+  )
+}
+
+/**
+ * Search types the server returns to a member without a system role. Lives here and not in the types module: that one
+ * is part of the startup bundle, which must not pull in the access module.
+ */
+function searchTypesForPermissions(access: Access): SearchResultType[] {
+  return Object.entries(SEARCH_TYPE_PERMISSIONS).flatMap(([type, permission]) =>
+    can(access, permission) ? [type as SearchResultType] : [],
   )
 }
 

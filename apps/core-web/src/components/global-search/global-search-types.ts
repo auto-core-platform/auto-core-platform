@@ -1,4 +1,3 @@
-import { can, type Access } from '@/access/access'
 import type { PermissionId } from '@/access/permission-ids.generated'
 import {
   ArrowRightLeft,
@@ -141,7 +140,7 @@ export function searchTypesForRole(role: string | null | undefined): SearchResul
 }
 
 /** Mirrors the API for a member with custom roles only: the right of the record type's list (a core-api spec compares). */
-const SEARCH_TYPE_PERMISSIONS: Partial<Record<SearchResultType, PermissionId>> = {
+export const SEARCH_TYPE_PERMISSIONS: Partial<Record<SearchResultType, PermissionId>> = {
   customer: 'customer.read',
   vehicle: 'vehicle.read',
   stock_vehicle: 'vehicle_stock.read',
@@ -163,14 +162,6 @@ const SEARCH_TYPE_PERMISSIONS: Partial<Record<SearchResultType, PermissionId>> =
   stock_transfer: 'stock.transfer.read',
   inventory_count: 'stock.count.read',
   vehicle_notice: 'vehicle.notice.read',
-}
-
-/** Search types the server returns to a member without a system role. */
-export function searchTypesForPermissions(access: Access): SearchResultType[] {
-  return SEARCH_TYPES.filter((type) => {
-    const permission = SEARCH_TYPE_PERMISSIONS[type]
-    return permission !== undefined && can(access, permission)
-  })
 }
 
 /** One entry per distinct prefix, labelled by the first type that uses it; `allowed` limits it to those types. */
