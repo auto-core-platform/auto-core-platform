@@ -655,8 +655,7 @@ export class ImportWorkerOrchestration {
       return null;
     }
     const batchSize =
-      handlers[job.entity_type as ImplementedImportEntityType]
-        ?.applyBatchSize ?? IMPORT_APPLY_BATCH_SIZE;
+      handlers[job.entity_type]?.applyBatchSize ?? IMPORT_APPLY_BATCH_SIZE;
     const batch = await this.readBackgroundApplyBatch(
       tenantId,
       jobId,
