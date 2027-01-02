@@ -13,4 +13,10 @@ describe('vehicle import template (Erstzulassung)', () => {
       'Fahrzeug-Nr;FIN;Kennzeichen;Marke;Modell;Baujahr;Erstzulassung;Kilometerstand;Farbe;Kunden-Nr;Schlüsselnummer',
     );
   });
+
+  it('does not require the model year column (AUT-4306)', () => {
+    const template = getImportTemplate(ImportEntityType.VEHICLE);
+
+    expect(template.fields.find((f) => f.key === 'year')?.required).toBe(false);
+  });
 });

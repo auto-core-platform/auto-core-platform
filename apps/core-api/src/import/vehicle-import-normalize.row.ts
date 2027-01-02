@@ -24,14 +24,35 @@ function cellValue(
   return record[column]?.trim() ?? '';
 }
 
-function parseYear(raw: string): number | null {
+/** `null` is an empty cell (year unknown), `undefined` a value that is no model year. */
+function parseYear(raw: string): number | null | undefined {
+  if (!raw) {
+    return null;
+  }
   // Legacy systems often export the model year as month/year.
   const monthYear = /^(?:0?[1-9]|1[0-2])\/(\d{4})$/.exec(raw.trim());
   const parsed = Number.parseInt(monthYear?.[1] ?? raw.trim(), 10);
   if (!Number.isFinite(parsed) || parsed < 1900 || parsed > 2100) {
-    return null;
+    return undefined;
   }
   return parsed;
+}
+
+function readMappedYear(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  issues: ImportRowIssue[],
+): number | null {
+  const year = parseYear(cellValue(record, mapping, 'year'));
+  if (year !== undefined) {
+    return year;
+  }
+  issues.push({
+    code: 'IMPORT_YEAR_INVALID',
+    message: 'year must be a valid model year',
+    field: 'year',
+  });
+  return null;
 }
 
 function readMappedMileage(
@@ -104,7 +125,6 @@ export function normalizeVehicleRow(
 
   const make = cellValue(record, mapping, 'make');
   const model = cellValue(record, mapping, 'model');
-  const year = parseYear(cellValue(record, mapping, 'year'));
 
   if (!make) {
     issues.push({
@@ -120,13 +140,7 @@ export function normalizeVehicleRow(
       field: 'model',
     });
   }
-  if (year === null) {
-    issues.push({
-      code: 'IMPORT_YEAR_INVALID',
-      message: 'year must be a valid model year',
-      field: 'year',
-    });
-  }
+  const year = readMappedYear(record, mapping, issues);
 
   const ownerExternalIdRaw = cellValue(
     record,
@@ -160,7 +174,7 @@ export function normalizeVehicleRow(
       plate,
       make,
       model,
-      year: year!,
+      year,
       mileage,
       color: cellValue(record, mapping, 'color') || null,
       owner_customer_external_id: ownerExternalId,

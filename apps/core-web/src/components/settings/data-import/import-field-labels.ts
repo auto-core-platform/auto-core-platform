@@ -158,7 +158,7 @@ export const VEHICLE_IMPORT_FIELDS: ImportFieldDefinition[] = [
   },
   {
     key: 'year',
-    required: true,
+    required: false,
     headerAliases: ['baujahr', 'year', 'model year', 'bj'],
   },
   {

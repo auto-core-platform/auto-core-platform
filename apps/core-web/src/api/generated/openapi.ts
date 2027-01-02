@@ -41203,6 +41203,8 @@ export interface components {
             flagged_jumps?: number;
             /** @description Customer dry run: rows whose e-mail another customer uses too; they keep it. */
             shared_email?: number;
+            /** @description Vehicle dry run: new vehicles imported with an unknown model year. */
+            unknown_year?: number;
             price_below_cost?: number;
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
@@ -41410,8 +41412,7 @@ export interface components {
              *         "required_fields": [
              *           "external_id",
              *           "make",
-             *           "model",
-             *           "year"
+             *           "model"
              *         ]
              *       },
              *       {
