@@ -92,7 +92,11 @@ describe('estimate task selection (AUT-3886)', () => {
     const snapshot = snapshotOf();
     const expected = buildWorkshopEstimateTotals(
       buildWorkshopEstimateLines(
-        [source('b1', '100.07'), source('b2', '33.33'), source('c1', '10.01')],
+        [
+          source('b1', '100.07'),
+          source('b2', '33.33'),
+          source('c1', '10.01'),
+        ],
         pricing,
       ),
     );

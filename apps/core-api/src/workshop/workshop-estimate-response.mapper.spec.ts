@@ -14,7 +14,7 @@ const base = {
   overrun: null,
   sendEnabled: false,
   intakeQuestionRequired: false,
-  remoteLinkBlocked: false,
+    remoteLinkBlocked: false,
   thresholdPct: '15.00',
   liveTotalGross: '192.00',
   customerSendBlockers: [],

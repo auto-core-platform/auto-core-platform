@@ -50,8 +50,8 @@ function prismaStub() {
       findFirst: jest.fn().mockResolvedValue(STORED_ROW),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    $transaction: jest.fn(
-      async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
+    $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
+      callback(tx),
     ),
   };
   const service = new WorkshopEstimateOverrunService(
@@ -160,10 +160,9 @@ describe('WorkshopEstimateOverrunService', () => {
       const { client, service } = prismaStub();
       client.workshopEstimateOverrun.updateMany.mockResolvedValue({ count: 0 });
 
-      const error = await service.recordNotice(NOTICE).then(
-        () => null,
-        (caught: unknown) => caught,
-      );
+      const error = await service
+        .recordNotice(NOTICE)
+        .then(() => null, (caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toMatchObject({

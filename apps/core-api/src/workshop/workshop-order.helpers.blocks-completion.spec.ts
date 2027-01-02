@@ -127,8 +127,8 @@ describe('normalizeWorkshopOrder loaner car (AUT-3996)', () => {
     const order = normalize({ id: 'v1', loaner_fleet_entry: { id: 'l1' } });
     expect(order).toMatchObject({ loanerVehicleId: 'l1' });
     expect(order.vehicle).not.toHaveProperty('loaner_fleet_entry');
-    expect(
-      normalize({ id: 'v2', loaner_fleet_entry: null }),
-    ).not.toHaveProperty('loanerVehicleId');
+    expect(normalize({ id: 'v2', loaner_fleet_entry: null })).not.toHaveProperty(
+      'loanerVehicleId',
+    );
   });
 });

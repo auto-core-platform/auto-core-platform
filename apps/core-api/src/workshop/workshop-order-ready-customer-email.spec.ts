@@ -26,10 +26,7 @@ describe('buildWorkshopOrderReadyCustomerEmail', () => {
       salutation: 'MR' as const,
       title: 'Dr.',
     };
-    const generated = buildWorkshopOrderReadyCustomerEmail({
-      ...BASE,
-      customer,
-    });
+    const generated = buildWorkshopOrderReadyCustomerEmail({ ...BASE, customer });
     const overridden = buildWorkshopOrderReadyCustomerEmail({
       ...BASE,
       customer: { ...customer, letter_salutation: 'Lieber Max' },

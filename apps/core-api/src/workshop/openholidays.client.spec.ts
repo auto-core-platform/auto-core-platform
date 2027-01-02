@@ -66,17 +66,15 @@ describe('OpenHolidays client', () => {
   });
 
   it('throws timeout when the vendor exceeds 3s', async () => {
-    const fetchMock = jest
-      .fn()
-      .mockImplementation((_url: string, init?: RequestInit) => {
-        return new Promise((_, reject) => {
-          init?.signal?.addEventListener('abort', () => {
-            const error = new Error('aborted');
-            error.name = 'AbortError';
-            reject(error);
-          });
+    const fetchMock = jest.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      return new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const error = new Error('aborted');
+          error.name = 'AbortError';
+          reject(error);
         });
       });
+    });
 
     jest.useFakeTimers();
     const pending = fetchPublicHolidays(

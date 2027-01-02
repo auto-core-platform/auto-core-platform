@@ -5,9 +5,7 @@ import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
 const scope = { tenantId: 'tenant-1', siteId: 'site-graz', id: 'wo-1' };
 
 function setup(found: { site: { id: string; name: string } } | null) {
-  const findFirst = jest
-    .fn<(args: unknown) => Promise<unknown>>()
-    .mockResolvedValue(found);
+  const findFirst = jest.fn<(args: unknown) => Promise<unknown>>().mockResolvedValue(found);
   const prisma = { workshopOrder: { findFirst } } as unknown as PrismaService;
   return { prisma, findFirst };
 }

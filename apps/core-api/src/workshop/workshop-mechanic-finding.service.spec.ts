@@ -7,9 +7,7 @@ const TASK_ID = '22222222-2222-4222-8222-222222222222';
 function build(proposals: unknown[], orderFound = true, role = 'OWNER') {
   const prisma = {
     workshopOrder: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
+      findFirst: jest.fn().mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
     },
     agentProposal: { findMany: jest.fn().mockResolvedValue(proposals) },
     workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
@@ -47,14 +45,10 @@ describe('WorkshopMechanicFindingService mechanic name', () => {
     };
   };
   const setup = (rows: unknown[]) => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([{ id: 'emp-1', name: 'Lukas Hofer' }]);
+    const findMany = jest.fn().mockResolvedValue([{ id: 'emp-1', name: 'Lukas Hofer' }]);
     const service = new WorkshopMechanicFindingService(
       {
-        workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }),
-        },
+        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
         agentProposal: { findMany: jest.fn().mockResolvedValue(rows) },
         workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
         employee: { findMany },
@@ -97,9 +91,7 @@ describe('WorkshopMechanicFindingService created task (AUT-4825)', () => {
     };
     const service = new WorkshopMechanicFindingService(
       {
-        workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }),
-        },
+        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
         agentProposal: { findMany: jest.fn().mockResolvedValue([row]) },
         workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
         workshopTask: { findMany },
@@ -122,20 +114,13 @@ describe('WorkshopMechanicFindingService created task (AUT-4825)', () => {
     const result = await service.listForOrder(ORDER_ID);
     expect(result.data[0].created_task_id).toBe(expected);
     expect(findMany).toHaveBeenCalledWith({
-      where: {
-        tenant_id: 'tenant-1',
-        workshop_order_id: ORDER_ID,
-        id: { in: ['task-new'] },
-      },
+      where: { tenant_id: 'tenant-1', workshop_order_id: ORDER_ID, id: { in: ['task-new'] } },
       select: { id: true },
     });
   });
 
   it('ignores the id on a finding with proposed lines', async () => {
-    const { service, findMany } = setup(
-      { proposed_line_items: [{ type: 'PART' }] },
-      ['task-new'],
-    );
+    const { service, findMany } = setup({ proposed_line_items: [{ type: 'PART' }] }, ['task-new']);
     const result = await service.listForOrder(ORDER_ID);
     expect(result.data[0].created_task_id).toBeNull();
     expect(findMany).not.toHaveBeenCalled();
@@ -145,24 +130,10 @@ describe('WorkshopMechanicFindingService created task (AUT-4825)', () => {
 describe('WorkshopMechanicFindingService proposed lines', () => {
   it('returns the proposed lines of the finding', async () => {
     const lines = [
-      {
-        type: 'PART',
-        item_no: 'RL-1',
-        description: 'Radlager',
-        quantity: 1,
-        unit_price_cents: 8900,
-      },
-      {
-        type: 'LABOR',
-        item_no: 'AW',
-        description: 'Einbau',
-        quantity: 1.5,
-        unit_price_cents: 12800,
-      },
+      { type: 'PART', item_no: 'RL-1', description: 'Radlager', quantity: 1, unit_price_cents: 8900 },
+      { type: 'LABOR', item_no: 'AW', description: 'Einbau', quantity: 1.5, unit_price_cents: 12800 },
     ];
-    const result = await build([
-      proposal({ proposed_line_items: lines }),
-    ]).listForOrder(ORDER_ID);
+    const result = await build([proposal({ proposed_line_items: lines })]).listForOrder(ORDER_ID);
     expect(result.data[0].proposed_line_items).toEqual(
       lines.map((line) => ({ ...line, labor_operation_id: null })),
     );
@@ -170,23 +141,19 @@ describe('WorkshopMechanicFindingService proposed lines', () => {
 
   it('returns an empty list and skips malformed lines', async () => {
     const result = await build([
-      proposal({
-        proposed_line_items: [{ type: 'PART', item_no: 'x' }, 'junk'],
-      }),
+      proposal({ proposed_line_items: [{ type: 'PART', item_no: 'x' }, 'junk'] }),
     ]).listForOrder(ORDER_ID);
     expect(result.data[0].proposed_line_items).toEqual([]);
   });
 
   it('rejects an unknown order', async () => {
-    await expect(
-      build([], false).listForOrder(ORDER_ID),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(build([], false).listForOrder(ORDER_ID)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('rejects roles without estimate access with 403', async () => {
-    await expect(
-      build([], true, 'MECHANIC').listForOrder(ORDER_ID),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(build([], true, 'MECHANIC').listForOrder(ORDER_ID)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });
 
@@ -202,23 +169,17 @@ const mediaRow = (id: string) => ({
 function buildWithMedia(role = 'OWNER', orderFound = true) {
   const prisma = {
     workshopOrder: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
+      findFirst: jest.fn().mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
     },
     agentProposal: {
       findMany: jest
         .fn()
         // the listed findings, then the not-rejected proposals that decide "sent"
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([
-          { payload_json: { finding: { media: [{ id: 'm-sent' }] } } },
-        ]),
+        .mockResolvedValueOnce([{ payload_json: { finding: { media: [{ id: 'm-sent' }] } } }]),
     },
     workshopMedia: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([mediaRow('m-sent'), mediaRow('m-open')]),
+      findMany: jest.fn().mockResolvedValue([mediaRow('m-sent'), mediaRow('m-open')]),
     },
   };
   const service = new WorkshopMechanicFindingService(
@@ -241,9 +202,7 @@ describe('WorkshopMechanicFindingService job media (AUT-4463)', () => {
   it('lists every task photo of the order and marks the ones not sent as a finding', async () => {
     const { service, prisma } = buildWithMedia();
     const result = await service.listForOrder(ORDER_ID);
-    expect(
-      result.job_media.map((m) => [m.id, m.sent_as_finding, m.read_url]),
-    ).toEqual([
+    expect(result.job_media.map((m) => [m.id, m.sent_as_finding, m.read_url])).toEqual([
       ['m-sent', true, 'https://storage.test/key/m-sent'],
       ['m-open', false, 'https://storage.test/key/m-open'],
     ]);
@@ -268,22 +227,15 @@ describe('WorkshopMechanicFindingService job media (AUT-4463)', () => {
     expect(result.job_media).toEqual([]);
   });
 
-  it.each(['TECH', 'FINANCE', 'USER'])(
-    'refuses the %s role before reading any photo',
-    async (role) => {
-      const { service, prisma } = buildWithMedia(role);
-      await expect(service.listForOrder(ORDER_ID)).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
-      expect(prisma.workshopMedia.findMany).not.toHaveBeenCalled();
-    },
-  );
+  it.each(['TECH', 'FINANCE', 'USER'])('refuses the %s role before reading any photo', async (role) => {
+    const { service, prisma } = buildWithMedia(role);
+    await expect(service.listForOrder(ORDER_ID)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.workshopMedia.findMany).not.toHaveBeenCalled();
+  });
 
   it('answers 404 for an order of another company or site and reads no photo', async () => {
     const { service, prisma } = buildWithMedia('OWNER', false);
-    await expect(service.listForOrder(ORDER_ID)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(service.listForOrder(ORDER_ID)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.workshopMedia.findMany).not.toHaveBeenCalled();
   });
 });

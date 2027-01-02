@@ -10,8 +10,9 @@ function codeOf(fn: () => void): string | undefined {
   try {
     fn();
   } catch (error) {
-    return ((error as BadRequestException).getResponse() as { code?: string })
-      .code;
+    return (
+      (error as BadRequestException).getResponse() as { code?: string }
+    ).code;
   }
   return undefined;
 }

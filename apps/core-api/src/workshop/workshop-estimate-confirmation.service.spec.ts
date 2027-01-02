@@ -45,9 +45,7 @@ function build(customerRow = customer()) {
         },
       }),
     },
-    tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
-    },
+    tenant: { findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
   };
   const outbox = {
@@ -60,13 +58,7 @@ function build(customerRow = customer()) {
     asFake<NotificationOutboxService>(outbox),
     asFake<NotificationCloudTasksService>(wakeUps),
   );
-  return {
-    service,
-    tx,
-    outbox,
-    wakeUps,
-    run: (input = INPUT) => service.queueInTx(tx as never, input),
-  };
+  return { service, tx, outbox, wakeUps, run: (input = INPUT) => service.queueInTx(tx as never, input) };
 }
 
 describe('WorkshopEstimateConfirmationService (AUT-3882)', () => {
@@ -77,8 +69,7 @@ describe('WorkshopEstimateConfirmationService (AUT-3882)', () => {
   });
 
   afterAll(() => {
-    if (previous === undefined)
-      delete process.env.CUSTOMER_ESTIMATE_SEND_ENABLED;
+    if (previous === undefined) delete process.env.CUSTOMER_ESTIMATE_SEND_ENABLED;
     else process.env.CUSTOMER_ESTIMATE_SEND_ENABLED = previous;
   });
 
@@ -87,10 +78,7 @@ describe('WorkshopEstimateConfirmationService (AUT-3882)', () => {
     async (channel) => {
       const { run, outbox } = build();
 
-      await expect(run({ ...INPUT, channel })).resolves.toEqual({
-        id: 'outbox-1',
-        recipientEmail: 'erika@example.at',
-      });
+      await expect(run({ ...INPUT, channel })).resolves.toEqual({ id: 'outbox-1', recipientEmail: 'erika@example.at' });
 
       expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
       const [, row] = outbox.enqueueInTx.mock.calls[0];

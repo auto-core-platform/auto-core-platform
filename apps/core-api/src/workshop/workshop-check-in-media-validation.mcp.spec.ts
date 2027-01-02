@@ -19,7 +19,10 @@ describe('assertMcpWorkshopMediaUploadDeclared', () => {
 
   it('rejects oversize declarations', () => {
     expect(() =>
-      assertMcpWorkshopMediaUploadDeclared('image/png', 50 * 1024 * 1024 + 1),
+      assertMcpWorkshopMediaUploadDeclared(
+        'image/png',
+        50 * 1024 * 1024 + 1,
+      ),
     ).toThrow(BadRequestException);
   });
 });

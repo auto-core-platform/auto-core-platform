@@ -328,12 +328,7 @@ describe('VehicleWriteService', () => {
 
     it.each([
       [false, { code: 'VEHICLE_FIELD_CONFLICT' }],
-      [
-        true,
-        {
-          message: 'Vehicle VIN or plate changed while updating; please retry',
-        },
-      ],
+      [true, { message: 'Vehicle VIN or plate changed while updating; please retry' }],
     ])(
       'when the guard missed and the expected values still match=%s it names the cause',
       async (stillExpected, response) => {

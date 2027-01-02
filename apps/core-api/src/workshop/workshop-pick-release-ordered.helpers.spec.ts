@@ -20,13 +20,10 @@ function slice(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function arrange(
-  reservations: ReturnType<typeof slice>[],
-  line: unknown = {
-    id: 'line-1',
-    workshop_task_id: 'task-1',
-  },
-) {
+function arrange(reservations: ReturnType<typeof slice>[], line: unknown = {
+  id: 'line-1',
+  workshop_task_id: 'task-1',
+}) {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
     workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(line) },

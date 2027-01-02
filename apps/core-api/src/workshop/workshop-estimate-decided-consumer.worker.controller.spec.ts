@@ -101,22 +101,16 @@ describe('WorkshopEstimateDecidedConsumerWorkerController', () => {
       label: 'wrong-length',
       task: { ...VALID_TASK, signature: VALID_TASK.signature.slice(1) },
     },
-  ])(
-    'acknowledges a $label signature with 204 without running the consumer',
-    async ({ task }) => {
-      await postTask(task).expect(204);
+  ])('acknowledges a $label signature with 204 without running the consumer', async ({ task }) => {
+    await postTask(task).expect(204);
 
-      expect(processTenantBatch).not.toHaveBeenCalled();
-    },
-  );
+    expect(processTenantBatch).not.toHaveBeenCalled();
+  });
 
   it('returns 204 for a valid signed task', async () => {
     await postTask(VALID_TASK).expect(204);
 
-    expect(processTenantBatch).toHaveBeenCalledWith(
-      TENANT_ID,
-      expect.any(Date),
-    );
+    expect(processTenantBatch).toHaveBeenCalledWith(TENANT_ID, expect.any(Date));
   });
 
   it('returns 500 when processing fails so Cloud Tasks still retries', async () => {

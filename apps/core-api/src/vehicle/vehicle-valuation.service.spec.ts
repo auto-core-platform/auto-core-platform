@@ -51,8 +51,10 @@ function fixtureResponse(
   cases: Record<string, { response: Record<string, unknown> }>,
   caseKey: string,
 ) {
-  const { httpStatus: _httpStatus, ...body } = cases[caseKey]
-    .response as Record<string, unknown> & { httpStatus?: number };
+  const { httpStatus: _httpStatus, ...body } = cases[caseKey].response as Record<
+    string,
+    unknown
+  > & { httpStatus?: number };
   return body;
 }
 
@@ -72,10 +74,7 @@ describe('VehicleValuationService', () => {
     user: { findUnique: jest.Mock };
     tenantMember: { findFirst: jest.Mock };
   };
-  let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
-  };
+  let tenantContext: { getTenantId: jest.Mock; getAuthenticatedUser: jest.Mock };
   let siteContext: { getSiteId: jest.Mock };
   let provider: jest.Mocked<VehicleValuationProvider>;
   let fixtureProvider: FixtureVehicleValuationProvider;
@@ -164,9 +163,7 @@ describe('VehicleValuationService', () => {
     expect(result.amount).toBe('14850.00');
     expect(result.stale).toBe(false);
     expect(prisma.vehicleValuationSnapshot.create).toHaveBeenCalledTimes(1);
-    expect(
-      prisma.vehicleValuationSnapshot.create.mock.calls[0][0].data,
-    ).toMatchObject({
+    expect(prisma.vehicleValuationSnapshot.create.mock.calls[0][0].data).toMatchObject({
       national_code: '100527',
       mileage_km: 84200,
     });
@@ -189,10 +186,7 @@ describe('VehicleValuationService', () => {
         now,
       ),
     ).rejects.toMatchObject({
-      response: fixtureResponse(
-        fixtures.cases,
-        'uncertain-identity-vin-shaped',
-      ),
+      response: fixtureResponse(fixtures.cases, 'uncertain-identity-vin-shaped'),
     });
 
     expect(provider.quote).not.toHaveBeenCalled();
@@ -288,9 +282,7 @@ describe('VehicleValuationService', () => {
   });
 
   it('lists valuations with stale flag on read', async () => {
-    const readOn = new Date(
-      `${fixtures.cases['stale-valuation'].readOn}T12:00:00.000Z`,
-    );
+    const readOn = new Date(`${fixtures.cases['stale-valuation'].readOn}T12:00:00.000Z`);
     mockVehicle({ id: baseVehicle.id });
     prisma.vehicleValuationSnapshot.findMany.mockResolvedValue([
       {
@@ -298,7 +290,7 @@ describe('VehicleValuationService', () => {
         national_code: '100527',
         mileage_km: 84200,
         condition: 'ROADWORTHY_AVERAGE',
-        amount: { toFixed: () => '15100.00' },
+        amount: { toFixed: () => '15100.00', },
         reference_version: 'synthetic-ref-2026-09',
         contract_version: 'acp-valuation-contract-1',
         provider_as_of: new Date('2026-10-01T00:00:00.000Z'),
@@ -548,14 +540,14 @@ describe('VehicleValuationService with disabled production provider', () => {
       throw new Error('expected ServiceUnavailableException');
     } catch (error) {
       expect(error).toBeInstanceOf(ServiceUnavailableException);
-      expect(
-        (error as ServiceUnavailableException).getResponse(),
-      ).toMatchObject(fixtureResponse(fixtures.cases, 'provider-unavailable'));
+      expect((error as ServiceUnavailableException).getResponse()).toMatchObject(
+        fixtureResponse(fixtures.cases, 'provider-unavailable'),
+      );
     }
 
     expect(prisma.vehicleValuationSnapshot.create).not.toHaveBeenCalled();
-    expect(new DisabledEurotaxAtVehicleValuationProvider().isAvailable()).toBe(
-      false,
-    );
+    expect(
+      new DisabledEurotaxAtVehicleValuationProvider().isAvailable(),
+    ).toBe(false);
   });
 });

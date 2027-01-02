@@ -12,9 +12,7 @@ describe('assertCheckInDamageMarkerContract', () => {
   };
 
   it('accepts canonical zone and damage type ids', () => {
-    expect(() =>
-      assertCheckInDamageMarkerContract([validMarker]),
-    ).not.toThrow();
+    expect(() => assertCheckInDamageMarkerContract([validMarker])).not.toThrow();
   });
 
   it('rejects unknown zone_id with CHECK_IN_ZONE_INVALID', () => {
@@ -37,7 +35,9 @@ describe('assertCheckInDamageMarkerContract', () => {
 
   it('rejects unknown damage type with CHECK_IN_DAMAGE_TYPE_INVALID', () => {
     try {
-      assertCheckInDamageMarkerContract([{ ...validMarker, type: 'RUST' }]);
+      assertCheckInDamageMarkerContract([
+        { ...validMarker, type: 'RUST' },
+      ]);
     } catch (error) {
       expect(error).toBeInstanceOf(BadRequestException);
       expect((error as BadRequestException).getResponse()).toMatchObject({

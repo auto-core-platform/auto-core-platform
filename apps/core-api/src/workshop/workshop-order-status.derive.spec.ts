@@ -18,9 +18,7 @@ describe('deriveOrderStatus with start status', () => {
   ] as const)(
     'tasks %j with order %s derive %s',
     (taskStatuses, currentStatus, expected) => {
-      expect(deriveOrderStatus([...taskStatuses], currentStatus)).toBe(
-        expected,
-      );
+      expect(deriveOrderStatus([...taskStatuses], currentStatus)).toBe(expected);
     },
   );
 });

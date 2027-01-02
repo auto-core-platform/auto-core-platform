@@ -1,4 +1,7 @@
-import { WorkshopEstimateStatus, WorkshopOrderStatus } from '@prisma/client';
+import {
+  WorkshopEstimateStatus,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import { WorkshopEstimateDecisionTriageService } from './workshop-estimate-decision-triage.service.js';
 
 const TENANT = 'tenant-1';
@@ -78,9 +81,7 @@ function buildService(mocks: {
 
 describe('WorkshopEstimateDecisionTriageService', () => {
   it('returns no candidates when no sites are authorized', async () => {
-    const { service, prisma } = buildService({
-      outboxRows: [buildOutboxRow()],
-    });
+    const { service, prisma } = buildService({ outboxRows: [buildOutboxRow()] });
     await expect(
       service.listCustomerDecisionTriageCandidates(TENANT, []),
     ).resolves.toEqual([]);

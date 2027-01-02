@@ -11,15 +11,13 @@ function mockTenantContextWithRole(
   role: string | null | undefined,
 ): TenantContextService {
   return {
-    getAuthenticatedUser: jest
-      .fn()
-      .mockReturnValue(
-        role !== undefined
-          ? role !== null
-            ? { role, userId: 'test-user', tenantId: 't-1' }
-            : { role: null }
-          : undefined,
-      ),
+    getAuthenticatedUser: jest.fn().mockReturnValue(
+      role !== undefined
+        ? role !== null
+          ? { role, userId: 'test-user', tenantId: 't-1' }
+          : { role: null }
+        : undefined,
+    ),
   } as unknown as TenantContextService;
 }
 

@@ -57,10 +57,7 @@ describe('vehicle party rules', () => {
     it('rejects a future interval that overlaps an open-ended singleton', () => {
       const existing = [party('OWNER', 'A', '2024-01-01', null)];
       expect(
-        findPartyConflict(
-          existing,
-          party('OWNER', 'B', '2030-01-01', '2031-01-01'),
-        ),
+        findPartyConflict(existing, party('OWNER', 'B', '2030-01-01', '2031-01-01')),
       ).toBeDefined();
     });
 
@@ -94,16 +91,10 @@ describe('vehicle party rules', () => {
     it('blocks overlapping intervals for the same (customer, role) on non-singleton roles', () => {
       const existing = [party('INSURANCE', 'A', '2024-01-01', '2026-01-01')];
       expect(
-        findPartyConflict(
-          existing,
-          party('INSURANCE', 'A', '2025-06-01', null),
-        ),
+        findPartyConflict(existing, party('INSURANCE', 'A', '2025-06-01', null)),
       ).toBeDefined();
       expect(
-        findPartyConflict(
-          existing,
-          party('INSURANCE', 'A', '2026-01-01', null),
-        ),
+        findPartyConflict(existing, party('INSURANCE', 'A', '2026-01-01', null)),
       ).toBeUndefined();
     });
 
@@ -208,10 +199,9 @@ describe('vehicle party rules', () => {
     });
 
     it('falls back to LEASING when there is no BILL_TO', () => {
-      expect(suggestBillTo([party('LEASING', 'L', null, null)], day)).toEqual({
-        customer_id: 'L',
-        role: 'LEASING',
-      });
+      expect(
+        suggestBillTo([party('LEASING', 'L', null, null)], day),
+      ).toEqual({ customer_id: 'L', role: 'LEASING' });
     });
 
     it('ignores ended BILL_TO rows', () => {

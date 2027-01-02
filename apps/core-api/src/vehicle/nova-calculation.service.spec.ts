@@ -1,8 +1,5 @@
 import { afterEach } from '@jest/globals';
-import {
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { calculateNova } from '../nova-calculator/calculate-nova.js';
 import { resolveTariffVersion } from '../nova-calculator/tariff-table.js';
@@ -50,10 +47,7 @@ describe('NovaCalculationService', () => {
       taxableEventDate: '2025-03-01',
       vehicleClass: 'passenger_z3' as const,
     };
-    const tariff = resolveTariffVersion(
-      input.vehicleClass,
-      input.taxableEventDate,
-    )!;
+    const tariff = resolveTariffVersion(input.vehicleClass, input.taxableEventDate)!;
 
     await expect(service.calculate(input)).resolves.toEqual({
       ...calculateNova(input, tariff.id),
@@ -135,10 +129,7 @@ describe('NovaCalculationService', () => {
       vehicleClass: 'passenger_z3' as const,
       ratedPowerKw: 100,
     };
-    const tariff = resolveTariffVersion(
-      input.vehicleClass,
-      input.taxableEventDate,
-    )!;
+    const tariff = resolveTariffVersion(input.vehicleClass, input.taxableEventDate)!;
 
     expect(result).toEqual({
       ...calculateNova(input, tariff.id),
@@ -242,10 +233,7 @@ describe('NovaCalculationService', () => {
     prisma.vehicle.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.calculate({
-        vehicleId: 'vehicle-elsewhere',
-        netPriceEuro: 10_000,
-      }),
+      service.calculate({ vehicleId: 'vehicle-elsewhere', netPriceEuro: 10_000 }),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({
       where: {
@@ -317,10 +305,7 @@ describe('NovaCalculationService', () => {
       firstRegistrationDate: '2020-01-01',
       vehicleClass: 'passenger_z3' as const,
     };
-    const tariff = resolveTariffVersion(
-      input.vehicleClass,
-      input.taxableEventDate,
-    )!;
+    const tariff = resolveTariffVersion(input.vehicleClass, input.taxableEventDate)!;
 
     const result = await service.calculate(input);
 

@@ -60,10 +60,7 @@ describe('boardNextStepOf', () => {
     WorkshopOrderStatus.COMPLETED,
     WorkshopOrderStatus.INVOICED,
     WorkshopOrderStatus.CANCELLED,
-  ])(
-    'offers no step for a %s order, so invoicing is never a step',
-    (status) => {
-      expect(boardNextStepOf(order(status, [DONE]))).toBeNull();
-    },
-  );
+  ])('offers no step for a %s order, so invoicing is never a step', (status) => {
+    expect(boardNextStepOf(order(status, [DONE]))).toBeNull();
+  });
 });

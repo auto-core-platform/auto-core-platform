@@ -28,10 +28,7 @@ function txWith(schedules: { site_id: string | null }[] | null) {
   };
 }
 
-async function assign(
-  tx: ReturnType<typeof txWith>,
-  mechanicId: string | null,
-) {
+async function assign(tx: ReturnType<typeof txWith>, mechanicId: string | null) {
   return assertAssignableBoardResources({
     tx: tx as never,
     tenantId: 't1',
@@ -53,9 +50,7 @@ describe('worksAtSite (AUT-1858)', () => {
 
 describe('assertAssignableBoardResources site scope (AUT-1858)', () => {
   it('accepts a mechanic whose current schedule is at the site', async () => {
-    await expect(
-      assign(txWith([{ site_id: 's1' }]), 'm1'),
-    ).resolves.toBeUndefined();
+    await expect(assign(txWith([{ site_id: 's1' }]), 'm1')).resolves.toBeUndefined();
   });
 
   it('asks only for the version in force today (latest effective_from <= today)', async () => {
@@ -68,16 +63,13 @@ describe('assertAssignableBoardResources site scope (AUT-1858)', () => {
   });
 
   it('rejects a mechanic of another site with 422 and a code', async () => {
-    const error: unknown = await assign(
-      txWith([{ site_id: 's2' }]),
-      'm1',
-    ).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(UnprocessableEntityException);
-    expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
-      {
-        code: 'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
-      },
+    const error: unknown = await assign(txWith([{ site_id: 's2' }]), 'm1').catch(
+      (e: unknown) => e,
     );
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+      code: 'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
+    });
   });
 
   it('keeps unassigning (null) free of the site check', async () => {
@@ -97,12 +89,7 @@ describe('assertAssignableBoardResources rejection codes (AUT-1871)', () => {
   }
 
   it.each([
-    [
-      'unknown mechanic',
-      null,
-      NotFoundException,
-      'WORKSHOP_BOARD_MECHANIC_NOT_FOUND',
-    ],
+    ['unknown mechanic', null, NotFoundException, 'WORKSHOP_BOARD_MECHANIC_NOT_FOUND'],
     [
       'inactive mechanic',
       { role: 'MECHANIC', is_active: false },
@@ -127,11 +114,7 @@ describe('assertAssignableBoardResources rejection codes (AUT-1871)', () => {
 
   it.each([
     ['unknown bay', null, 'WORKSHOP_BOARD_BAY_NOT_FOUND'],
-    [
-      'inactive bay',
-      { id: 'b1', is_active: false },
-      'WORKSHOP_BOARD_BAY_INACTIVE',
-    ],
+    ['inactive bay', { id: 'b1', is_active: false }, 'WORKSHOP_BOARD_BAY_INACTIVE'],
   ])('%s carries its own code', async (_name, bay, code) => {
     const tx = txWith([]);
     tx.bay.findFirst.mockResolvedValue(bay);

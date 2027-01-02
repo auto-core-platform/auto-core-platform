@@ -1165,7 +1165,9 @@ describe('VehicleService', () => {
       expect(prisma.vehicle.findMany).toHaveBeenCalledWith({
         where: expect.objectContaining({
           tenant_id: tenantId,
-          OR: expect.arrayContaining([{ search_key: { contains: 'bmw' } }]),
+          OR: expect.arrayContaining([
+            { search_key: { contains: 'bmw' } },
+          ]),
         }),
         include: {
           customer: true,

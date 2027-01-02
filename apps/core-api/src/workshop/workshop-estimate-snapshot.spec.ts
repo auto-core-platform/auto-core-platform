@@ -1,8 +1,4 @@
-import {
-  CustomerType,
-  LegalEntityCountry,
-  WorkshopLineItemType,
-} from '@prisma/client';
+import { CustomerType, LegalEntityCountry, WorkshopLineItemType } from '@prisma/client';
 import type { InvoiceSnapshotV2Branding } from '../invoices/invoice-snapshot-v2.js';
 import {
   buildWorkshopEstimateSnapshot,
@@ -38,8 +34,7 @@ const ISSUED_AT = new Date('2026-10-10T08:00:00.000Z');
 function input(
   overrides: Partial<BuildWorkshopEstimateSnapshotInput> = {},
 ): BuildWorkshopEstimateSnapshotInput {
-  const { validFrom, validUntil } =
-    buildWorkshopEstimateValidityWindow(ISSUED_AT);
+  const { validFrom, validUntil } = buildWorkshopEstimateValidityWindow(ISSUED_AT);
   return {
     estimateNumber: 'KV-2026-0001',
     version: 1,
@@ -93,9 +88,7 @@ function input(
       total_net: '180.00',
       total_tax: '36.00',
       total_gross: '216.00',
-      tax_breakdown: [
-        { rate: '20.00', net: '180.00', tax: '36.00', gross: '216.00' },
-      ],
+      tax_breakdown: [{ rate: '20.00', net: '180.00', tax: '36.00', gross: '216.00' }],
     },
     branding,
     ...overrides,
@@ -170,9 +163,9 @@ describe('workshop estimate snapshot', () => {
   });
 
   it('formats the document date in Vienna business time', () => {
-    expect(
-      formatWorkshopEstimateDate(new Date('2026-10-23T22:30:00.000Z')),
-    ).toBe('24.10.2026');
+    expect(formatWorkshopEstimateDate(new Date('2026-10-23T22:30:00.000Z'))).toBe(
+      '24.10.2026',
+    );
   });
 
   it('prints the exact expiry instant that the stored cut-off uses', () => {
@@ -182,15 +175,14 @@ describe('workshop estimate snapshot', () => {
     expect(snapshot.legal.paragraphs.join(' ')).toContain(
       'Gültig bis 24.10.2026, 10:00 Uhr.',
     );
-    expect(
-      formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until)),
-    ).toBe('24.10.2026, 10:00');
+    expect(formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until))).toBe(
+      '24.10.2026, 10:00',
+    );
   });
 
   it('floors a send that carries seconds, so the stored expiry is the printed minute', () => {
     const issuedAt = new Date('2026-10-10T08:00:37.512Z');
-    const { validFrom, validUntil } =
-      buildWorkshopEstimateValidityWindow(issuedAt);
+    const { validFrom, validUntil } = buildWorkshopEstimateValidityWindow(issuedAt);
     const snapshot = buildWorkshopEstimateSnapshot(
       input({ issuedAt, validFrom, validUntil }),
     );
@@ -229,3 +221,4 @@ describe('workshop estimate snapshot', () => {
     );
   });
 });
+

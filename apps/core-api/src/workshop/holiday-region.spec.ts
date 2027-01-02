@@ -9,7 +9,9 @@ describe('findHolidayRegionError', () => {
   });
 
   it('rejects unknown country and mismatching region', () => {
-    expect(findHolidayRegionError('XX', null)?.field).toBe('holidayCountryIso');
+    expect(findHolidayRegionError('XX', null)?.field).toBe(
+      'holidayCountryIso',
+    );
     expect(findHolidayRegionError('AT', 'DE-BY')?.field).toBe(
       'holidaySubdivisionCode',
     );
