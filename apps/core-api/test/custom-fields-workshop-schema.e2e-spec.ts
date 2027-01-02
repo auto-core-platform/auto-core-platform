@@ -19,7 +19,7 @@ jest.setTimeout(30000);
 const MIGRATION_SQL = readFileSync(
   resolve(
     process.cwd(),
-    'prisma/migrations/20270125094000_aut4280_custom_fields_workshop_order/migration.sql',
+    'prisma/migrations/20270125102000_aut4280_custom_fields_workshop_order/migration.sql',
   ),
   'utf8',
 );

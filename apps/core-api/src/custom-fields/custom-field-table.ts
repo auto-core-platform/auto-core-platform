@@ -34,11 +34,11 @@ export function customFieldTable(
 ): CustomFieldTable {
   switch (entity) {
     case CustomFieldEntity.CUSTOMER:
-      return tx.customer as unknown as CustomFieldTable;
+      return tx.customer;
     case CustomFieldEntity.VEHICLE:
-      return tx.vehicle as unknown as CustomFieldTable;
+      return tx.vehicle;
     case CustomFieldEntity.WORKSHOP_ORDER:
-      return tx.workshopOrder as unknown as CustomFieldTable;
+      return tx.workshopOrder;
     default: {
       const unknownEntity: never = entity;
       throw new Error(`Unknown custom field entity: ${String(unknownEntity)}`);
