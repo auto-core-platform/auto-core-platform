@@ -59,6 +59,14 @@ describe('redactPersonalData (S31)', () => {
     expect(redacted).toContain('Signature=John');
   });
 
+  it('masks two consecutive space-separated spaced IBANs', () => {
+    expect(
+      redactPersonalData(
+        'AT61 1904 3002 3457 3201 DE89 3704 0044 0532 0130 00',
+      ),
+    ).toBe(':iban :iban');
+  });
+
   it('does not mask hex digests that fail ISO-13616 mod-97 IBAN checksum', () => {
     const hash = 'ab1234567890abcdef1234567890abcd';
     expect(redactPersonalData(`hash=${hash}`)).toBe(`hash=${hash}`);

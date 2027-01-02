@@ -38,31 +38,49 @@ function isPlausibleIban(candidate: string): boolean {
   return remainder === 1;
 }
 
-function redactIbanMatch(match: string): string {
+function findIbanPrefixLength(match: string): number {
   if (isPlausibleIban(match)) {
-    return ':iban';
+    return match.length;
   }
   if (!match.includes(' ')) {
-    return match;
+    return 0;
   }
   const parts = match.split(' ');
   for (let len = parts.length - 1; len >= 1; len -= 1) {
     const prefix = parts.slice(0, len).join(' ');
     if (isPlausibleIban(prefix)) {
-      return `:iban ${parts.slice(len).join(' ')}`;
+      return prefix.length;
     }
   }
-  return match;
+  return 0;
+}
+
+function redactIbans(text: string): string {
+  const regex = new RegExp(IBAN_CANDIDATE.source, 'g');
+  let result = '';
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const prefixLen = findIbanPrefixLength(match[0]);
+    if (prefixLen > 0) {
+      result += `${text.slice(cursor, match.index)}:iban`;
+      cursor = match.index + prefixLen;
+      regex.lastIndex = cursor;
+    } else if (match[0].includes(' ')) {
+      regex.lastIndex = match.index + match[0].indexOf(' ') + 1;
+    }
+  }
+  return result + text.slice(cursor);
 }
 
 export function redactPersonalData(text: string): string {
-  return text
-    .replace(BEARER, 'Bearer :redacted')
-    .replace(BASIC, 'Basic :redacted')
-    .replace(API_KEY, ':api-key')
-    .replace(JWT, ':jwt')
-    .replace(SIGNED_URL_PARAM, '$1=:redacted')
-    .replace(EMAIL, ':email')
-    .replace(IBAN_CANDIDATE, redactIbanMatch)
-    .replace(PHONE, ':phone');
+  return redactIbans(
+    text
+      .replace(BEARER, 'Bearer :redacted')
+      .replace(BASIC, 'Basic :redacted')
+      .replace(API_KEY, ':api-key')
+      .replace(JWT, ':jwt')
+      .replace(SIGNED_URL_PARAM, '$1=:redacted')
+      .replace(EMAIL, ':email'),
+  ).replace(PHONE, ':phone');
 }
