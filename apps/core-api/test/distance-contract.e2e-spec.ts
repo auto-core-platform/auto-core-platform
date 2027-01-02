@@ -58,6 +58,13 @@ describe('Distance contract and withdrawal (e2e, AUT-4239)', () => {
     b2c_declaration_accepted: true,
   };
 
+  async function setSellerCountry(country: string) {
+    await prisma.legalEntity.updateMany({
+      where: { tenant_id: tenantId },
+      data: { country_iso: country },
+    });
+  }
+
   async function buildApp(withFakeTexts: boolean): Promise<INestApplication> {
     const builder = Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PdfStorage)
@@ -521,20 +528,39 @@ describe('Distance contract and withdrawal (e2e, AUT-4239)', () => {
     expect(json).toContain(contract.concluded_at.toISOString());
   });
 
-  it('keeps a private remote order blocked with the production text source', async () => {
-    const { rawToken } = await sendEstimate();
-    const withFake = app;
-    const production = await buildApp(false);
-    app = production;
-    try {
-      const view = await publicRead(rawToken).expect(200);
-      expect(view.body.online_order_available).toBe(false);
-      expect(view.body.distance_contract).toBeNull();
-      const refused = await publicDecide(rawToken, APPROVE).expect(409);
-      expect(refused.body.code).toBe('ESTIMATE_ORDER_REMOTE_ONLY');
-    } finally {
-      app = withFake;
-      await production.close();
-    }
-  });
+  it.each(['AT', 'DE'])(
+    'shows and records nothing for %s while the country is switched off',
+    async (country) => {
+      delete process.env.DISTANCE_CONTRACT_COUNTRIES;
+      await setSellerCountry(country);
+      const { orderId, rawToken } = await sendEstimate();
+      const withFake = app;
+      const production = await buildApp(false);
+      app = production;
+      try {
+        const view = await publicRead(rawToken).expect(200);
+        expect(view.body.online_order_available).toBe(false);
+        expect(view.body.distance_contract).toBeNull();
+        expect(view.body.has_distance_contract).toBe(false);
+        const refused = await publicDecide(rawToken, APPROVE).expect(409);
+        expect(refused.body.code).toBe('ESTIMATE_ORDER_REMOTE_ONLY');
+        const status = await api()
+          .get(`/api/public/estimate-approvals/${rawToken}/withdrawal`)
+          .expect(200);
+        expect(status.body).toEqual({ withdrawal: null });
+        await api()
+          .post(`/api/public/estimate-approvals/${rawToken}/withdrawal`)
+          .expect(404);
+        await expect(
+          prisma.workshopDistanceContract.count({
+            where: { tenant_id: tenantId, workshop_order_id: orderId },
+          }),
+        ).resolves.toBe(0);
+      } finally {
+        app = withFake;
+        await production.close();
+        await setSellerCountry('AT');
+      }
+    },
+  );
 });

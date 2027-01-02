@@ -53,15 +53,14 @@ describe('staff estimate read: online order by link (AUT-4239)', () => {
     },
   );
 
-  it.each([
-    ['AT', true],
-    ['DE', false],
-  ] as const)(
-    'WHEN the production texts are used THEN a site in %s answers %p',
-    async (country, possible) => {
+  it.each(['AT', 'DE'] as const)(
+    'WHEN nothing is switched on THEN a site in %s offers no online order',
+    async (country) => {
+      delete process.env.DISTANCE_CONTRACT_COUNTRIES;
+
       const estimate = await readFor(country, new CodeWithdrawalTextSource());
 
-      expect(estimate.remote_link_order_possible).toBe(possible);
+      expect(estimate.remote_link_order_possible).toBe(false);
     },
   );
 });
