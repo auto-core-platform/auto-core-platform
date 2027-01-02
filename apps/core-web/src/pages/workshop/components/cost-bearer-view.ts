@@ -1,11 +1,17 @@
-import type { CostBearer, Invoice, OrderCostBearerSummary, WorkshopOrder } from '@/api/types'
+import type { CostBearer, Invoice, OrderCostBearerSummary, WorkshopInvoiceSummary, WorkshopOrder } from '@/api/types'
 import { customerShare } from '@/features/workshop/customer-share'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import { createCheckoutLineSummary, type DiscountState } from '../hooks/useWorkshopCalculations'
 import type { CheckoutFixedTotals } from './checkout-vat'
 
-type BearerLine = { id?: string; costBearer?: CostBearer | null; customerSharePct?: number | null }
+type BearerLine = {
+  id?: string
+  costBearer?: CostBearer | null
+  customerSharePct?: number | null
+  partExecutionStatus?: string | null
+  linked_line_id?: string | null
+}
 type BearerTask = { cost_bearer?: CostBearer | null; lineItems?: BearerLine[] }
 
 const bearerOf = (task: BearerTask, line: BearerLine): CostBearer => line.costBearer ?? task.cost_bearer ?? 'CUSTOMER'
@@ -16,6 +22,53 @@ export function hasOtherCostBearers(order: WorkshopOrder): boolean {
     (task.lineItems ?? []).some((line) => bearerOf(task, line) !== 'CUSTOMER'),
   )
   return lines || (order.invoices ?? []).some((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') !== 'CUSTOMER')
+}
+
+/** Who pays the lines of a task, except the customer. */
+export function otherCostBearers(task: BearerTask): CostBearer[] {
+  const lines = task.lineItems ?? []
+  const bearers = lines.length > 0 ? lines.map((line) => bearerOf(task, line)) : [task.cost_bearer ?? 'CUSTOMER']
+  return [...new Set(bearers)].filter((bearer) => bearer !== 'CUSTOMER')
+}
+
+/** Cancelled parts and the lines that hang on them are never billed. */
+function billableLines(lines: BearerLine[]): BearerLine[] {
+  const cancelled = new Set(lines.filter((line) => line.partExecutionStatus === 'CANCELLED').map((line) => line.id))
+  return lines.filter((line) => !cancelled.has(line.id) && !(line.linked_line_id && cancelled.has(line.linked_line_id)))
+}
+
+/** The customer and the dealer share a goodwill line: it is billed only once both have their invoice. */
+function isSharedGoodwill(task: BearerTask, line: BearerLine): boolean {
+  const share = line.customerSharePct ?? 0
+  return bearerOf(task, line) === 'GOODWILL' && share > 0 && share < 100
+}
+
+/** The issued invoice that bills the whole line; of a shared one that of the customer. */
+function invoiceOfLine(issued: WorkshopInvoiceSummary[], task: BearerTask, line: BearerLine): WorkshopInvoiceSummary | undefined {
+  const own = issued.filter((invoice) => line.id !== undefined && invoice.line_item_ids?.includes(line.id))
+  if (!isSharedGoodwill(task, line)) return own[0]
+  const customer = own.find((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') === 'CUSTOMER')
+  return own.some((invoice) => invoice.cost_bearer === 'GOODWILL') ? customer : undefined
+}
+
+/**
+ * The issued invoice that bills a task, once every line of it is fully on issued invoices of this billing round: the
+ * server refuses changes to these lines (AUT-4393). Warranty and goodwill can have several invoices, so the lines
+ * decide and not the payer. Null while a line can still change.
+ */
+export function invoiceOfBilledTask(
+  order: Pick<WorkshopOrder, 'invoices' | 'billing_round'>,
+  task: BearerTask,
+): WorkshopInvoiceSummary | null {
+  const issued = (order.invoices ?? []).filter(
+    (invoice) =>
+      invoice.status !== 'DRAFT' &&
+      invoice.status !== 'CANCELLED' &&
+      !invoice.fully_credited_at &&
+      (invoice.billing_round ?? 0) === (order.billing_round ?? 0),
+  )
+  const invoices = billableLines(task.lineItems ?? []).map((line) => invoiceOfLine(issued, task, line))
+  return invoices.every(Boolean) ? (invoices[0] ?? null) : null
 }
 
 /** Changes whenever the amounts per cost bearer can have changed. */
