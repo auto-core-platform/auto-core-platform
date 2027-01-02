@@ -354,6 +354,21 @@ export function useImportDryRun() {
   })
 }
 
+/** One job as read from the server; only this read groups its failed rows by reason. */
+export function useImportJob(jobId: string, options: { enabled: boolean; version: string }) {
+  return useQuery({
+    queryKey: [...importKeys.job(jobId), 'read', options.version] as const,
+    enabled: options.enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/imports/${jobId}`)
+      if (!response.ok) {
+        return throwImportResponseError(response, i18n.t('common:apiErrors.dataImport.rowsLoadFailed'))
+      }
+      return (await response.json()) as ImportJob
+    },
+  })
+}
+
 export function useImportJobRows(
   jobId: string | null,
   options?: {

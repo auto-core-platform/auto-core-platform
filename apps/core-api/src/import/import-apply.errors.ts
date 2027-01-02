@@ -4,7 +4,6 @@ import { ImportWorkerLeaseLostError } from './import-worker.errors.js';
 import {
   CONNECTION_NODE_CODES,
   isRetryableTransactionError,
-  readErrorCause,
   RETRYABLE_PG_SQLSTATES,
   RETRYABLE_PRISMA_CODES,
 } from '../common/prisma/is-retryable-transaction-error.js';
@@ -13,11 +12,18 @@ import {
   TRANSIENT_STORAGE_CODE,
 } from './import-worker-retry.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import {
+  CONSTRAINT_ROW_ERROR_CODES,
+  constraintRowError,
+  readConstraintViolation,
+} from './import-apply-constraint.js';
 import { PRISMA_REQUEST_ERROR_CODES } from '../common/errors/http-status-error-codes.js';
 
 /** Row error codes a re-apply retries. Business rejections are not in this set. */
 export const TECHNICAL_IMPORT_ROW_ERROR_CODES: ReadonlySet<string> = new Set([
   IMPORT_ERROR_CODES.APPLY_FAILED,
+  // A parent imported later or a concurrent write can clear these.
+  ...CONSTRAINT_ROW_ERROR_CODES,
   'lease_lost',
   ...RETRYABLE_PRISMA_CODES,
   ...RETRYABLE_PG_SQLSTATES,
@@ -94,6 +100,7 @@ export class ImportRowDomainError extends Error {
     message: string,
     /** Values for the translated text of `code`. */
     readonly params?: Record<string, string>,
+    readonly field?: string,
   ) {
     super(message);
     this.name = 'ImportRowDomainError';
@@ -103,6 +110,8 @@ export class ImportRowDomainError extends Error {
 export type RowApplyError = {
   code: string;
   message: string;
+  /** Import field the error is about. */
+  field?: string;
   params?: Record<string, string>;
 };
 
@@ -115,7 +124,7 @@ export class ImportRowGroupError extends ImportRowDomainError {
     /** Database code behind the refusal, for the log only. */
     readonly causeCode?: string,
   ) {
-    super(own.code, own.message, own.params);
+    super(own.code, own.message, own.params, own.field);
     this.name = 'ImportRowGroupError';
   }
 }
@@ -126,42 +135,6 @@ export class ImportApplyRetryExhaustedError extends Error {
     super('Import apply retryable attempts exhausted');
     this.name = 'ImportApplyRetryExhaustedError';
   }
-}
-
-const MAX_CAUSE_DEPTH = 8;
-
-function adapterCauseKind(node: unknown): string | undefined {
-  if (!node || typeof node !== 'object') {
-    return undefined;
-  }
-  const kind = (node as { kind?: unknown }).kind;
-  return typeof kind === 'string' ? kind : undefined;
-}
-
-function isDriverAdapterRowConstraintNode(node: unknown): boolean {
-  if (node instanceof Error && node.name === 'DriverAdapterError') {
-    const kind = adapterCauseKind(readErrorCause(node));
-    return (
-      kind === 'UniqueConstraintViolation' ||
-      kind === 'ForeignKeyConstraintViolation'
-    );
-  }
-  const kind = adapterCauseKind(node);
-  return (
-    kind === 'UniqueConstraintViolation' ||
-    kind === 'ForeignKeyConstraintViolation'
-  );
-}
-
-function isDriverAdapterRowConstraint(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current; depth++) {
-    if (isDriverAdapterRowConstraintNode(current)) {
-      return true;
-    }
-    current = readErrorCause(current);
-  }
-  return false;
 }
 
 function isPrismaRowConstraint(
@@ -188,7 +161,8 @@ function isRowConstraintError(error: unknown): boolean {
   ) {
     return true;
   }
-  return isDriverAdapterRowConstraint(error);
+  // Unique, foreign key and check violations, however Prisma wraps them.
+  return readConstraintViolation(error) !== undefined;
 }
 
 /** Classifies apply errors for retry, row ERROR, or job-level failure. */
@@ -241,7 +215,10 @@ export function coerceWriteRowToDomainError(error: unknown): unknown {
 }
 
 /** The code and message stored on a row that failed during apply. */
-export function toRowApplyError(error: unknown): RowApplyError {
+export function toRowApplyError(
+  error: unknown,
+  mapping?: Prisma.JsonValue,
+): RowApplyError {
   if (error instanceof ApplyRowStaleError) {
     return { code: IMPORT_ERROR_CODES.ROW_STALE, message: error.message };
   }
@@ -252,8 +229,13 @@ export function toRowApplyError(error: unknown): RowApplyError {
     };
   }
   if (error instanceof ImportRowDomainError) {
-    const { code, message, params } = error;
-    return { code, message, ...(params ? { params } : {}) };
+    const { code, message, params, field } = error;
+    return {
+      code,
+      message,
+      ...(params ? { params } : {}),
+      ...(field ? { field } : {}),
+    };
   }
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -264,10 +246,12 @@ export function toRowApplyError(error: unknown): RowApplyError {
       message: 'A number is outside the allowed range',
     };
   }
-  return {
-    code: IMPORT_ERROR_CODES.APPLY_FAILED,
-    message: 'Row failed during apply',
-  };
+  return (
+    constraintRowError(error, mapping) ?? {
+      code: IMPORT_ERROR_CODES.APPLY_FAILED,
+      message: 'Row failed during apply',
+    }
+  );
 }
 
 export function resolveImportExternalId(

@@ -299,7 +299,7 @@ async function handleLegacyRowAttemptFailure(
     input.tenantId,
     input.job.id,
     row.row_no,
-    toRowApplyError(error),
+    toRowApplyError(error, input.job.mapping_json),
   );
   await ctx.advanceWorkerCursor(input, row, options);
   return true;

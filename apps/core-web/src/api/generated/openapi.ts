@@ -40889,6 +40889,18 @@ export interface components {
             create: number;
             update: number;
         };
+        ImportFailedReasonDto: {
+            /** @description Row error code. */
+            code: string;
+            /** @description Import field the reason is about. */
+            field?: string;
+            /** @description Values of the text; “…” where the rows differ. */
+            params?: {
+                [key: string]: string;
+            };
+            /** @description Failed rows with this reason. */
+            count: number;
+        };
         ImportJobProgressDto: {
             /** @enum {string|null} */
             phase: "dry_run" | "apply" | "undo" | null;
@@ -40914,6 +40926,8 @@ export interface components {
             written?: components["schemas"]["ImportWrittenCountsDto"] | null;
             /** @description Only on a failed job: whether its written rows can be undone. */
             undoable?: boolean;
+            /** @description Only when reading an applied or failed job: its failed rows by reason, the most frequent first. */
+            failed_reasons?: components["schemas"]["ImportFailedReasonDto"][];
             progress?: components["schemas"]["ImportJobProgressDto"] | null;
             stalled: boolean;
             recovery_hint: Record<string, never> | null;
