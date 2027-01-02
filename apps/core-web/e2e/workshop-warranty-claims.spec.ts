@@ -533,11 +533,19 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
           status: 'DRAFT' as const,
           externalReference: null,
           submittedAt: null,
+          decisionDate: null,
+          decisionNote: null,
+          decisionOutcome: null,
+          lines: [labourLine],
           refiledFromClaimId: claim.id,
         }
         store.claims.push(copy)
         await route.fulfill({ status: 201, json: copy })
       },
+    )
+    await page.route(
+      (url) => url.pathname.endsWith('/warranty-claims/claim-new-1/documents'),
+      (route) => route.fulfill({ json: { data: [] } }),
     )
     const errors = collectErrors(page)
     const D = deWorkshop.warranty.decisionDialog
@@ -548,6 +556,18 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     await rejection.getByLabel(D.date).fill('10.10.2026')
     await rejection.getByRole('button', { name: D.reject }).click()
     await expect(rejection).toBeHidden()
+
+    // The way back for a wrong entry: look at its confirmation, then keep the rejection.
+    await page.getByRole('button', { name: W.editor.revertDecision }).click()
+    const takeBack = page.getByRole('alertdialog', { name: W.editor.revertTitle })
+    await expect(takeBack).toBeVisible()
+    await expectNoCriticalA11yViolations(page)
+    await testInfo.attach('aut-4234-revert-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await takeBack.getByRole('button', { name: W.editor.cancel }).click()
+    await expect(takeBack).toBeHidden()
 
     // Two clicks to the new draft: "file again", then "create draft".
     await page.getByRole('button', { name: W.editor.refile }).click()

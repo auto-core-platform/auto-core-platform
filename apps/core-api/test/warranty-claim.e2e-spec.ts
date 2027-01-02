@@ -1996,15 +1996,30 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
     });
 
-    it('has no decision to take back on a submitted or closed claim', async () => {
-      const fixture = await seedOrder();
-      const claimId = await decidedClaim(fixture);
-      await patchClaim(fixture.orderId, claimId, { status: 'CLOSED' });
+    it.each(['DRAFT', 'SUBMITTED_EXTERNALLY', 'CLOSED'] as const)(
+      'has no decision to take back on a claim in status %s',
+      async (status) => {
+        const fixture = await seedOrder();
+        const claimId = await createClaim(
+          fixture.orderId,
+          completeClaimBody(fixture),
+        );
+        if (status !== 'DRAFT') {
+          await patchClaim(fixture.orderId, claimId, {
+            status: 'SUBMITTED_EXTERNALLY',
+          });
+        }
+        if (status === 'CLOSED') {
+          await patchClaim(fixture.orderId, claimId, { status });
+        }
+        const before = await claimRows(fixture.orderId);
 
-      const response = await revert(fixture.orderId, claimId).expect(409);
+        const response = await revert(fixture.orderId, claimId).expect(409);
 
-      expect(response.body.code).toBe('WARRANTY_CLAIM_INVALID_TRANSITION');
-    });
+        expect(response.body.code).toBe('WARRANTY_CLAIM_INVALID_TRANSITION');
+        expect(await claimRows(fixture.orderId)).toEqual(before);
+      },
+    );
 
     it('refuses both steps to a mechanic and to another tenant', async () => {
       const fixture = await seedOrder();

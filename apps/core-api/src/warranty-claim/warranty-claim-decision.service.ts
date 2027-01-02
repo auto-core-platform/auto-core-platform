@@ -18,7 +18,6 @@ import {
 } from './warranty-claim.mapper.js';
 import {
   WARRANTY_CLAIM_ERROR_CODES,
-  assertWarrantyClaimTransition,
   diffWarrantyClaimSnapshots,
 } from './warranty-claim.rules.js';
 import {
@@ -139,11 +138,11 @@ export class WarrantyClaimDecisionService {
         current.status !== WarrantyClaimStatus.APPROVED &&
         current.status !== WarrantyClaimStatus.REJECTED
       ) {
-        // Reports the refused move; DRAFT, SUBMITTED and CLOSED have no decision to take back.
-        assertWarrantyClaimTransition(
-          current.status,
-          WarrantyClaimStatus.SUBMITTED_EXTERNALLY,
-        );
+        // Not a question for the transition table: it lets a draft be submitted, with checks this call skips.
+        throw new ConflictException({
+          code: WARRANTY_CLAIM_ERROR_CODES.INVALID_TRANSITION,
+          message: 'This warranty claim has no decision to take back.',
+        });
       }
       await this.assertNothingBilled(tx, { ...ids, siteId }, current);
       const actorUserId = await this.store.findAuditActorId(tx, tenantId);

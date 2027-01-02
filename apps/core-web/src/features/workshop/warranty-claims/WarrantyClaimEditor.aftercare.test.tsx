@@ -142,4 +142,15 @@ describe("WarrantyClaimEditor: after the decision", () => {
       "/workshop/orders/order-1/garantie-kulanz?claim=claim-0",
     );
   });
+
+  it("links a claim to the one filed again from it", () => {
+    const old = claimFixture({ id: "claim-1", status: "CLOSED" });
+    const copy = claimFixture({ id: "claim-2", type: "KULANZ", refiledFromClaimId: "claim-1" });
+    renderEditor(old, { claims: [old, copy] });
+
+    expect(screen.getByRole("link", { name: /Neu eingereicht als/ })).toHaveAttribute(
+      "href",
+      "/workshop/orders/order-1/garantie-kulanz?claim=claim-2",
+    );
+  });
 });
