@@ -201,6 +201,8 @@ describe('tenant roles (AUT-870 e2e)', () => {
       .send({ name, permissionIds: ['stock.read', 'mechanic.queue.read'] })
       .expect(403);
     expect(response.body.code).toBe('TENANT_ROLE_PERMISSION_NOT_HELD');
+    // AUT-4919: the missing right is named, also behind the production error filter.
+    expect(response.body.missingPermissionIds).toEqual(['mechanic.queue.read']);
     expect(await prisma.tenantRole.count({ where: { name } })).toBe(0);
     expect(await prisma.auditLog.count()).toBe(auditCount);
 
