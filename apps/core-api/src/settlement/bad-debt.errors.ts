@@ -12,6 +12,10 @@ export const BAD_DEBT_ERROR_CODES = {
   BAD_DEBT_ALREADY_REVERSED: 'BAD_DEBT_ALREADY_REVERSED',
   BAD_DEBT_HAS_RECOVERY: 'BAD_DEBT_HAS_RECOVERY',
   BAD_DEBT_NOT_FOUND: 'BAD_DEBT_NOT_FOUND',
+  BAD_DEBT_REQUEST_MISMATCH: 'BAD_DEBT_REQUEST_MISMATCH',
+  BAD_DEBT_FEE_INVALID: 'BAD_DEBT_FEE_INVALID',
+  BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF: 'BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF',
+  BAD_DEBT_NEWER_RECOVERY_FIRST: 'BAD_DEBT_NEWER_RECOVERY_FIRST',
 } as const;
 
 export const badDebtNotPossible = () =>
@@ -56,4 +60,31 @@ export const badDebtNotFound = () =>
   new NotFoundException({
     code: BAD_DEBT_ERROR_CODES.BAD_DEBT_NOT_FOUND,
     message: 'Write-off not found.',
+  });
+
+export const badDebtRequestMismatch = () =>
+  new ConflictException({
+    code: BAD_DEBT_ERROR_CODES.BAD_DEBT_REQUEST_MISMATCH,
+    message:
+      'This request was already recorded with other values. Reload the invoice.',
+  });
+
+export const badDebtFeeInvalid = () =>
+  new ConflictException({
+    code: BAD_DEBT_ERROR_CODES.BAD_DEBT_FEE_INVALID,
+    message: 'The fee is above the open dunning fees of this invoice.',
+  });
+
+export const badDebtPaymentBeforeWriteOff = () =>
+  new ConflictException({
+    code: BAD_DEBT_ERROR_CODES.BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF,
+    message:
+      'The payment is dated before the receivable became uncollectable. Take the write-off back first.',
+  });
+
+export const badDebtNewerRecoveryFirst = () =>
+  new ConflictException({
+    code: BAD_DEBT_ERROR_CODES.BAD_DEBT_NEWER_RECOVERY_FIRST,
+    message:
+      'A later payment came in on the written-off receivable. Reverse that one first.',
   });

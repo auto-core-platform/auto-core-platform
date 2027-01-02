@@ -463,5 +463,25 @@
     "en": "A payment of this invoice is still open.",
     "de": "Eine Zahlung zu dieser Rechnung ist noch offen.",
     "public": true
+  },
+  "BAD_DEBT_REQUEST_MISMATCH": {
+    "en": "This write-off was already recorded with other values. Please reload the invoice.",
+    "de": "Diese Ausbuchung wurde schon mit anderen Werten erfasst. Bitte die Rechnung neu laden.",
+    "public": true
+  },
+  "BAD_DEBT_FEE_INVALID": {
+    "en": "The fee is above the open dunning fees of this invoice.",
+    "de": "Die Gebühr ist höher als die offenen Mahngebühren dieser Rechnung.",
+    "public": true
+  },
+  "BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF": {
+    "en": "The payment is dated before the receivable became uncollectable. Please take the write-off back first.",
+    "de": "Der Zahlungstag liegt vor dem Tag der Uneinbringlichkeit. Bitte zuerst die Ausbuchung zurücknehmen.",
+    "public": true
+  },
+  "BAD_DEBT_NEWER_RECOVERY_FIRST": {
+    "en": "A later payment came in on the written-off receivable. Please reverse that one first.",
+    "de": "Zu dieser ausgebuchten Forderung ging später noch Geld ein. Bitte zuerst die spätere Zahlung stornieren.",
+    "public": true
   }
 }

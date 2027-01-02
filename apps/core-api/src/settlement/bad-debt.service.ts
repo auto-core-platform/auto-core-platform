@@ -8,10 +8,8 @@ import {
   Prisma,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import {
-  bindStatusUpdateMany,
-  guardedStatusUpdate,
-} from '../common/utils/status-transition.js';
+import { keepBankUndoPossible } from '../bank-reconciliation/bank-invoice-revision.js';
+import { reopenInvoiceWithOpenAmount } from '../credit-notes/credit-note-reversal.reopen.js';
 import {
   assertNotInLockedFiscalPeriod,
   lockFinanceSettingsAndLoadFiscalLock,
@@ -39,11 +37,14 @@ import {
   badDebtAlreadyReversed,
   badDebtAmountInvalid,
   badDebtDateInvalid,
+  badDebtFeeInvalid,
   badDebtHasRecovery,
   badDebtNotFound,
   badDebtNotPossible,
   badDebtPaymentPending,
 } from './bad-debt.errors.js';
+import { maxBadDebtFee } from './bad-debt-fees.js';
+import { assertSameRequest, findBadDebtRequest } from './bad-debt-request.js';
 import type {
   BadDebtPreviewDto,
   BadDebtPreviewQueryDto,
@@ -75,7 +76,11 @@ function invoiceSelect(tenantId: string) {
     },
     write_offs: {
       ...balance.write_offs,
-      select: { ...balance.write_offs.select, tax_lines: true },
+      select: {
+        ...balance.write_offs.select,
+        tax_lines: true,
+        fee_amount: true,
+      },
     },
     id: true,
     status: true,
@@ -185,6 +190,9 @@ export class BadDebtService {
       marginScheme:
         (invoice.snapshot as { tax_mode?: string } | null)?.tax_mode ===
         'MARGIN_SCHEME',
+      feeMaximum: (
+        await maxBadDebtFee(this.prisma, scope.tenantId, invoice)
+      ).toFixed(2),
       ...(split
         ? { net: split.net.toFixed(2), tax: split.tax.toFixed(2) }
         : {}),
@@ -198,9 +206,8 @@ export class BadDebtService {
   ) {
     const scope = await this.scope();
     const pre = await this.load(this.prisma, scope, invoiceId);
-    if (await this.isRecorded(scope, invoiceId, dto.requestId)) {
-      return this.settlement.getSettlement(invoiceId);
-    }
+    const recorded = await this.findRequest(scope, dto);
+    if (recorded) return this.replay(recorded, invoiceId, dto);
     assertWritable(pre);
     this.assertDate(dto.uncollectibleOn, pre);
     const file = await prepareDocumentFile(upload);
@@ -228,13 +235,15 @@ export class BadDebtService {
         }),
       );
     } catch (error) {
-      // A parallel request with the same id may have recorded it and owns the file.
-      if (!(await this.isRecorded(scope, invoiceId, dto.requestId))) {
+      // A parallel request with the same id may have recorded it; on this invoice it owns the file.
+      const winner = await this.findRequest(scope, dto);
+      if (winner?.invoice_id !== invoiceId) {
         await this.storage
           .remove(location)
           .catch(() => this.logger.warn(`Orphaned evidence ${location.key}`));
       }
-      throw error;
+      if (!winner) throw error;
+      return this.replay(winner, invoiceId, dto);
     }
     return this.settlement.getSettlement(invoiceId);
   }
@@ -276,7 +285,17 @@ export class BadDebtService {
         data: { reversed_on: reversedOn },
       });
       if (updated.count !== 1) throw badDebtAlreadyReversed();
-      await this.reopen(tx, scope, invoiceId);
+      // A rest paid off meanwhile had marked the invoice paid; with the write-off gone it is open again.
+      await keepBankUndoPossible(
+        tx,
+        {
+          tenantId,
+          siteId,
+          legalEntityId: invoice.legal_entity_id!,
+          invoiceId,
+        },
+        () => reopenInvoiceWithOpenAmount(tx, tenantId, invoiceId),
+      );
       await this.audit(tx, tenantId, userId, invoiceId, {
         event: 'invoice.bad_debt.reversed',
         writeOffId: id,
@@ -335,6 +354,10 @@ export class BadDebtService {
     if (!amount.gt(0) || amount.gt(writableAmount(invoice))) {
       throw badDebtAmountInvalid();
     }
+    const fee = new Prisma.Decimal(dto.feeAmount ?? 0);
+    if (fee.gt(await maxBadDebtFee(tx, tenantId, invoice))) {
+      throw badDebtFeeInvalid();
+    }
     const split = taxOf(invoice, amount);
     // A closed month takes no booking: the entry is posted today and keeps its tax month.
     const closed = await closedThrough(tx, tenantId, legalEntityId);
@@ -381,24 +404,6 @@ export class BadDebtService {
     }
   }
 
-  /** A rest paid off meanwhile had marked the invoice paid; with the write-off gone it is open again. */
-  private async reopen(tx: Db, scope: Scope, invoiceId: string): Promise<void> {
-    const invoice = await this.load(tx, scope, invoiceId);
-    if (
-      invoice.status !== InvoiceStatus.PAID ||
-      !computeInvoiceBalance(invoice).outstanding.gt(0)
-    ) {
-      return;
-    }
-    await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
-      id: invoiceId,
-      tenantId: scope.tenantId,
-      from: InvoiceStatus.PAID,
-      to: InvoiceStatus.ISSUED,
-      conflictMessage: 'Invoice was already transitioned by another request',
-    });
-  }
-
   private scope(): Promise<Scope> {
     return resolveTransferScope(
       this.prisma,
@@ -420,21 +425,17 @@ export class BadDebtService {
     return invoice;
   }
 
-  private async isRecorded(
-    { tenantId, siteId }: Scope,
+  private findRequest(scope: Scope, dto: RecordBadDebtDto) {
+    return findBadDebtRequest(this.prisma, scope.tenantId, dto.requestId);
+  }
+
+  private replay(
+    recorded: NonNullable<Awaited<ReturnType<typeof findBadDebtRequest>>>,
     invoiceId: string,
-    id: string,
-  ): Promise<boolean> {
-    const found = await this.prisma.invoiceWriteOff.findFirst({
-      where: {
-        id,
-        tenant_id: tenantId,
-        site_id: siteId,
-        invoice_id: invoiceId,
-      },
-      select: { id: true },
-    });
-    return found !== null;
+    dto: RecordBadDebtDto,
+  ) {
+    assertSameRequest(recorded, invoiceId, dto);
+    return this.settlement.getSettlement(invoiceId);
   }
 
   private async findEntry(

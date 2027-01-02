@@ -8,7 +8,14 @@ import type { DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { getErrorStatus } from '@/lib/error-utils'
 import { mappingInputIds } from './accounting-mapping-anchor'
 import type { DatevPurchaseTaxFormValues } from './datev-purchase-tax-settings'
-import type { CostTypeAccountValues } from './legal-entities/accounting-profile-state'
+import {
+  BAD_DEBT_TAX_ACCOUNT_KEYS,
+  BAD_DEBT_TAX_KEYS_BY_COUNTRY,
+  findAccountingSystem,
+  type BadDebtTaxAccountKey,
+  type BadDebtTaxAccountValues,
+  type CostTypeAccountValues,
+} from './legal-entities/accounting-profile-state'
 
 /** The text fields of the accounting profile form (AUT-2896). */
 type ProfileTextFields = {
@@ -29,7 +36,6 @@ type ProfileTextFields = {
   passThroughAccount: string
   novaAccount: string
   badDebtLossAccount: string
-  badDebtTaxAccount: string
   vehicleExternalCostAccount: string
   vehicleCostOfSaleAccount: string
   customerPaymentSource: string
@@ -43,6 +49,7 @@ type ProfileValues = ProfileTextFields & {
   profileCode: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
   purchaseCostTypeAccounts: CostTypeAccountValues
+  badDebtTaxAccounts: BadDebtTaxAccountValues
   mappingRules: AccountingMappingRule[]
 }
 
@@ -103,6 +110,26 @@ function costTypeField(type: PurchaseCostType): FieldSpec {
     restore: (form, saved) => ({
       ...form,
       purchaseCostTypeAccounts: { ...form.purchaseCostTypeAccounts, [type]: saved.purchaseCostTypeAccounts[type] },
+    }),
+  }
+}
+
+export const badDebtTaxAccountInputId = (key: BadDebtTaxAccountKey) => `profile-bad-debt-tax-account-${key}`
+
+function badDebtTaxField(key: BadDebtTaxAccountKey): FieldSpec {
+  return {
+    id: badDebtTaxAccountInputId(key),
+    path: `serializerParams.badDebtTaxAccounts.${key}`,
+    labelKey: `legalEntities.profile.badDebt.taxLabels.${key}`,
+    rule: 'digits9',
+    shown: (form) => {
+      const country = findAccountingSystem(form.profileCode)?.country
+      return !!country && BAD_DEBT_TAX_KEYS_BY_COUNTRY[country].includes(key)
+    },
+    read: (form) => form.badDebtTaxAccounts[key],
+    restore: (form, saved) => ({
+      ...form,
+      badDebtTaxAccounts: { ...form.badDebtTaxAccounts, [key]: saved.badDebtTaxAccounts[key] },
     }),
   }
 }
@@ -172,7 +199,7 @@ const FIELDS: readonly FieldSpec[] = [
   textField('passThroughAccount', { id: 'profile-pass-through-account', path: 'serializerParams.passThroughAccount', labelKey: 'legalEntities.profile.rounding.passThroughLabel', rule: 'digits9' }),
   textField('novaAccount', { id: 'profile-nova-account', path: 'serializerParams.novaAccount', labelKey: 'legalEntities.profile.rounding.novaLabel', rule: 'digits9' }),
   textField('badDebtLossAccount', { id: 'profile-bad-debt-loss-account', path: 'serializerParams.badDebtLossAccount', labelKey: 'legalEntities.profile.badDebt.lossLabel', rule: 'digits9' }),
-  textField('badDebtTaxAccount', { id: 'profile-bad-debt-tax-account', path: 'serializerParams.badDebtTaxAccount', labelKey: 'legalEntities.profile.badDebt.taxLabel', rule: 'digits9' }),
+  ...BAD_DEBT_TAX_ACCOUNT_KEYS.map(badDebtTaxField),
   textField('vehicleWorkAccount', { id: 'profile-vehicle-work-account', path: 'serializerParams.vehicleWorkAccount', labelKey: 'legalEntities.profile.vehicleAccounts.workLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehicleExternalCostAccount', { id: 'profile-vehicle-external-account', path: 'serializerParams.vehicleExternalCostAccount', labelKey: 'legalEntities.profile.vehicleAccounts.externalLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehicleCostOfSaleAccount', { id: 'profile-vehicle-cost-of-sale-account', path: 'serializerParams.vehicleCostOfSaleAccount', labelKey: 'legalEntities.profile.vehicleAccounts.costOfSaleLabel', rule: 'digits9', shown: showsStockAccounts }),

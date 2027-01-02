@@ -2475,9 +2475,16 @@
       "badDebt": {
         "title": "Forderungsverluste",
         "infoAria": "Hinweis zu den Konten für Forderungsverluste",
-        "info": "Beim Ausbuchen einer uneinbringlichen Forderung schreibt der Export den Verlust (netto) und die Umsatzsteuer-Berichtigung getrennt auf diese Konten. Ohne Konto bleibt der Vorgang im Export gesperrt.",
+        "info": "Beim Ausbuchen einer uneinbringlichen Forderung schreibt der Export den Verlust (netto) und die Umsatzsteuer-Berichtigung getrennt auf diese Konten, die Berichtigung je Steuersatz. Ohne Konto bleibt der Vorgang im Export gesperrt.",
         "lossLabel": "Konto für Forderungsverluste",
-        "taxLabel": "Konto für die USt-Berichtigung"
+        "taxLabels": {
+          "vat20": "Konto für die USt-Berichtigung 20 %",
+          "vat19": "Konto für die USt-Berichtigung 19 %",
+          "vat13": "Konto für die USt-Berichtigung 13 %",
+          "vat10": "Konto für die USt-Berichtigung 10 %",
+          "vat7": "Konto für die USt-Berichtigung 7 %",
+          "margin": "Konto für die USt-Berichtigung Differenzbesteuerung"
+        }
       },
       "rounding": {
         "title": "Rundung",

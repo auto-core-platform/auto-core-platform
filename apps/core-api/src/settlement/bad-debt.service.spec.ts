@@ -51,6 +51,7 @@ function build(
     lockDay?: string;
     existing?: Record<string, unknown> | null;
     openPayment?: boolean;
+    sentFees?: string[];
   } = {},
 ) {
   const found = options.found === undefined ? invoice() : options.found;
@@ -59,6 +60,7 @@ function build(
     invoice: {
       findFirst: jest.fn().mockResolvedValue(found),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     invoiceWriteOff: {
       findFirst: jest.fn().mockResolvedValue(options.existing ?? null),
@@ -69,6 +71,17 @@ function build(
       findFirst: jest
         .fn()
         .mockResolvedValue(options.openPayment ? { id: 'pay-open' } : null),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    dunningNoticePosition: {
+      // One letter per fee: the position's own 40.00-style fee, no per-letter fee.
+      findMany: jest.fn().mockResolvedValue(
+        (options.sentFees ?? []).map((fee) => ({
+          notice: {
+            snapshot: { fee, positions: [{ invoice_id: 'inv-1', fee }] },
+          },
+        })),
+      ),
     },
     legalEntityFinanceSettings: {
       findFirst: jest.fn().mockResolvedValue({
@@ -125,7 +138,7 @@ const created = (db: ReturnType<typeof build>['db']) =>
 
 describe('BadDebtService (AUT-4237)', () => {
   it('stores loss and VAT separately with the proof, booked on the day of uncollectability', async () => {
-    const { service, db } = build();
+    const { service, db } = build({ sentFees: ['40.00'] });
     await service.record('inv-1', dto({ feeAmount: '10.00' }), pdf);
 
     const row = created(db);
@@ -230,9 +243,76 @@ describe('BadDebtService (AUT-4237)', () => {
     expect(db.invoiceWriteOff.create).not.toHaveBeenCalled();
   });
 
+  const recorded = (over: Record<string, unknown> = {}) => ({
+    invoice_id: 'inv-1',
+    reason: 'INSOLVENCY',
+    amount: money('1200.00'),
+    uncollectible_on: new Date(dayFromToday(-40)),
+    fee_amount: null,
+    ...over,
+  });
+
+  it.each([
+    ['amount', { amount: money('800.00') }],
+    ['reason', { reason: 'OWN_WAIVER' }],
+    ['date', { uncollectible_on: new Date(dayFromToday(-39)) }],
+    ['fee', { fee_amount: money('10.00') }],
+    ['invoice', { invoice_id: 'inv-2' }],
+  ])('refuses a request id reused with another %s', async (_label, over) => {
+    const { service, storage } = build({ existing: recorded(over) });
+    await expect(service.record('inv-1', dto(), pdf)).rejects.toMatchObject(
+      refused('BAD_DEBT_REQUEST_MISMATCH'),
+    );
+    expect(storage.store).not.toHaveBeenCalled();
+  });
+
+  it('answers a parallel request on another invoice with a conflict and drops its file', async () => {
+    const { service, db, storage } = build();
+    db.invoiceWriteOff.create.mockRejectedValue(new Error('unique id'));
+    db.invoiceWriteOff.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(recorded({ invoice_id: 'inv-2' }));
+    await expect(service.record('inv-1', dto(), pdf)).rejects.toMatchObject(
+      refused('BAD_DEBT_REQUEST_MISMATCH'),
+    );
+    expect(storage.remove).toHaveBeenCalled();
+  });
+
+  it('gives up dunning fees only up to what sent letters charged and nothing gave up', async () => {
+    const found = invoice({
+      write_offs: [
+        {
+          reason: 'INSOLVENCY',
+          amount: money('100.00'),
+          fee_amount: money('30.00'),
+          tax_lines: [],
+        },
+      ],
+    });
+    const { service, db } = build({ found, sentFees: ['40.00', '5.00'] });
+    await expect(service.preview('inv-1', {})).resolves.toMatchObject({
+      feeMaximum: '15.00',
+    });
+    await expect(
+      service.record(
+        'inv-1',
+        dto({ amount: '100.00', feeAmount: '15.01' }),
+        pdf,
+      ),
+    ).rejects.toMatchObject(refused('BAD_DEBT_FEE_INVALID'));
+    expect(db.invoiceWriteOff.create).not.toHaveBeenCalled();
+  });
+
+  it('offers no fee without a sent letter', async () => {
+    const { service } = build();
+    await expect(service.preview('inv-1', {})).resolves.toMatchObject({
+      feeMaximum: '0.00',
+    });
+  });
+
   it('records nothing again for a repeated request id', async () => {
     const { service, db, storage, settlement } = build({
-      existing: { id: REQUEST_ID },
+      existing: recorded(),
     });
     await service.record('inv-1', dto(), pdf);
     expect(storage.store).not.toHaveBeenCalled();
@@ -281,6 +361,27 @@ describe('BadDebtService.reverse (AUT-4237)', () => {
     });
     expect(db.invoice.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: 'ISSUED' } }),
+    );
+  });
+
+  it('reopens a paid invoice to the status it had before it was settled', async () => {
+    const found = invoice({
+      status: 'PAID',
+      write_offs: [standing('1200.00')],
+    });
+    const { service, db } = build({ found, existing: row });
+    db.payment.findFirst.mockResolvedValue({
+      bank_reopen_status: 'FINALIZED',
+    } as never);
+    db.invoiceWriteOff.updateMany.mockImplementation(() => {
+      found.write_offs = [];
+      return Promise.resolve({ count: 1 });
+    });
+
+    await service.reverse('inv-1', 'w1', {});
+
+    expect(db.invoice.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'FINALIZED' } }),
     );
   });
 

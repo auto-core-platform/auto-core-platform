@@ -411,6 +411,7 @@ export function LegalEntityAccountingProfileForm({
       <BadDebtAccountFields
         profileCode={form.profileCode}
         values={form}
+        errors={fieldErrors}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 

@@ -14,6 +14,7 @@ import {
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
 import {
+  BAD_DEBT_REASONS,
   computeInvoiceBalance,
   invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
@@ -21,6 +22,7 @@ import { recordBadDebtRecovery } from '../finance/write-off/bad-debt.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
+import { badDebtPaymentBeforeWriteOff } from './bad-debt.errors.js';
 import { SETTLEABLE_INVOICE_STATUSES } from './settlement.constants.js';
 import { hasUnfinishedPayment } from './settlement-provider.helpers.js';
 import {
@@ -108,6 +110,27 @@ function assertTransferAmount(invoice: FreshInvoice, amount: Prisma.Decimal) {
     );
   }
   return balance;
+}
+
+/** AUT-4237: money beyond the open amount is a recovery, which cannot predate what it recovers. */
+async function assertNotBeforeWriteOff(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+  bookingDate: string,
+) {
+  const earliest = await tx.invoiceWriteOff.findFirst({
+    where: {
+      tenant_id: tenantId,
+      invoice_id: invoiceId,
+      reason: { in: [...BAD_DEBT_REASONS] },
+      reversed_on: null,
+    },
+    orderBy: { uncollectible_on: 'asc' },
+    select: { uncollectible_on: true },
+  });
+  const since = earliest?.uncollectible_on?.toISOString().slice(0, 10);
+  if (since && bookingDate < since) throw badDebtPaymentBeforeWriteOff();
 }
 
 export async function resolveTransferScope(
@@ -201,6 +224,10 @@ export async function bookTransferLine(
   if (await hasUnfinishedPayment(tx, tenantId, invoiceId)) {
     throw transferPaymentPending();
   }
+  const recovered = Prisma.Decimal.max(0, amount.minus(balance.outstanding));
+  if (recovered.gt(0)) {
+    await assertNotBeforeWriteOff(tx, tenantId, invoiceId, line.bookingDate);
+  }
   line.assertConfirmed?.(fresh);
   const payment = await tx.payment.create({
     data: {
@@ -222,7 +249,6 @@ export async function bookTransferLine(
       bank_reopen_status: fresh.status,
     },
   });
-  const recovered = Prisma.Decimal.max(0, amount.minus(balance.outstanding));
   if (recovered.gt(0)) {
     await recordBadDebtRecovery(tx, {
       payment,
@@ -230,8 +256,11 @@ export async function bookTransferLine(
       bookedOn: new Date(line.bookingDate),
     });
   }
-  const remaining = balance.outstanding.plus(balance.badDebt).minus(amount);
-  if (remaining.lte(0) && fresh.status !== InvoiceStatus.PAID) {
+  // Closing the open amount pays the invoice; on a written-off one, only recovering all of it does.
+  const covered = amount.gte(
+    balance.outstanding.gt(0) ? balance.outstanding : balance.badDebt,
+  );
+  if (covered && fresh.status !== InvoiceStatus.PAID) {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
       id: invoiceId,
       tenantId,

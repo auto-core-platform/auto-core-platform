@@ -12,7 +12,13 @@ export type BadDebtValues = {
   file: File | null
 }
 
-export type BadDebtLimits = { today: string; invoiceDate: string | undefined; maxAmount: number | undefined }
+export type BadDebtLimits = {
+  today: string
+  invoiceDate: string | undefined
+  maxAmount: number | undefined
+  /** Dunning fees sent and not yet written off. */
+  feeMaximum: number | undefined
+}
 
 export type BadDebtBlocker =
   | 'reason'
@@ -22,6 +28,7 @@ export type BadDebtBlocker =
   | 'amount'
   | 'amountTooHigh'
   | 'fee'
+  | 'feeTooHigh'
   | 'file'
   | 'fileType'
   | 'fileSize'
@@ -38,8 +45,11 @@ function amountBlocker(amount: string, { maxAmount }: BadDebtLimits): BadDebtBlo
   return maxAmount !== undefined && cents / 100 > maxAmount ? 'amountTooHigh' : null
 }
 
-function feeBlocker(fee: string): BadDebtBlocker | null {
-  return fee.trim() && readAmountCents(fee) === null ? 'fee' : null
+function feeBlocker(fee: string, { feeMaximum }: BadDebtLimits): BadDebtBlocker | null {
+  if (!fee.trim()) return null
+  const cents = readAmountCents(fee)
+  if (cents === null) return 'fee'
+  return feeMaximum !== undefined && cents / 100 > feeMaximum ? 'feeTooHigh' : null
 }
 
 function fileBlocker(file: File | null): BadDebtBlocker | null {
@@ -55,7 +65,7 @@ export function badDebtBlocker(values: BadDebtValues, limits: BadDebtLimits): Ba
   return (
     dateBlocker(values.date, limits) ??
     amountBlocker(values.amount, limits) ??
-    feeBlocker(values.fee) ??
+    feeBlocker(values.fee, limits) ??
     fileBlocker(values.file)
   )
 }

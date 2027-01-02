@@ -19,12 +19,12 @@ function useVatLines(invoice: Invoice): DocumentTotalLine[] {
 }
 
 /** Paid in full with money, not given up (AUT-4237). */
-function isPaidUp({ payment_state }: Invoice, credited: number, paid: number, open: number) {
-  return payment_state !== 'WRITTEN_OFF' && credited <= 0 && paid > 0 && open <= 0
+function isPaidUp(reduced: number, paid: number, open: number) {
+  return reduced <= 0 && paid > 0 && open <= 0
 }
 
 /**
- * What was credited and paid, and what is still open: gross − credited − paid = open. The open amount is left out where
+ * What was credited, paid and written off, and what is still open: gross − credited − paid − written off = open. The open amount is left out where
  * gross says it all (nothing paid yet, or paid in full) and where too much was paid: the notice names that credit.
  */
 function useDue(invoice: Invoice, gross: DocumentTotalLine): DocumentTotalsBarProps['due'] {
@@ -33,11 +33,13 @@ function useDue(invoice: Invoice, gross: DocumentTotalLine): DocumentTotalsBarPr
   const paid = toNumber(invoice.paid_amount)
   const open = toNumber(invoice.outstanding_amount)
   const credited = toNumber(invoice.credited_amount)
+  const writtenOff = toNumber(invoice.written_off_amount)
   const lines = [
     ...(credited > 0 ? [line('credited', t('invoices.detail.totals.credited'), -credited)] : []),
     ...(paid > 0 ? [line('paid', t('invoices.detail.totals.paid'), paid)] : []),
+    ...(writtenOff > 0 ? [line('written-off', t('invoices.detail.totals.writtenOff'), writtenOff)] : []),
   ]
-  const isSettled = parseCustomerCredit(invoice.customer_credit_amount) > 0 || isPaidUp(invoice, credited, paid, open)
+  const isSettled = parseCustomerCredit(invoice.customer_credit_amount) > 0 || isPaidUp(credited + writtenOff, paid, open)
   const isAllOpen = open === toNumber(invoice.total_gross)
   return { lines, total: isSettled || isAllOpen ? gross : line('outstanding', t('invoices.detail.totals.outstanding'), open) }
 }

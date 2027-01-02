@@ -20,6 +20,14 @@ import { cn } from '@/lib/utils'
 
 const isStanding = (entry: BadDebtEntry) => entry.reason !== 'RECOVERY' && !entry.reversedOn
 
+/** The counter entry keeps the VAT month of the write-off, which may already be filed. */
+function EarlierVatMonthWarning({ uncollectibleOn, reversalDate }: { uncollectibleOn: string | null; reversalDate: string }) {
+  const { t } = useTranslation('finance')
+  if (!uncollectibleOn || uncollectibleOn.slice(0, 7) >= reversalDate.slice(0, 7)) return null
+  const [year, month] = uncollectibleOn.split('-')
+  return <p role="status" className="text-sm font-medium text-warning">{t('badDebt.reversalVatMonth', { month: `${month}/${year}` })}</p>
+}
+
 function ReverseBadDebtDialog({ invoiceId, entry, onClose }: { invoiceId: string; entry: BadDebtEntry; onClose: () => void }) {
   const { t } = useTranslation('finance')
   const reverse = useReverseBadDebt(invoiceId)
@@ -46,6 +54,7 @@ function ReverseBadDebtDialog({ invoiceId, entry, onClose }: { invoiceId: string
     >
       <p className="text-sm text-muted-foreground">{formatCurrency(Number(entry.amount))}</p>
       <ReversalDateField value={date} onChange={setDate} minDate={entry.bookedOn} hint={t('badDebt.reversalDateHint')} />
+      <EarlierVatMonthWarning uncollectibleOn={entry.uncollectibleOn} reversalDate={date || todayInputValue()} />
     </CashDialog>
   )
 }
@@ -68,6 +77,10 @@ function useEntryActions(invoiceId: string, entries: readonly BadDebtEntry[]) {
   const record = useMemo(() => ({ id: invoiceId }), [invoiceId])
   const context = { run: () => only && setReversing(only) }
   usePublishCurrentRecordActions('invoice', record, only ? [actions.reverseBadDebt] : [], context, access, '')
+  // Entries come oldest first: the palette downloads the latest proof.
+  const proven = [...entries].reverse().find((entry) => entry.evidenceFileName)
+  const evidenceContext = { run: () => proven && void download(proven) }
+  usePublishCurrentRecordActions('invoice', record, proven ? [actions.badDebtEvidence] : [], evidenceContext, access, '')
   return { actions, access, record, reversing, setReversing, download }
 }
 

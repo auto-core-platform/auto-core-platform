@@ -833,7 +833,7 @@ test.describe('Receivables page (AUT-1076)', () => {
       route.fulfill({
         json: {
           invoiceId: 'inv-w', invoiceStatus: 'ISSUED', payment: null, rksvMode: 'OFF', bankPayments: [],
-          outstanding: writtenOff ? '0.00' : '1200.00', badDebtOpen: writtenOff ? '1200.00' : '0.00', badDebts: writtenOff ? [entry] : [],
+          outstanding: writtenOff ? '0.00' : '1200.00', badDebtPossible: true, badDebtOpen: writtenOff ? '1200.00' : '0.00', badDebts: writtenOff ? [entry] : [],
         },
       }),
     )
@@ -841,7 +841,7 @@ test.describe('Receivables page (AUT-1076)', () => {
       const amount = new URL(route.request().url()).searchParams.get('amount')
       return route.fulfill({
         json: {
-          maxAmount: '1200.00', country: 'AT', invoiceDate: '2026-08-01', closedThrough: '2026-09-30', marginScheme: false,
+          maxAmount: '1200.00', feeMaximum: '0.00', country: 'AT', invoiceDate: '2026-08-01', closedThrough: '2026-09-30', marginScheme: false,
           ...(amount ? { net: '1000.00', tax: '200.00' } : {}),
         },
       })
@@ -887,6 +887,13 @@ test.describe('Receivables page (AUT-1076)', () => {
     await history.scrollIntoViewIfNeeded()
     await expect(page.getByText(deFinance.badDebt.recorded)).toBeHidden({ timeout: 10_000 })
     await attach(page, testInfo, 'receivables-write-off-history-de-375')
+
+    await history.getByRole('button', { name: deFinance.badDebt.reverseAction, exact: true }).click()
+    await expect(dialog.getByRole('heading', { name: deFinance.badDebt.reverseTitle })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await attach(page, testInfo, 'receivables-write-off-reverse-dialog-de-375')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
 
     await page.goBack()
     await expect(page.getByText('RE-3002').first()).toBeVisible()

@@ -487,6 +487,7 @@ class BankSuggestionDto extends BankInvoiceHitDto {
 export const REFERENCED_INVOICE_REASONS = [
   'PAID',
   'CREDITED',
+  'WRITTEN_OFF',
   'CANCELLED',
   'OTHER_ENTITY',
   'FOREIGN_CURRENCY',

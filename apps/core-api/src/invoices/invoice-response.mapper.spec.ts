@@ -283,6 +283,24 @@ describe('omitInvoiceSnapshot', () => {
     },
   );
 
+  it('AUT-4237: reports what is written off, without taken-back entries', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-written-off',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '120.00',
+      snapshot: null,
+      credit_notes: [],
+      payments: [],
+      write_offs: [
+        { amount: '48.00', reversed_on: null },
+        { amount: '10.00', reversed_on: new Date('2026-12-10') },
+      ],
+    });
+
+    expect(response.written_off_amount).toBe('48.00');
+    expect(response.outstanding_amount).toBe('72.00');
+  });
+
   it('reports credited_amount from finalized credit notes only', () => {
     const response = omitInvoiceSnapshot({
       id: 'invoice-credited',

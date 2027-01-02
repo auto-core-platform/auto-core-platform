@@ -203,9 +203,10 @@ export type AccountingSerializerParams = {
   passThroughAccount?: string | null
   /** Account of NoVA, 1 to 9 digits (AUT-4555). */
   novaAccount?: string | null
-  /** Accounts of the loss and of the VAT correction of a bad debt, 1 to 9 digits (AUT-4237). */
+  /** Account of the loss of a bad debt, 1 to 9 digits (AUT-4237). */
   badDebtLossAccount?: string | null
-  badDebtTaxAccount?: string | null
+  /** VAT correction account of a bad debt per rate (`vat20`, ...) and for margin VAT (`margin`). */
+  badDebtTaxAccounts?: Partial<Record<string, string | null>> | null
   /** 'ACP' or 'BANK_STATEMENT': where customer bank payments are booked from (AUT-4531). */
   customerPaymentSource?: string | null
   /** Bank or transit account of customer payments and refunds, 1 to 9 digits. */

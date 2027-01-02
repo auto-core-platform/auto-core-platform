@@ -305,10 +305,10 @@ Both use `TTMMJJJJ`. A later reduction is taxed in the period in which it happen
 
 Applies to DATEV, RZL and BMD (`accounting-export-bad-debt.ts`).
 
-- A written-off receivable credits the customer account twice: the net amount against `serializerParams.badDebtLossAccount`, the VAT against `serializerParams.badDebtTaxAccount`. Neither row carries a tax key. A 0 % line has the loss row only; a margin-scheme line has the loss net of margin VAT, and the margin VAT. No account has a default; a missing one blocks the entry (`ACCOUNTING_MAPPING_INCOMPLETE`).
-- The booking text names the month of uncollectability (`Forderungsverlust RE-1 USt 03/2026`). With `datev.writeSupplyPeriod` on, field 116 holds the day of uncollectability.
+- A written-off receivable credits the customer account twice: the net amount against `serializerParams.badDebtLossAccount`, the VAT of each rate against its own account in `serializerParams.badDebtTaxAccounts` (`vat20`, `vat19`, `vat13`, `vat10`, `vat7`, and `margin` for margin VAT). Neither row carries a tax key, so the account is what separates the rates. A 0 % line has the loss row only; a margin-scheme line has the loss net of margin VAT, and the margin VAT. No account has a default; a missing one, also for a single rate, blocks the entry (`ACCOUNTING_MAPPING_INCOMPLETE`). A counter booking takes the accounts of the delivered file. The profile form asks AT for 20, 13 and 10 % and DE for 19, 7 % and margin VAT (margin documents are only exported to DATEV).
+- The booking text names the rate (`Marge` for margin VAT) and the month of uncollectability (`Forderungsverlust RE-1 20% USt 03/2026`). With `datev.writeSupplyPeriod` on, field 116 holds the day of uncollectability.
 - A counter booking (`Storno ...`) is dated with the undo and mirrors the delivered file on the opposite side (AUT-4888).
-- Money received later is the opposite booking in the payment month (`Zahlungseingang ausgebucht RE-1`). A run with a write-off cannot be taken back while a later run holds its counter booking or money received on it.
+- Money received later is the opposite booking in the payment month (`Zahlungseingang ausgebucht RE-1 20%`). A run with a write-off cannot be taken back while a later run holds its counter booking or money received on it.
 - Dunning fees are not exported, because ACP never books them as a receivable.
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)

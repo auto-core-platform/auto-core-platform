@@ -2475,9 +2475,16 @@
       "badDebt": {
         "title": "Bad debts",
         "infoAria": "About the bad debt accounts",
-        "info": "When an uncollectable receivable is written off, the export books the loss (net) and the VAT correction separately on these accounts. Without an account the entry stays blocked in the export.",
+        "info": "When an uncollectable receivable is written off, the export books the loss (net) and the VAT correction separately on these accounts, the correction per VAT rate. Without an account the entry stays blocked in the export.",
         "lossLabel": "Bad debt loss account",
-        "taxLabel": "VAT correction account"
+        "taxLabels": {
+          "vat20": "VAT correction account 20%",
+          "vat19": "VAT correction account 19%",
+          "vat13": "VAT correction account 13%",
+          "vat10": "VAT correction account 10%",
+          "vat7": "VAT correction account 7%",
+          "margin": "VAT correction account margin scheme"
+        }
       },
       "rounding": {
         "title": "Rounding",

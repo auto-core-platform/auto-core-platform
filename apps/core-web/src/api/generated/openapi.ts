@@ -22162,6 +22162,14 @@ export interface components {
             EXTERNAL_SERVICE?: string | null;
             OTHER?: string | null;
         };
+        BadDebtTaxAccountsDto: {
+            vat20?: string | null;
+            vat19?: string | null;
+            vat13?: string | null;
+            vat10?: string | null;
+            vat7?: string | null;
+            margin?: string | null;
+        };
         RzlSteuercodesDto: {
             /** @description Steuercode for intra-community supply (1 to 4 digits). */
             icSupply?: string | null;
@@ -22233,8 +22241,8 @@ export interface components {
             novaAccount?: string | null;
             /** @description Account for the loss of a written-off bad debt. No default. */
             badDebtLossAccount?: string | null;
-            /** @description Account for the VAT correction of a bad debt. No default. */
-            badDebtTaxAccount?: string | null;
+            /** @description Account for the VAT correction of a bad debt, per VAT rate and for margin VAT. A sent object replaces the stored one. No default. */
+            badDebtTaxAccounts?: components["schemas"]["BadDebtTaxAccountsDto"] | null;
             /** @description Non-VAT posting code for document rounding in RZL or BMD. */
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */
@@ -23599,6 +23607,11 @@ export interface components {
              */
             paid_amount?: string;
             /**
+             * @description Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount.
+             * @example 0.00
+             */
+            written_off_amount?: string;
+            /**
              * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
              * @example 70.00
              */
@@ -23855,6 +23868,11 @@ export interface components {
              */
             paid_amount?: string;
             /**
+             * @description Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount.
+             * @example 0.00
+             */
+            written_off_amount?: string;
+            /**
              * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
              * @example 70.00
              */
@@ -24074,6 +24092,11 @@ export interface components {
              * @example 50.00
              */
             paid_amount?: string;
+            /**
+             * @description Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount.
+             * @example 0.00
+             */
+            written_off_amount?: string;
             /**
              * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
              * @example 70.00
@@ -26505,7 +26528,7 @@ export interface components {
             invoiceId: string | null;
             invoiceNumber: string;
             /** @enum {string} */
-            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
+            reason: "PAID" | "CREDITED" | "WRITTEN_OFF" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
             creditNoteNumbers: string[];
         };
         BankLegacyOpenItemDto: {
@@ -29144,7 +29167,7 @@ export interface components {
             updatedAt: string;
         };
         /** @enum {string} */
-        BoardInvoiceState: "NONE" | "DRAFT" | "OPEN" | "PAID";
+        BoardInvoiceState: "NONE" | "DRAFT" | "OPEN" | "WRITTEN_OFF" | "PAID";
         BoardCompletedOrderDto: {
             id: string;
             orderNumber: string;
@@ -42338,6 +42361,8 @@ export interface components {
             invoiceCredit?: string;
             /** @description AUT-4237: still written off as bad debt; a payment up to the open amount plus this is accepted. */
             badDebtOpen?: string;
+            /** @description AUT-4237: false for down payment invoices, which cannot be written off. Set on GET only. */
+            badDebtPossible?: boolean;
             badDebts?: components["schemas"]["BadDebtEntryDto"][];
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
@@ -42499,6 +42524,8 @@ export interface components {
              */
             closedThrough: string | null;
             marginScheme: boolean;
+            /** @description Highest dunning fee that can be given up too; "0.00" when no sent fee is left. */
+            feeMaximum: string;
             /** @description Loss without VAT of `amount`. */
             net?: string;
             /** @description VAT correction of `amount`. */

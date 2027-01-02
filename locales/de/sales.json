@@ -261,6 +261,7 @@
         "total": "Brutto",
         "credited": "Gutgeschrieben",
         "paid": "Bezahlt",
+        "writtenOff": "Ausgebucht",
         "outstanding": "Offen",
         "nova": "NoVA (ohne USt)"
       },

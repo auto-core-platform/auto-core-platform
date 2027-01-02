@@ -1,4 +1,5 @@
 import type { InvoiceWriteOffReason } from '@prisma/client';
+import type { BadDebtTaxAccountKey } from '../accounting-profile/accounting-profile.serializer-params.js';
 import { BAD_DEBT_LEDGER_REASONS } from '../receivables/invoice-balance.js';
 import type { WriteOffTaxLine } from '../write-off/write-off-tax.js';
 import type {
@@ -16,7 +17,19 @@ export const isBadDebtReason = (reason: InvoiceWriteOffReason): boolean =>
 
 const isZero = (amount: string) => Number(amount) === 0;
 
-/** The loss and the VAT correction need an account each; a 0 % entry has no VAT to correct. */
+/** The VAT correction account of a line: one per rate, one for the VAT of a margin. */
+const taxAccount = (
+  line: WriteOffTaxLine,
+  rules: AccountingExportAllocationRules,
+) =>
+  rules.badDebtTaxAccounts?.[
+    (line.margin ? 'margin' : `vat${Number(line.rate)}`) as BadDebtTaxAccountKey
+  ];
+
+const vatLabel = (line: WriteOffTaxLine) =>
+  line.margin ? 'margin VAT' : `${Number(line.rate)}% VAT`;
+
+/** The loss and each corrected VAT rate need an account; a 0 % line has no VAT to correct. */
 export function badDebtAccountIssues(
   entry: Pick<WriteOffExportEntry, 'reason' | 'lines'>,
   rules: AccountingExportAllocationRules,
@@ -24,9 +37,9 @@ export function badDebtAccountIssues(
   if (!isBadDebtReason(entry.reason)) return [];
   const missing = [
     !rules.badDebtLossAccount && 'bad debt loss account',
-    !rules.badDebtTaxAccount &&
-      entry.lines.some(({ tax }) => !isZero(tax)) &&
-      'bad debt VAT correction account',
+    ...entry.lines
+      .filter((line) => !isZero(line.tax) && !taxAccount(line, rules))
+      .map((line) => `bad debt VAT correction account for ${vatLabel(line)}`),
   ].filter(Boolean);
   return missing.length === 0
     ? []
@@ -38,10 +51,15 @@ export function badDebtAccountIssues(
       ];
 }
 
-/** The tax month stays in the text even when a long invoice number or "Storno " takes the room. */
-function badDebtText(entry: WriteOffExportEntry, label: string): string {
+/** Rate and tax month stay in the text even when a long invoice number or "Storno " takes the room. */
+function badDebtText(
+  entry: WriteOffExportEntry,
+  label: string,
+  line: WriteOffTaxLine,
+): string {
   const [year, month] = entry.uncollectibleOn?.split('-') ?? [];
-  const suffix = month ? ` USt ${month}/${year}` : '';
+  const rate = line.margin ? ' Marge' : ` ${Number(line.rate)}%`;
+  const suffix = `${rate}${month ? ` USt ${month}/${year}` : ''}`;
   const room = 60 - 'Storno '.length - suffix.length;
   return `${`${label} ${entry.invoiceNumber}`.slice(0, room)}${suffix}`;
 }
@@ -51,13 +69,19 @@ function lineRows(
   line: WriteOffTaxLine,
   base: Omit<
     AccountingExportBookingRow,
-    'lineId' | 'net' | 'gross' | 'debtorAccount' | 'revenueAccount'
+    | 'lineId'
+    | 'net'
+    | 'gross'
+    | 'debtorAccount'
+    | 'revenueAccount'
+    | 'bookingText'
   >,
+  bookingText: string,
   rules: AccountingExportAllocationRules,
 ): AccountingExportBookingRow[] {
   const parts = [
     ['loss', line.net, rules.badDebtLossAccount],
-    ['tax', line.tax, rules.badDebtTaxAccount],
+    ['tax', line.tax, taxAccount(line, rules)],
   ] as const;
   return parts.flatMap(([part, amount, account]) =>
     isZero(amount)
@@ -65,6 +89,7 @@ function lineRows(
       : [
           {
             ...base,
+            bookingText,
             lineId: `${base.documentId}:${line.rate}:${part}`,
             net: amount,
             gross: amount,
@@ -93,10 +118,11 @@ function bookedRows(
     taxRate: '0.00',
     buKey: null,
     roundingSteuercode: '',
-    bookingText: badDebtText(entry, label),
   };
   return withSupplyPeriod(
-    entry.lines.flatMap((line) => lineRows(line, base, rules)),
+    entry.lines.flatMap((line) =>
+      lineRows(line, base, badDebtText(entry, label, line), rules),
+    ),
     entry.invoiceSnapshot,
     entry.uncollectibleOn ?? entry.bookedOn,
   );

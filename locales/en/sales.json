@@ -261,6 +261,7 @@
         "total": "Gross",
         "credited": "Credited",
         "paid": "Paid",
+        "writtenOff": "Written off",
         "outstanding": "Outstanding",
         "nova": "NoVA (no VAT)"
       },

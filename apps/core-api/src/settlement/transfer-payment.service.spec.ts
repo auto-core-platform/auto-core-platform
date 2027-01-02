@@ -67,6 +67,7 @@ function build(role: string, found: ReturnType<typeof invoice>) {
       findFirst: jest.fn().mockResolvedValue(null),
     },
     invoiceWriteOff: {
+      findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue(found.write_offs),
       create: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -223,5 +224,70 @@ describe('TransferPaymentService (AUT-2640)', () => {
     expect(tx.invoice.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: 'ISSUED' } }),
     );
+  });
+
+  it('AUT-4237: paying the open rest of a partly written-off invoice marks it paid', async () => {
+    const { service, tx } = build(
+      'ACCOUNTING',
+      invoice('ISSUED', '120.00', [], [badDebt('60.00')]),
+    );
+    await service.record('inv-1', dto());
+    expect(tx.invoice.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'PAID' } }),
+    );
+    expect(tx.invoiceWriteOff.create).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4237: a partial recovery keeps the status', async () => {
+    const { service, tx } = build(
+      'ACCOUNTING',
+      invoice('ISSUED', '120.00', [], [badDebt('120.00')]),
+    );
+    await service.record('inv-1', dto());
+    expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4237: refuses money for a written-off receivable dated before it became uncollectable', async () => {
+    const { service, tx } = build(
+      'ACCOUNTING',
+      invoice('PAID', '120.00', [], [badDebt('120.00')]),
+    );
+    tx.invoiceWriteOff.findFirst.mockResolvedValue({
+      uncollectible_on: new Date(viennaToday()),
+    });
+    const bookingDate = new Date(Date.parse(viennaToday()) - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await expect(
+      service.record('inv-1', dto({ bookingDate })),
+    ).rejects.toMatchObject({
+      response: { code: 'BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF' },
+    });
+    expect(tx.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4237: reverses margin recoveries newest first', async () => {
+    const { service, tx } = build('ACCOUNTING', invoice('PAID', '120.00'));
+    tx.payment.findFirst.mockResolvedValue({
+      id: 'pay-1',
+      status: 'SETTLED',
+      method: 'BANK_TRANSFER',
+      amount: new Prisma.Decimal('60.00'),
+      transfer_date: new Date(viennaToday()),
+      bank_transaction_id: null,
+    });
+    tx.invoiceWriteOff.findFirst
+      .mockResolvedValueOnce({
+        invoice_id: 'inv-1',
+        createdAt: new Date(),
+        tax_lines: [{ ...badDebt('-60.00').tax_lines[0], margin: true }],
+      })
+      .mockResolvedValueOnce({ id: 'later' });
+    await expect(
+      service.reverse('inv-1', 'pay-1', { reason: 'Falsch gebucht' }),
+    ).rejects.toMatchObject({
+      response: { code: 'BAD_DEBT_NEWER_RECOVERY_FIRST' },
+    });
+    expect(tx.invoiceWriteOff.updateMany).not.toHaveBeenCalled();
   });
 });

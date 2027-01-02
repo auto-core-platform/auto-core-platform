@@ -73,7 +73,7 @@ ACP already creates booking files. The code was checked on 2026-12-25:
 | Customer credit notes and their reversal | Exported | kinds `CREDIT_NOTE`, `CREDIT_NOTE_REVERSAL` |
 | **Period of supply** when it differs from the invoice date | Exported for DATEV if switched on; **missing for RZL and BMD** | `accounting-export-supply-period.ts`; format findings in the three export specs (AUT-4535) |
 | Write-off of small amounts and cash discount | Exported | `accounting-export-write-offs.ts` |
-| Bad debts, and money received on them later | Exported | `accounting-export-bad-debt.ts` (AUT-4237): loss and VAT correction as separate postings, with the month of uncollectability |
+| Bad debts, and money received on them later | Exported | `accounting-export-bad-debt.ts` (AUT-4237): loss and VAT correction as separate postings, one VAT correction account per rate and margin VAT, with the month of uncollectability |
 | Core charges | Planned | AUT-644 |
 | Deposits | Planned | AUT-3338: deposit and final invoice, with their export. AUT-2925: bank payment without an invoice. AUT-4501 (register), AUT-4444 (vehicle). The bank payment itself is missing, see [Money](#money) |
 | Warranty and goodwill billed to a payer | Exported as an invoice | A partial approval is open in AUT-4229 |

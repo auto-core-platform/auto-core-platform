@@ -93,6 +93,12 @@ export class BadDebtPreviewDto {
   @ApiProperty()
   marginScheme!: boolean;
 
+  @ApiProperty({
+    description:
+      'Highest dunning fee that can be given up too; "0.00" when no sent fee is left.',
+  })
+  feeMaximum!: string;
+
   @ApiPropertyOptional({ description: 'Loss without VAT of `amount`.' })
   net?: string;
 

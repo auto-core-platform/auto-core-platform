@@ -297,6 +297,44 @@ export class PurchaseCostTypeAccountsDto {
   OTHER?: string | null;
 }
 
+export class BadDebtTaxAccountsDto {
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vat20?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vat19?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vat13?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vat10?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vat7?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  margin?: string | null;
+}
+
 export class AccountingProfileSerializerParamsDto {
   @ApiPropertyOptional({
     type: PurchaseCostTypeAccountsDto,
@@ -352,14 +390,15 @@ export class AccountingProfileSerializerParamsDto {
   badDebtLossAccount?: string | null;
 
   @ApiPropertyOptional({
-    type: String,
+    type: BadDebtTaxAccountsDto,
     nullable: true,
-    description: 'Account for the VAT correction of a bad debt. No default.',
+    description:
+      'Account for the VAT correction of a bad debt, per VAT rate and for margin VAT. A sent object replaces the stored one. No default.',
   })
   @IsOptional()
-  @IsString()
-  @Matches(/^[0-9]{1,9}$/)
-  badDebtTaxAccount?: string | null;
+  @ValidateNested()
+  @Type(() => BadDebtTaxAccountsDto)
+  badDebtTaxAccounts?: BadDebtTaxAccountsDto | null;
 
   @ApiPropertyOptional({
     type: String,

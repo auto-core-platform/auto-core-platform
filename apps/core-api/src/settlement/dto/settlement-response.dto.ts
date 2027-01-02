@@ -266,6 +266,12 @@ export class SettlementResponseDto {
   })
   badDebtOpen?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'AUT-4237: false for down payment invoices, which cannot be written off. Set on GET only.',
+  })
+  badDebtPossible?: boolean;
+
   @ApiPropertyOptional({ type: [BadDebtEntryDto] })
   badDebts?: BadDebtEntryDto[];
 

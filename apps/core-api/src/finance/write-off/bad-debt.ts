@@ -56,3 +56,32 @@ export async function recordBadDebtRecovery(
     },
   });
 }
+
+/** AUT-4237: a margin recovery freezes its VAT against the earlier ones, so they are reversed newest first. */
+export async function hasLaterMarginRecovery(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  paymentId: string,
+): Promise<boolean> {
+  const standing = {
+    tenant_id: tenantId,
+    reason: InvoiceWriteOffReason.RECOVERY,
+    reversed_on: null,
+  };
+  const row = await tx.invoiceWriteOff.findFirst({
+    where: { ...standing, payment_id: paymentId },
+    select: { invoice_id: true, createdAt: true, tax_lines: true },
+  });
+  if (!row || !standingTaxLines([row]).some(({ margin }) => margin)) {
+    return false;
+  }
+  const later = await tx.invoiceWriteOff.findFirst({
+    where: {
+      ...standing,
+      invoice_id: row.invoice_id,
+      createdAt: { gt: row.createdAt },
+    },
+    select: { id: true },
+  });
+  return later !== null;
+}

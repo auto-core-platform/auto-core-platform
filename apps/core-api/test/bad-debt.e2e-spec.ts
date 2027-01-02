@@ -144,8 +144,14 @@ describe('Bad debt write-off (AUT-4237, e2e)', () => {
       tax: '200.00',
     });
 
+    // No dunning letter was sent, so there is no fee to give up.
+    const noFee = await writeOff(invoice.id, '1200.00', {
+      feeAmount: '10.00',
+    }).expect(409);
+    expect(noFee.body.code).toBe('BAD_DEBT_FEE_INVALID');
+
     const requestId = randomUUID();
-    const options = { requestId, feeAmount: '10.00' };
+    const options = { requestId };
     await writeOff(invoice.id, '1200.00', options).expect(201);
     await writeOff(invoice.id, '1200.00', options).expect(201);
 
@@ -160,7 +166,7 @@ describe('Bad debt write-off (AUT-4237, e2e)', () => {
           amount: '1200.00',
           net: '1000.00',
           tax: '200.00',
-          feeAmount: '10.00',
+          feeAmount: null,
           uncollectibleOn: viennaToday(),
           evidenceFileName: 'edikt.pdf',
         },
@@ -334,7 +340,7 @@ describe('Bad debt in the accounting export (AUT-4237, e2e)', () => {
           ...(profile.serializer_params as object),
           customerPaymentSource: 'BANK_STATEMENT',
           badDebtLossAccount: '2400',
-          badDebtTaxAccount: '1776',
+          badDebtTaxAccounts: { vat19: '1776' },
         },
       },
     });
@@ -389,7 +395,7 @@ describe('Bad debt in the accounting export (AUT-4237, e2e)', () => {
     const requestId = randomUUID();
     await writeOff(invoice.id, '1190.00', { requestId }).expect(201);
     const [year, month] = viennaToday().split('-');
-    const text = `Forderungsverlust ${invoice.number} USt ${month}/${year}`;
+    const text = `Forderungsverlust ${invoice.number} 19% USt ${month}/${year}`;
 
     const booked = await exportRows(invoice.number);
     expect(booked).toHaveLength(2);

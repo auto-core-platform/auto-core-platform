@@ -484,6 +484,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiPropertyOptional({
     type: String,
+    example: '0.00',
+    description:
+      'Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount.',
+  })
+  written_off_amount?: string;
+
+  @ApiPropertyOptional({
+    type: String,
     example: '70.00',
     description:
       'Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).',

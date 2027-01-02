@@ -11,6 +11,7 @@ import { PURCHASE_DOCUMENT_ACCEPT } from '@/features/purchase-bills/document-fil
 import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
+import { formatCurrency } from '@/lib/format'
 import { parseTransferAmount, transferAmountPrefill } from '../transfer-payment-form'
 import { BadDebtPreviewPanel } from './BadDebtPreviewPanel'
 import { BAD_DEBT_REASONS, badDebtBlocker, previewAmount, type BadDebtValues } from './bad-debt-form'
@@ -21,27 +22,32 @@ type Update = (patch: Partial<BadDebtValues>) => void
 
 /** The form values and the two previews: what can be written off at all, and the split of the typed amount. */
 function useBadDebtForm(invoiceId: string) {
-  const [typed, setValues] = useState<Omit<BadDebtValues, 'amount'> & { amount: string | null }>({
+  const [typed, setValues] = useState<Omit<BadDebtValues, 'amount' | 'fee'> & { amount: string | null; fee: string | null }>({
     reason: '',
     date: '',
     amount: null,
-    fee: '',
+    fee: null,
     file: null,
   })
   const base = useBadDebtPreview(invoiceId)
   const maxAmount = base.data ? Number(base.data.maxAmount) : undefined
-  const values: BadDebtValues = { ...typed, amount: typed.amount ?? transferAmountPrefill(maxAmount) }
+  const feeMaximum = base.data ? Number(base.data.feeMaximum) : undefined
+  const values: BadDebtValues = {
+    ...typed,
+    amount: typed.amount ?? transferAmountPrefill(maxAmount),
+    fee: typed.fee ?? transferAmountPrefill(feeMaximum || undefined),
+  }
   const asked = previewAmount(values.amount, maxAmount)
   const split = useBadDebtPreview(invoiceId, asked, Boolean(asked))
   const update: Update = (patch) => setValues((current) => ({ ...current, ...patch }))
-  return { values, update, base, split, asked, maxAmount }
+  return { values, update, base, split, asked, maxAmount, feeMaximum }
 }
 
 type Form = ReturnType<typeof useBadDebtForm>
 
-function useReason({ values, base, split, maxAmount }: Form) {
+function useReason({ values, base, split, maxAmount, feeMaximum }: Form) {
   const { t } = useTranslation('finance')
-  const limits = { today: todayInputValue(), invoiceDate: base.data?.invoiceDate, maxAmount }
+  const limits = { today: todayInputValue(), invoiceDate: base.data?.invoiceDate, maxAmount, feeMaximum }
   const blocker = badDebtBlocker(values, limits) ?? (split.data?.tax ? null : 'preview')
   return blocker ? t(`badDebt.disabled.${blocker}`) : null
 }
@@ -121,7 +127,7 @@ function EvidenceField({ update }: { update: Update }) {
 export function BadDebtDialog({ invoiceId, onClose }: Props) {
   const { t } = useTranslation('finance')
   const form = useBadDebtForm(invoiceId)
-  const { values, update, base, split, asked } = form
+  const { values, update, base, split, asked, feeMaximum } = form
   const reason = useReason(form)
   const { submit, error, pending } = useSubmit(invoiceId, form, onClose)
   const country = base.data?.country
@@ -139,6 +145,9 @@ export function BadDebtDialog({ invoiceId, onClose }: Props) {
       <DateAndReason values={values} update={update} preview={base.data} />
       <AmountField label={t('badDebt.amount')} value={values.amount} onChange={(amount) => update({ amount })} />
       <AmountField label={t('badDebt.fee')} value={values.fee} onChange={(fee) => update({ fee })} required={false} />
+      {feeMaximum !== undefined ? (
+        <p className="text-xs text-muted-foreground">{t('badDebt.feeMaximum', { amount: formatCurrency(feeMaximum) })}</p>
+      ) : null}
       {base.data?.marginScheme ? <p className="text-xs text-muted-foreground">{t('badDebt.marginScheme')}</p> : null}
       <BadDebtPreviewPanel base={base} split={split} asked={Boolean(asked)} />
       <EvidenceField update={update} />

@@ -409,6 +409,7 @@
         "NONE": "No invoice",
         "DRAFT": "Draft",
         "OPEN": "Invoice open",
+        "WRITTEN_OFF": "Written off",
         "PAID": "Paid"
       },
       "open": "Open"

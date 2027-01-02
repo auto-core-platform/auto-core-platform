@@ -114,6 +114,8 @@ export type SettlementResponse = {
   bankPayments?: BankPaymentHistoryItem[]
   /** Part of the invoice written off as bad debt; money for it may still come in (AUT-4237). GET only. */
   badDebtOpen?: string
+  /** False where nothing can be written off, as on a down-payment invoice. GET only. */
+  badDebtPossible?: boolean
   badDebts?: components['schemas']['BadDebtEntryDto'][]
   /** Set by the client when the reply was lost and the server confirmed the booking (AUT-3340). */
   confirmedAfterLostReply?: boolean

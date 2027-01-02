@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
 import { toAccess, type Access } from '@/access/access'
 import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
 import type { SettlementResponse } from '@/api/useInvoiceSettlement'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { i18n } from '@/lib/i18n'
 import { todayInputValue } from '@/lib/date-utils'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -44,13 +46,13 @@ const isoDay = (daysFromToday: number) => {
 const typedDay = (iso: string) => iso.split('-').reverse().join('.')
 
 const settlementOf = (over: Partial<SettlementResponse> = {}): SettlementResponse => ({
-  invoiceId: 'inv-1', invoiceStatus: 'ISSUED', payment: null, bankPayments: [], outstanding: '1200.00', rksvMode: 'OFF', ...over,
+  invoiceId: 'inv-1', invoiceStatus: 'ISSUED', payment: null, bankPayments: [], outstanding: '1200.00', rksvMode: 'OFF', badDebtPossible: true, ...over,
 })
 
 type Posted = { url: string; body: BodyInit | null | undefined }
 
 /** The API of one invoice: settlement, preview (a fifth of the amount is VAT) and the booking requests. */
-function answer(settlement: SettlementResponse, preview: { country?: 'AT' | 'DE'; closedThrough?: string | null; marginScheme?: boolean } = {}) {
+function answer(settlement: SettlementResponse, preview: { country?: 'AT' | 'DE'; closedThrough?: string | null; marginScheme?: boolean; feeMaximum?: string } = {}) {
   const posted: Posted[] = []
   vi.mocked(fetchWithAuth).mockImplementation(async (path, init) => {
     const url = String(path)
@@ -62,7 +64,7 @@ function answer(settlement: SettlementResponse, preview: { country?: 'AT' | 'DE'
     if (url.includes('/bad-debts/preview')) {
       const amount = new URL(url, 'http://x').searchParams.get('amount')
       return reply({
-        maxAmount: '1200.00', country: preview.country ?? 'AT', invoiceDate: isoDay(-100),
+        maxAmount: '1200.00', feeMaximum: preview.feeMaximum ?? '20.00', country: preview.country ?? 'AT', invoiceDate: isoDay(-100),
         closedThrough: preview.closedThrough ?? null, marginScheme: preview.marginScheme ?? false,
         ...(amount ? { net: ((Number(amount) * 5) / 6).toFixed(2), tax: (Number(amount) / 6).toFixed(2) } : {}),
       })
@@ -70,6 +72,14 @@ function answer(settlement: SettlementResponse, preview: { country?: 'AT' | 'DE'
     return reply(url.endsWith('/settlement') ? settlement : {})
   })
   return posted
+}
+
+/** Answers the matching requests with a conflict, all others as `answer` set them up. */
+function refuse(matches: (url: string, method: string) => boolean) {
+  const answered = vi.mocked(fetchWithAuth).getMockImplementation()!
+  vi.mocked(fetchWithAuth).mockImplementation(async (path, init) =>
+    matches(String(path), init?.method ?? 'GET') ? new Response('{}', { status: 409 }) : answered(path, init),
+  )
 }
 
 async function openDialog(name = t.action) {
@@ -144,6 +154,41 @@ describe('write-off dialog (AUT-4237)', () => {
     expect((form.get('file') as File).name).toBe('urteil.pdf')
   })
 
+  it('prefills the open dunning fees and blocks a higher amount', async () => {
+    answer(settlementOf(), { feeMaximum: '15.50' })
+    renderInvoicePayments()
+    const dialog = await openDialog()
+    await fill(dialog)
+    expect(field(dialog, t.fee)).toHaveValue('15,50')
+    expect(dialog).toHaveTextContent(/Höchstens €\s*15,50/)
+    change(field(dialog, t.fee), '15,51')
+    expect(reasonLine(dialog)).toBe(t.disabled.feeTooHigh)
+    expect(within(dialog).getByRole('button', { name: t.submit })).toBeDisabled()
+    change(field(dialog, t.fee), '')
+    expect(reasonLine(dialog)).toBeUndefined()
+  })
+
+  it('takes no dunning fee where none is open', async () => {
+    answer(settlementOf(), { feeMaximum: '0.00' })
+    renderInvoicePayments()
+    const dialog = await openDialog()
+    await fill(dialog)
+    expect(field(dialog, t.fee)).toHaveValue('')
+    change(field(dialog, t.fee), '1')
+    expect(reasonLine(dialog)).toBe(t.disabled.feeTooHigh)
+  })
+
+  it('keeps the dialog open and shows why the write-off was refused', async () => {
+    answer(settlementOf())
+    refuse((url, method) => method === 'POST' && url.endsWith('/bad-debts'))
+    renderInvoicePayments()
+    const dialog = await openDialog()
+    await fill(dialog)
+    fireEvent.click(within(dialog).getByRole('button', { name: t.submit }))
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
   it('warns for a date in a closed month and names the margin scheme', async () => {
     answer(settlementOf(), { closedThrough: isoDay(-30), marginScheme: true })
     renderInvoicePayments()
@@ -189,6 +234,7 @@ describe('write-off dialog (AUT-4237)', () => {
   it.each([
     ['a member without the permission', () => { currentAccess = withoutWriteOff() }, settlementOf()],
     ['nothing open', () => {}, settlementOf({ outstanding: '0.00' })],
+    ['a down-payment invoice', () => {}, settlementOf({ badDebtPossible: false })],
   ])('offers no write-off for %s', async (_case, arrange, settlement) => {
     arrange()
     answer(settlement)
@@ -233,6 +279,55 @@ describe('write-off history and counter booking (AUT-4237)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: t.reverseSubmit }))
     await waitFor(() => expect(posted.map(({ url }) => url)).toEqual(['/api/invoices/inv-1/bad-debts/w1/reverse']))
     expect(posted[0].body).toBe('{}')
+  })
+
+  it('keeps the counter entry dialog open when it is refused', async () => {
+    answer(written({ badDebts: [writeOff] }))
+    refuse((url, method) => method === 'POST' && url.endsWith('/reverse'))
+    renderInvoicePayments()
+    const dialog = await openDialog(t.reverseAction)
+    fireEvent.click(within(dialog).getByRole('button', { name: t.reverseSubmit }))
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['names the earlier VAT month', '2026-03-15', true],
+    ['stays quiet in the same month', todayInputValue(), false],
+  ])('%s of the write-off in the counter entry', async (_case, uncollectibleOn, warns) => {
+    answer(written({ badDebts: [{ ...writeOff, uncollectibleOn }] }))
+    renderInvoicePayments()
+    const dialog = await openDialog(t.reverseAction)
+    const warning = t.reversalVatMonth.replace('{{month}}', `${uncollectibleOn.slice(5, 7)}/${uncollectibleOn.slice(0, 4)}`)
+    expect(within(dialog).queryByText(warning) !== null).toBe(warns)
+  })
+
+  it('shows a toast when the evidence cannot be loaded', async () => {
+    const failed = vi.spyOn(toast, 'error')
+    answer(written({ badDebts: [writeOff] }))
+    refuse((url) => url.endsWith('/evidence'))
+    renderInvoicePayments()
+    fireEvent.click(await screen.findByRole('button', { name: t.evidenceDownload }))
+    await waitFor(() => expect(failed).toHaveBeenCalledTimes(1))
+  })
+
+  it('offers the latest proof in Strg+K', async () => {
+    const later = { ...writeOff, id: 'w2' }
+    answer(written({ badDebts: [writeOff, later, recovery] }))
+    renderInvoicePayments()
+    await screen.findAllByTestId('bad-debt-entry')
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'invoice', id: 'inv-1' })).result.current
+    palette.find((action) => action.id === ENTITY_ACTION_IDS.invoiceBadDebtEvidence)?.onSelect()
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenCalledWith('/api/invoices/inv-1/bad-debts/w2/evidence', expect.anything()),
+    )
+  })
+
+  it('shows no history section without entries', async () => {
+    answer(settlementOf({ badDebts: [] }))
+    renderInvoicePayments()
+    await screen.findByRole('button', { name: t.action })
+    expect(screen.queryByRole('heading', { name: t.history.title })).not.toBeInTheDocument()
   })
 
   it('shows a reversed write-off without a second counter entry, and no buttons without the permission', async () => {

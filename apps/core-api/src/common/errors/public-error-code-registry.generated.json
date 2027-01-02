@@ -342,7 +342,15 @@
       "public": true,
       "params": []
     },
+    "BAD_DEBT_FEE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "BAD_DEBT_HAS_RECOVERY": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_NEWER_RECOVERY_FIRST": {
       "public": true,
       "params": []
     },
@@ -354,7 +362,15 @@
       "public": true,
       "params": []
     },
+    "BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF": {
+      "public": true,
+      "params": []
+    },
     "BAD_DEBT_PAYMENT_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_REQUEST_MISMATCH": {
       "public": true,
       "params": []
     },
@@ -1148,6 +1164,10 @@
       "params": []
     },
     "CREDIT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_BLOCKED_BY_BAD_DEBT": {
       "public": true,
       "params": []
     },

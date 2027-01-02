@@ -45,6 +45,8 @@ Rounding from VAT-inclusive workshop prices gets a separate booking row without 
 Money paid for a buyer on a vehicle sale is booked without a tax code to its own account. Enter it as **Account for money paid for buyers** in the same section. Without it, affected documents are blocked with the reason **Account for money paid for buyers is missing**.
 
 NoVA from vehicle sales is booked to its own account in the same way, the **NoVA account**. Without it, affected documents are blocked with the reason **NoVA account is missing**.
+
+A receivable written off as uncollectable appears in the file with the loss (net) and the VAT correction as separate rows. In the export profile, under **Bad debts**, enter the **Bad debt loss account** and one correction account per VAT rate: in Austria **VAT correction account 20%**, **13%** and **10%**, in Germany **19%**, **7%** and **VAT correction account margin scheme**. While a needed account is missing, the export is blocked.
 </Tip>
 
 <Warning>

@@ -26,7 +26,8 @@ const recoversBadDebt = (invoice: Invoice, settlement: SettlementResponse | unde
   (isSettleableStatus(invoice.status) || invoice.status === 'PAID') && Number(settlement?.badDebtOpen ?? 0) > 0
 
 function writeOffDialogs(invoice: Invoice, access: Access, settlement: SettlementResponse | undefined, isWaiting: boolean): PaymentDialog[] {
-  const offered = !isWaiting && isOpen(invoice, settlement, 0) && can(access, 'invoice.bad_debt.write')
+  const possible = Boolean(settlement?.badDebtPossible) && isOpen(invoice, settlement, 0)
+  const offered = !isWaiting && possible && can(access, 'invoice.bad_debt.write')
   return offered ? ['writeOff'] : []
 }
 

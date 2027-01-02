@@ -407,6 +407,7 @@ export enum BoardInvoiceState {
   NONE = 'NONE',
   DRAFT = 'DRAFT',
   OPEN = 'OPEN',
+  WRITTEN_OFF = 'WRITTEN_OFF',
   PAID = 'PAID',
 }
 

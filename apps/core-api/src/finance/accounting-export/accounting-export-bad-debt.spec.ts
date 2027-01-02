@@ -25,8 +25,11 @@ const RELEASE_FLAGS = [
 beforeAll(() => RELEASE_FLAGS.forEach((flag) => (process.env[flag] = 'true')));
 afterAll(() => RELEASE_FLAGS.forEach((flag) => delete process.env[flag]));
 
-const ACCOUNTS = { badDebtLossAccount: '6930', badDebtTaxAccount: '3520' };
-const paramsFor = (accounts: Record<string, string>) => ({
+const ACCOUNTS = {
+  badDebtLossAccount: '6930',
+  badDebtTaxAccounts: { vat20: '3520', vat10: '3510', margin: '3530' },
+};
+const paramsFor = (accounts: Record<string, unknown>) => ({
   ...accounts,
   rzl: { steuercodes: { vat20: '20' } },
   bmd: { steuercodes: { vat20: '20' } },
@@ -158,7 +161,7 @@ function books([code, formatVersion]: Profile, rows: object[]) {
 
 describe.each(PROFILES)('bad debt export with %s (AUT-4237)', (...profile) => {
   const country = profile[2];
-  const text = 'Forderungsverlust RE-1 USt 03/2027';
+  const text = 'Forderungsverlust RE-1 20% USt 03/2027';
 
   it('writes loss and VAT correction as separate rows, once', async () => {
     const entity = books(profile, [writeOff(country)]);
@@ -195,8 +198,8 @@ describe.each(PROFILES)('bad debt export with %s (AUT-4237)', (...profile) => {
       taxPeriodDate: '2027-05-04',
     });
     expect(await entity.deliver('05')).toEqual([
-      'S 500.00 20001 6930 Zahlungseingang ausgebucht RE-1',
-      'S 100.00 20001 3520 Zahlungseingang ausgebucht RE-1',
+      'S 500.00 20001 6930 Zahlungseingang ausgebucht RE-1 20%',
+      'S 100.00 20001 3520 Zahlungseingang ausgebucht RE-1 20%',
     ]);
   });
 });
@@ -220,7 +223,7 @@ describe('bad debt booking rows (AUT-4237)', () => {
     [
       'a margin-scheme line',
       { net: '1180.00', tax: '20.00', margin: true },
-      ['6930', '3520'],
+      ['6930', '3530'],
     ],
   ])('books %s without a zero row', async (_name, line, accounts) => {
     const row = writeOff('DE', {}, line);
@@ -247,7 +250,65 @@ describe('bad debt booking rows (AUT-4237)', () => {
         code: 'ACCOUNTING_MAPPING_INCOMPLETE',
         documentKind: 'WRITE_OFF',
         message:
-          'The export profile is missing the bad debt loss account and the bad debt VAT correction account.',
+          'The export profile is missing the bad debt loss account and the bad debt VAT correction account for 20% VAT.',
+      }),
+    ]);
+  });
+
+  const mixedRates = () => {
+    const row = writeOff('DE');
+    const [line] = row.tax_lines;
+    row.tax_lines.push({
+      ...line,
+      rate: '10.00',
+      net: '100.00',
+      tax: '10.00',
+      gross: '110.00',
+    });
+    return row;
+  };
+
+  it('corrects the VAT of each rate on its own account and names the rate', async () => {
+    const row = mixedRates();
+    const entity = books(datev, [row]);
+
+    expect(await entity.deliver('04')).toEqual([
+      'H 1000.00 20001 6930 Forderungsverlust RE-1 20% USt 03/2027',
+      'H 200.00 20001 3520 Forderungsverlust RE-1 20% USt 03/2027',
+      'H 100.00 20001 6930 Forderungsverlust RE-1 10% USt 03/2027',
+      'H 10.00 20001 3510 Forderungsverlust RE-1 10% USt 03/2027',
+    ]);
+
+    entity.params.current = paramsFor({
+      badDebtLossAccount: '6999',
+      badDebtTaxAccounts: { vat20: '3599', vat10: '3598' },
+    });
+    row.reversed_on = day('2027-05-12');
+
+    expect(
+      (await entity.deliver('05')).map((line) => line.split(' Storno')[0]),
+    ).toEqual([
+      'S 1000.00 20001 6930',
+      'S 200.00 20001 3520',
+      'S 100.00 20001 6930',
+      'S 10.00 20001 3510',
+    ]);
+  });
+
+  it('blocks an entry whose rate has no account although another rate has one', async () => {
+    const entity = books(datev, [mixedRates()]);
+    entity.params.current = paramsFor({
+      ...ACCOUNTS,
+      badDebtTaxAccounts: { vat20: '3520' },
+    });
+    const [candidate] = await entity.next('04');
+
+    expect(candidate.rows).toEqual([]);
+    expect(candidate.blockers).toEqual([
+      expect.objectContaining({
+        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+        message:
+          'The export profile is missing the bad debt VAT correction account for 10% VAT.',
       }),
     ]);
   });
