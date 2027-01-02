@@ -2644,6 +2644,10 @@
         "parts"
       ]
     },
+    "IMPORT_BRAND_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_COLUMN_NOT_IMPORTED": {
       "public": true,
       "params": [
@@ -2779,6 +2783,10 @@
       ]
     },
     "IMPORT_DUPLICATE_SKU_IN_FILE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_DUPLICATE_VALUE": {
       "public": true,
       "params": []
     },
@@ -3350,6 +3358,10 @@
         "quantity"
       ]
     },
+    "IMPORT_REFERENCE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_ROW_BRAND_MISSING": {
       "public": true,
       "params": []
@@ -3527,6 +3539,10 @@
       "params": []
     },
     "IMPORT_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VALUE_NOT_ALLOWED": {
       "public": true,
       "params": []
     },

@@ -14,6 +14,8 @@ import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.sto
 import { WarrantyClaimDocumentController } from './warranty-claim-document.controller.js';
 import { WarrantyClaimDocumentService } from './warranty-claim-document.service.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
+import { WarrantyClaimOverviewController } from './warranty-claim-overview.controller.js';
+import { WarrantyClaimOverviewService } from './warranty-claim-overview.service.js';
 import { WarrantyClaimPdfRenderer } from './warranty-claim-pdf.renderer.js';
 import { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
 import { WarrantyClaimService } from './warranty-claim.service.js';
@@ -25,6 +27,7 @@ import { WarrantyClaimDecisionService } from './warranty-claim-decision.service.
   imports: [PrismaModule, AuditModule, CommonModule, DocumentBrandingModule],
   controllers: [
     WarrantyClaimController,
+    WarrantyClaimOverviewController,
     WarrantyClaimDocumentController,
     WarrantyApprovalController,
     WarrantyFieldsController,
@@ -38,6 +41,7 @@ import { WarrantyClaimDecisionService } from './warranty-claim-decision.service.
     WarrantyClaimDocumentService,
     VehicleDocumentStorage,
     WarrantyClaimSiteListService,
+    WarrantyClaimOverviewService,
     WarrantyClaimPdfService,
     WarrantyClaimPdfRenderer,
     WarrantyClaimFieldsService,

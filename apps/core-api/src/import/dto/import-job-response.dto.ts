@@ -297,6 +297,24 @@ export class ImportWrittenCountsDto {
   update!: number;
 }
 
+export class ImportFailedReasonDto {
+  @ApiProperty({ description: 'Row error code.' })
+  code!: string;
+
+  @ApiPropertyOptional({ description: 'Import field the reason is about.' })
+  field?: string;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description: 'Values of the text; “…” where the rows differ.',
+  })
+  params?: Record<string, string>;
+
+  @ApiProperty({ description: 'Failed rows with this reason.' })
+  count!: number;
+}
+
 export class ImportJobResponseDto {
   @ApiProperty()
   id!: string;
@@ -337,6 +355,13 @@ export class ImportJobResponseDto {
       'Only on a failed job: whether its written rows can be undone.',
   })
   undoable?: boolean;
+
+  @ApiPropertyOptional({
+    type: () => [ImportFailedReasonDto],
+    description:
+      'Only when reading an applied or failed job: its failed rows by reason, the most frequent first.',
+  })
+  failed_reasons?: ImportFailedReasonDto[];
 
   @ApiPropertyOptional({ type: ImportJobProgressDto, nullable: true })
   progress?: ImportJobProgressDto | null;

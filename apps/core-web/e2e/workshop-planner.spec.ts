@@ -2110,7 +2110,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     const vehicleId = order.vehicle?.id ?? 'veh-1'
     await mockJson(page, '/api/workshop/orders/order-new', order)
     await mockJson(page, '/api/workshop/orders/order-new/**', [])
-    for (const sub of ['estimates', 'mechanic-findings']) await mockJson(page, `/api/workshop/orders/order-new/${sub}`, [])
+    for (const sub of ['estimates', 'mechanic-findings', 'warranty-claims']) await mockJson(page, `/api/workshop/orders/order-new/${sub}`, [])
     await mockJson(page, '/api/workshop/orders/order-new/check-in', null)
     await mockJson(page, '/api/workshop/orders/order-new/communications', { data: communications })
     await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: [] })

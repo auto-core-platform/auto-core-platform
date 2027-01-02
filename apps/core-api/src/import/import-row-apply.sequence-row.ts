@@ -196,7 +196,7 @@ async function markImportSequenceRowFailed(
       },
       data: {
         action: ImportRowAction.ERROR,
-        errors_json: [toRowApplyError(error)],
+        errors_json: [toRowApplyError(error, input.job.mapping_json)],
       },
     });
     await commitBackgroundApplyRowInTransaction(tx, {

@@ -57,6 +57,11 @@
     "public": true,
     "params": ["parts"]
   },
+  "IMPORT_BRAND_CONFLICT": {
+    "en": "This brand already exists under a different spelling.",
+    "de": "Diese Marke existiert bereits in anderer Schreibweise.",
+    "public": true
+  },
   "IMPORT_COLUMN_NOT_IMPORTED": {
     "en": "Not imported: {{columns}}",
     "de": "Nicht importiert: {{columns}}",
@@ -240,6 +245,11 @@
   "IMPORT_DUPLICATE_SKU_IN_FILE": {
     "en": "The item number appears more than once in the file. Use each item number only once.",
     "de": "Die Artikelnummer kommt in der Datei mehrfach vor. Bitte verwenden Sie jede Artikelnummer nur einmal.",
+    "public": true
+  },
+  "IMPORT_DUPLICATE_VALUE": {
+    "en": "This value is already used by another record.",
+    "de": "Dieser Wert wird bereits von einem anderen Datensatz verwendet.",
     "public": true
   },
   "IMPORT_DUPLICATE_VIN_IN_FILE": {
@@ -677,6 +687,11 @@
     ],
     "note": "AUT-4305: the opening stock row with a fraction on a piece-counted item."
   },
+  "IMPORT_REFERENCE_INVALID": {
+    "en": "A linked record is missing or still in use.",
+    "de": "Ein verknüpfter Datensatz fehlt oder wird noch verwendet.",
+    "public": true
+  },
   "IMPORT_ROW_BRAND_MISSING": {
     "en": "The row has no brand. The supplier delivers several brands.",
     "de": "In der Zeile fehlt die Marke. Der Lieferant liefert mehrere Marken.",
@@ -905,6 +920,11 @@
   "IMPORT_VALUE_INVALID": {
     "en": "A value is invalid. Check the values and their format in this row.",
     "de": "Ein Wert ist ungültig. Bitte prüfen Sie die Angaben und das Format in dieser Zeile.",
+    "public": true
+  },
+  "IMPORT_VALUE_NOT_ALLOWED": {
+    "en": "A value breaks a rule for this field. Check the row.",
+    "de": "Ein Wert verletzt eine Vorgabe. Bitte prüfen Sie die Zeile.",
     "public": true
   },
   "IMPORT_VALUE_REQUIRED": {

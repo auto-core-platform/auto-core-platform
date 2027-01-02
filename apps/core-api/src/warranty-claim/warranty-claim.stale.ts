@@ -66,6 +66,14 @@ const FIELDS: {
     (row) => row.decision_date?.toISOString().slice(0, 10) ?? null,
   ],
   decisionNote: [text, (row) => text(row.decision_note)],
+  submitByDate: [
+    (value) => value ?? null,
+    (row) => row.submit_by_date?.toISOString().slice(0, 10) ?? null,
+  ],
+  followUpDate: [
+    (value) => value ?? null,
+    (row) => row.follow_up_date?.toISOString().slice(0, 10) ?? null,
+  ],
 };
 
 /**

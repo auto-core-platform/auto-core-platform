@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { formatNumber } from '@/lib/format'
 
 import { DataImportCustomFieldCounts } from './data-import-dry-run-step-panels'
+import { DataImportFailedReasons } from './data-import-failed-reasons'
 import { translateImportJobFailure } from './import-job-failure'
 
 export type DataImportResultStepProps = {
@@ -74,6 +75,7 @@ export function DataImportResultStep(props: DataImportResultStepProps) {
           <DataImportCustomFieldCounts job={props.job} />
         </>
       )}
+      <DataImportFailedReasons job={props.job} />
       <Link to={props.auditLogHref} className="text-sm text-primary underline underline-offset-4">
         {t('dataImport.result.auditLink')}
       </Link>

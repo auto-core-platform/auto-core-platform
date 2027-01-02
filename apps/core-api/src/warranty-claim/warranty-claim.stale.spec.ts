@@ -22,6 +22,8 @@ const row = {
   external_reference: null,
   decision_date: new Date('2026-10-10T00:00:00.000Z'),
   decision_note: null,
+  submit_by_date: new Date('2026-10-20T00:00:00.000Z'),
+  follow_up_date: null,
 } as unknown as WarrantyClaimRow;
 
 function save(dto: UpdateWarrantyClaimDto): () => void {
@@ -61,6 +63,11 @@ describe('assertWarrantyClaimNotStale (AUT-4236)', () => {
       { data: { mileage: '2' }, base: { data: { mileage: '1000' } } },
     ],
     ['a date', { decisionDate: null, base: { decisionDate: '2026-10-10' } }],
+    // AUT-4231: the deadline days of another advisor are not written over.
+    [
+      'a submit-by day',
+      { submitByDate: null, base: { submitByDate: '2026-10-20' } },
+    ],
     ['an empty field', { decisionNote: 'x', base: { decisionNote: null } }],
     [
       'a repeated save',
@@ -117,6 +124,14 @@ describe('assertWarrantyClaimNotStale (AUT-4236)', () => {
       { decisionDate: '2026-10-12', base: { decisionDate: '2026-10-11' } },
     ],
     ['note', { decisionNote: 'x', base: { decisionNote: 'y' } }],
+    [
+      'submit-by day (AUT-4231)',
+      { submitByDate: '2026-10-22', base: { submitByDate: '2026-10-21' } },
+    ],
+    [
+      'follow-up day (AUT-4231)',
+      { followUpDate: '2026-10-22', base: { followUpDate: '2026-10-21' } },
+    ],
   ])('refuses a stale %s', (_name, dto) => {
     expect(save(dto)).toThrow(ConflictException);
   });

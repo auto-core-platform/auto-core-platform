@@ -87,6 +87,9 @@ export type WarrantyClaimDraft = {
   externalReference: string
   decisionDate: string
   decisionNote: string
+  /** AUT-4231 */
+  submitByDate: string
+  followUpDate: string
   /** AUT-4583: values of the brand's claim fields. */
   data: Record<string, string>
   causingPartLineItemId: string
@@ -106,6 +109,8 @@ export function draftFromClaim(claim: WarrantyClaim): WarrantyClaimDraft {
     externalReference: claim.externalReference ?? '',
     decisionDate: claim.decisionDate ?? '',
     decisionNote: claim.decisionNote ?? '',
+    submitByDate: claim.submitByDate ?? '',
+    followUpDate: claim.followUpDate ?? '',
     data: claim.data ?? {},
     causingPartLineItemId: claim.causingPartLineItemId ?? '',
     mainLabourLineItemId: claim.mainLabourLineItemId ?? '',
@@ -243,6 +248,15 @@ function promisedAmountPatch(saved: WarrantyClaimDraft, next: WarrantyClaimDraft
   return payload
 }
 
+const DAY_FIELDS = ['decisionDate', 'submitByDate', 'followUpDate'] as const
+
+/** The days of a draft that differ from the saved ones; an emptied field clears the day. */
+function dayPatch(saved: WarrantyClaimDraft, next: WarrantyClaimDraft): UpdateWarrantyClaimPayload {
+  return Object.fromEntries(
+    DAY_FIELDS.filter((field) => next[field] !== saved[field]).map((field) => [field, next[field] || null]),
+  )
+}
+
 /**
  * The autosave payload: only the fields that differ from the last saved draft. An amount that does
  * not parse is left out until it is fixed. Returns null when nothing needs saving.
@@ -251,7 +265,7 @@ export function buildClaimPatch(
   saved: WarrantyClaimDraft,
   next: WarrantyClaimDraft,
 ): UpdateWarrantyClaimPayload | null {
-  const payload = brandFieldPatch(saved, next)
+  const payload = { ...brandFieldPatch(saved, next), ...dayPatch(saved, next) }
 
   if (next.type !== saved.type) payload.type = next.type
   if (next.complaint !== saved.complaint) payload.complaint = blankToNull(next.complaint)
@@ -266,7 +280,6 @@ export function buildClaimPatch(
   if (next.externalReference !== saved.externalReference) {
     payload.externalReference = blankToNull(next.externalReference)
   }
-  if (next.decisionDate !== saved.decisionDate) payload.decisionDate = next.decisionDate || null
   if (next.decisionNote !== saved.decisionNote) payload.decisionNote = blankToNull(next.decisionNote)
 
   return Object.keys(payload).length > 0 ? payload : null

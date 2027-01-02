@@ -106,6 +106,22 @@ describe("WarrantyClaimEditor: saved by someone else (AUT-4236)", () => {
     await waitFor(() => expect(screen.queryAllByText(saveFailed)).toHaveLength(0));
   });
 
+  it("asks about a follow-up day somebody else set first (AUT-4231)", async () => {
+    refuseFirstSave({ followUpDate: "2031-04-01" });
+    renderEditor(claimFixture());
+    const followUp = deWorkshop.warrantyOverview.columns.followUp;
+    type(followUp, "05.03.2031");
+    await screen.findByText(ws.title, undefined, { timeout: 2000 });
+
+    reload();
+    expect(await screen.findByTestId("claim-conflict-followUpDate-theirs")).toHaveTextContent("01.04.2031");
+    expect(screen.getByTestId("claim-conflict-followUpDate-mine")).toHaveTextContent("05.03.2031");
+    fireEvent.click(screen.getByRole("button", { name: conflict.saveMine }));
+
+    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 2000 });
+    expect(baseOf(patches()[1])).toEqual({ status: "DRAFT", followUpDate: "2031-04-01" });
+  });
+
   it("takes the reloaded text when the own one is dropped", async () => {
     refuseFirstSave({ complaint: "Fremder Text" });
     renderEditor(claimFixture());
