@@ -48,7 +48,7 @@ async function loadHuAuVehicleIds(
   ]);
   return new Set(
     vehicles
-      .filter((vehicle) => eligible(vehicle.site_id))
+      .filter((vehicle) => eligible.allows(vehicle.site_id))
       .map((vehicle) => vehicle.id),
   );
 }

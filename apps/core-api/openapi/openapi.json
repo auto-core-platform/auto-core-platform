@@ -39210,6 +39210,71 @@
         ]
       }
     },
+    "/api/vehicles/hu-au/service-dates": {
+      "get": {
+        "operationId": "VehicleHuAuController_previewServiceDates",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Plate, VIN, vehicle, customer, reference or note.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuAuServiceDatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview the imported SERVICE dates that can become HU/AU dates",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/hu-au/service-dates/convert": {
+      "post": {
+        "operationId": "VehicleHuAuController_convertServiceDates",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertHuAuServiceDatesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertHuAuServiceDatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Convert the selected SERVICE dates to HU/AU",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
     "/api/vehicles/capped-count": {
       "get": {
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
@@ -59304,6 +59369,9 @@
           "pickerl57a": {
             "type": "boolean"
           },
+          "huAu": {
+            "type": "boolean"
+          },
           "kaufvertragAt": {
             "type": "boolean"
           },
@@ -59314,6 +59382,7 @@
         "required": [
           "nova",
           "pickerl57a",
+          "huAu",
           "kaufvertragAt",
           "willhabenExport"
         ]
@@ -71966,7 +72035,8 @@
           "RECALL",
           "REMARK",
           "WARNING",
-          "SERVICE_DUE"
+          "SERVICE_DUE",
+          "HU_AU_DUE"
         ]
       },
       "VehicleOpenNoticeDto": {
@@ -118629,6 +118699,107 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "HuAuServiceDateDto": {
+        "type": "object",
+        "properties": {
+          "notice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "notice_id",
+          "vehicle_id",
+          "plate",
+          "vehicle",
+          "customer_name",
+          "due_date",
+          "due_mileage",
+          "external_ref",
+          "note"
+        ]
+      },
+      "HuAuServiceDatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HuAuServiceDateDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "All convertible dates that match, not only the listed ones."
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "ConvertHuAuServiceDatesDto": {
+        "type": "object",
+        "properties": {
+          "notice_ids": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "notice_ids"
+        ]
+      },
+      "ConvertHuAuServiceDatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "converted": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number",
+            "description": "Selected dates that were no longer convertible."
+          }
+        },
+        "required": [
+          "converted",
+          "skipped"
         ]
       },
       "VehiclePaginatedResponseDto": {

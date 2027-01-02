@@ -220,6 +220,16 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'VehicleHuAuController.previewServiceDates': op(
+    'vehicle.notice.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleHuAuController.convertServiceDates': op(
+    'vehicle.notice.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleNoticeController.listOpen': op(
     'vehicle.notice.plan',
     BACK_OFFICE_DEMO,

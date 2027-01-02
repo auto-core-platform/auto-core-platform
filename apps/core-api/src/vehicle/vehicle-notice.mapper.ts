@@ -2,6 +2,7 @@ import { VehicleNoticeType, type VehicleNotice } from '@prisma/client';
 import type { VehicleNoticeResponseDto } from './dto/vehicle-notice.dto.js';
 import { dateToDay } from './vehicle-party-date.util.js';
 import { OPEN_DUE_DATE_LIMIT } from './vehicle-party.query.js';
+import { DUE_DATE_NOTICE_TYPES } from './vehicle-party.query.js';
 
 export type NoticeRow = VehicleNotice & {
   resolved_workshop_order?: { order_number: string } | null;
@@ -52,7 +53,7 @@ type OpenNoticeSelect = Pick<
  */
 export function splitOpenNotices(notices: OpenNoticeSelect[]) {
   const open_due_dates = notices
-    .filter((notice) => notice.type === VehicleNoticeType.SERVICE_DUE)
+    .filter((notice) => DUE_DATE_NOTICE_TYPES.includes(notice.type))
     .slice(0, OPEN_DUE_DATE_LIMIT)
     .map((notice) => ({
       id: notice.id,
@@ -63,7 +64,7 @@ export function splitOpenNotices(notices: OpenNoticeSelect[]) {
       source: notice.source,
     }));
   const open_notices = notices
-    .filter((notice) => notice.type !== VehicleNoticeType.SERVICE_DUE)
+    .filter((notice) => !DUE_DATE_NOTICE_TYPES.includes(notice.type))
     .map((notice) => ({
       id: notice.id,
       type: notice.type,

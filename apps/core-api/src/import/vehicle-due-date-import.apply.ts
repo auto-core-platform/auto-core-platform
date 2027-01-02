@@ -70,7 +70,7 @@ async function assertVehicleInTenant(
   // The vehicle may have moved to a non-German site since the dry run (AUT-4309).
   if (
     !vehicle ||
-    (huAu && !(await loadHuAuEligibility(tx, tenantId))(vehicle.site_id))
+    (huAu && !(await loadHuAuEligibility(tx, tenantId)).allows(vehicle.site_id))
   ) {
     throw new ApplyRowStaleError();
   }

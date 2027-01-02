@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { VehicleController } from './vehicle.controller.js';
 import { VehiclePickerlDueController } from './vehicle-pickerl-due.controller.js';
+import { VehicleHuAuController } from './vehicle-hu-au.controller.js';
+import { VehicleHuAuConversionService } from './vehicle-hu-au-conversion.service.js';
 import { VehicleNovaController } from './vehicle-nova.controller.js';
 import { VehicleInspectionRecordController } from './vehicle-inspection-record.controller.js';
 import { VehiclePartyController } from './vehicle-party.controller.js';
@@ -60,6 +62,7 @@ import { VehicleFileService } from '../vehicle-document/vehicle-file.service.js'
     // This order also keeps the path order of the generated OpenAPI file.
     VehicleNovaController,
     VehiclePickerlDueController,
+    VehicleHuAuController,
     VehicleController,
     VehicleLifecycleController,
     VehicleMileageController,
@@ -77,6 +80,7 @@ import { VehicleFileService } from '../vehicle-document/vehicle-file.service.js'
     VehiclePersistenceService,
     VehicleWriteService,
     VehiclePickerlDueService,
+    VehicleHuAuConversionService,
     VehiclePickerlBarrierService,
     InvoiceReadScopeService,
     NovaCalculationService,

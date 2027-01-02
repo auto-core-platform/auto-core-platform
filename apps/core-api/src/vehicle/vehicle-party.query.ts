@@ -22,9 +22,15 @@ export function activePartyWhere(
   return { tenant_id: tenantId, vehicle_id: vehicleId, ...activeOnDay(day) };
 }
 
-/** Open SERVICE_DUE notices of a vehicle, soonest due date first. */
+/** Notice types that carry a due date of the vehicle: service and German HU/AU (AUT-4309). */
+export const DUE_DATE_NOTICE_TYPES: VehicleNoticeType[] = [
+  VehicleNoticeType.SERVICE_DUE,
+  VehicleNoticeType.HU_AU_DUE,
+];
+
+/** Open SERVICE_DUE and HU_AU_DUE notices of a vehicle, soonest due date first. */
 export const OPEN_SERVICE_DUE = {
-  type: VehicleNoticeType.SERVICE_DUE,
+  type: { in: DUE_DATE_NOTICE_TYPES },
   status: VehicleNoticeStatus.OPEN,
 } as const;
 

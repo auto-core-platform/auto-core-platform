@@ -12703,6 +12703,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/hu-au/service-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview the imported SERVICE dates that can become HU/AU dates */
+        get: operations["VehicleHuAuController_previewServiceDates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/hu-au/service-dates/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert the selected SERVICE dates to HU/AU */
+        post: operations["VehicleHuAuController_convertServiceDates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/capped-count": {
         parameters: {
             query?: never;
@@ -19644,6 +19678,7 @@ export interface components {
         EffectiveCapabilitiesDto: {
             nova: boolean;
             pickerl57a: boolean;
+            huAu: boolean;
             kaufvertragAt: boolean;
             willhabenExport: boolean;
         };
@@ -23457,7 +23492,7 @@ export interface components {
             source: components["schemas"]["VehicleRecordSource"];
         };
         /** @enum {string} */
-        VehicleNoticeType: "CAMPAIGN" | "RECALL" | "REMARK" | "WARNING" | "SERVICE_DUE";
+        VehicleNoticeType: "CAMPAIGN" | "RECALL" | "REMARK" | "WARNING" | "SERVICE_DUE" | "HU_AU_DUE";
         VehicleOpenNoticeDto: {
             id: string;
             type: components["schemas"]["VehicleNoticeType"];
@@ -37501,6 +37536,33 @@ export interface components {
         HidePickerlVehicleDto: {
             reason: components["schemas"]["PickerlHideReason"];
             note?: string;
+        };
+        HuAuServiceDateDto: {
+            /** Format: uuid */
+            notice_id: string;
+            /** Format: uuid */
+            vehicle_id: string;
+            plate: string | null;
+            vehicle: string;
+            customer_name: string | null;
+            /** Format: date */
+            due_date: string;
+            due_mileage: number | null;
+            external_ref: string | null;
+            note: string | null;
+        };
+        HuAuServiceDatesResponseDto: {
+            data: components["schemas"]["HuAuServiceDateDto"][];
+            /** @description All convertible dates that match, not only the listed ones. */
+            total: number;
+        };
+        ConvertHuAuServiceDatesDto: {
+            notice_ids: string[];
+        };
+        ConvertHuAuServiceDatesResponseDto: {
+            converted: number;
+            /** @description Selected dates that were no longer convertible. */
+            skipped: number;
         };
         VehiclePaginatedResponseDto: {
             data: components["schemas"]["VehicleListItemDto"][];
@@ -68863,6 +68925,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleHuAuController_previewServiceDates: {
+        parameters: {
+            query?: {
+                /** @description Plate, VIN, vehicle, customer, reference or note. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuAuServiceDatesResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleHuAuController_convertServiceDates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertHuAuServiceDatesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertHuAuServiceDatesResponseDto"];
+                };
             };
         };
     };
