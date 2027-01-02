@@ -11,7 +11,9 @@ describe('assertLinesNotBilled (AUT-4393)', () => {
   const findFirst = jest.fn<(args: unknown) => Promise<unknown>>();
   const tx = { invoiceItem: { findFirst } } as never;
 
-  beforeEach(() => findFirst.mockReset());
+  beforeEach(() => {
+    findFirst.mockReset();
+  });
 
   it('looks only at issued invoices that were not credited in full', async () => {
     findFirst.mockResolvedValue(null);

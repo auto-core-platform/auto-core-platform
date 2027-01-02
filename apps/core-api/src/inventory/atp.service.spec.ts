@@ -312,7 +312,7 @@ describe('AtpService', () => {
     });
     const loggerError = jest
       .spyOn(Logger.prototype, 'error')
-      .mockImplementation();
+      .mockImplementation(() => undefined);
 
     await expect(
       service.deductOnHandForSale({
@@ -339,7 +339,7 @@ describe('AtpService', () => {
     });
     const loggerError = jest
       .spyOn(Logger.prototype, 'error')
-      .mockImplementation();
+      .mockImplementation(() => undefined);
 
     await expect(
       service.reserveOnHand({ stockId: STOCK_ID, quantity: '0.1' }),
@@ -354,7 +354,7 @@ describe('AtpService', () => {
   it('sums read-side availability as 0 for a bin reserved above on-hand instead of failing (AUT-3123)', () => {
     const loggerError = jest
       .spyOn(Logger.prototype, 'error')
-      .mockImplementation();
+      .mockImplementation(() => undefined);
 
     const totals = service.sumAtp(
       [

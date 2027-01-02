@@ -18,7 +18,7 @@ const mockTranslationClose = jest.fn<() => Promise<void>>();
 const mockTranslationClientCtor = jest.fn();
 
 jest.unstable_mockModule('@google-cloud/speech', () => ({
-  SpeechClient: jest.fn().mockImplementation((options: unknown) => {
+  SpeechClient: jest.fn().mockImplementation(function (options: unknown) {
     mockSpeechClientCtor(options);
     return {
       longRunningRecognize: mockLongRunningRecognize,
@@ -28,7 +28,9 @@ jest.unstable_mockModule('@google-cloud/speech', () => ({
 }));
 
 jest.unstable_mockModule('@google-cloud/translate', () => ({
-  TranslationServiceClient: jest.fn().mockImplementation((options: unknown) => {
+  TranslationServiceClient: jest.fn().mockImplementation(function (
+    options: unknown,
+  ) {
     mockTranslationClientCtor(options);
     return {
       translateText: mockTranslateText,

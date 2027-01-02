@@ -85,7 +85,9 @@ describe('TenantInvitationService', () => {
   });
 
   it('keeps the link out of the log when a provider error repeats it', async () => {
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
     fake.failNext(
       new EmailProviderError(
         'permanent',

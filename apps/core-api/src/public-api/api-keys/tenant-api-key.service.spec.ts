@@ -867,8 +867,12 @@ function productionClientResponse(error: unknown) {
     }),
   } as unknown as ArgumentsHost;
   const filter = new GlobalExceptionFilter();
-  jest.spyOn((filter as any).logger, 'error').mockImplementation();
-  jest.spyOn((filter as any).logger, 'warn').mockImplementation();
+  jest
+    .spyOn((filter as any).logger, 'error')
+    .mockImplementation(() => undefined);
+  jest
+    .spyOn((filter as any).logger, 'warn')
+    .mockImplementation(() => undefined);
 
   filter.catch(error, host);
 

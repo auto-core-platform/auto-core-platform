@@ -9,7 +9,9 @@ describe('OnlineBookingMailBrakes pending warning (AUT-3783)', () => {
   const brakes = new OnlineBookingMailBrakes({} as never, {} as never);
   const site = { tenantId: 'tenant-1', siteId: 'site-1' };
 
-  beforeEach(() => captureMessage.mockClear());
+  beforeEach(() => {
+    captureMessage.mockClear();
+  });
 
   it('WHEN a site holds 499 unverified requests THEN no warning is sent', () => {
     brakes.warnOnPendingRequests(site, 499);

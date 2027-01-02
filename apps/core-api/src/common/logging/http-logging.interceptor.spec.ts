@@ -11,9 +11,15 @@ describe('HttpLoggingInterceptor', () => {
 
   beforeEach(() => {
     interceptor = new HttpLoggingInterceptor();
-    mockLoggerLog = jest.spyOn((interceptor as any).logger, 'log').mockImplementation();
-    mockLoggerWarn = jest.spyOn((interceptor as any).logger, 'warn').mockImplementation();
-    mockLoggerError = jest.spyOn((interceptor as any).logger, 'error').mockImplementation();
+    mockLoggerLog = jest
+      .spyOn((interceptor as any).logger, 'log')
+      .mockImplementation(() => undefined);
+    mockLoggerWarn = jest
+      .spyOn((interceptor as any).logger, 'warn')
+      .mockImplementation(() => undefined);
+    mockLoggerError = jest
+      .spyOn((interceptor as any).logger, 'error')
+      .mockImplementation(() => undefined);
   });
 
   afterEach(() => {

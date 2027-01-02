@@ -10,7 +10,9 @@ describe('VehicleController page-mode pagination (AUT-2619)', () => {
     {} as never,
   );
 
-  beforeEach(() => findAll.mockClear());
+  beforeEach(() => {
+    findAll.mockClear();
+  });
 
   it.each([
     { pageSize: '-1' },

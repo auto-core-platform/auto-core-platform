@@ -456,7 +456,7 @@ export function createFakePdfStorage() {
 /** Captures everything the services log (what reaches Sentry via logger errors) as one string. */
 export function captureLogs(): { text: () => string } {
   const spies = (['log', 'warn', 'error'] as const).map((level) =>
-    jest.spyOn(Logger.prototype, level).mockImplementation(),
+    jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
   );
   return {
     text: () => JSON.stringify(spies.flatMap((spy) => spy.mock.calls)),

@@ -6,7 +6,9 @@ describe('assertShopSuppliesRevenueGroup (AUT-3400)', () => {
     jest.fn<(args: unknown) => Promise<{ id: number } | null>>();
   const db = { revenueGroup: { findFirst } } as never;
 
-  beforeEach(() => findFirst.mockReset());
+  beforeEach(() => {
+    findFirst.mockReset();
+  });
 
   it('looks up the trimmed name among the active groups of the tenant', async () => {
     findFirst.mockResolvedValue({ id: 1 });

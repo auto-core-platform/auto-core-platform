@@ -1022,13 +1022,13 @@ describe('applyTenantIsolation', () => {
       });
 
       it.each([
-        [{ name: 'BMW' }],
-        [{ id: '1' }],
-        [{ id: -1 }],
-        [{ id: 1.5 }],
-        [{ id: 1, name: 'Extra' }],
-        [],
-        'invalid-payload',
+        [[{ name: 'BMW' }]],
+        [[{ id: '1' }]],
+        [[{ id: -1 }]],
+        [[{ id: 1.5 }]],
+        [[{ id: 1, name: 'Extra' }]],
+        [[]],
+        ['invalid-payload'],
       ])(
         'fails closed on non-numeric or non-id brand selectors: %j',
         async (badBrandRef) => {

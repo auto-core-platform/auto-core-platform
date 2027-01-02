@@ -240,19 +240,10 @@ export function setupImportHarness(): ImportHarness {
     decisionHooks: { scheduleCustomerImportDryRunShadows: jest.fn() },
     requestContext: {
       getTraceId: jest.fn(),
-      runAsWorker: jest.fn(
-        async (_tenantId: string, fn: () => Promise<void>) => {
-          await fn();
-        },
-      ),
+      runAsWorker: jest.fn(),
     },
     systemPrisma: {
-      withCronJobLock: jest.fn(
-        async (_name: string, fn: () => Promise<void>) => {
-          await fn();
-          return true;
-        },
-      ),
+      withCronJobLock: jest.fn(),
       tenant: {
         findMany: jest.fn().mockResolvedValue([]),
       },

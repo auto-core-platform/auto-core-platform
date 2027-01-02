@@ -30,7 +30,9 @@ describe('PrivacyDeclarationTemplateService consent permission', () => {
       } as unknown as PermissionResolver,
     );
 
-  beforeEach(() => findMany.mockClear());
+  beforeEach(() => {
+    findMany.mockClear();
+  });
 
   it('refuses a member with autosign management but without customer.consent.record', async () => {
     const service = serviceWith(['settings.integrations.autosign.manage']);

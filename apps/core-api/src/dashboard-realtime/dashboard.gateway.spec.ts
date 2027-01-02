@@ -33,16 +33,18 @@ jest.unstable_mockModule('@socket.io/redis-adapter', () => ({
   createAdapter: mockCreateAdapter,
 }));
 
-const mockRedis = jest.fn().mockImplementation(() => ({
-  duplicate: jest.fn().mockReturnValue({
-    on: mockSubOn,
-    connect: mockSubConnect,
-    quit: mockSubQuit,
-  }),
-  on: mockPubOn,
-  connect: mockPubConnect,
-  quit: mockPubQuit,
-}));
+const mockRedis = jest.fn().mockImplementation(function () {
+  return {
+    duplicate: jest.fn().mockReturnValue({
+      on: mockSubOn,
+      connect: mockSubConnect,
+      quit: mockSubQuit,
+    }),
+    on: mockPubOn,
+    connect: mockPubConnect,
+    quit: mockPubQuit,
+  };
+});
 jest.unstable_mockModule('ioredis', () => ({ Redis: mockRedis }));
 
 const mockWaitForRunningCronJobs = jest.fn(() => Promise.resolve());

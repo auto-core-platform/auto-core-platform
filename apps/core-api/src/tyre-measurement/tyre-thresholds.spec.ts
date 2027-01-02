@@ -27,17 +27,17 @@ describe('tyre recommendation overrides', () => {
     });
   });
   it.each([
-    { AT_SUMMER_LIGHT: { recommendedBelowMm: 2 } },
-    { AT_SUMMER_LIGHT: { legalMinimumMm: 1.5, recommendedBelowMm: 4 } },
-    { AT_SUMMER_LIGHT: { legalMinimumMm: 2, recommendedBelowMm: 4 } },
-    { AT_WINTER_HEAVY_DIAGONAL: { recommendedBelowMm: 6 } },
-    { ES_SUMMER: { recommendedBelowMm: 4 } },
-    { AT_SUMMER_LIGHT: { recommendedBelowMm: Infinity } },
-    { AT_SUMMER_LIGHT: { recommendedBelowMm: 21 } },
-    { AT_SUMMER_LIGHT: { recommendedBelowMm: '4' } },
-    { AT_SUMMER_LIGHT: { recommendedBelowMm: 4, redMm: 0 } },
-    [],
-    null,
+    [{ AT_SUMMER_LIGHT: { recommendedBelowMm: 2 } }],
+    [{ AT_SUMMER_LIGHT: { legalMinimumMm: 1.5, recommendedBelowMm: 4 } }],
+    [{ AT_SUMMER_LIGHT: { legalMinimumMm: 2, recommendedBelowMm: 4 } }],
+    [{ AT_WINTER_HEAVY_DIAGONAL: { recommendedBelowMm: 6 } }],
+    [{ ES_SUMMER: { recommendedBelowMm: 4 } }],
+    [{ AT_SUMMER_LIGHT: { recommendedBelowMm: Infinity } }],
+    [{ AT_SUMMER_LIGHT: { recommendedBelowMm: 21 } }],
+    [{ AT_SUMMER_LIGHT: { recommendedBelowMm: '4' } }],
+    [{ AT_SUMMER_LIGHT: { recommendedBelowMm: 4, redMm: 0 } }],
+    [[]],
+    [null],
   ])('rejects invalid override %j', (input) => {
     expect(() => validateTyreThresholdOverrides(input)).toThrow(
       'TYRE_THRESHOLDS_INVALID',

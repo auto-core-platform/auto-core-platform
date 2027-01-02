@@ -46,7 +46,10 @@ describe('vehicle-stock-ref.validator', () => {
           'loc-missing',
         ),
       ).rejects.toThrow(
-        new NotFoundException('Location loc-missing not found'),
+        new NotFoundException({
+          code: 'VEHICLE_STOCK_LOCATION_NOT_FOUND',
+          message: 'Location loc-missing not found',
+        }),
       );
     });
   });
@@ -79,7 +82,10 @@ describe('vehicle-stock-ref.validator', () => {
       await expect(
         assertTenantCustomerExists(prisma as any, tenantId, 'cust-missing'),
       ).rejects.toThrow(
-        new NotFoundException('Customer cust-missing not found'),
+        new NotFoundException({
+          code: 'CUSTOMER_NOT_FOUND',
+          message: 'Customer cust-missing not found',
+        }),
       );
     });
   });
@@ -111,7 +117,12 @@ describe('vehicle-stock-ref.validator', () => {
 
       await expect(
         assertTenantVendorExists(prisma as any, tenantId, 'vend-missing'),
-      ).rejects.toThrow(new NotFoundException('Vendor vend-missing not found'));
+      ).rejects.toThrow(
+        new NotFoundException({
+          code: 'VEHICLE_STOCK_VENDOR_NOT_FOUND',
+          message: 'Vendor vend-missing not found',
+        }),
+      );
     });
   });
 });

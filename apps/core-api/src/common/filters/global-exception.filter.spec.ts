@@ -24,6 +24,8 @@ const mockCaptureException =
   esmJest.fn<(exception: unknown) => string | undefined>();
 esmJest.unstable_mockModule('@sentry/node', () => ({
   captureException: mockCaptureException,
+  // The filter reads flush; Vitest throws when a mock does not name an export that is read.
+  flush: undefined,
 }));
 
 const { GlobalExceptionFilter } = await import('./global-exception.filter.js');
@@ -109,10 +111,10 @@ describe('GlobalExceptionFilter', () => {
 
     mockLoggerError = jest
       .spyOn((filter as any).logger, 'error')
-      .mockImplementation();
+      .mockImplementation(() => undefined);
     mockLoggerWarn = jest
       .spyOn((filter as any).logger, 'warn')
-      .mockImplementation();
+      .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
