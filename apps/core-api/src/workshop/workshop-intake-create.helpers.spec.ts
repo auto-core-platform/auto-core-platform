@@ -557,7 +557,9 @@ describe('executeCreateWorkshopOrder taking over an appointment (AUT-4623)', () 
   const takeOver = async (billToCustomerId?: string | null) => {
     const services = buildServices();
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const deletePrinted = jest.fn().mockResolvedValue({ count: 0 });
     const tx = {
+      workshopRepairOrder: { deleteMany: deletePrinted },
       $queryRaw: jest
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
@@ -584,18 +586,22 @@ describe('executeCreateWorkshopOrder taking over an appointment (AUT-4623)', () 
       { ...plainDto, scheduledOrderId: 'wo-7', billToCustomerId },
       jest.fn(),
     );
-    return { order, updateMany };
+    return { order, updateMany, deletePrinted };
   };
 
   it('names no source when the appointment keeps its payer', async () => {
-    const { order, updateMany } = await takeOver();
+    const { order, updateMany, deletePrinted } = await takeOver();
+
+    expect(deletePrinted).not.toHaveBeenCalled();
 
     expect(order).not.toHaveProperty('bill_to_source');
     expect(updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('applies a payer named in the request', async () => {
-    const { order, updateMany } = await takeOver(null);
+    const { order, updateMany, deletePrinted } = await takeOver(null);
+
+    expect(deletePrinted).toHaveBeenCalledTimes(1);
 
     expect(order.bill_to_source).toBe('EXPLICIT');
     expect(updateMany).toHaveBeenLastCalledWith(

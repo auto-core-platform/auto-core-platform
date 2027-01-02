@@ -12,6 +12,8 @@ tags: [adr, auth, permissions, multi-tenancy, mcp]
 
 **Accepted — 2027-01-01** (proposed 2026-11-02). Rollout phases 1 and 2 are built; the product owner confirmed phases 3 and 4 on 2026-12-30. Since phase 3 (AUT-869) authorization reads only the role assignments and the OWNER and DEMO flags. This ADR amends the role model in [ADR-0013](2026-04-15-row-level-multi-tenancy.md), the role-derived mechanic session rules in [ADR-0014](2026-04-27-mechanic-digital-repair-order-tablet-rbac.md), and the proposal boundary in the [agent policy](../02-Feature-Specs/Platform/agent-policy.md), [MCP](../02-Feature-Specs/Platform/mcp-server.md), and [pending-actions](../02-Feature-Specs/Platform/pending-actions.md) specifications. Their current behavior remains authoritative until the corresponding implementation ships. [ADR-0022](2026-08-31-site-operational-scope.md) isolation and [ADR-0026](2026-10-09-public-api-keys.md) service-principal semantics remain unchanged. **Amended by [ADR-0042](2026-12-04-public-api-write-scopes-and-webhooks.md)** (section 7, for API keys that hold a write scope).
 
+**Amendment 2027-01-01 (AUT-4917):** a role assignment may be bound to one site (section 2a). Roles themselves stay tenant-wide.
+
 **Amendment 2027-01-01 (AUT-4916):** the legacy role ACCOUNTING was added after this ADR was written. It is the fourth protected system role (section 3), with exactly the rights of the legacy role. Without it, accounting members would lose all access at the cutover.
 
 **Phase 3 as built (AUT-869):** the resolver takes the union of every held role, and the permissions of the system roles come from the code, not from the stored role rows. Writers still take the legacy role as input and mirror it into flags and assignments. The session, the token claim and the role checks by name that remain in services see the strongest held role (DEMO, OWNER, ADMIN, SALES, ACCOUNTING, TECH in this order). No API can assign a second role yet; those checks have to move to permissions before phase 4 does. The shadow backfill (both steps) and the reconciliation report must pass on an online system before this revision serves it: a member without an assignment or flag has no domain access.
@@ -52,12 +54,63 @@ TECH becomes a protected system role, with no TECH membership flag. Mechanic ope
 
 `uiProfile = MECHANIC` selects the simplified shell when all assigned roles are mechanic profiles; a non-MECHANIC role selects the full shell. A profile changes presentation only. Opening the full shell does not grant an operation, expose financial fields, or bypass mechanic identity checks. OWNER uses the full shell; DEMO retains its existing demo presentation. Empty-role members receive a no-access state rather than a privileged default.
 
+### 2a. Site on a role assignment (amendment, AUT-4917)
+
+Decided by Claude for the Product Owner (2026-12-26, 2026-12-30). A person can be workshop manager at site A and only adviser at site B.
+
+- An assignment without a site counts for the whole tenant, as before. An assignment with a site counts only for that site's documents.
+- The rights of a request are the union of the assignments without a site and those of the site the request works on: the site of the **document**, not only the site chosen in the page head.
+- An assignment never creates a site membership. Without an active membership at an active site it has no effect.
+- OWNER and DEMO stay flags without a site. The DEMO mask applies after the union.
+- An operation without a site (company settings, customer master data, reports over all sites) counts only assignments **without** a site.
+
+**Enforcement.** `PermissionGuard` first decides from the assignments without a site; if they allow the operation, nothing changes (every existing member). If not, and the operation is listed below, it takes the member's sites whose assignments allow it and narrows every `SiteContextService` lookup of the request to them: a document of another site is not found, an active site outside them is refused with 403. No listed operation, or no such site: 403.
+
+**Counts only assignments without a site:** every operation not listed below; `tenant` and `self` operations of the operation table; additional permission checks inside an operation; role checks by name, the session role and token claim; recipient lists; MCP tools, API keys, the scanner, websockets and background jobs. A member whose only assignments are site-bound therefore does less than a future version may allow, never more.
+
+**Operations with a site.** A site assignment counts for these. `SITE_BOUND_OPERATIONS` is the code form; a test keeps both lists equal. Adding one needs proof that every site-owned record it reads or writes is found through `SiteContextService`. Direct membership queries, lookups by id with only a tenant filter, unchecked client site ids and company-wide derivations escape the narrowing. Purchasing, stock, credit notes, settlements, cash registers, estimates, check-in, mechanic, tyres, loaners and reports are not listed for that reason; so is `InvoicesController.issue`, which applies down payments of every site.
+
+| Area | Controller | Operations |
+|---|---|---|
+| Invoices | `InvoicesController` | `createDraft`, `regenerate`, `discard`, `updateDiscounts`, `getTaxCase`, `setTaxCase`, `generatePdf`, `getPdf`, `getPreview`, `getOrderCostBearers`, `getWarrantyPayerOptions`, `getPayerAvailability`, `closeInternalOrder` |
+| Invoices | `InvoiceDeliveryController` | `list`, `create` |
+| Invoices | `CollectiveInvoiceController` | `overview`, `preview`, `issue`, `changeRecipient` |
+| Sales orders | `SalesOrderController` | `pick`, `releasePicks` |
+| Sales invoices | `SalesController` | `updateDraft`, `findAll`, `billableOrders`, `unbilledDeliveries`, `cappedCount`, `aggregate`, `findOne` |
+| Sales quotes | `SalesQuoteController` | `getPdf`, `send`, `convert`, `reject` |
+| Deliveries | `SalesDeliveryController` | `returnGoods`, `returnBins` |
+| Sales orders | `SalesOrderDocumentController` | `document` |
+| Planner and bays | `BayController` | `findAll`, `findOne`, `create`, `update`, `getDeactivationImpact`, `remove` |
+| Planner and bays | `WorkshopHolidayController` | `listHolidays`, `previewCalendarImpact` |
+| Planner and bays | `WorkshopSettingsController` | `getSettings` |
+| Planner and bays | `WorkshopPlannerController` | `getIntakeDay`, `search`, `listNextSlots` |
+| Workshop board | `WorkshopController` | `getBoardResources`, `getBoardActive`, `reassignBoard` |
+| Workshop orders | `WorkshopOrderServiceAdvisorController` | `assign` |
+| Workshop orders | `WorkshopOrderPdfController` | `generatePdf`, `getPdf` |
+| Workshop orders | `WorkshopOrdersController` | `pickList`, `lastOdometer`, `vehicleOpenOrders`, `findOne`, `intakeChanges`, `history`, `vatRates`, `undoOrderNotes`, `billingPreview`, `cancelPreview`, `reopenCancelledOrder`, `partyChangeStatus`, `intakeUndoStatus`, `undoIntake`, `createInvoiceFromOrder`, `startSupplementaryBilling` |
+| Workshop tasks and picking | `WorkshopOrderTasksController` | `createTask`, `addNoticeTask`, `getPartSuccessors`, `getStagedBoxes`, `getPickShortages`, `getStagingTotes`, `lookupPickScanCode`, `pickParts`, `reportPickNotFound`, `confirmPickBoxReturned`, `releaseOrderedPickLine`, `listPartRequests`, `assignPartRequest`, `undoPartRequestAssignment`, `setPartPickExclusion`, `cancelPartRequest`, `issuePartLine`, `returnStagedPartLine`, `reorderTasks`, `reorderTaskLines`, `copyTaskLine`, `setLineFreeOfCharge`, `confirmLineFitment`, `previewPayerChange`, `undoPayerChange`, `listTaskLaborEntries`, `correctTaskLaborEntry`, `getTaskChecklist`, `updateTaskChecklist`, `addCoreLine`, `setCoreValue` |
+| Workshop tasks and picking | `WorkshopPackageLineController` | `addTaskPackage` |
+| Workshop tasks and picking | `StandardFeeController` | `listAvailable` |
+| Workshop tasks and picking | `WorkshopPayerApprovalController` | `record`, `document` |
+| Workshop tasks and picking | `WorkshopWaitingTasksController` | `resumeWaitingTasks` |
+| Vehicle sales | `VehicleSaleController` | `create`, `proposeNova`, `searchAccessories`, `getTaxCase`, `setTaxCase`, `getReversalStatus` |
+| Trade-in revaluation | `TradeInRevaluationController` | `getState`, `getFile`, `getStatement`, `saveArrival`, `propose` |
+| Vehicle stock | `VehicleStockController` | `marginReport`, `marginVatCorrections`, `moveTargets`, `moveSite`, `createCost`, `reverseCost` |
+| Vehicle orders | `VehicleOrderController` | `findAll`, `findOne`, `create`, `copy`, `update`, `markOrdered`, `changeDate`, `cancel`, `setCustomer`, `withdraw`, `reopen`, `uploadDocument`, `downloadDocument` |
+| Test drives | `VehicleTestDriveController` | `list`, `protocol`, `create` |
+
+**Listed, but also checked by role name.** Some listed operations check the role name inside the service (workshop task and part writes, picking, back-office actions such as resuming waiting tasks, accounting writes). There the site assignment only supplies the permission: the member also needs a role without a site that passes the name check. A member whose roles are all site-bound is refused. AUT-870 must close this before it offers site-only assignments.
+
+**Permission answer.** `GET /api/me/permissions` names the site it holds for (`siteId`, the session's active site). It adds what that site's assignments give to listed operations. The web app asks again after a site change or a membership change. It gates by the active site while the API decides by the document's site, so a control on another site's document can be shown and then refused. The same happens on the active site for a permission that also gates an unlisted operation (`invoice.issue` covers discounts, which are listed, and issuing, which is not; likewise order lists and some vehicle-sale views) and for the role-name checks above. The answer over-offers; the API decides.
+
+**Writers.** No API creates a site-bound assignment yet (AUT-870). The legacy-role writer removes a role the member no longer holds at every site. Earlier revisions ignore `site_id` and would read a site-bound row as tenant-wide: roll back below this revision only after removing such rows.
+
 ### 3. Data model and protected baselines
 
 | Model | Required data and constraints |
 |---|---|
 | `TenantRole` | UUID, `tenant_id`, name, permission identifiers, nullable `system_key`, `ui_profile`, `version`, `is_active`, timestamps. Unique `(tenant_id, id)` and `(tenant_id, system_key)` for non-null system keys. Catalogue validation rejects unknown permissions. |
-| `TenantMemberRoleAssignment` | `tenant_id`, member ID, role ID, timestamp; unique `(tenant_id, member_id, role_id)`. Composite foreign keys to the member and role include `tenant_id`, preventing cross-tenant assignments. |
+| `TenantMemberRoleAssignment` | `tenant_id`, member ID, role ID, optional `site_id` (section 2a), timestamp; unique `(tenant_id, member_id, role_id, site_id)` with `NULLS NOT DISTINCT`. Composite foreign keys to the member, role and site include `tenant_id`, preventing cross-tenant assignments. Deleting a site deletes its assignments; they never turn into assignments for all sites. |
 | `TenantMember` additions | Protected `is_owner` and `is_demo` flags and `authorization_version`. The version advances on assignment or flag changes and membership activation/deactivation. Existing demo expiry remains enforced. |
 
 There are **four protected system roles: ADMIN, TECH, SALES, ACCOUNTING** (ACCOUNTING since AUT-4916). Their system keys, permissions, profiles, and active state are code-managed, not editable through role CRUD. Names alone confer no authority. New tenants receive the same protected definitions as migrated tenants. Every value of `TenantMemberRole` maps to a flag or a system role; CI fails for a new legacy role without a mapping.

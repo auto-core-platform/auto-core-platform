@@ -74,6 +74,16 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
   </Step>
 </Steps>
 
+## Reparaturauftrag
+
+Mit dem **Reparaturauftrag** bestätigt der Kunde bei der Abgabe, was Sie machen sollen. Er öffnet sich nach der [Fahrzeugannahme](/workflows/workshop-check-in) und jederzeit über **⋯ → Reparaturauftrag**, auch ohne Annahme. Nötig sind dieselben Rechte wie für die Annahme und der Zugriff auf Kundendaten. Interne Aufträge (eigene Lagerfahrzeuge) und stornierte Aufträge haben keinen.
+
+- **Preisangabe:** **Laut Positionen** (nur mit erfassten Preisen), **Obergrenze inkl. USt.** oder **Nach Aufwand**. Ohne Preise und ohne Freigabegrenze ist nichts vorausgewählt. Eine unterschriebene Obergrenze wird die Freigabegrenze des Auftrags; eine zweite Grenze gibt es nicht.
+- **Auf Papier:** **Für Papier drucken**, unterschreiben lassen, danach in der Karte **Reparaturaufträge** **Scan hochladen** (PDF, JPG oder PNG, höchstens 10 MB) und unter **Unterschrieben von** den Namen eintragen. Erst damit gilt er als unterschrieben, und erst dann wird eine Obergrenze übernommen. Wurde inzwischen neu unterschrieben oder die Freigabegrenze geändert oder ist der Auftrag storniert, wird nur der Scan abgelegt. Ändern Sie Kunde oder Fahrzeug, wird ein noch nicht unterschriebenes Blatt gelöscht.
+- **Unveränderlich:** Inhalt, Fassung der Bedingungen, Name, Zeit und PDF werden festgehalten. Spätere Änderungen am Auftrag ändern das Dokument nicht. Aufgaben, die in keinem unterschriebenen Reparaturauftrag stehen, tragen **Nicht unterschrieben**. Mit **Neu unterschreiben** holen Sie eine neue Unterschrift; die alte bleibt erhalten. Zusätzliche Arbeit geben Sie wie bisher über den Kostenvoranschlag frei.
+- **Freigegebener Kostenvoranschlag:** Er gilt als Auftrag; ACP fragt dann nicht noch einmal.
+- **Erinnern oder verlangen:** Das stellen Sie beim [Rechtsträger](/settings/legal-entities#reparaturauftrag) ein. Bei **Erinnern** steht ein Hinweis am Auftrag. Bei **Vor Arbeitsbeginn erforderlich** beginnt die Arbeit erst mit unterschriebenem Reparaturauftrag oder freigegebenem Kostenvoranschlag. Ohne Unterschrift (zum Beispiel telefonisch bestellt oder Schlüsselbox) halten Sie über **Ohne Unterschrift fortfahren** den Grund fest; er steht im Verlauf. Mechaniker können das nicht selbst. Aufträge, an denen schon gearbeitet wird, sind nicht betroffen. Bei abgeschlossenen und verrechneten Aufträgen erinnert ACP nicht mehr.
+
 ## Zahler einer Aufgabe ändern
 
 Mit **Geteilte Rechnungen** wählen Sie an der Aufgabe den **Kostenträger** oder den **Zahler**. Würde sich dadurch ein Preis ändern, zeigt ACP vorher je Position den alten und neuen Preis und die neue Summe. **Neue Preise übernehmen** setzt die Preise des neuen Zahlers, **Preise behalten** lässt sie stehen, **Abbrechen** ändert nichts. Von Hand erfasste Preise bleiben, außer Sie haken **Auch neu berechnen** an. Fixpreise, Pakete, Abzüge, Pfand, Positionen mit eigenem Kostenträger und verrechnete Positionen ändert ACP nie. Zurück zum Kunden gilt der Preis aus dem freigegebenen Kostenvoranschlag. Nach der Änderung stellt **Rückgängig** Zahler, Preise und Rabatte wieder her. Der Änderungsverlauf nennt Zahler und Preise.

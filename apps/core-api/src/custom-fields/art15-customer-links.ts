@@ -5,7 +5,8 @@
  * the stated reason. `art15-customer-links.spec.ts` fails when the schema has a link that is not listed here.
  *
  * Records that hang on an order or invoice rather than on the customer are not links and are not exported:
- * invoice and sales order lines, the dunning state of an invoice and the signed vehicle check-in.
+ * invoice and sales order lines, the dunning state of an invoice and the signed vehicle check-in. The repair order
+ * (AUT-4909) hangs on the order too, but is exported in `repair_orders`.
  */
 export type Art15CustomerLink = { section: string } | { leftOut: string };
 

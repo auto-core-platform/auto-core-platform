@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { SiteContextService } from './site-context.service.js';
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000001';
@@ -282,6 +283,49 @@ describe('SiteContextService', () => {
       expect(inA).toEqual(['site-a']);
       expect(inB).toEqual(['site-b']);
       expect(outside).toEqual(['site-a', 'site-b']);
+    });
+  });
+
+  describe('narrowed to the sites of a role assignment (AUT-4917)', () => {
+    const OTHER_SITE_ID = '00000000-0000-0000-0000-000000000004';
+
+    beforeEach(() => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: USER_ID,
+        active_tenant_id: TENANT_ID,
+        active_site_id: ACTIVE_SITE_ID,
+      });
+      prisma.site.findFirst.mockResolvedValue({ id: ACTIVE_SITE_ID });
+      prisma.tenantMember.findFirst.mockResolvedValue({ id: 'member-1' });
+      prisma.siteMembership.findFirst.mockResolvedValue({ id: 'sm-1' });
+      prisma.siteMembership.findMany.mockResolvedValue([
+        { site_id: ACTIVE_SITE_ID },
+        { site_id: OTHER_SITE_ID },
+      ]);
+    });
+
+    const restrictedTo = <T>(siteId: string, run: () => Promise<T>) =>
+      TenantContextStorage.run(async () => {
+        TenantContextStorage.setPermittedSiteIds(new Set([siteId]));
+        return run();
+      });
+
+    it('lists only the permitted sites', async () => {
+      await expect(
+        restrictedTo(OTHER_SITE_ID, () => service.listAuthorizedSiteIds()),
+      ).resolves.toEqual([OTHER_SITE_ID]);
+    });
+
+    it('refuses an active site outside them with 403, not with the site picker', async () => {
+      await expect(
+        restrictedTo(OTHER_SITE_ID, () => service.getSiteId()),
+      ).rejects.toMatchObject({
+        status: 403,
+        response: { code: 'FORBIDDEN_PERMISSION' },
+      });
+      await expect(
+        restrictedTo(ACTIVE_SITE_ID, () => service.getSiteId()),
+      ).resolves.toBe(ACTIVE_SITE_ID);
     });
   });
 });

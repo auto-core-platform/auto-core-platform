@@ -1390,6 +1390,8 @@
       "WarrantyClaim": "Garantiefall",
       "WebhookEndpoint": "Webhook",
       "WorkshopCheckIn": "Werkstatt-Check-in",
+      "WorkshopRepairOrder": "Reparaturauftrag",
+      "RepairOrderTermsVersion": "Bedingungen Reparaturauftrag",
       "WorkshopEstimate": "Kostenvoranschlag",
       "WorkshopEstimateApproval": "Kostenvoranschlag-Freigabe",
       "WorkshopEstimateOverrun": "Kostenvoranschlag-Überschreitung",
@@ -2563,7 +2565,8 @@
         "accounting": "Buchhaltung",
         "branding": "Briefpapier",
         "standard-fees": "Standardgebühren",
-        "loaner-terms": "Leihbedingungen"
+        "loaner-terms": "Leihbedingungen",
+        "repair-order": "Reparaturauftrag"
       },
       "accounting": {
         "open": "Im Buchhaltungsexport bearbeiten",
@@ -2696,6 +2699,27 @@
       "amountInvalid": "Bitte einen gültigen Wert eingeben",
       "bodyRequired": "Text eingeben",
       "sample": "1. Wer fahren darf. Nur die hier genannten Personen: {drivers}. Sie brauchen einen gültigen Führerschein der nötigen Klasse und müssen fahrtüchtig sein.\n\n2. Wofür und wo. Nur normale Fahrten im Straßenverkehr. Nicht erlaubt: Rennen, Fahrschule, Weitergabe, gewerblicher Transport. Ausland nur, wenn hier genannt: {countries}.\n\n3. Sorgfalt. Bitte behandeln Sie das Fahrzeug sorgfältig, sperren Sie es ab und beachten Sie Warnanzeigen. Nicht rauchen. Tiere nur nach Absprache.\n\n4. Kraftstoff oder Strom. Rückgabe mit demselben Stand. Fehlendes verrechnen wir zum Tagespreis{fuelSurcharge}.\n\n5. Strafen und Maut. Strafen, Maut und Parkgebühren aus der Leihzeit zahlen Sie, soweit Sie oder Ihr Fahrer sie verursacht haben. Vignette vorhanden: {vignette}. Fragt eine Behörde nach dem Fahrer, nennen wir Namen und Anschrift. Sie sagen uns auf Anfrage sofort, wer gefahren ist.{processingFee}\n\n6. Unfall, Schaden, Diebstahl. Sichern Sie die Unfallstelle und rufen Sie uns sofort an: {accidentPhone}. Bei Verletzten, Diebstahl, Wildschaden oder Streit rufen Sie die Polizei. Füllen Sie den Unfallbericht aus.\n\n7. Haftung. Sie haften für Schäden, die Sie oder ein Fahrer aus Ziffer 1 verschuldet haben. Für Schäden, die niemand von Ihnen verschuldet hat, etwa Hagel, haften Sie nicht. Bei leichter Fahrlässigkeit haften Sie je Schaden höchstens bis zum Selbstbehalt. Diese Grenze gilt nicht bei Vorsatz oder grober Fahrlässigkeit oder wenn Sie eine nicht genannte Person fahren lassen. Übliche Abnutzung zahlen Sie nicht. Versicherung: Haftpflicht ja; Kasko {casco}.\n\n8. Rückgabe. Pünktlich am vereinbarten Ort. Ist Ihr Fahrzeug fertig, informieren wir Sie; bitte bringen Sie den Ersatzwagen dann bis zum nächsten Werktag zurück. Wir prüfen den Zustand möglichst gemeinsam.\n\n9. Daten. Name, Anschrift und Leihzeitraum speichern wir {retentionMonths} Monate nach der Rückgabe für Anfragen von Behörden. Führerscheindaten löschen wir 30 Tage nach der Rückgabe. Bei offenen Schäden speichern wir länger.\n\n10. Ihre gesetzlichen Rechte bleiben unberührt."
+    },
+    "repairOrder": {
+      "title": "Reparaturauftrag",
+      "infoLabel": "Hinweis zum Reparaturauftrag",
+      "info": "Die Kundschaft unterschreibt bei der Annahme. Die Bedingungen werden je Version mit dem unterschriebenen Dokument festgehalten; ein leerer Text wird nicht gedruckt.",
+      "noLegalText": "ACP liefert keinen Rechtstext mit. Die Bedingungen stellt Ihr Unternehmen.",
+      "requirement": "Unterschrift verlangen",
+      "requirements": {
+        "OFF": "Aus",
+        "REMIND": "Erinnern",
+        "REQUIRED": "Vor Arbeitsbeginn erforderlich"
+      },
+      "saved": "Einstellung gespeichert",
+      "saveFailed": "Nicht gespeichert",
+      "loadFailed": "Bedingungen nicht geladen",
+      "approved": "Version {{version}} vom {{date}}",
+      "none": "Noch keine Bedingungen freigegeben",
+      "bodyDe": "Bedingungen (Deutsch)",
+      "bodyEn": "Bedingungen (Englisch)",
+      "approve": "Als neue Version freigeben",
+      "termsSaved": "Neue Version freigegeben"
     }
   },
   "accountingExport": {

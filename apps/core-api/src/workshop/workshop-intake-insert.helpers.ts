@@ -44,7 +44,10 @@ import {
   appendWorkshopOrderScheduledDomainEvent,
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
-import { payerUpdateData } from './workshop-order-payer.helpers.js';
+import {
+  dropPrintedRepairOrders,
+  payerUpdateData,
+} from './workshop-order-payer.helpers.js';
 import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { planNewOrderBringTime } from './workshop-bring-plan.js';
@@ -237,6 +240,9 @@ export async function tryPromoteScheduledOrder(
       throw vehicleHasActiveOrderConflict(live);
     }
     return null;
+  }
+  if (payerChange.bill_to_customer_id !== undefined) {
+    await dropPrintedRepairOrders(tx, tenantId, target.id);
   }
 
   await fillEmptyServiceAdvisor(

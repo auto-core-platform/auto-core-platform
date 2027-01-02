@@ -102,6 +102,7 @@ import {
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
 import { changePayerWithPrices } from './workshop-payer-prices.js';
+import { assertRepairOrderAllowsWorkStart } from './workshop-repair-order.gate.js';
 
 export * from './workshop-task-line-items.helpers.js';
 
@@ -1148,6 +1149,14 @@ export async function executeTaskUpdateTransaction(params: {
     taskId,
     siteId,
   });
+  // AUT-4909: a status change away from "not started" starts work.
+  if (
+    task.status === WorkshopTaskStatus.NOT_STARTED &&
+    dto.status !== undefined &&
+    dto.status !== WorkshopTaskStatus.NOT_STARTED
+  ) {
+    await assertRepairOrderAllowsWorkStart(tx, { tenantId, orderId });
+  }
 
   if (dto.status === WorkshopTaskStatus.DONE) {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);

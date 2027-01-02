@@ -12,6 +12,7 @@ import { hrKeys } from "@/api/hr";
 import { mechanicQueueKeys } from "@/api/mechanic";
 import { purchaseInvoiceKeys } from "@/api/usePurchaseInvoices";
 import { invoiceKeys } from "@/api/sales";
+import { mePermissionKeys } from "@/api/me-permissions";
 import { siteKeys } from "@/api/sites";
 import { receivablesKeys } from "@/api/receivables";
 import { bankReconciliationKeys } from "@/api/useBankReconciliation";
@@ -1119,6 +1120,10 @@ describe("RealtimeDashboardSyncProvider", () => {
         queryKey: siteKeys.all,
         refetchType: "active",
       });
+    });
+    // AUT-4917: a role bound to a site depends on the membership there.
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: mePermissionKeys.all,
     });
   });
 

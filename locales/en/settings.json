@@ -1390,6 +1390,8 @@
       "WarrantyClaim": "Warranty claim",
       "WebhookEndpoint": "Webhook",
       "WorkshopCheckIn": "Workshop check-in",
+      "WorkshopRepairOrder": "Repair order",
+      "RepairOrderTermsVersion": "Repair order terms",
       "WorkshopEstimate": "Estimate",
       "WorkshopEstimateApproval": "Estimate approval",
       "WorkshopEstimateOverrun": "Estimate overrun",
@@ -2563,7 +2565,8 @@
         "accounting": "Accounting",
         "branding": "Letterhead",
         "standard-fees": "Standard fees",
-        "loaner-terms": "Loan terms"
+        "loaner-terms": "Loan terms",
+        "repair-order": "Repair order"
       },
       "accounting": {
         "open": "Edit in accounting export",
@@ -2696,6 +2699,27 @@
       "amountInvalid": "Please enter a valid value",
       "bodyRequired": "Enter the text",
       "sample": "1. Who may drive. Only the persons named here: {drivers}. They need a valid driving licence of the required class and must be fit to drive.\n\n2. Purpose and area. Normal road use only. Not allowed: racing, driving lessons, lending to others, commercial transport. Driving abroad only where named here: {countries}.\n\n3. Care. Please treat the vehicle with care, lock it and heed warning lights. No smoking. Animals only by arrangement.\n\n4. Fuel or electricity. Return with the same level. Missing fuel is charged at the daily price{fuelSurcharge}.\n\n5. Fines and tolls. You pay fines, tolls and parking charges from the loan period as far as you or your driver caused them. Motorway vignette present: {vignette}. If an authority asks for the driver, we give name and address. On request you tell us at once who drove.{processingFee}\n\n6. Accident, damage, theft. Secure the scene and call us at once: {accidentPhone}. In case of injury, theft, wildlife collision or dispute, call the police. Fill in the accident report.\n\n7. Liability. You are liable for damage that you or a driver under point 1 caused through fault. You are not liable for damage none of you caused, such as hail. In case of slight negligence you are liable per damage up to the deductible at most. This limit does not apply to intent or gross negligence, or if you let a person drive who is not named. You do not pay for normal wear. Insurance: third-party yes; own-damage cover {casco}.\n\n8. Return. On time at the agreed place. We tell you when your vehicle is ready; please bring the loaner back by the next working day. We check its condition together where possible.\n\n9. Data. We keep name, address and loan period for {retentionMonths} months after the return for requests from authorities. Licence data is deleted 30 days after the return. With open damage we keep it longer.\n\n10. Your statutory rights remain unaffected."
+    },
+    "repairOrder": {
+      "title": "Repair order",
+      "infoLabel": "About the repair order",
+      "info": "The customer signs at drop-off. The terms of the version are kept with each signed document; an empty text is not printed.",
+      "noLegalText": "ACP ships no legal text. Your company supplies the terms.",
+      "requirement": "Ask for a signature",
+      "requirements": {
+        "OFF": "Off",
+        "REMIND": "Remind",
+        "REQUIRED": "Required before work starts"
+      },
+      "saved": "Setting saved",
+      "saveFailed": "Not saved",
+      "loadFailed": "Terms not loaded",
+      "approved": "Version {{version}} of {{date}}",
+      "none": "No terms approved yet",
+      "bodyDe": "Terms (German)",
+      "bodyEn": "Terms (English)",
+      "approve": "Approve as new version",
+      "termsSaved": "New version approved"
     }
   },
   "accountingExport": {

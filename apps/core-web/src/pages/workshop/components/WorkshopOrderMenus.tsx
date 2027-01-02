@@ -17,6 +17,7 @@ import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/feat
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { useCheckInProtocol } from '@/features/workshop/check-in/use-check-in-protocol'
+import { useRepairOrderMenuEntries } from '@/features/workshop/repair-order/use-repair-order-menu'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
 /** Statuses of a job that still waits for parts (the API refuses the others). */
@@ -95,6 +96,7 @@ export function WorkshopOrderMoreMenu({ order, checkInHref }: { order: WorkshopO
   const access = useAccess()
   const audit = useAuditHistoryAction('workshop_order', order.id)
   const links = useLinkEntries(order, checkInHref)
+  const repairOrder = useRepairOrderMenuEntries(order)
   // Without the page's own handlers these open their dialog through `?action=`, which the mounted component picks up.
   const context = { navigate }
   const handover = { orderId: order.id, orderStatus: order.status, handedOverAt: order.vehicle_handed_over_at }
@@ -109,6 +111,7 @@ export function WorkshopOrderMoreMenu({ order, checkInHref }: { order: WorkshopO
         ...createWorkOrderCarAwayActions(t).flatMap((action) => menuEntry(action, car, context, access)),
         ...menuEntry(createWorkOrderLoanerBookAction(t), toWorkOrderLoanerRecord(order), context, access),
         ...links,
+        ...repairOrder,
         ...menuEntry(audit.action, audit.target, audit.context, audit.access),
       ]}
     />

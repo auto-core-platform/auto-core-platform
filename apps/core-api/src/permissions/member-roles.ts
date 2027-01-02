@@ -5,11 +5,18 @@
 import type { Prisma } from '@prisma/client';
 import type { LegacyRole } from './operation-types.js';
 
+/**
+ * The assignments that count without naming a site (AUT-4917). One bound to a site counts only where
+ * `PermissionGuard` admits the request for that site, so every other reader selects with this.
+ */
+export const EVERY_SITE_ASSIGNMENT = { site_id: null } as const;
+
 /** The columns behind a member's roles. */
 export const MEMBER_ROLE_SELECT = {
   is_owner: true,
   is_demo: true,
   roleAssignments: {
+    where: EVERY_SITE_ASSIGNMENT,
     select: { role: { select: { system_key: true, is_active: true } } },
   },
 } as const;
@@ -65,7 +72,10 @@ export function memberRoleWhere(
   if (systemKeys.length > 0) {
     any.push({
       roleAssignments: {
-        some: { role: { system_key: { in: systemKeys }, is_active: true } },
+        some: {
+          ...EVERY_SITE_ASSIGNMENT,
+          role: { system_key: { in: systemKeys }, is_active: true },
+        },
       },
     });
   }
