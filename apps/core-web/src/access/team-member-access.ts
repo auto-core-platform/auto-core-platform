@@ -80,3 +80,25 @@ export function isLastPrivilegedMember(
   }
   return false
 }
+
+/** True for the owner: exempt from the site-role rule, and shown beside the assigned roles. */
+export function isOwnerMember(member: Pick<TenantMember, 'role'>): boolean {
+  return member.role === 'OWNER'
+}
+
+/** The flags on top of the assigned roles that the role column carries (ADR-0034 §3). */
+export function memberFlagRole(member: Pick<TenantMember, 'role'>) {
+  return member.role === 'OWNER' || member.role === 'DEMO' ? member.role : null
+}
+
+/** AUT-870: a granting system role may be one of several, beside a stronger one. */
+export function holdsPaymentRole(member: Pick<TenantMember, 'role' | 'assignedRoles'>): boolean {
+  return canBeGrantedPayments(member.role) || Boolean(member.assignedRoles?.some((role) => role.systemKey === 'SALES'))
+}
+
+export function holdsDunningRole(member: Pick<TenantMember, 'role' | 'assignedRoles'>): boolean {
+  return (
+    canBeGrantedDunningApproval(member.role) ||
+    Boolean(member.assignedRoles?.some((role) => role.systemKey === 'ACCOUNTING'))
+  )
+}

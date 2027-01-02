@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useMemberRolesPreview, type TenantRole } from '@/api/tenant-roles'
 import type { TenantMember } from '@/api/tenant-members'
 import { useAccess } from '@/access/use-access'
+import { isOwnerMember } from '@/access/team-member-access'
 import { useAssignableSites } from '@/components/settings/use-assignable-sites'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -178,7 +179,7 @@ export function MemberRolesSection({
 
   const disabled = locked || !member.isActive || draft.saving
   const sites = sitesWithAssigned(activeSites, selection, t('team.roles.member.inactiveSite'))
-  const reason = saveBlocker(t, draft, selection, roles, held, member.role === 'OWNER')
+  const reason = saveBlocker(t, draft, selection, roles, held, isOwnerMember(member))
 
   return (
     <div className='space-y-3'>

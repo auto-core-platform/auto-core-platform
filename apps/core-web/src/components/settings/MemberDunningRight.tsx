@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { canBeGrantedDunningApproval } from '@/access/team-member-access'
+import { holdsDunningRole } from '@/access/team-member-access'
 import { useAuthSession } from '@/api/auth-session'
 import { type TenantMember, useUpdateTenantMember } from '@/api/tenant-members'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -24,9 +24,7 @@ export function MemberDunningRight({
   const update = useUpdateTenantMember()
   const id = useId()
   const dunningEnabled = useAuthSession().data?.dunningEnabled === true
-  // AUT-870: the granting role may be one of several, beside a stronger one.
-  const holdsRole = member.assignedRoles?.some((role) => role.systemKey === 'ACCOUNTING')
-  if (!dunningEnabled || (!holdsRole && !canBeGrantedDunningApproval(member.role))) return null
+  if (!dunningEnabled || !holdsDunningRole(member)) return null
 
   const save = async (canApproveDunning: boolean) => {
     try {

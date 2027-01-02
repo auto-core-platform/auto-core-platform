@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { canBeGrantedPayments } from '@/access/team-member-access'
+import { holdsPaymentRole } from '@/access/team-member-access'
 import { type TenantMember, useUpdateTenantMember } from '@/api/tenant-members'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -22,9 +22,7 @@ export function MemberPaymentRight({
   const { t } = useTranslation('settings')
   const update = useUpdateTenantMember()
   const id = useId()
-  // AUT-870: the granting role may be one of several, beside a stronger one.
-  const holdsRole = member.assignedRoles?.some((role) => role.systemKey === 'SALES')
-  if (!holdsRole && !canBeGrantedPayments(member.role)) return null
+  if (!holdsPaymentRole(member)) return null
 
   const save = async (canCollectPayment: boolean) => {
     try {

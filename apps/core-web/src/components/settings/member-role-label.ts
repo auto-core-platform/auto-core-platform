@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import type { TenantMember } from '@/api/tenant-members'
+import { memberFlagRole } from '@/access/team-member-access'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
 import { roleName } from './roles/role-name'
@@ -12,7 +13,8 @@ import { roleName } from './roles/role-name'
 export function memberRoleLabel(member: TenantMember, t: TFunction<'settings'>): string {
   const assigned = member.assignedRoles
   if (!assigned) return formatTenantMemberRole(member.role)
-  const flags = member.role === 'OWNER' || member.role === 'DEMO' ? [formatTenantMemberRole(member.role)] : []
+  const flag = memberFlagRole(member)
+  const flags = flag ? [formatTenantMemberRole(flag)] : []
   const names = [...flags, ...assigned.map(roleName)]
   return names.length > 0 ? names.join(', ') : t('team.roles.none')
 }
