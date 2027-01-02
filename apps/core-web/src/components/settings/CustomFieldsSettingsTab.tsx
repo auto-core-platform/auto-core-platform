@@ -18,6 +18,38 @@ import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab
 import { ArchiveCustomFieldDialog } from './ArchiveCustomFieldDialog'
 import { CustomFieldDefinitionDialog } from './CustomFieldDefinitionDialog'
 
+/** Label, key, type and the marks of one field. */
+function DefinitionBadges({ def }: { def: CustomFieldDefinition }) {
+  const { t } = useTranslation('settings')
+  const marks = [
+    def.personal_data ? t('customFields.personalDataBadge') : t('customFields.technicalBadge'),
+    def.searchable && t('customFields.searchableBadge'),
+    def.show_as_column && t('customFields.columnBadge'),
+    def.print_on_invoice && t('customFields.printBadge'),
+  ].filter((mark): mark is string => Boolean(mark))
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-medium text-sm">{def.label}</span>
+      <Badge variant="outline" className="font-mono text-xs">
+        {def.key}
+      </Badge>
+      <Badge variant="secondary" className="text-xs">
+        {t(`customFields.types.${def.type}`)}
+      </Badge>
+      {marks.map((mark) => (
+        <Badge key={mark} variant="outline" className="text-xs">
+          {mark}
+        </Badge>
+      ))}
+      {def.archived && (
+        <Badge variant="outline" className="text-xs text-muted-foreground">
+          {t('customFields.archivedBadge')}
+        </Badge>
+      )}
+    </div>
+  )
+}
+
 export function CustomFieldsSettingsTab() {
   const { t } = useTranslation(['settings', 'common'])
   const [entity, setEntity] = React.useState<CustomFieldEntity>('CUSTOMER')
@@ -137,40 +169,7 @@ export function CustomFieldsSettingsTab() {
               className="flex flex-wrap items-center justify-between gap-3 p-3"
             >
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-sm">{def.label}</span>
-                  <Badge variant="outline" className="font-mono text-xs">
-                    {def.key}
-                  </Badge>
-                  <Badge variant="secondary" className="text-xs">
-                    {t(`settings:customFields.types.${def.type}`)}
-                  </Badge>
-                  <Badge variant="outline" className="text-xs">
-                    {def.personal_data
-                      ? t('settings:customFields.personalDataBadge')
-                      : t('settings:customFields.technicalBadge')}
-                  </Badge>
-                  {def.searchable && (
-                    <Badge variant="outline" className="text-xs">
-                      {t('settings:customFields.searchableBadge')}
-                    </Badge>
-                  )}
-                  {def.show_as_column && (
-                    <Badge variant="outline" className="text-xs">
-                      {t('settings:customFields.columnBadge')}
-                    </Badge>
-                  )}
-                  {def.print_on_invoice && (
-                    <Badge variant="outline" className="text-xs">
-                      {t('settings:customFields.printBadge')}
-                    </Badge>
-                  )}
-                  {def.archived && (
-                    <Badge variant="outline" className="text-xs text-muted-foreground">
-                      {t('settings:customFields.archivedBadge')}
-                    </Badge>
-                  )}
-                </div>
+                <DefinitionBadges def={def} />
                 <p className="text-xs text-muted-foreground">{def.purpose}</p>
               </div>
 

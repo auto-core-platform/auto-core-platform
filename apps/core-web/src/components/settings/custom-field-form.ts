@@ -1,4 +1,11 @@
-import type { CustomFieldDefinition, CustomFieldType } from '@/api/custom-fields'
+import type {
+  CreateCustomFieldDefinitionPayload,
+  CustomFieldDefinition,
+  CustomFieldEntity,
+  CustomFieldType,
+  UpdateCustomFieldDefinitionPayload,
+} from '@/api/custom-fields'
+import type { PrintChoice } from './CustomFieldPrintQuestions'
 
 export type DefinitionForm = {
   label: string
@@ -75,4 +82,54 @@ export function englishOptionLabels(form: DefinitionForm): Record<string, string
       return label ? [[option, label]] : []
     }),
   )
+}
+
+export const canSearchType = (type: CustomFieldType) => type === 'TEXT' || type === 'SELECT'
+
+/** Lists and search for order fields are not part of the product yet. */
+export const hasListDisplay = (entity: CustomFieldEntity) => entity !== 'WORKSHOP_ORDER'
+
+/** AUT-2191: only TEXT and SELECT values can be searched. */
+const displayFlags = (entity: CustomFieldEntity, type: CustomFieldType, form: DefinitionForm) => ({
+  searchable: hasListDisplay(entity) && canSearchType(type) && form.searchable,
+  show_as_column: hasListDisplay(entity) && form.showAsColumn,
+})
+
+/** What both saves send. */
+const commonPayload = (entity: CustomFieldEntity, type: CustomFieldType, form: DefinitionForm) => ({
+  label: form.label.trim(),
+  purpose: form.purpose.trim(),
+  personal_data: form.personalData,
+  ...displayFlags(entity, type, form),
+  ...(form.confirmNoArt9 ? { confirmNoArt9: true } : {}),
+})
+
+export function toUpdatePayload(
+  entity: CustomFieldEntity,
+  type: CustomFieldType,
+  form: DefinitionForm,
+  printChoice: PrintChoice | null,
+): Omit<UpdateCustomFieldDefinitionPayload, 'version'> {
+  return {
+    ...commonPayload(entity, type, form),
+    label_en: form.labelEn.trim() || null,
+    print_on_invoice: form.print,
+    ...(type === 'SELECT' ? { option_labels_en: englishOptionLabels(form) } : {}),
+    ...(printChoice ? { print_existing_values: printChoice } : {}),
+  }
+}
+
+export function toCreatePayload(entity: CustomFieldEntity, form: DefinitionForm): CreateCustomFieldDefinitionPayload {
+  const englishOptions = form.type === 'SELECT' ? englishOptionLabels(form) : {}
+  return {
+    ...commonPayload(entity, form.type, form),
+    entity,
+    type: form.type,
+    retention_class: 'PARENT_OBJECT',
+    ...(form.labelEn.trim() ? { label_en: form.labelEn.trim() } : {}),
+    ...(form.print ? { print_on_invoice: true } : {}),
+    ...(form.key.trim() ? { key: form.key.trim() } : {}),
+    ...(form.type === 'SELECT' ? { options: parseOptions(form.optionsText) } : {}),
+    ...(Object.keys(englishOptions).length > 0 ? { option_labels_en: englishOptions } : {}),
+  }
 }

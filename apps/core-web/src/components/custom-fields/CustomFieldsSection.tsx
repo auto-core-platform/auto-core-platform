@@ -101,78 +101,18 @@ function CustomFieldControl({
     }
   }
 
+  const saveNow = (next: string | number | boolean | null) => {
+    void saveWithToast(next).catch(() => undefined)
+  }
+
   if (def.type === 'BOOLEAN') {
-    const checked = rawValue === true
-    return (
-      <label className="flex min-h-11 items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground" title={def.purpose}>
-          {def.label}
-        </span>
-        <Checkbox
-          aria-label={def.label}
-          checked={checked}
-          disabled={readOnly}
-          onCheckedChange={(next) => {
-            void saveWithToast(next === true).catch(() => undefined)
-          }}
-        />
-      </label>
-    )
+    return <CustomBooleanRow def={def} rawValue={rawValue} readOnly={readOnly} onSave={saveNow} />
   }
-
   if (def.type === 'SELECT') {
-    const current = typeof rawValue === 'string' ? rawValue : CLEAR_SELECT_VALUE
-    return (
-      <div>
-        <div className="text-xs text-muted-foreground mb-1" title={def.purpose}>
-          {def.label}
-        </div>
-        <Select
-          value={current}
-          disabled={readOnly}
-          onValueChange={(next) => {
-            const payload = next === CLEAR_SELECT_VALUE ? null : next
-            void saveWithToast(payload).catch(() => undefined)
-          }}
-        >
-          <SelectTrigger aria-label={def.label} className="h-8 text-sm max-sm:min-h-11 pointer-coarse:min-h-11">
-            <SelectValue placeholder={t('customFields.selectPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={CLEAR_SELECT_VALUE}>
-              {t('customFields.clearOption')}
-            </SelectItem>
-            {(def.options ?? []).map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
-              </SelectItem>
-            ))}
-            <RetiredOption def={def} rawValue={rawValue} />
-          </SelectContent>
-        </Select>
-      </div>
-    )
+    return <CustomSelectRow def={def} rawValue={rawValue} readOnly={readOnly} onSave={saveNow} />
   }
-
   if (def.type === 'DATE') {
-    const iso = typeof rawValue === 'string' ? rawValue.slice(0, 10) : ''
-    return (
-      <div>
-        <div className="text-xs text-muted-foreground mb-1" title={def.purpose}>
-          {def.label}
-        </div>
-        {/* DateField only reports complete, valid dates (or empty), so an invalid draft is never saved. */}
-        <DateField
-          value={iso}
-          aria-label={def.label}
-          disabled={readOnly}
-          onChange={(next) => {
-            if (next === iso) return
-            void saveWithToast(next === '' ? null : next).catch(() => undefined)
-          }}
-        />
-      </div>
-    )
+    return <CustomDateRow def={def} rawValue={rawValue} readOnly={readOnly} onSave={saveNow} />
   }
 
   if (def.type === 'NUMBER') {
@@ -189,9 +129,7 @@ function CustomFieldControl({
 
   return (
     <div>
-      <div className="text-xs text-muted-foreground mb-1" title={def.purpose}>
-        {def.label}
-      </div>
+      <FieldCaption def={def} />
       <InlineEdit
         value={rawValue === undefined || rawValue === null ? '' : String(rawValue)}
         readOnly={readOnly}
@@ -202,6 +140,84 @@ function CustomFieldControl({
         onEditStart={rememberStart}
         onSave={async (nextText) => {
           await saveWithToast(nextText.trim() || null, editStartRef.current)
+        }}
+      />
+    </div>
+  )
+}
+
+type ImmediateRowProps = {
+  def: CustomFieldDefinition
+  rawValue: unknown
+  readOnly: boolean
+  /** Saves at once; a refusal is reported where it is caught. */
+  onSave: (next: string | boolean | null) => void
+}
+
+function FieldCaption({ def }: { def: CustomFieldDefinition }) {
+  return (
+    <div className="text-xs text-muted-foreground mb-1" title={def.purpose}>
+      {def.label}
+    </div>
+  )
+}
+
+function CustomBooleanRow({ def, rawValue, readOnly, onSave }: ImmediateRowProps) {
+  return (
+    <label className="flex min-h-11 items-center justify-between gap-2">
+      <span className="text-xs text-muted-foreground" title={def.purpose}>
+        {def.label}
+      </span>
+      <Checkbox
+        aria-label={def.label}
+        checked={rawValue === true}
+        disabled={readOnly}
+        onCheckedChange={(next) => onSave(next === true)}
+      />
+    </label>
+  )
+}
+
+function CustomSelectRow({ def, rawValue, readOnly, onSave }: ImmediateRowProps) {
+  const { t } = useTranslation('common')
+  const current = typeof rawValue === 'string' ? rawValue : CLEAR_SELECT_VALUE
+  return (
+    <div>
+      <FieldCaption def={def} />
+      <Select
+        value={current}
+        disabled={readOnly}
+        onValueChange={(next) => onSave(next === CLEAR_SELECT_VALUE ? null : next)}
+      >
+        <SelectTrigger aria-label={def.label} className="h-8 text-sm max-sm:min-h-11 pointer-coarse:min-h-11">
+          <SelectValue placeholder={t('customFields.selectPlaceholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={CLEAR_SELECT_VALUE}>{t('customFields.clearOption')}</SelectItem>
+          {(def.options ?? []).map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+          <RetiredOption def={def} rawValue={rawValue} />
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function CustomDateRow({ def, rawValue, readOnly, onSave }: ImmediateRowProps) {
+  const iso = typeof rawValue === 'string' ? rawValue.slice(0, 10) : ''
+  return (
+    <div>
+      <FieldCaption def={def} />
+      {/* DateField only reports complete, valid dates (or empty), so an invalid draft is never saved. */}
+      <DateField
+        value={iso}
+        aria-label={def.label}
+        disabled={readOnly}
+        onChange={(next) => {
+          if (next !== iso) onSave(next === '' ? null : next)
         }}
       />
     </div>

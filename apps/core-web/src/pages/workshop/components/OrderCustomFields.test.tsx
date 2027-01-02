@@ -97,7 +97,7 @@ describe('OrderCustomFields (AUT-4284)', () => {
     patches = []
     mockAccess.mockReturnValue(accessForRole('OWNER'))
     mockFetchJson.mockImplementation(async () => definitions)
-    mockFetch.mockImplementation(async (url: string, init?: { method?: string; body?: string }) => {
+    mockFetch.mockImplementation(async (_url: string, init?: { method?: string; body?: string }) => {
       if (init?.method !== 'PATCH') return json(stored)
       const body = JSON.parse(init.body ?? '{}') as Record<string, unknown>
       patches.push(body)
