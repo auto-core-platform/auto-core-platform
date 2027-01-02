@@ -100,6 +100,7 @@ describe('down payment guards (AUT-3338)', () => {
           snapshot: {},
           credit_number: 'GS-1',
           billing_error: false,
+          finalized_at: null,
           eInvoiceDocument: null,
         },
         { id: 'inv-dp', tenant_id: 'tenant-1' } as never,

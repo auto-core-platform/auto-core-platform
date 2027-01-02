@@ -323,6 +323,7 @@ type OmittedInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields> = Omit<
   margin_scheme_legal_note?: string | null;
   rounding_amount?: string;
   paid_amount?: string;
+  written_off_amount?: string;
   outstanding_amount?: string;
   credited_amount?: string;
   customer_credit_amount?: string;
@@ -454,6 +455,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     ...(balance
       ? {
           paid_amount: balance.paid.toFixed(2),
+          written_off_amount: balance.writtenOff.toFixed(2),
           outstanding_amount: balance.outstanding.toFixed(2),
           credited_amount: balance.credited.toFixed(2),
           customer_credit_amount: computeInvoiceCredit(balance).toFixed(2),

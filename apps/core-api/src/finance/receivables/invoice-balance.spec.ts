@@ -261,3 +261,37 @@ describe('computeInvoiceBalance with a written-off rest (AUT-2915)', () => {
     expect(result.outstanding.toFixed(2)).toBe('51.30');
   });
 });
+
+describe('computeInvoiceBalance with a bad debt (AUT-4237)', () => {
+  const balance = (recovered: string, paid: string) =>
+    computeInvoiceBalance({
+      total_gross: '1200.00',
+      credit_notes: [],
+      payments:
+        paid === '0.00'
+          ? []
+          : [{ status: PaymentStatus.SETTLED, amount: paid }],
+      write_offs: [
+        { reason: 'INSOLVENCY', amount: '1200.00' },
+        { reason: 'RECOVERY', amount: recovered },
+      ],
+    });
+
+  it('takes the written-off amount out of the open amount and shows it as written off', () => {
+    const result = balance('0.00', '0.00');
+    expect(result.outstanding.toFixed(2)).toBe('0.00');
+    expect(result.badDebt.toFixed(2)).toBe('1200.00');
+    expect(derivePaymentState(result)).toBe('WRITTEN_OFF');
+  });
+
+  it('lowers the bad debt by what came in, the invoice staying closed', () => {
+    const result = balance('-500.00', '500.00');
+    expect(result.outstanding.toFixed(2)).toBe('0.00');
+    expect(result.badDebt.toFixed(2)).toBe('700.00');
+    expect(derivePaymentState(result)).toBe('WRITTEN_OFF');
+  });
+
+  it('is paid again once everything came in', () => {
+    expect(derivePaymentState(balance('-1200.00', '1200.00'))).toBe('PAID');
+  });
+});

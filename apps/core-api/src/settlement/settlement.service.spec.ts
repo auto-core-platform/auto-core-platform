@@ -102,7 +102,10 @@ describe('SettlementService', () => {
       fiscal_receipts: [],
     });
 
-    function settlementWith(payments: ReturnType<typeof row>[]) {
+    function settlementWith(
+      payments: ReturnType<typeof row>[],
+      downPayment: { id: string } | null = null,
+    ) {
       const prisma = {
         payment: {
           findFirst: jest.fn(
@@ -127,6 +130,7 @@ describe('SettlementService', () => {
         site: {
           findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
         },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
       const { service } = createService(prisma);
       Object.assign(service, {
@@ -141,6 +145,7 @@ describe('SettlementService', () => {
             amount,
           })),
           credit_notes: [],
+          down_payment: downPayment,
         }),
       });
       return service.getSettlement(invoiceId);
@@ -154,6 +159,15 @@ describe('SettlementService', () => {
       expect(result.payment?.id).toBe('valid');
       expect(result.payment?.amount).toBe('60.00');
       expect(result.outstanding).toBe('312.18');
+    });
+
+    it('AUT-4237: offers a bad-debt write-off except on a down payment invoice', async () => {
+      await expect(settlementWith([])).resolves.toMatchObject({
+        badDebtPossible: true,
+      });
+      await expect(settlementWith([], { id: 'dp' })).resolves.toMatchObject({
+        badDebtPossible: false,
+      });
     });
 
     it('has no main payment and the full amount open when all payments are reversed', async () => {
@@ -491,6 +505,7 @@ describe('SettlementService', () => {
   it('recordRksvSettlement leaves one payment when allocation runs twice under register lock', async () => {
     const invoice = {
       id: invoiceId,
+      status: 'FINALIZED',
       tenant_id: tenantId,
       site_id: siteId,
       legal_entity_id: 'le-1',
@@ -509,6 +524,7 @@ describe('SettlementService', () => {
       env: 'TEST',
     };
     const allocatedPayments: string[] = [];
+    const reopenStatuses: unknown[] = [];
     const storedPayment = { id: 'pay-1' };
     const prisma = {
       cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
@@ -539,7 +555,8 @@ describe('SettlementService', () => {
               .mockImplementation(() =>
                 allocatedPayments.length > 0 ? storedPayment : null,
               ),
-            create: jest.fn().mockImplementation(() => {
+            create: jest.fn().mockImplementation(({ data }) => {
+              reopenStatuses.push(data.bank_reopen_status);
               allocatedPayments.push('pay-1');
               return storedPayment;
             }),
@@ -607,6 +624,8 @@ describe('SettlementService', () => {
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
 
     expect(allocatedPayments).toHaveLength(1);
+    // AUT-4237: the status to go back to when the invoice is open again.
+    expect(reopenStatuses).toEqual(['FINALIZED']);
   });
 
   it('persists signed:false from the provider once via invokeProviderSign', async () => {

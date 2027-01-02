@@ -14,6 +14,7 @@ import {
   type PurchaseCostTypeAccounts,
   type RzlSteuercodes,
   type SteuercodesByRate,
+  type BadDebtTaxAccounts,
 } from '../accounting-profile/accounting-profile.serializer-params.js';
 import { isBmdProfileCode } from '../accounting-profile/bmd-profile.codes.js';
 import { isBmdSafeText } from '../accounting-profile/bmd-text-rules.js';
@@ -65,6 +66,9 @@ export type AccountingExportAllocationRules = {
   /** AUT-4550: account for money paid in the customer's name. No default. */
   passThroughAccount?: string;
   novaAccount?: string;
+  /** AUT-4237: account of the loss of a bad debt, and of its VAT correction per rate. No default. */
+  badDebtLossAccount?: string;
+  badDebtTaxAccounts?: BadDebtTaxAccounts;
   stockAdjustmentAccount?: string;
   /** BMD has no approved booking of a negative line on the opposite side (AUT-2942). */
   blocksReversedLines?: boolean;

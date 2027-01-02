@@ -67,7 +67,7 @@ export async function loadInvoiceSettlements(
       _sum: { total_gross: true },
     }),
     db.invoiceWriteOff.groupBy({
-      by: ['invoice_id'],
+      by: ['invoice_id', 'reason'],
       where: {
         tenant_id: tenantId,
         reversed_on: null,
@@ -92,7 +92,7 @@ export async function loadInvoiceSettlements(
   const writeOffs = groupByInvoice(
     writeOffRows,
     (row) => row.invoice_id,
-    (row) => ({ amount: row._sum.amount ?? 0 }),
+    (row) => ({ reason: row.reason, amount: row._sum.amount ?? 0 }),
   );
   return (invoiceId) => ({
     payments: payments.get(invoiceId) ?? [],
