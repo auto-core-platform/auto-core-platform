@@ -24970,7 +24970,7 @@ export interface components {
             pinned: boolean;
         };
         /** @enum {string} */
-        CustomFieldEntity: "CUSTOMER" | "VEHICLE";
+        CustomFieldEntity: "CUSTOMER" | "VEHICLE" | "WORKSHOP_ORDER";
         /** @enum {string} */
         CustomFieldType: "TEXT" | "NUMBER" | "DATE" | "SELECT" | "BOOLEAN";
         CustomFieldDefinitionResponseDto: {

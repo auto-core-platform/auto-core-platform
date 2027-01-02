@@ -1,9 +1,14 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { CustomFieldEntity, CustomFieldType, Prisma } from '@prisma/client';
+import {
+  type CustomFieldEntity,
+  CustomFieldType,
+  Prisma,
+} from '@prisma/client';
 import {
   CUSTOM_FIELD_CONVERSION_BATCH_SIZE,
   CUSTOM_FIELD_VALUE_INVALID_CODE,
 } from './custom-fields.constants.js';
+import { customFieldTable } from './custom-field-table.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export type OptionReplacement = { from: string; to: string };
@@ -40,10 +45,9 @@ function countValue(
   target: CustomFieldTarget,
   value: string,
 ): Promise<number> {
-  const where = whereValue(target, value);
-  return target.entity === CustomFieldEntity.CUSTOMER
-    ? tx.customer.count({ where })
-    : tx.vehicle.count({ where });
+  return customFieldTable(tx, target.entity).count({
+    where: whereValue(target, value),
+  });
 }
 
 /** Records with the same JSON get the same result, so each such group is one write. */
@@ -70,31 +74,26 @@ async function replaceValue(
   { from, to }: OptionReplacement,
   limit: number,
 ): Promise<number> {
-  const isCustomer = target.entity === CustomFieldEntity.CUSTOMER;
-  const batch = {
-    where: whereValue(target, from),
-    select: { id: true },
-    orderBy: { id: 'asc' as const },
-    take: limit,
-  };
+  const table = customFieldTable(tx, target.entity);
   const ids = (
-    isCustomer
-      ? await tx.customer.findMany(batch)
-      : await tx.vehicle.findMany(batch)
+    await table.findMany({
+      where: whereValue(target, from),
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: limit,
+    })
   ).map((row) => row.id);
   if (ids.length === 0) return 0;
 
   const where = { ...whereValue(target, from), id: { in: ids } };
-  const lock = { where, data: { updatedAt: new Date() } };
-  const read = { where, select: { id: true, custom_fields: true } };
-  if (isCustomer) await tx.customer.updateMany(lock);
-  else await tx.vehicle.updateMany(lock);
-  const rows = isCustomer
-    ? await tx.customer.findMany(read)
-    : await tx.vehicle.findMany(read);
+  await table.updateMany({ where, data: { updatedAt: new Date() } });
+  const rows = await table.findMany({
+    where,
+    select: { id: true, custom_fields: true },
+  });
 
   for (const group of groupByValues(rows)) {
-    const update = {
+    await table.updateMany({
       where: { id: { in: group.ids }, tenant_id: target.tenantId },
       data: {
         custom_fields: {
@@ -102,9 +101,7 @@ async function replaceValue(
           [target.key]: to,
         } as Prisma.InputJsonObject,
       },
-    };
-    if (isCustomer) await tx.customer.updateMany(update);
-    else await tx.vehicle.updateMany(update);
+    });
   }
   return rows.length;
 }
@@ -191,10 +188,7 @@ export async function loadCustomFieldUsage(
     tenant_id: target.tenantId,
     custom_fields: { path: [target.key], not: Prisma.AnyNull },
   };
-  const total =
-    target.entity === CustomFieldEntity.CUSTOMER
-      ? await tx.customer.count({ where })
-      : await tx.vehicle.count({ where });
+  const total = await customFieldTable(tx, target.entity).count({ where });
 
   const options =
     definition.type === CustomFieldType.SELECT

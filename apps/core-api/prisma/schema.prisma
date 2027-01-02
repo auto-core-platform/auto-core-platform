@@ -57,8 +57,8 @@ model Tenant {
   default_locale            DisplayLanguage              @default(de)
   /// AUT-576 fixed Austrian formatting region (read-only in v1).
   format_locale             String                       @default("de-AT") @db.VarChar(8)
-  /// AUT-1043 per-tenant opt-in for customer/vehicle custom fields (default OFF).
-  custom_fields_enabled     Boolean                      @default(false)
+  /// AUT-1043 platform operator switch for custom fields. On for new tenants (AUT-4280).
+  custom_fields_enabled     Boolean                      @default(true)
   /// AUT-1147 ADR-0041 feature flag `online_booking` (default OFF).
   online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
@@ -4719,6 +4719,8 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-4280: how often the owner of the vehicle changed.
+  owner_change_count              Int                             @default(0)
   /// AUT-3664: inspected every year (taxi, ambulance, class N, bus, trailer over 3.5 t).
   pickerl_annual                  Boolean                         @default(false) @map("pickerl_annual")
   /// AUT-3642: set while the vehicle is retired; lists, search and due dates leave it out.
@@ -8350,6 +8352,10 @@ model WorkshopOrder {
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
   /// AUT-4049: raised when a full credit note or a supplementary billing reopens the order.
   billing_round Int                 @default(0)
+  /// AUT-4280 (ADR-0053): tenant-defined field values of the order.
+  custom_fields Json                @default("{}")
+  /// AUT-4280: `Vehicle.owner_change_count` when the vehicle of the order was set.
+  vehicle_owner_change_count Int    @default(0)
   /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
   recall_billing_confirmed_at DateTime?
   /// AUT-3911: "Wer zahlt?" at intake; new tasks of the order start with it.
@@ -11741,6 +11747,7 @@ model DashboardHiddenCards {
 enum CustomFieldEntity {
   CUSTOMER
   VEHICLE
+  WORKSHOP_ORDER
 }
 
 enum CustomFieldType {
@@ -11751,7 +11758,7 @@ enum CustomFieldType {
   BOOLEAN
 }
 
-/// Tenant-defined custom field metadata for customers and vehicles (AUT-1043).
+/// Tenant-defined custom field metadata for customers, vehicles and workshop orders (AUT-1043).
 model CustomFieldDefinition {
   id              String            @id @default(uuid())
   tenant_id       String
@@ -11772,6 +11779,13 @@ model CustomFieldDefinition {
   /// AUT-2191: show the field as a list column (and in the CSV export) by default.
   show_as_column  Boolean           @default(false)
   sort_order      Int               @default(0)
+  /// AUT-4280 (ADR-0053): print the value on invoices and credit notes.
+  print_on_invoice Boolean          @default(false)
+  label_en         String?          @db.VarChar(60)
+  /// AUT-4280: English label per SELECT option, keyed by the stored option text.
+  option_labels_en Json?
+  /// AUT-4280: raised by every change of the definition, against concurrent edits.
+  version          Int              @default(1)
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 

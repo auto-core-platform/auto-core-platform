@@ -374,6 +374,7 @@ const POLICY_ALIASES: Readonly<Record<string, string>> = {
  *   name is usually the customer's; `content_sha256` still proves the content.
  * - WorkshopRepairOrder and RepairOrderTermsVersion (AUT-4909): the signed content, PDF and signer name; the terms.
  * - VehicleOrder: the deposit note and the cancel reason are free text about the customer, which an erasure removes.
+ * - WorkshopOrder: custom fields, as for Vehicle (AUT-4280).
  */
 export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
   {
@@ -387,6 +388,7 @@ export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
       'scan_filename',
     ],
     RepairOrderTermsVersion: ['body_de', 'body_en'],
+    WorkshopOrder: ['custom_fields'],
   };
 
 const DEFAULT_TABLES: AuditFieldPolicyTables = {
@@ -410,6 +412,7 @@ export const AUTOMATIC_AUDIT_TABLES: AuditFieldPolicyTables = {
       'callback_phone',
       'intake_snapshot',
       'repair_order_waiver_reason',
+      'custom_fields',
     ],
   },
 };

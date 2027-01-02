@@ -26,6 +26,7 @@ import {
   type OptionChange,
   type OptionReplacement,
 } from './custom-field-options.js';
+import { customFieldTable } from './custom-field-table.js';
 import { displayUpdateData, searchableFor } from './custom-field-search.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
@@ -502,23 +503,15 @@ export class CustomFieldsService {
     // FOR UPDATE, without raw SQL); the read below then sees the latest commit.
     const now = new Date();
     const where = { id: entityId, tenant_id: tenantId };
-    const locked =
-      entity === CustomFieldEntity.CUSTOMER
-        ? await tx.customer.updateMany({ where, data: { updatedAt: now } })
-        : await tx.vehicle.updateMany({ where, data: { updatedAt: now } });
+    const table = customFieldTable(tx, entity);
+    const locked = await table.updateMany({ where, data: { updatedAt: now } });
     if (locked.count === 0) {
       throw new NotFoundException(`${entity} with ID ${entityId} not found`);
     }
-    const current =
-      entity === CustomFieldEntity.CUSTOMER
-        ? await tx.customer.findFirst({
-            where,
-            select: { custom_fields: true },
-          })
-        : await tx.vehicle.findFirst({
-            where,
-            select: { custom_fields: true },
-          });
+    const current = await table.findFirst({
+      where,
+      select: { custom_fields: true },
+    });
 
     const definitions = await tx.customFieldDefinition.findMany({
       where: { tenant_id: tenantId, entity },

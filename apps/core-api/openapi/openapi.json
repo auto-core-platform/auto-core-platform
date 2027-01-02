@@ -76792,7 +76792,8 @@
         "type": "string",
         "enum": [
           "CUSTOMER",
-          "VEHICLE"
+          "VEHICLE",
+          "WORKSHOP_ORDER"
         ]
       },
       "CustomFieldType": {

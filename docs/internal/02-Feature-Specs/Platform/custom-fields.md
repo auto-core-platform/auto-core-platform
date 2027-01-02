@@ -102,7 +102,7 @@ Long texts wrap and may continue on the next page. Nothing is cut off.
 
 - The access report contains the fields of the customer's workshop orders from the first release.
 - Erasure empties all custom fields on the customer's workshop orders, as it does today for the customer and their vehicles. It does not depend on the personal data marker.
-- The audit log never stores custom field values. For customers and vehicles this already holds. For vehicles, AUT-4647 denied `custom_fields`, mapped the type `VEHICLE` of the import undo to the policy of `Vehicle`, and removed the values already stored in the log. Still open: `WorkshopOrder` is logged as a full row, so add its `custom_fields` to the denied audit fields in the same release as the column. The log may name the changed field keys.
+- The audit log never stores custom field values. For customers and vehicles this already holds. For vehicles, AUT-4647 denied `custom_fields`, mapped the type `VEHICLE` of the import undo to the policy of `Vehicle`, and removed the values already stored in the log. `WorkshopOrder` is logged as a full row, so its `custom_fields` are denied audit fields since AUT-4280 added the column. The log may name the changed field keys.
 - Issued invoices keep the frozen values for the period of [ADR-0059](../../01-ADR/2026-12-26-statutory-document-retention.md).
 - Update the [deletion policy](../../../deletion-policy.md) with the implementation.
 
