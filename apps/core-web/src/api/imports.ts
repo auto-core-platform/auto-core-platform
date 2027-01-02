@@ -77,6 +77,7 @@ export const importKeys = {
   template: (entityType: ImportEntityType) =>
     [...importKeys.all, 'template', entityType] as const,
   job: (id: string) => [...importKeys.all, 'job', id] as const,
+  jobRead: (id: string, version: string) => [...importKeys.job(id), 'read', version] as const,
   rows: (id: string, params?: Record<string, string | undefined>) =>
     [...importKeys.all, 'rows', id, params] as const,
   profiles: (entityType: ImportEntityType, sourceSystem: string) =>
@@ -357,7 +358,7 @@ export function useImportDryRun() {
 /** One job as read from the server; only this read groups its failed rows by reason. */
 export function useImportJob(jobId: string, options: { enabled: boolean; version: string }) {
   return useQuery({
-    queryKey: [...importKeys.job(jobId), 'read', options.version] as const,
+    queryKey: importKeys.jobRead(jobId, options.version),
     enabled: options.enabled,
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/imports/${jobId}`)
