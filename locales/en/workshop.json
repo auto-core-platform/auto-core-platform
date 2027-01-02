@@ -18,6 +18,7 @@
       "mechanic": "Mechanic: {{value}}",
       "serviceAdvisor": "Service advisor: {{value}}",
       "reportedIssue": "Problem: “{{value}}”",
+      "repairOrderWaiver": "Continued without a signed repair order: “{{value}}”",
       "handover": "Vehicle handed over"
     },
     "removed": {
@@ -28,6 +29,7 @@
       "mechanic": "Mechanic removed",
       "serviceAdvisor": "Service advisor removed",
       "reportedIssue": "Problem removed",
+      "repairOrderWaiver": "Continued without a signed repair order",
       "handover": "Handover taken back"
     }
   },
@@ -6380,5 +6382,90 @@
       "mineHint": "Your user must be linked to an employee for this.",
       "reset": "Reset filter"
     }
+  },
+  "repairOrder": {
+    "title": "Repair order",
+    "cardTitle": "Repair orders",
+    "loadFailed": "Repair order not loaded",
+    "signFailed": "Signature not saved",
+    "printFailed": "Print sheet not created",
+    "scanFailed": "Scan not uploaded",
+    "fileFailed": "Document not loaded",
+    "customer": "Customer",
+    "payer": "Invoice to",
+    "vehicle": "Vehicle",
+    "vin": "VIN {{value}}",
+    "mileage": "{{value}} km",
+    "tasks": "Work",
+    "price": {
+      "title": "Price information",
+      "lines": "As listed: {{amount}} incl. VAT",
+      "noLines": "As listed (some or all prices missing)",
+      "upperLimit": "Upper limit incl. VAT",
+      "limit": "Upper limit in EUR",
+      "byEffort": "By effort"
+    },
+    "wishedDate": "Wished date",
+    "language": "Document language",
+    "languages": {
+      "de": "German",
+      "en": "English"
+    },
+    "terms": "Terms (version {{version}})",
+    "signatureTitle": "Customer signature",
+    "sign": "Sign order",
+    "print": "Print for paper",
+    "later": "Later",
+    "cancel": "Cancel",
+    "signed": "Repair order saved",
+    "signNew": "Sign new",
+    "fileName": "repair-order",
+    "missing": {
+      "price": "Choose the price information",
+      "limit": "Enter the upper limit",
+      "name": "Name missing",
+      "signature": "Signature missing"
+    },
+    "openPdf": "Open PDF",
+    "openScan": "Open scan",
+    "status": {
+      "PRINTED": "Printed",
+      "SIGNED": "Signed"
+    },
+    "mode": {
+      "LINES": "As listed",
+      "UPPER_LIMIT": "Upper limit",
+      "BY_EFFORT": "By effort",
+      "limit": "Upper limit {{amount}}"
+    },
+    "scan": {
+      "open": "Upload scan",
+      "title": "Upload the signed sheet",
+      "file": "Scan or photo (PDF, JPG, PNG)",
+      "signedByName": "Signed by",
+      "save": "Upload",
+      "missing": {
+        "file": "Choose a file",
+        "size": "File is larger than 10 MB",
+        "name": "Name missing"
+      }
+    },
+    "notice": {
+      "open": "Repair order not signed yet",
+      "required": "Work starts only with a repair order",
+      "sign": "Sign"
+    },
+    "waiver": {
+      "open": "Continue without signature",
+      "title": "Continue without signature",
+      "reason": "Reason",
+      "placeholder": "e.g. ordered by phone, key box",
+      "missing": "Enter a reason",
+      "confirm": "Save reason",
+      "saved": "Reason saved",
+      "failed": "Reason not saved",
+      "office": "Work starts only with a signed repair order. The office can record the reason."
+    },
+    "taskNotSigned": "Not signed"
   }
 }

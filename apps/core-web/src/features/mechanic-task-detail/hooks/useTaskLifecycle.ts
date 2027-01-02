@@ -24,7 +24,11 @@ export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
 const LABOR_ENTRY_ALREADY_OPEN = 'LABOR_ENTRY_ALREADY_OPEN'
 const ATTENDANCE_ON_LEAVE_DAY = 'ATTENDANCE_ON_LEAVE_DAY'
 /** A 409 with one of these is not "another task runs": no retry as start, the server reason shows (AUT-3004, AUT-3203). */
-const START_REFUSALS: ReadonlySet<string> = new Set([ATTENDANCE_ON_LEAVE_DAY, 'MECHANIC_ORDER_CLOSED'])
+const START_REFUSALS: ReadonlySet<string> = new Set([
+  ATTENDANCE_ON_LEAVE_DAY,
+  'MECHANIC_ORDER_CLOSED',
+  'WORKSHOP_REPAIR_ORDER_REQUIRED',
+])
 /** A retry cannot succeed with these: the completion dialog closes so the hint shows. */
 const COMPLETE_DEAD_ENDS: ReadonlySet<string> = new Set([
   'MECHANIC_TASK_PARTS_OPEN',

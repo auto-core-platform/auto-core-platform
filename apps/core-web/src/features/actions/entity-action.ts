@@ -19,6 +19,11 @@ import { requestEntityActionConfirm } from './action-confirm-host'
 export const ENTITY_ACTION_ID_PATTERN = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/
 
 export const ENTITY_ACTION_IDS = {
+  workOrderSignRepairOrder: 'workOrder.signRepairOrder',
+  workOrderWaiveRepairOrder: 'workOrder.waiveRepairOrder',
+  workOrderOpenRepairOrderPdf: 'workOrder.openRepairOrderPdf',
+  workOrderOpenRepairOrderScan: 'workOrder.openRepairOrderScan',
+  workOrderUploadRepairOrderScan: 'workOrder.uploadRepairOrderScan',
   taskCreate: 'task.create',
   taskCallback: 'task.callback',
   taskTake: 'task.take',

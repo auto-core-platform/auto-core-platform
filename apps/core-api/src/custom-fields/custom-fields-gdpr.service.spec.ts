@@ -169,11 +169,23 @@ describe('CustomFieldsGdprService', () => {
           ]),
       },
       workshopOrder: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            { id: 'wo-1', order_number: 'WO-2026-001', status: 'COMPLETED' },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'wo-1',
+            order_number: 'WO-2026-001',
+            status: 'COMPLETED',
+            repair_orders: [
+              {
+                status: 'SIGNED',
+                signed_by_name: 'Max Mustermann',
+                snapshot_json: {
+                  tasks: [{ id: 'k1', title: 'Service' }],
+                  payer: { name: 'Fuhrpark GmbH' },
+                },
+              },
+            ],
+          },
+        ]),
       },
       invoice: {
         findMany: jest
@@ -289,6 +301,18 @@ describe('CustomFieldsGdprService', () => {
       }),
     );
     expect(pkg.workshop_orders).toHaveLength(1);
+    // AUT-4909: the signed repair order is part of the request; the payer is another person (Art. 15(4)).
+    expect(pkg.repair_orders).toMatchObject([
+      {
+        documents: [
+          {
+            signed_by_name: 'Max Mustermann',
+            content: { tasks: [{ id: 'k1', title: 'Service' }] },
+          },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(pkg.repair_orders)).not.toContain('Fuhrpark');
     expect(pkg.invoices).toHaveLength(1);
     expect(pkg.customer_notes).toHaveLength(1);
     expect(pkg.customer_notes[0]).toMatchObject({
@@ -396,6 +420,7 @@ describe('CustomFieldsGdprService', () => {
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopRepairOrder: { deleteMany: jest.fn() },
       workshopOrder: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),

@@ -42,6 +42,15 @@ describe('buildLegalEntityProfileUpdateData printed service advisor (AUT-4906)',
   });
 });
 
+describe('buildLegalEntityProfileUpdateData repair order (AUT-4909)', () => {
+  it('stores the setting only when it was sent', () => {
+    expect(build({ repairOrderRequirement: 'REQUIRED' })).toMatchObject({
+      repair_order_requirement: 'REQUIRED',
+    });
+    expect(build({})).not.toHaveProperty('repair_order_requirement');
+  });
+});
+
 describe('buildLegalEntityProfileUpdateData core value taxation', () => {
   const update = (country_iso: 'AT' | 'DE', atCoreValueTaxation?: boolean) =>
     buildLegalEntityProfileUpdateData(

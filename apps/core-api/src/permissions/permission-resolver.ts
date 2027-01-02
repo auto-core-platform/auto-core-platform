@@ -8,7 +8,11 @@ import {
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isPermissionId, type PermissionId } from './permission-catalogue.js';
-import { heldRolesOf, type MemberRoleState } from './member-roles.js';
+import {
+  EVERY_SITE_ASSIGNMENT,
+  heldRolesOf,
+  type MemberRoleState,
+} from './member-roles.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import { SCANNER_OPERATION_TABLE } from './operation-table.scanner.js';
 import type {
@@ -333,6 +337,7 @@ export function memberAccessSelect(tenantId: string) {
     is_demo: true,
     authorization_version: true,
     roleAssignments: {
+      where: EVERY_SITE_ASSIGNMENT,
       select: {
         role: {
           select: {
@@ -438,6 +443,55 @@ export async function loadMemberAccess(
     : null;
 }
 
+/**
+ * The member's access at each site with an assignment of its own: the assignments without a site plus that
+ * site's (AUT-4917). Only sites with an active membership appear; an assignment never creates one.
+ */
+export async function loadSiteAccess(
+  db: Pick<Prisma.TransactionClient, 'tenantMember'>,
+  principal: MemberPrincipal,
+): Promise<ReadonlyMap<string, EffectiveAccess>> {
+  const { tenantId } = principal;
+  const columns = memberAccessSelect(tenantId);
+  const member = await db.tenantMember.findFirst({
+    where: {
+      tenant_id: tenantId,
+      is_active: true,
+      user: { firebaseUid: principal.userId },
+    },
+    select: {
+      ...columns,
+      demo_access_expires_at: true,
+      user: {
+        select: {
+          ...columns.user.select,
+          siteMemberships: {
+            where: {
+              tenant_id: tenantId,
+              is_active: true,
+              site: { is_active: true },
+            },
+            select: { site_id: true },
+          },
+        },
+      },
+      roleAssignments: {
+        select: { ...columns.roleAssignments.select, site_id: true },
+      },
+    },
+  });
+  const sites = new Map<string, EffectiveAccess>();
+  if (!member || !isMembershipCurrentlyValid(member)) return sites;
+  for (const { site_id: siteId } of member.user?.siteMemberships ?? []) {
+    if (!member.roleAssignments.some((a) => a.site_id === siteId)) continue;
+    const roleAssignments = member.roleAssignments.filter(
+      (a) => !a.site_id || a.site_id === siteId,
+    );
+    sites.set(siteId, accessOfMember({ ...member, roleAssignments }));
+  }
+  return sites;
+}
+
 export type MemberPrincipal = { userId: string; tenantId: string };
 
 /**
@@ -468,6 +522,18 @@ export class PermissionResolver {
       return Promise.resolve(null);
     }
     return this.resolve(user, { userId: user.userId, tenantId: user.tenantId });
+  }
+
+  /** The member's access per site with an assignment of its own; empty for everyone without one. */
+  resolveSiteAccess(
+    user: AuthenticatedUser,
+  ): Promise<ReadonlyMap<string, EffectiveAccess>> {
+    return user.tenantId
+      ? loadSiteAccess(this.prisma, {
+          userId: user.userId,
+          tenantId: user.tenantId,
+        })
+      : Promise.resolve(new Map<string, EffectiveAccess>());
   }
 
   /** The member's current role and permissions, read fresh from the database (a long-lived socket must not cache them). */

@@ -9862,6 +9862,50 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_REPAIR_ORDER_ALREADY_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_CONTENT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_INTERNAL": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_LIMIT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_NO_LINES": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_SCAN_TYPE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_SIGNATURE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_TERMS_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ROLE_FORBIDDEN": {
       "public": true,
       "params": []

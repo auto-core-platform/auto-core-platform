@@ -6,6 +6,8 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import type { Prisma, Site } from '@prisma/client';
+import { assertSiteUnrestricted } from '../common/services/site-restriction.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { getExplicitSiteId } from '../common/services/explicit-site.storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -51,6 +53,7 @@ export class SiteContextService {
   async getSite(): Promise<Site> {
     const site = await this.tryGetSite();
     if (!site) {
+      assertSiteUnrestricted();
       throw this.activeSiteRequiredException();
     }
     return site;
@@ -129,7 +132,7 @@ export class SiteContextService {
       return null;
     }
 
-    return site;
+    return TenantContextStorage.isSitePermitted(site.id) ? site : null;
   }
 
   /**
@@ -169,7 +172,7 @@ export class SiteContextService {
     });
     const siteIds = [
       ...new Set(memberships.map((membership) => membership.site_id)),
-    ];
+    ].filter((siteId) => TenantContextStorage.isSitePermitted(siteId));
     const explicitSiteId = getExplicitSiteId();
     return explicitSiteId
       ? siteIds.filter((siteId) => siteId === explicitSiteId)
