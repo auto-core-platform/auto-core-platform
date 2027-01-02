@@ -223,7 +223,9 @@ describe('LogLevelService', () => {
     });
 
     it('emits structured telemetry log on level change', () => {
-      const loggerSpy = jest.spyOn((service as any).logger, 'log').mockImplementation();
+      const loggerSpy = jest
+        .spyOn((service as any).logger, 'log')
+        .mockImplementation(() => undefined);
 
       service.setLogLevel({
         level: 'debug',

@@ -351,7 +351,10 @@ describe('VehiclePurchaseService', () => {
       await expect(
         service.updateDraft(purchaseId, { make: 'Toyota' }),
       ).rejects.toThrow(
-        new ConflictException('Only DRAFT purchases can be updated'),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_NOT_DRAFT',
+          message: 'Only DRAFT purchases can be updated',
+        }),
       );
     });
 
@@ -385,7 +388,10 @@ describe('VehiclePurchaseService', () => {
       await expect(
         service.updateDraft(purchaseId, { make: 'Ford' }),
       ).rejects.toThrow(
-        new ConflictException('Only DRAFT purchases can be updated'),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_NOT_DRAFT',
+          message: 'Only DRAFT purchases can be updated',
+        }),
       );
     });
 
@@ -490,7 +496,10 @@ describe('VehiclePurchaseService', () => {
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(service.receive(purchaseId)).rejects.toThrow(
-        new ConflictException('Purchase is not in DRAFT status'),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_NOT_DRAFT',
+          message: 'Purchase is not in DRAFT status',
+        }),
       );
     });
 
@@ -499,7 +508,10 @@ describe('VehiclePurchaseService', () => {
       prisma.vehiclePurchase.findFirst.mockResolvedValue(null);
 
       await expect(service.receive(purchaseId)).rejects.toThrow(
-        new NotFoundException(`Vehicle purchase ${purchaseId} not found`),
+        new NotFoundException({
+          code: 'VEHICLE_PURCHASE_NOT_FOUND',
+          message: `Vehicle purchase ${purchaseId} not found`,
+        }),
       );
     });
 
@@ -677,7 +689,10 @@ describe('VehiclePurchaseService', () => {
       prisma.vehicle.create.mockRejectedValue(p2002Error);
 
       await expect(service.receive(purchaseId)).rejects.toThrow(
-        new ConflictException('VIN is already in dealer stock'),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+          message: 'VIN is already in dealer stock',
+        }),
       );
     });
 
@@ -706,9 +721,10 @@ describe('VehiclePurchaseService', () => {
       });
 
       await expect(service.receive(purchaseId)).rejects.toThrow(
-        new ConflictException(
-          'Vehicle purchase changed while receiving; please retry',
-        ),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_CHANGED',
+          message: 'Vehicle purchase changed while receiving; please retry',
+        }),
       );
     });
 
@@ -724,7 +740,10 @@ describe('VehiclePurchaseService', () => {
       });
 
       await expect(service.receive(purchaseId)).rejects.toThrow(
-        new NotFoundException(`Vehicle purchase ${purchaseId} not found`),
+        new NotFoundException({
+          code: 'VEHICLE_PURCHASE_NOT_FOUND',
+          message: `Vehicle purchase ${purchaseId} not found`,
+        }),
       );
     });
   });
@@ -734,7 +753,10 @@ describe('VehiclePurchaseService', () => {
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(service.cancel(purchaseId)).rejects.toThrow(
-        new ConflictException('Only DRAFT purchases can be cancelled'),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_CANCEL_NOT_DRAFT',
+          message: 'Only DRAFT purchases can be cancelled',
+        }),
       );
     });
 
@@ -765,7 +787,10 @@ describe('VehiclePurchaseService', () => {
       prisma.vehiclePurchase.findFirst.mockResolvedValue(null);
 
       await expect(service.remove(purchaseId)).rejects.toThrow(
-        new NotFoundException(`Vehicle purchase ${purchaseId} not found`),
+        new NotFoundException({
+          code: 'VEHICLE_PURCHASE_NOT_FOUND',
+          message: `Vehicle purchase ${purchaseId} not found`,
+        }),
       );
     });
 
@@ -776,7 +801,10 @@ describe('VehiclePurchaseService', () => {
       });
 
       await expect(service.remove(purchaseId)).rejects.toThrow(
-        new ConflictException('Only DRAFT purchases can be deleted'),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_DELETE_NOT_DRAFT',
+          message: 'Only DRAFT purchases can be deleted',
+        }),
       );
     });
 
@@ -788,9 +816,11 @@ describe('VehiclePurchaseService', () => {
       prisma.vehicleLedgerEntry.count.mockResolvedValue(1);
 
       await expect(service.remove(purchaseId)).rejects.toThrow(
-        new ConflictException(
-          'Vehicle purchase cannot be deleted because ledger entries exist',
-        ),
+        new ConflictException({
+          code: 'VEHICLE_PURCHASE_HAS_LEDGER_ENTRIES',
+          message:
+            'Vehicle purchase cannot be deleted because ledger entries exist',
+        }),
       );
     });
 

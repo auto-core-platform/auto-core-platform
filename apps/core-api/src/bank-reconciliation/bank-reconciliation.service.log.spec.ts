@@ -26,7 +26,9 @@ describe('camt.053 import log (AUT-2546 Security Watch)', () => {
 
   beforeEach(() => {
     process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET = 'unit-test-secret';
-    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
     const tenantContext = {
       getAuthenticatedUser: () => ({ role: 'ADMIN' }),
       getTenantId: () => Promise.resolve('tenant-1'),

@@ -28,7 +28,9 @@ describe('bulk rate with categories needs labor.category.manage', () => {
       ),
     );
 
-  beforeEach(() => bulkUpdateRate.mockReset());
+  beforeEach(() => {
+    bulkUpdateRate.mockReset();
+  });
 
   it('is 403 with only labor.operation.manage', async () => {
     await expect(

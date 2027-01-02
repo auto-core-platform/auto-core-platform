@@ -7,7 +7,9 @@ describe('ImportAuditWriter field policy (AUT-2667)', () => {
     getAuthenticatedUser: () => ({ email: 'a@example.com', role: 'ADMIN' }),
   } as never);
 
-  beforeEach(() => create.mockClear());
+  beforeEach(() => {
+    create.mockClear();
+  });
 
   it('writes vendor imports without names or contacts', async () => {
     await writer.writeEntityAudit(

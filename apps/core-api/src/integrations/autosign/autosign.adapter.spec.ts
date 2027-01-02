@@ -506,10 +506,13 @@ describe('AutosignAdapter', () => {
   describe('log hygiene', () => {
     it('keeps API key, signing URL, fileData, form values and provider messages out of logs and errors', async () => {
       const sinks = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map(
-        (level) => jest.spyOn(Logger.prototype, level).mockImplementation(),
+        (level) =>
+          jest
+            .spyOn(Logger.prototype, level)
+            .mockImplementation(() => undefined),
       );
       const consoles = (['log', 'warn', 'error'] as const).map((level) =>
-        jest.spyOn(console, level).mockImplementation(),
+        jest.spyOn(console, level).mockImplementation(() => undefined),
       );
       const secretMessage = `leak ${SIGNING_URL} ${FORM_VALUE} ${API_KEY} ${FILE.toString('base64')}`;
       const { adapter } = adapterFor([

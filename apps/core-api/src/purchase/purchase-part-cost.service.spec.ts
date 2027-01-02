@@ -16,7 +16,9 @@ describe('PurchasePartCostService (AUT-3137)', () => {
     } as unknown as TenantContextService,
   );
 
-  beforeEach(() => findMany.mockReset());
+  beforeEach(() => {
+    findMany.mockReset();
+  });
 
   it('returns the catalog cost and the newest price per vendor of the tenant', async () => {
     findMany.mockResolvedValue([

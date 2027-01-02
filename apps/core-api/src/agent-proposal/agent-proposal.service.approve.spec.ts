@@ -240,9 +240,11 @@ describe('AgentProposalService approve', () => {
       });
 
       await expect(service.approveProposal(proposalId)).rejects.toThrow(
-        new UnprocessableEntityException(
-          'Action requires human execution or exceeds policy limits: rule_disabled_fail_closed, sensitive_operation',
-        ),
+        new UnprocessableEntityException({
+          code: 'AGENT_PROPOSAL_MANUAL_ONLY',
+          message:
+            'Action requires human execution or exceeds policy limits: rule_disabled_fail_closed, sensitive_operation',
+        }),
       );
 
       expect(mockPrisma.agentProposal.updateMany).not.toHaveBeenCalled();
@@ -277,9 +279,11 @@ describe('AgentProposalService approve', () => {
       });
 
       await expect(service.approveProposal(proposalId)).rejects.toThrow(
-        new UnprocessableEntityException(
-          'Action requires human execution or exceeds policy limits: amount_eur_exceeds_threshold',
-        ),
+        new UnprocessableEntityException({
+          code: 'AGENT_PROPOSAL_MANUAL_ONLY',
+          message:
+            'Action requires human execution or exceeds policy limits: amount_eur_exceeds_threshold',
+        }),
       );
 
       expect(mockAgentPolicyService.evaluate).toHaveBeenCalledWith(
@@ -352,9 +356,10 @@ describe('AgentProposalService approve', () => {
       mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(service.approveProposal(proposalId)).rejects.toThrow(
-        new ConflictException(
-          'Proposal state conflict: current status is REJECTED',
-        ),
+        new ConflictException({
+          code: 'AGENT_PROPOSAL_ALREADY_DECIDED',
+          message: 'Proposal state conflict: current status is REJECTED',
+        }),
       );
       expect(mockAgentActionLog.recordInTransaction).not.toHaveBeenCalled();
     });

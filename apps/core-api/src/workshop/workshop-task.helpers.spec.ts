@@ -921,9 +921,11 @@ describe('workshop-task.helpers', () => {
       expect(() =>
         assertLineQuantityDemand(existingItems, dto, reservations),
       ).toThrow(
-        new ConflictException(
-          'Workshop line quantity cannot be reduced below allocated or consumed demand',
-        ),
+        new ConflictException({
+          code: 'WORKSHOP_LINE_HAS_STAGED_PARTS',
+          message:
+            'Workshop line quantity cannot be reduced below allocated or consumed demand',
+        }),
       );
     });
 

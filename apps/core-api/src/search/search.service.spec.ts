@@ -62,9 +62,13 @@ function buildService(
 }
 
 describe('SearchService', () => {
-  const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  const warn = jest
+    .spyOn(Logger.prototype, 'warn')
+    .mockImplementation(() => undefined);
 
-  beforeEach(() => warn.mockClear());
+  beforeEach(() => {
+    warn.mockClear();
+  });
 
   describe('role filter', () => {
     const withoutMechanicTask = ALL_TYPES.filter((t) => t !== 'mechanic_task');
@@ -192,7 +196,9 @@ describe('SearchService', () => {
   });
 
   it('records each provider duration without logging the search text', async () => {
-    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    const log = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
     try {
       const { service } = buildService(
         [

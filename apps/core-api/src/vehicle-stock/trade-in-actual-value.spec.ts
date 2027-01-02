@@ -58,7 +58,9 @@ describe('AUT-4240 trade-in actual value', () => {
   }
   const scope = { tenantId: 't', siteId: 's', standard: false };
   const ledger = { append: jest.fn() };
-  beforeEach(() => ledger.append.mockReset());
+  beforeEach(() => {
+    ledger.append.mockReset();
+  });
 
   it('takes the excess off an AT margin sale', async () => {
     const tx = db('AT', 4000);
