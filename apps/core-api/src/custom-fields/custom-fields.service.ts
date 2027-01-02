@@ -28,8 +28,16 @@ import {
 } from './custom-field-options.js';
 import { customFieldTable } from './custom-field-table.js';
 import { optionLabelsEnData } from './custom-field-labels-en.js';
+import {
+  assertLabelsArt9,
+  claimVersion,
+  definitionUpdateData,
+  englishLabelData,
+  versionConflict,
+  withValueChanges,
+} from './custom-field-write.js';
 import { enforcePrintRules } from './custom-field-print.js';
-import { displayUpdateData, searchableFor } from './custom-field-search.js';
+import { searchableFor } from './custom-field-search.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
   CUSTOM_FIELD_KEY_CONFLICT_CODE,
@@ -38,7 +46,6 @@ import {
   CUSTOM_FIELD_NOT_FOUND_CODE,
   CUSTOM_FIELD_PURPOSE_REQUIRED_CODE,
   CUSTOM_FIELD_REORDER_INVALID_CODE,
-  CUSTOM_FIELD_VERSION_CONFLICT_CODE,
   DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
   MAX_CUSTOM_FIELDS_PER_ENTITY,
   RESERVED_CUSTOM_FIELD_KEYS,
@@ -82,18 +89,6 @@ function assertKeyNotReserved(key: string): void {
       message: `The custom field key "${key}" is reserved.`,
     });
   }
-}
-
-function versionConflict(): ConflictException {
-  return new ConflictException({
-    code: CUSTOM_FIELD_VERSION_CONFLICT_CODE,
-    message: 'The custom field was changed in the meantime.',
-  });
-}
-
-/** An empty English label is no label. */
-function englishLabelData(labelEn: string | null | undefined) {
-  return labelEn === undefined ? {} : { label_en: labelEn || null };
 }
 
 // One batch of converted SELECT values can write row by row (distinct JSON per record).
@@ -148,10 +143,7 @@ export class CustomFieldsService {
       ? normalizeCustomFieldKey(dto.key)
       : await this.deriveFreeKey(tenantId, dto.entity, dto.label);
     assertKeyNotReserved(key);
-    assertArt9FieldSafety(dto.label, key, dto.confirmNoArt9);
-    if (dto.label_en) {
-      assertArt9FieldSafety(dto.label_en, key, dto.confirmNoArt9);
-    }
+    assertLabelsArt9(key, dto, dto.confirmNoArt9);
     const options = validateSelectOptions(dto.type, dto.options);
 
     const activeCount = await this.prisma.customFieldDefinition.count({
@@ -333,12 +325,15 @@ export class CustomFieldsService {
     const existing = await this.requireDefinition(id, tenantId);
     if (existing.version !== dto.version) throw versionConflict();
 
-    if (dto.label !== undefined) {
-      assertArt9FieldSafety(dto.label, existing.key, dto.confirmNoArt9);
-    }
-    if (dto.label_en && dto.label_en !== existing.label_en) {
-      assertArt9FieldSafety(dto.label_en, existing.key, dto.confirmNoArt9);
-    }
+    // An English label sent back unchanged was checked when it was stored.
+    assertLabelsArt9(
+      existing.key,
+      {
+        label: dto.label,
+        label_en: dto.label_en === existing.label_en ? null : dto.label_en,
+      },
+      dto.confirmNoArt9,
+    );
 
     const nextOptions =
       dto.options !== undefined
@@ -365,12 +360,11 @@ export class CustomFieldsService {
 
     return this.prisma.$transaction(
       async (tx) => {
-        // First write: it locks the row, so a second change from the same version gets nothing.
-        const claimed = await tx.customFieldDefinition.updateMany({
-          where: { id: existing.id, tenant_id: tenantId, version: dto.version },
-          data: { version: { increment: 1 } },
+        await claimVersion(tx, {
+          id: existing.id,
+          tenant_id: tenantId,
+          version: dto.version,
         });
-        if (claimed.count === 0) throw versionConflict();
 
         const retired = await this.retireOptions(
           tx,
@@ -389,35 +383,9 @@ export class CustomFieldsService {
         const updated = await tx.customFieldDefinition.update({
           where: { id: existing.id },
           data: {
-            ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
-            ...(nextOptions !== undefined
-              ? {
-                  options: nextOptions === null ? Prisma.JsonNull : nextOptions,
-                }
-              : {}),
-            ...(dto.purpose !== undefined
-              ? { purpose: dto.purpose.trim() }
-              : {}),
-            ...(dto.personal_data !== undefined
-              ? { personal_data: dto.personal_data }
-              : {}),
-            ...(dto.retention_class !== undefined
-              ? {
-                  retention_class:
-                    dto.retention_class.trim() ||
-                    DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
-                }
-              : {}),
-            ...(dto.archived !== undefined ? { archived: dto.archived } : {}),
-            ...displayUpdateData(existing.type, dto),
+            ...definitionUpdateData(existing.type, dto),
+            ...(nextOptions !== undefined ? { options: nextOptions } : {}),
             ...retired.data,
-            ...(dto.sort_order !== undefined
-              ? { sort_order: dto.sort_order }
-              : {}),
-            ...(dto.print_on_invoice !== undefined
-              ? { print_on_invoice: dto.print_on_invoice }
-              : {}),
-            ...englishLabelData(dto.label_en),
             ...(optionLabelsEn !== undefined
               ? { option_labels_en: optionLabelsEn }
               : {}),
@@ -445,15 +413,10 @@ export class CustomFieldsService {
             action: AuditLogAction.UPDATE,
             actorUserId,
             before: normalizedBefore,
-            after: Object.assign(
-              {},
+            after: withValueChanges(
               normalizedAfter,
-              retired.replaced.length > 0
-                ? { option_replacements: retired.replaced }
-                : {},
-              clearedVehicles > 0
-                ? { cleared_vehicle_values: clearedVehicles }
-                : {},
+              retired.replaced,
+              clearedVehicles,
             ),
             diff,
           },

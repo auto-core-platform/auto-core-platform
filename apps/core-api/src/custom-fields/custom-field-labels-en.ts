@@ -35,6 +35,28 @@ function readRequested(
   return labels;
 }
 
+/** One label per option the definition still has: the requested one where the request decides. */
+function labelsOfKeptOptions(
+  next: OptionLists,
+  current: ReadonlySet<string>,
+  wanted: ReadonlyMap<string, string> | undefined,
+  previous: OptionLists,
+): Prisma.InputJsonObject | typeof Prisma.DbNull {
+  const stored = new Map(
+    Object.entries(asPlainRecord(previous.option_labels_en)),
+  );
+  const labels = [
+    ...optionList(next.options),
+    ...optionList(next.retired_options),
+  ].flatMap((option) => {
+    const replaced =
+      wanted !== undefined && (current.has(option) || wanted.has(option));
+    const label = replaced ? wanted.get(option) : stored.get(option);
+    return typeof label === 'string' ? [[option, label] as const] : [];
+  });
+  return labels.length > 0 ? Object.fromEntries(labels) : Prisma.DbNull;
+}
+
 /**
  * The English option labels to store, or `undefined` to leave them. `requested` replaces the
  * labels of the options the caller sent; `null` clears them. An option that only stays because
@@ -59,9 +81,6 @@ export function optionLabelsEnData(args: {
   if (requested === undefined && submitted === undefined) return undefined;
 
   const current = new Set(submitted ?? optionList(previous.options));
-  const stored = new Map(
-    Object.entries(asPlainRecord(previous.option_labels_en)),
-  );
   const wanted =
     requested === undefined
       ? undefined
@@ -74,16 +93,5 @@ export function optionLabelsEnData(args: {
             ...optionList(previous.retired_options),
           ]),
         );
-
-  const labels: [string, string][] = [];
-  for (const option of [
-    ...optionList(next.options),
-    ...optionList(next.retired_options),
-  ]) {
-    const replaced =
-      wanted !== undefined && (current.has(option) || wanted.has(option));
-    const label = replaced ? wanted.get(option) : stored.get(option);
-    if (typeof label === 'string') labels.push([option, label]);
-  }
-  return labels.length > 0 ? Object.fromEntries(labels) : Prisma.DbNull;
+  return labelsOfKeptOptions(next, current, wanted, previous);
 }
