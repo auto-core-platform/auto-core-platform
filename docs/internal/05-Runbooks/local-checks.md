@@ -46,7 +46,7 @@ npm run verify:changed -- --quick   # steps 1 to 3
 | `npm run health:audit` | the audit of "Code Health (Fallow)" in CI: only new findings since `origin/main` fail, a new `eslint-disable` included |
 | `npm run health:guard -- <files>` | lists from which folders the files may import. Without files: the changed ones |
 
-- Fallow is a dev dependency with an exact version, so nothing is downloaded at the start. `tools/checks/health.test.mjs` compares it with the version in CI. An update changes `package.json`, the lockfile, `.fallowrc.json` and `build.yaml` together; Dependabot leaves it out.
+- Fallow is a dev dependency with an exact version, so nothing is downloaded at the start. `tools/checks/health.test.mjs` compares it with the version in CI. An update changes `package.json`, the lockfile, `.fallowrc.json` and `build.yaml` together; Dependabot leaves it out. An update can change the default severity of a rule: compare `properties.rules.default` in `node_modules/fallow/schema.json` before and after, and set the old severity in `.fallowrc.json` where the gate must stay.
 - A passed audit is not repeated for the same commit, base commit, arguments and installed packages. This needs a clean working tree and no `FALLOW_*` variable. Failures and CI always run. The state is in `.checks/passes.json`; delete it to run again.
 
 ## How memory is shared
