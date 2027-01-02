@@ -308,7 +308,7 @@ These rules are defined by [ADR-0039](internal/01-ADR/2026-11-09-server-side-sav
 
 ## ADR-0034 — Custom tenant roles
 
-These rules are defined by [ADR-0034](internal/01-ADR/2026-11-02-custom-tenant-roles.md). The tables hold the authorization data (ADR-0034 phase 3), the management endpoints do not exist yet; the rules become enforced requirements with the corresponding implementation.
+These rules are defined by [ADR-0034](internal/01-ADR/2026-11-02-custom-tenant-roles.md). The tables hold the authorization data (ADR-0034 phase 3); the role and assignment endpoints (AUT-870) enforce the `TenantRole` and `TenantMemberRoleAssignment` rules.
 
 | Entity | Delete | Rule |
 |---|---|---|

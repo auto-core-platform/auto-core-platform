@@ -177,6 +177,7 @@ describe('Custom fields schema for workshop orders (AUT-4280, e2e)', () => {
       .patch(`/api/custom-fields/definitions/${definition.id}`)
       .set(auth)
       .send({
+        version: 1,
         options: ['Silber'],
         option_replacements: [{ from: 'Gold', to: 'Silber' }],
       })

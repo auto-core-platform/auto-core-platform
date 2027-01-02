@@ -47083,6 +47083,234 @@
         ]
       }
     },
+    "/api/tenant-roles": {
+      "get": {
+        "operationId": "TenantRoleController_findAll",
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "description": "Include archived roles when true",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based)",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRolesListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      },
+      "post": {
+        "operationId": "TenantRoleController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-roles/{id}": {
+      "patch": {
+        "operationId": "TenantRoleController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-roles/{id}/archive": {
+      "post": {
+        "operationId": "TenantRoleController_archive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveTenantRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/roles": {
+      "get": {
+        "operationId": "TenantMemberRoleController_findRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRolesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberRoleController_replaceRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceMemberRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRolesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
     "/api/tenants/current/locale": {
       "get": {
         "operationId": "TenantLocaleController_getCurrent",
@@ -77195,6 +77423,24 @@
           "sort_order": {
             "type": "number"
           },
+          "print_on_invoice": {
+            "type": "boolean"
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "version": {
+            "type": "number",
+            "description": "Send it back with every change."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -77218,6 +77464,10 @@
           "show_as_column",
           "reserved_key",
           "sort_order",
+          "print_on_invoice",
+          "label_en",
+          "option_labels_en",
+          "version",
           "createdAt",
           "updatedAt"
         ]
@@ -77258,6 +77508,23 @@
       "CreateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
+          "print_on_invoice": {
+            "type": "boolean",
+            "description": "Print the value on invoices and credit notes. At most 5 fields per entity."
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "description": "English label per SELECT option, keyed by the option text. Replaces the labels of the current options."
+          },
           "entity": {
             "allOf": [
               {
@@ -77341,6 +77608,36 @@
       "UpdateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
+          "print_on_invoice": {
+            "type": "boolean",
+            "description": "Print the value on invoices and credit notes. At most 5 fields per entity."
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "description": "English label per SELECT option, keyed by the option text. Replaces the labels of the current options."
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Version the change is based on. An older version gets 409 and changes nothing."
+          },
+          "print_existing_values": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "CLEAR"
+            ],
+            "description": "Required when a vehicle field with stored values is made printable: keep the values or clear them all."
+          },
           "label": {
             "type": "string",
             "maxLength": 60
@@ -77386,7 +77683,10 @@
           "confirmNoArt9": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "version"
+        ]
       },
       "ReorderCustomFieldDefinitionsDto": {
         "type": "object",
@@ -128778,6 +129078,232 @@
         },
         "required": [
           "level"
+        ]
+      },
+      "TenantRoleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "systemKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set for the protected system roles."
+          },
+          "version": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "memberCount": {
+            "type": "number",
+            "description": "Members holding the role, at any site."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "permissionIds",
+          "systemKey",
+          "version",
+          "isActive",
+          "memberCount"
+        ]
+      },
+      "TenantRolesListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "TenantRolesListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantRoleResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/TenantRolesListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "CreateTenantRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "permissionIds"
+        ]
+      },
+      "UpdateTenantRoleDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "ArchiveTenantRoleDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "MemberRoleResponseItemDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "systemKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "roleVersion": {
+            "type": "number"
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "roleId",
+          "name",
+          "systemKey",
+          "roleVersion",
+          "siteId"
+        ]
+      },
+      "MemberRolesResponseDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "authorizationVersion": {
+            "type": "number"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberRoleResponseItemDto"
+            }
+          }
+        },
+        "required": [
+          "memberId",
+          "authorizationVersion",
+          "assignments"
+        ]
+      },
+      "MemberRoleAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "expectedRoleVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Limit the role to one site; omit or null for all sites."
+          }
+        },
+        "required": [
+          "roleId",
+          "expectedRoleVersion"
+        ]
+      },
+      "ReplaceMemberRolesDto": {
+        "type": "object",
+        "properties": {
+          "expectedMemberVersion": {
+            "type": "number",
+            "minimum": 0
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberRoleAssignmentDto"
+            }
+          }
+        },
+        "required": [
+          "expectedMemberVersion",
+          "assignments"
         ]
       },
       "TenantLocaleSettingsResponseDto": {

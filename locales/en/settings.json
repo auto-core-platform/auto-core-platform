@@ -1371,6 +1371,8 @@
       "Tenant": "Tenant",
       "TenantApiKey": "API key",
       "TenantMember": "User",
+      "TenantRole": "Role",
+      "TenantMemberRoleAssignment": "Role assignment",
       "TyreSet": "Tyre set",
       "VEHICLE": "Vehicle",
       "VendorCreditNote": "Supplier credit note",

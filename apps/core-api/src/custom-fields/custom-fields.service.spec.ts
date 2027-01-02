@@ -31,7 +31,7 @@ describe('CustomFieldsService', () => {
           updatedAt: new Date(),
         })),
         update: jest.fn(),
-        updateMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
@@ -163,6 +163,8 @@ describe('CustomFieldsService', () => {
       retention_class: 'PARENT_OBJECT',
       options: null,
       sort_order: 0,
+      print_on_invoice: false,
+      version: 1,
     };
     const updatedRow = {
       ...existing,
@@ -173,6 +175,7 @@ describe('CustomFieldsService', () => {
     prisma.customFieldDefinition.update.mockResolvedValueOnce(updatedRow);
 
     await service.updateDefinition(created.id, {
+      version: 1,
       label: 'Flotten-Nr.',
       purpose: 'Neue Flottenabrechnung',
     });
@@ -354,6 +357,7 @@ describe('CustomFieldsService', () => {
       options: ['Alt', 'Neu'],
       retired_options: null,
       archived: false,
+      version: 1,
     };
     prisma.customFieldDefinition.findFirst.mockResolvedValue(existing);
     prisma.customFieldDefinition.update.mockResolvedValue({
@@ -362,12 +366,67 @@ describe('CustomFieldsService', () => {
     });
 
     await service.updateDefinition('def-1', {
+      version: 1,
       options: ['Neu'],
       option_replacements: [{ from: 'Alt', to: 'Neu' }],
     });
 
     expect(customer.findMany).not.toHaveBeenCalled();
     expect(customer.updateMany).not.toHaveBeenCalled();
+  });
+
+  describe('version check (AUT-4281)', () => {
+    const existing = {
+      id: 'def-1',
+      tenant_id: tenantId,
+      entity: CustomFieldEntity.CUSTOMER,
+      key: 'flotte',
+      label: 'Flotte',
+      type: CustomFieldType.TEXT,
+      options: null,
+      retired_options: null,
+      archived: false,
+      print_on_invoice: false,
+      version: 4,
+    };
+
+    it.each([
+      ['an older version is read', 3, 1],
+      ['another change wins after the read', 4, 0],
+    ])(
+      'answers 409 when %s and writes nothing',
+      async (_name, version, count) => {
+        const { service, prisma, auditService } = makeMocks();
+        prisma.customFieldDefinition.findFirst.mockResolvedValue(existing);
+        prisma.customFieldDefinition.updateMany.mockResolvedValue({ count });
+
+        await expect(
+          service.updateDefinition('def-1', { version, label: 'Neu' }),
+        ).rejects.toMatchObject({
+          status: 409,
+          response: { code: 'CUSTOM_FIELD_VERSION_CONFLICT' },
+        });
+        expect(prisma.customFieldDefinition.update).not.toHaveBeenCalled();
+        expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+      },
+    );
+
+    it('takes the next version with the row lock before the change', async () => {
+      const { service, prisma } = makeMocks();
+      prisma.customFieldDefinition.findFirst.mockResolvedValue(existing);
+      prisma.customFieldDefinition.update.mockResolvedValue({
+        ...existing,
+        label: 'Neu',
+        version: 5,
+      });
+
+      await service.updateDefinition('def-1', { version: 4, label: 'Neu' });
+
+      expect(prisma.customFieldDefinition.updateMany).toHaveBeenCalledWith({
+        where: { id: 'def-1', tenant_id: tenantId, version: 4 },
+        data: { version: { increment: 1 } },
+      });
+    });
   });
 
   describe('reorderDefinitions', () => {

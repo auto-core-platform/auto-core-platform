@@ -1418,6 +1418,43 @@ describe('DashboardGateway', () => {
     });
   });
 
+  // AUT-870 scenario 6.
+  it('tells a member whose roles were replaced in their private room, without permissions, and then applies the new access', async () => {
+    findMember.mockResolvedValue(memberRow('SALES'));
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const to = jest
+      .fn<Server['to']>()
+      .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
+    gateway.server = asFake<Server>({
+      to,
+      in: jest.fn().mockReturnValue({ fetchSockets: async () => [] }),
+    } as never);
+    const before = await permissions.resolveMemberAccess('tenant-a', 'user-1');
+
+    findMember.mockResolvedValue(
+      memberRow('SALES', { roleAssignments: [], authorization_version: 2 }),
+    );
+    gateway.emitClaimsUpdated('user-1', {
+      reason: 'membership-updated',
+      timestamp: '2026-01-01T00:00:00.000Z',
+    });
+    const after = await permissions.resolveMemberAccess('tenant-a', 'user-1');
+
+    expect(to.mock.calls).toEqual([['user_user-1']]);
+    expect(emit.mock.calls).toEqual([
+      [
+        AUTH_CLAIMS_UPDATED_EVENT,
+        {
+          reason: 'membership-updated',
+          timestamp: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    ]);
+    expect(before?.permissions.size).toBeGreaterThan(0);
+    expect(after?.permissions.size).toBe(0);
+  });
+
   it('emits claims refresh events only to the affected user room', () => {
     const emit =
       jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();

@@ -15397,6 +15397,70 @@ export interface paths {
         patch: operations["AdminLogLevelController_updateLogLevel"];
         trace?: never;
     };
+    "/api/tenant-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantRoleController_findAll"];
+        put?: never;
+        post: operations["TenantRoleController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["TenantRoleController_update"];
+        trace?: never;
+    };
+    "/api/tenant-roles/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantRoleController_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantMemberRoleController_findRoles"];
+        put: operations["TenantMemberRoleController_replaceRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/current/locale": {
         parameters: {
             query?: never;
@@ -25101,6 +25165,13 @@ export interface components {
             /** @description The key is reserved by the system: values are no longer saved, create a replacement field. */
             reserved_key: boolean;
             sort_order: number;
+            print_on_invoice: boolean;
+            label_en: string | null;
+            option_labels_en: {
+                [key: string]: string;
+            } | null;
+            /** @description Send it back with every change. */
+            version: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -25115,6 +25186,13 @@ export interface components {
             values: components["schemas"]["CustomFieldValueUsageDto"][];
         };
         CreateCustomFieldDefinitionDto: {
+            /** @description Print the value on invoices and credit notes. At most 5 fields per entity. */
+            print_on_invoice?: boolean;
+            label_en?: string | null;
+            /** @description English label per SELECT option, keyed by the option text. Replaces the labels of the current options. */
+            option_labels_en?: {
+                [key: string]: string;
+            } | null;
             entity: components["schemas"]["CustomFieldEntity"];
             /** @description Slug key; derived from label when omitted. */
             key?: string;
@@ -25138,6 +25216,20 @@ export interface components {
             to: string;
         };
         UpdateCustomFieldDefinitionDto: {
+            /** @description Print the value on invoices and credit notes. At most 5 fields per entity. */
+            print_on_invoice?: boolean;
+            label_en?: string | null;
+            /** @description English label per SELECT option, keyed by the option text. Replaces the labels of the current options. */
+            option_labels_en?: {
+                [key: string]: string;
+            } | null;
+            /** @description Version the change is based on. An older version gets 409 and changes nothing. */
+            version: number;
+            /**
+             * @description Required when a vehicle field with stored values is made printable: keep the values or clear them all.
+             * @enum {string}
+             */
+            print_existing_values?: "KEEP" | "CLEAR";
             label?: string;
             options?: string[];
             /** @description Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records. */
@@ -40591,6 +40683,61 @@ export interface components {
              * @example 30
              */
             durationMinutes?: number;
+        };
+        TenantRoleResponseDto: {
+            id: string;
+            name: string;
+            permissionIds: string[];
+            /** @description Set for the protected system roles. */
+            systemKey: string | null;
+            version: number;
+            isActive: boolean;
+            /** @description Members holding the role, at any site. */
+            memberCount: number;
+        };
+        TenantRolesListMetaDto: {
+            total: number;
+            page: number;
+            limit: number;
+            totalPages: number;
+        };
+        TenantRolesListResponseDto: {
+            data: components["schemas"]["TenantRoleResponseDto"][];
+            meta: components["schemas"]["TenantRolesListMetaDto"];
+        };
+        CreateTenantRoleDto: {
+            name: string;
+            permissionIds: string[];
+        };
+        UpdateTenantRoleDto: {
+            expectedVersion: number;
+            name?: string;
+            permissionIds?: string[];
+        };
+        ArchiveTenantRoleDto: {
+            expectedVersion: number;
+        };
+        MemberRoleResponseItemDto: {
+            roleId: string;
+            name: string;
+            systemKey: string | null;
+            roleVersion: number;
+            siteId: string | null;
+        };
+        MemberRolesResponseDto: {
+            memberId: string;
+            authorizationVersion: number;
+            assignments: components["schemas"]["MemberRoleResponseItemDto"][];
+        };
+        MemberRoleAssignmentDto: {
+            roleId: string;
+            expectedRoleVersion: number;
+            /** @description Limit the role to one site; omit or null for all sites. */
+            siteId?: string | null;
+        };
+        ReplaceMemberRolesDto: {
+            expectedMemberVersion: number;
+            assignments: components["schemas"]["MemberRoleAssignmentDto"][];
         };
         TenantLocaleSettingsResponseDto: {
             default_locale: components["schemas"]["DisplayLanguage"];
@@ -73592,6 +73739,150 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TenantRoleController_findAll: {
+        parameters: {
+            query?: {
+                /** @description Include archived roles when true */
+                includeArchived?: boolean;
+                limit?: number;
+                /** @description Page number (1-based) */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRolesListResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTenantRoleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTenantRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveTenantRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberRoleController_findRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRolesResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberRoleController_replaceRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceMemberRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRolesResponseDto"];
+                };
             };
         };
     };

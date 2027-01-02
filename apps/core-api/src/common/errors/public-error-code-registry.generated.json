@@ -1619,6 +1619,29 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_PRINT_CHOICE_REQUIRED": {
+      "public": true,
+      "params": [
+        "count"
+      ]
+    },
+    "CUSTOM_FIELD_PRINT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS": {
+      "public": true,
+      "params": [
+        "count",
+        "entity"
+      ],
+      "structuredParams": [
+        "printTexts",
+        "printRecords"
+      ]
+    },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
       "params": []
@@ -1636,6 +1659,10 @@
       "params": []
     },
     "CUSTOM_FIELD_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOM_FIELD_VERSION_CONFLICT": {
       "public": true,
       "params": []
     },
@@ -7326,7 +7353,45 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_ROLES_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_MEMBER_ROLES_SITE_ONLY": {
+      "public": true,
+      "params": []
+    },
     "TENANT_MEMBER_SELF_CHANGE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_ARCHIVED": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_IN_USE": {
+      "public": true,
+      "params": [
+        "memberCount"
+      ]
+    },
+    "TENANT_ROLE_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_PERMISSION_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_PROTECTED": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_UNKNOWN_PERMISSION": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_VERSION_CONFLICT": {
       "public": true,
       "params": []
     },

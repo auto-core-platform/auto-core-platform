@@ -46,6 +46,11 @@ export type ShadowSyncInput = {
   userId: string;
   /** True when membership was created, activated or deactivated: the member fence advances then. */
   activationChanged: boolean;
+  /**
+   * The write did not set a legacy role, so the member's assignments and flags stay as they are: since AUT-870
+   * they can hold custom roles and several system roles, which the legacy column cannot express.
+   */
+  keepRoles?: boolean;
 };
 
 /**
@@ -72,6 +77,15 @@ export async function syncMemberShadowFromLegacy(
     },
   });
   if (!member) return;
+  if (input.keepRoles) {
+    if (input.activationChanged) {
+      await tx.tenantMember.update({
+        where: { id: member.id },
+        data: { authorization_version: { increment: 1 } },
+      });
+    }
+    return;
+  }
   const roleIds = await ensureSystemRoles(tx, input.tenantId);
 
   const want = shadowStateOfLegacyRole(member.role);
