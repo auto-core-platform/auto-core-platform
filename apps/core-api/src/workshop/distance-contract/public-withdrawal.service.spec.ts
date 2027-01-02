@@ -170,10 +170,8 @@ describe('PublicWithdrawalService (AUT-4239)', () => {
   it('acts on the current order when staff revoked the decision of this link', async () => {
     const { service, distance } = build();
     const revoked = contract();
-    distance.findFirst.mockResolvedValueOnce({
-      ...revoked,
-      approval: { ...revoked.approval, revoked_at: NOW },
-    } as never);
+    const revokedRow = { ...revoked, approval: { ...revoked.approval, revoked_at: NOW } };
+    distance.findFirst.mockResolvedValueOnce(revokedRow);
 
     await service.status(TOKEN, NOW);
 
