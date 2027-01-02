@@ -4,9 +4,11 @@ const mockSetMetadata = jest
   .fn<(metadata: unknown) => Promise<unknown>>()
   .mockResolvedValue([{}]);
 const mockBucket = jest.fn().mockReturnValue({ setMetadata: mockSetMetadata });
-const mockStorage = jest.fn().mockImplementation(() => ({
-  bucket: mockBucket,
-}));
+const mockStorage = jest.fn().mockImplementation(function () {
+  return {
+    bucket: mockBucket,
+  };
+});
 
 jest.unstable_mockModule('@google-cloud/storage', () => ({
   Storage: mockStorage,

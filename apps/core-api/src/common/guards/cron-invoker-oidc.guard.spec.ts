@@ -16,9 +16,11 @@ const mockVerifyIdToken = jest.fn<
 >();
 
 jest.unstable_mockModule('google-auth-library', () => ({
-  OAuth2Client: jest.fn().mockImplementation(() => ({
-    verifyIdToken: mockVerifyIdToken,
-  })),
+  OAuth2Client: jest.fn().mockImplementation(function () {
+    return {
+      verifyIdToken: mockVerifyIdToken,
+    };
+  }),
 }));
 
 const { CronInvokerOidcGuard } = await import('./cron-invoker-oidc.guard.js');

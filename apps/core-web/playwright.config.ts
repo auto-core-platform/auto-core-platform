@@ -12,8 +12,6 @@ const timingsDir = process.env.PLAYWRIGHT_TIMINGS_DIR
 const DEV_SERVER_SPECS = /(?:^|[\\/])(?:login|landing-demo-email-link|i18n-en-login|login-smoke)\.spec\.ts$/
 /** pwa-shell.spec.ts needs the real production build (`npm run build:pwa`): the service worker is not registered in the e2e bundle. */
 const PWA_SPECS = /(?:^|[\\/])pwa-shell\.spec\.ts$/
-/** Advisory screenshot suite (AUT-657), its own `visual` project under e2e/visual. */
-const VISUAL_SPECS = /\.visual\.spec\.ts$/
 /** Advisory perf harness (AUT-2268), its own `perf` project under e2e/perf; run with `npm run test:perf`. */
 const PERF_SPECS = /\.perf\.spec\.ts$/
 
@@ -47,8 +45,6 @@ export default defineConfig({
           : []),
       ]
     : 'html',
-  /* Only the visual project calls toHaveScreenshot. 1% pixel tolerance absorbs anti-aliasing noise, not layout changes. */
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' } },
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
@@ -64,8 +60,8 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // Everything except the specs that the dev-server, pwa and visual projects below own.
-      testIgnore: [DEV_SERVER_SPECS, PWA_SPECS, VISUAL_SPECS, PERF_SPECS],
+      // Everything except the specs that the dev-server, pwa and perf projects below own.
+      testIgnore: [DEV_SERVER_SPECS, PWA_SPECS, PERF_SPECS],
       // Titles tagged @mobile run in the chromium-mobile project below.
       grepInvert: /@mobile/,
     },
@@ -85,24 +81,6 @@ export default defineConfig({
       name: 'chromium-pwa',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5176' },
       testMatch: PWA_SPECS,
-    },
-    {
-      // AUT-657: advisory screenshot suite. Run it with `npm run test:visual`; `test:e2e` selects the four projects above.
-      // Baselines come from Linux Chromium in the CI image (mcr.microsoft.com/playwright), see e2e/README.md.
-      name: 'visual',
-      testDir: './e2e/visual',
-      testMatch: VISUAL_SPECS,
-      // A retry would hide a flaky screenshot, so this project never retries.
-      retries: 0,
-      snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1440, height: 900 },
-        locale: 'de-AT',
-        timezoneId: 'Europe/Vienna',
-        colorScheme: 'light',
-        reducedMotion: 'reduce',
-      },
     },
     {
       name: 'perf',

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { Throttle, ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
 import { CustomerConsentService } from '../../customer-consent/customer-consent.service.js';
 import { CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS } from '../../customer-consent/public-customer-consent-unsubscribe.constants.js';
@@ -41,12 +41,33 @@ class PlainTooManyController {
   }
 }
 
+const LONG_BLOCK_THROTTLER = 'long-block';
+
+@Controller('long-block')
+class LongBlockController {
+  @Get()
+  @Throttle({
+    [LONG_BLOCK_THROTTLER]: { limit: 1, ttl: 60_000, blockDuration: 600_000 },
+  })
+  read() {
+    return {};
+  }
+}
+
 @Module({
   imports: [
     ThrottlerModule.forRoot([
       CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS,
       ONLINE_BOOKING_THROTTLER_OPTIONS,
       ESTIMATE_APPROVAL_THROTTLER_OPTIONS,
+      {
+        name: LONG_BLOCK_THROTTLER,
+        limit: 1,
+        ttl: 60_000,
+        skipIf: (context) =>
+          context.switchToHttp().getRequest<{ url: string }>().url !==
+          '/long-block',
+      },
     ]),
   ],
   controllers: [
@@ -54,6 +75,7 @@ class PlainTooManyController {
     OnlineBookingPublicController,
     PublicEstimateApprovalController,
     PlainTooManyController,
+    LongBlockController,
   ],
   providers: [
     {
@@ -146,6 +168,102 @@ describe('AppThrottlerGuard (AUT-2620)', () => {
       expect(blocked.body.message).toBe(RATE_LIMITED_MESSAGE);
       expect(JSON.stringify(blocked.body)).not.toContain('ThrottlerException');
       expect(JSON.stringify(blocked.body)).not.toContain('HTTP_429');
+    });
+  });
+
+  /** Only the clock is fake: HTTP, the guard and the in-memory storage are the real ones. */
+  describe('a block ends when calls leave the window (AUT-4943)', () => {
+    const LIMIT = 10;
+    const start = Date.parse('2026-12-01T08:00:00.000Z');
+    const at = (minute: number) => jest.setSystemTime(start + minute * 60_000);
+    const submit = () =>
+      request(server(app))
+        .post('/public/online-booking/test-slug/requests')
+        .send({});
+    const submitTimes = async (count: number) => {
+      const statuses: number[] = [];
+      for (let i = 0; i < count; i += 1) {
+        statuses.push((await submit()).status);
+      }
+      return statuses;
+    };
+    const passed = (statuses: number[]) =>
+      statuses.filter((status) => status < 400).length;
+
+    beforeEach(() => {
+      jest.useFakeTimers({
+        now: start,
+        doNotFake: [
+          'hrtime',
+          'nextTick',
+          'performance',
+          'queueMicrotask',
+          'setImmediate',
+          'clearImmediate',
+          'setInterval',
+          'clearInterval',
+          'setTimeout',
+          'clearTimeout',
+        ],
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('frees the caller after the window, not one more window after the blocked call', async () => {
+      expect(passed(await submitTimes(LIMIT))).toBe(LIMIT);
+
+      at(59);
+      const blocked = await submit();
+      expect(blocked.status).toBe(429);
+      expect(blocked.headers['retry-after']).toBe('60');
+
+      at(61);
+      expect((await submit()).status).toBeLessThan(400);
+    });
+
+    it('lets nothing through while over the limit and limits the next window again', async () => {
+      await submitTimes(LIMIT);
+      for (let minute = 0; minute < 60; minute += 1) {
+        at(minute);
+        expect(passed(await submitTimes(2))).toBe(0);
+      }
+
+      at(61);
+      expect(passed(await submitTimes(LIMIT + 5))).toBe(LIMIT);
+      at(120);
+      expect((await submit()).status).toBe(429);
+    });
+
+    it('never lets more than the limit through in any hour when a caller keeps trying', async () => {
+      const passedAt: number[] = [];
+      for (let minute = 0; minute < 240; minute += 1) {
+        at(minute);
+        if ((await submit()).status < 400) passedAt.push(minute);
+      }
+
+      const mostInOneHour = Math.max(
+        ...passedAt.map(
+          (from) =>
+            passedAt.filter((minute) => minute >= from && minute < from + 60)
+              .length,
+        ),
+      );
+      expect(mostInOneHour).toBe(LIMIT);
+      expect(passedAt).toHaveLength(LIMIT * 4);
+    });
+
+    it('keeps a longer block that a route sets itself', async () => {
+      const read = () => request(server(app)).get('/long-block');
+      expect((await read()).status).toBe(200);
+      expect((await read()).status).toBe(429);
+
+      at(9);
+      expect((await read()).status).toBe(429);
+      at(11);
+      expect((await read()).status).toBe(200);
     });
   });
 

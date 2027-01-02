@@ -332,7 +332,7 @@ test('buildSuiteSpecs prepares both build:e2e and build:pwa and runs all Playwri
   }
 
   const classified = classifyChangedFiles(
-    parseGitNameStatus('A\tapps/core-web/e2e/login.spec.ts\nA\tapps/core-web/e2e/visual/home.visual.spec.ts'),
+    parseGitNameStatus('A\tapps/core-web/e2e/login.spec.ts\nA\tapps/core-web/e2e/pwa-shell.spec.ts'),
   )
   const specs = buildSuiteSpecs('/repo', classified, '/tmp/reports', fakeExec)
   assert.equal(specs.length, 1)
@@ -359,10 +359,9 @@ test('buildSuiteSpecs prepares both build:e2e and build:pwa and runs all Playwri
     '--project=chromium',
     '--project=chromium-dev-server',
     '--project=chromium-pwa',
-    '--project=visual',
     '--reporter=json',
     'e2e/login.spec.ts',
-    'e2e/visual/home.visual.spec.ts',
+    'e2e/pwa-shell.spec.ts',
   ])
   assert.equal(calls[2].env.PLAYWRIGHT_JSON_OUTPUT_NAME, '/tmp/reports/frontend-e2e.json')
 })

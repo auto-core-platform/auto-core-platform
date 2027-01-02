@@ -145,7 +145,9 @@ PENDING_VERIFICATION ──verify──▶ HELD ──accept──▶ ACCEPTED (
 
 All transitions are atomic status guards (`updateMany where { id, tenant_id, site_id, status }`); a count of 0 is a 409. Guards on `HELD` (accept, reject) also require `hold_expires_at > now`, so an expired hold the cron has not processed yet can no longer be accepted.
 
-Rate limits (in-process fixed window, like the estimate approval limiter) are keyed **by IP only** and run **before** slug resolution, so known and unknown slugs answer identically: `POST /requests` 10/h, `verify` 20/h, `GET /slots` 120/h. There is no per-slug limit: it would let anyone lock a workshop's real customers out. Per-site damage is bounded by §6 instead. IP addresses are not persisted on the request row.
+Rate limits (in-process sliding window) are keyed **by IP only** and run **before** slug resolution, so known and unknown slugs answer identically: `POST /requests` 10/h, `verify` 20/h, `GET /slots` 120/h. There is no per-slug limit: it would let anyone lock a workshop's real customers out. Per-site damage is bounded by §6 instead. IP addresses are not persisted on the request row.
+
+Product decision 2027-01-02 (AUT-4943): a blocked caller is free again as soon as its oldest counted call is one hour old, and refused calls do not count. Before, the first refused call started a new block of one hour. `Retry-After` names the seconds until the next call is free. The setting is central in `AppThrottlerGuard` and applies to every `@nestjs/throttler` limit; this replaces the "fixed window" in the first version of this section.
 
 ### 5. Transactional booking path
 

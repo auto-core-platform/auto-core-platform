@@ -243,12 +243,11 @@ test('without the UI suite the job still builds and publishes the bundle baselin
   }
 })
 
-test('UI smoke on a pull request lists the changed UI specs, without visual and full-stack specs', () => {
+test('UI smoke on a pull request lists the changed UI specs, without full-stack specs', () => {
   assert.deepEqual(
     planUiSmoke('pull_request', [
       'apps/core-web/e2e/nested/b.spec.ts',
       'apps/core-web/e2e/a.spec.ts',
-      'apps/core-web/e2e/visual/pages.visual.spec.ts',
       'apps/core-web/e2e/utils/mock-factories.ts',
       'apps/core-web/e2e-fullstack/flow.spec.ts',
       'apps/core-web/src/main.tsx',

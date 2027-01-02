@@ -262,9 +262,11 @@ describe('AgentProposalService approve execution', () => {
       });
 
       await expect(service.approveProposal(proposalId)).rejects.toThrow(
-        new UnprocessableEntityException(
-          'Action requires human execution or exceeds policy limits: amount_above_threshold',
-        ),
+        new UnprocessableEntityException({
+          code: 'AGENT_PROPOSAL_MANUAL_ONLY',
+          message:
+            'Action requires human execution or exceeds policy limits: amount_above_threshold',
+        }),
       );
 
       expect(mockAgentPolicyService.evaluate).toHaveBeenCalledWith(
@@ -291,7 +293,10 @@ describe('AgentProposalService approve execution', () => {
       mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 0 }); // CAS lock returned 0
 
       await expect(service.approveProposal(proposalId)).rejects.toThrow(
-        new UnprocessableEntityException('Proposal has expired'),
+        new UnprocessableEntityException({
+          code: 'AGENT_PROPOSAL_EXPIRED',
+          message: 'Proposal has expired',
+        }),
       );
 
       expect(mockPrisma.agentProposal.updateMany).toHaveBeenCalledWith({

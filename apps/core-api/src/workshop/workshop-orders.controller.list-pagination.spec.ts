@@ -8,7 +8,9 @@ describe('WorkshopOrdersController page-mode pagination (AUT-2619)', () => {
     {} as never,
   );
 
-  beforeEach(() => intakeService.findAll.mockClear());
+  beforeEach(() => {
+    intakeService.findAll.mockClear();
+  });
 
   it('rejects limit in page mode instead of ignoring it', () => {
     expect(() => controller.findAll({ limit: '10' })).toThrow(

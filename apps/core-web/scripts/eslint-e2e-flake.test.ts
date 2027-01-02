@@ -219,7 +219,7 @@ describe(STRICT_TEST, () => {
     expect(await rulesFor(`export { test } from '@playwright/test'`, file)).toEqual([STRICT_TEST])
   })
 
-  it.each(['e2e/fixtures/test.ts', 'e2e/visual/a.visual.spec.ts', 'e2e/perf/a.perf.spec.ts'])('does not apply to %s', async (file) => {
+  it.each(['e2e/fixtures/test.ts', 'e2e/perf/a.perf.spec.ts'])('does not apply to %s', async (file) => {
     expect(await rulesFor(`import { test } from '@playwright/test'`, file)).toEqual([])
   })
 

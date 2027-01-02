@@ -30,6 +30,12 @@ const UI_BURN_IN_WORKFLOW_PATH = path.join(
   'workflows',
   'ui-burn-in.yaml',
 );
+const BUG_REGRESSION_WORKFLOW_PATH = path.join(
+  REPO_ROOT,
+  '.github',
+  'workflows',
+  'bug-regression-at-base.yaml',
+);
 const NVMRC_PATH = path.join(REPO_ROOT, '.nvmrc');
 const CURSOR_DOCKERFILE_PATH = path.join(REPO_ROOT, '.cursor', 'Dockerfile');
 const CLOUDBUILD_STAGING_PATH = path.join(REPO_ROOT, 'cloudbuild.staging.yaml');
@@ -145,22 +151,16 @@ describe('Production image version pins (AUT-167)', () => {
     expect(tags[0]).toBe(readPlaywrightVersionFromLockfile());
   });
 
-  it.each(['ui-visual.yaml', 'bug-regression-at-base.yaml'])(
-    'pins the Playwright container of %s to the lockfile version (AUT-4957)',
-    (file) => {
-      const workflow = fs.readFileSync(
-        path.join(REPO_ROOT, '.github', 'workflows', file),
-        'utf8',
-      );
-      const tags = [
-        ...workflow.matchAll(
-          /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-resolute\s*$/gm,
-        ),
-      ].map((match) => match[1]);
+  it('pins the bug regression container to the lockfile version (AUT-4957)', () => {
+    const workflow = fs.readFileSync(BUG_REGRESSION_WORKFLOW_PATH, 'utf8');
+    const tags = [
+      ...workflow.matchAll(
+        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-resolute\s*$/gm,
+      ),
+    ].map((match) => match[1]);
 
-      expect(tags).toEqual([readPlaywrightVersionFromLockfile()]);
-    },
-  );
+    expect(tags).toEqual([readPlaywrightVersionFromLockfile()]);
+  });
 
   it('copies repo-root locales into the builder stage after npm ci', () => {
     const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');

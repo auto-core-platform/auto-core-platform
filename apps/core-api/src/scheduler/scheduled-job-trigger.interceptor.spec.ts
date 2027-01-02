@@ -1,11 +1,11 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { ScheduledJobTriggerInterceptor } from './scheduled-job-trigger.interceptor.js';
 import type { ScheduledJobTriggerService } from './scheduled-job-trigger.service.js';
 
 describe('ScheduledJobTriggerInterceptor', () => {
-  it('calls triggerOpportunisticFromRequest on HTTP requests without awaiting or blocking', (done) => {
+  it('calls triggerOpportunisticFromRequest on HTTP requests without awaiting or blocking', async () => {
     const mockTriggerService = {
       triggerOpportunisticFromRequest: jest.fn(),
     };
@@ -25,16 +25,10 @@ describe('ScheduledJobTriggerInterceptor', () => {
     const stream$ = interceptor.intercept(mockContext, mockNext);
     expect(mockTriggerService.triggerOpportunisticFromRequest).toHaveBeenCalledTimes(1);
 
-    stream$.subscribe({
-      next: (val) => {
-        expect(val).toEqual({ ok: true });
-        done();
-      },
-      error: done,
-    });
+    await expect(firstValueFrom(stream$)).resolves.toEqual({ ok: true });
   });
 
-  it('ignores non-HTTP execution contexts', (done) => {
+  it('ignores non-HTTP execution contexts', async () => {
     const mockTriggerService = {
       triggerOpportunisticFromRequest: jest.fn(),
     };
@@ -54,9 +48,6 @@ describe('ScheduledJobTriggerInterceptor', () => {
     const stream$ = interceptor.intercept(mockContext, mockNext);
     expect(mockTriggerService.triggerOpportunisticFromRequest).not.toHaveBeenCalled();
 
-    stream$.subscribe({
-      next: () => done(),
-      error: done,
-    });
+    await firstValueFrom(stream$);
   });
 });

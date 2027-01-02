@@ -106,7 +106,6 @@ const FRONTEND_EXACT_OR_PREFIX = [
   'tools/check-interaction-baselines',
   'tools/interaction-baselines',
   '.github/scripts/run-ui-smoke',
-  '.github/workflows/ui-visual.yaml',
   '.github/workflows/ui-burn-in.yaml',
   '.github/workflows/flaky-report.yaml',
   'firebase.json',
@@ -251,12 +250,7 @@ export const UI_SMOKE_PR_SECONDS_PER_SHARD = 450
 const DEFAULT_SPEC_WEIGHT = 24
 
 function isUiSmokeSpec(lowerPath) {
-  return (
-    lowerPath.startsWith('apps/core-web/e2e/') &&
-    lowerPath.endsWith('.spec.ts') &&
-    !lowerPath.startsWith('apps/core-web/e2e/visual/') &&
-    !lowerPath.endsWith('.visual.spec.ts')
-  )
+  return lowerPath.startsWith('apps/core-web/e2e/') && lowerPath.endsWith('.spec.ts')
 }
 
 function shardList(count) {

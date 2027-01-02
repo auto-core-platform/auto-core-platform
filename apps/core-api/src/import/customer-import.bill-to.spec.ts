@@ -116,7 +116,9 @@ describe('customer import bill-to second pass', () => {
   });
 
   describe('deferred dependents', () => {
-    beforeEach(() => writeEntityAudit.mockClear());
+    beforeEach(() => {
+      writeEntityAudit.mockClear();
+    });
 
     it('links and audits dependents that were applied before their payer existed', async () => {
       const tx = makeTx({ dependents: [{ entity_id: 'dep-1' }] });

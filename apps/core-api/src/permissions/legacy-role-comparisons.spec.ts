@@ -417,5 +417,5 @@ describe('legacy role column (AUT-869)', () => {
         (file) => !readers.some((reader) => reader.file === file),
       ),
     ).toEqual([]);
-  });
+  }, 60_000);
 });

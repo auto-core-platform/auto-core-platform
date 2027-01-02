@@ -80,7 +80,9 @@ describe('collectSiteRanked', () => {
     Promise.resolve(siteIds.flatMap((id) => hitsBySite[id] ?? [])),
   );
 
-  beforeEach(() => fetch.mockClear());
+  beforeEach(() => {
+    fetch.mockClear();
+  });
 
   it('returns active-site hits first, then hits of the other authorized sites', async () => {
     const out = await collectSiteRanked(
