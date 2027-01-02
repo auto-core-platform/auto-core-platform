@@ -27,6 +27,7 @@ import { dateToDay, dayToDate } from './vehicle-party-date.util.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { isDealerStock } from '../vehicle-stock/vehicle-in-stock.js';
 import { applyOwnerChange } from './vehicle-owner-change.js';
+import type { ClearedCustomFieldDto } from './dto/cleared-custom-field.dto.js';
 
 /**
  * Every write here runs inside the caller's transaction and starts with a row lock on the
@@ -42,6 +43,8 @@ export type PartyWriteContext = {
   cutover?: string;
   /** AUT-4283: custom field keys written in the same save; a change of owner keeps them. */
   keepCustomFieldKeys?: readonly string[];
+  /** AUT-4284: receives the custom fields a change of owner cleared. */
+  clearedCustomFields?: ClearedCustomFieldDto[];
 };
 
 export function partyWriteContext(tenantId: string): PartyWriteContext {
@@ -189,6 +192,7 @@ async function applyOwnerRowChange(
     previousCustomerId,
     nextCustomerId: party.customer_id,
     keepKeys: ctx.keepCustomFieldKeys,
+    cleared: ctx.clearedCustomFields,
   });
 }
 
@@ -605,6 +609,7 @@ export async function setOwnerInTx(
     previousCustomerId,
     nextCustomerId: customerId,
     keepKeys: ctx.keepCustomFieldKeys,
+    cleared: ctx.clearedCustomFields,
   });
 }
 

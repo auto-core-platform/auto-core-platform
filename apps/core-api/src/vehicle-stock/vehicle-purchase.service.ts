@@ -15,6 +15,8 @@ import { findAuditActorId } from './vehicle-sale.audit.js';
 import { recordPurchasePickerl } from './vehicle-purchase.pickerl.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
+import type { ClearedCustomFieldDto } from '../vehicle/dto/cleared-custom-field.dto.js';
+import { withClearedCustomFields } from '../vehicle/vehicle-cleared-fields.js';
 
 @Injectable()
 export class VehiclePurchaseService {
@@ -125,6 +127,7 @@ export class VehiclePurchaseService {
     keepPartyIds?: string[],
   ) {
     const { tenantId, siteId } = await this.currentScope();
+    const cleared: ClearedCustomFieldDto[] = [];
     return this.prisma.$transaction(async (tx) => {
       const received = await ops.executeReceivePurchaseTx({
         tx,
@@ -133,6 +136,7 @@ export class VehiclePurchaseService {
         id,
         confirmStockDataOverwrite,
         keepPartyIds,
+        clearedCustomFields: cleared,
         appendLedger: (params) => this.ledger.append(params, tx),
       });
       // AUT-4568: informational only; the price, the cost basis and the margin VAT stay as they are.
@@ -159,7 +163,7 @@ export class VehiclePurchaseService {
           userId: this.tenantContext.getAuthenticatedUser()?.userId,
         });
       }
-      return received;
+      return withClearedCustomFields(received, cleared);
     });
   }
 

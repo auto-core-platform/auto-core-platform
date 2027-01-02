@@ -48,6 +48,8 @@ import {
 } from './vehicle-sale.reversal.js';
 import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 import { endLeasingPartiesInTx } from './financing/vehicle-sale-financing.parties.js';
+import type { ClearedCustomFieldDto } from '../vehicle/dto/cleared-custom-field.dto.js';
+import { withClearedCustomFields } from '../vehicle/vehicle-cleared-fields.js';
 
 const BLOCKED_MESSAGES: Record<VehicleSaleReversalBlockedCode, string> = {
   VEHICLE_SALE_REVERSAL_NOT_INVOICED:
@@ -66,6 +68,8 @@ type TradeInOutcome = {
   tradeInChoice: VehicleSaleTradeInChoice;
   /** AUT-4240: excess still booked apart on the kept car, to correct by hand. */
   excessByHand: Prisma.Decimal | null;
+  /** AUT-4284: receives the custom fields the removed owner clears. */
+  cleared?: ClearedCustomFieldDto[];
 };
 
 /** Takes a vehicle back into stock after its sale invoice was fully credited. Never runs automatically. */
@@ -107,9 +111,14 @@ export class VehicleSaleReversalService {
   async reverse(
     id: string,
     tradeInChoice: VehicleSaleTradeInChoice = 'KEEP',
-  ): Promise<VehicleSaleReversalStatus> {
+  ): Promise<
+    VehicleSaleReversalStatus & {
+      cleared_custom_fields?: ClearedCustomFieldDto[];
+    }
+  > {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    const cleared: ClearedCustomFieldDto[] = [];
     const afterCommit = await this.prisma.$transaction(async (tx) => {
       const found = await this.loadSale(tx, id, tenantId, siteIds);
       const siteId = assertPersistedSiteId(
@@ -135,13 +144,14 @@ export class VehicleSaleReversalService {
       await this.applyReversal(tx, found, tenantId, siteId, {
         tradeInChoice,
         excessByHand,
+        cleared,
       });
       return returnsCar
         ? this.tradeInReturn.returnCarTx(tx, found, tenantId, siteIds)
         : null;
     });
     await afterCommit?.();
-    return this.getStatus(id);
+    return withClearedCustomFields(await this.getStatus(id), cleared);
   }
 
   private async applyReversal(
@@ -202,7 +212,10 @@ export class VehicleSaleReversalService {
     // Dealer stock has no owner, as after a stock intake.
     await setOwnerInTx(
       tx,
-      partyWriteContext(tenantId),
+      {
+        ...partyWriteContext(tenantId),
+        clearedCustomFields: tradeIn.cleared,
+      },
       sale.vehicle_id,
       null,
       VehicleRecordSource.MANUAL,

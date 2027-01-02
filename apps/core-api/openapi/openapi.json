@@ -71615,6 +71615,26 @@
           "last_name"
         ]
       },
+      "ClearedCustomFieldDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "label_en"
+        ]
+      },
       "OpenPickerlOrderDto": {
         "type": "object",
         "properties": {
@@ -72197,6 +72217,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
             }
           },
           "legacy_ids": {
@@ -89539,6 +89566,13 @@
               "$ref": "#/components/schemas/WouldChangeItemDto"
             }
           },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
+            }
+          },
           "legacy_ids": {
             "readOnly": true,
             "type": "array",
@@ -89920,6 +89954,13 @@
               "$ref": "#/components/schemas/WouldChangeItemDto"
             }
           },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
+            }
+          },
           "legacy_ids": {
             "readOnly": true,
             "type": "array",
@@ -90266,6 +90307,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
             }
           },
           "legacy_ids": {
@@ -107345,6 +107393,13 @@
                 "$ref": "#/components/schemas/VehicleSaleTradeInReturnDto"
               }
             ]
+          },
+          "cleared_custom_fields": {
+            "description": "Only on a reversal that removed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
+            }
           }
         },
         "required": [
@@ -118930,6 +118985,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "cleared_custom_fields": {
+            "description": "Only on an update that changed the owner: the custom fields it cleared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClearedCustomFieldDto"
             }
           },
           "legacy_ids": {
