@@ -73,6 +73,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { ScopeEpochModule } from './auth/scope-epoch.module.js';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module.js';
 import { TenantMemberModule } from './tenant-member/tenant-member.module.js';
+import { TenantRoleModule } from './tenant-role/tenant-role.module.js';
 import { TenantModule } from './tenant/tenant.module.js';
 import { VoiceTranslationModule } from './voice-translation/voice-translation.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -184,6 +185,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     ScopeEpochModule,
     PlatformAdminModule,
     TenantMemberModule,
+    TenantRoleModule,
     TenantModule,
     VoiceTranslationModule,
     SettingsModule,

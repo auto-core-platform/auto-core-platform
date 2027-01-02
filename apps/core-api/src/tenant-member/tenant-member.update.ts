@@ -24,31 +24,54 @@ export function approveDunningData(
     : {};
 }
 
+/**
+ * The role a grant change is judged by. A new role replaces all others. Otherwise the member keeps every held
+ * role, so the grant's own role counts even when a stronger one is held too (AUT-870).
+ */
+function grantRole(
+  dto: UpdateTenantMemberDto,
+  currentRole: TenantMemberRole,
+  held: readonly TenantMemberRole[],
+  owner: TenantMemberRole,
+): TenantMemberRole {
+  if (dto.role !== undefined && dto.role !== currentRole) return dto.role;
+  return held.includes(owner) ? owner : currentRole;
+}
+
 function approvalRightChange(
   dto: UpdateTenantMemberDto,
   currentRole: TenantMemberRole,
+  held: readonly TenantMemberRole[],
 ) {
   if (dto.role === undefined && dto.canApproveDunning === undefined) return {};
-  return approveDunningData(dto.role ?? currentRole, dto.canApproveDunning);
+  return approveDunningData(
+    grantRole(dto, currentRole, held, 'ACCOUNTING'),
+    dto.canApproveDunning,
+  );
 }
 
 function paymentRightChange(
   dto: UpdateTenantMemberDto,
   currentRole: TenantMemberRole,
+  held: readonly TenantMemberRole[],
 ) {
   if (dto.role === undefined && dto.canCollectPayment === undefined) return {};
-  return collectPaymentData(dto.role ?? currentRole, dto.canCollectPayment);
+  return collectPaymentData(
+    grantRole(dto, currentRole, held, 'SALES'),
+    dto.canCollectPayment,
+  );
 }
 
 export function buildMembershipUpdateData(
   dto: UpdateTenantMemberDto,
   currentRole: TenantMemberRole,
+  held: readonly TenantMemberRole[] = [],
 ) {
   return {
     ...(dto.role !== undefined && { role: dto.role }),
     ...(dto.isActive !== undefined && { is_active: dto.isActive }),
-    ...paymentRightChange(dto, currentRole),
-    ...approvalRightChange(dto, currentRole),
+    ...paymentRightChange(dto, currentRole, held),
+    ...approvalRightChange(dto, currentRole, held),
   };
 }
 
