@@ -4,6 +4,7 @@ import {
   CustomFieldType,
   Prisma,
 } from '@prisma/client';
+import { MARKETING_FLAG_STORAGE_KEYS } from '../customer/customer-marketing-flags.js';
 import {
   buildCustomFieldBlocks,
   loadCustomFieldBlocks,
@@ -43,6 +44,8 @@ const source = (values: Record<string, unknown>) => ({
   values,
 });
 
+const [reserved] = MARKETING_FLAG_STORAGE_KEYS;
+
 describe('buildCustomFieldBlocks (AUT-4285)', () => {
   const values = {
     ja: true,
@@ -73,11 +76,11 @@ describe('buildCustomFieldBlocks (AUT-4285)', () => {
         field('null_wert', { type: CustomFieldType.NUMBER }),
         field('leer'),
         field('fehlt'),
-        field('marketing_locked'),
+        field(reserved),
         field('auftrag', { entity: CustomFieldEntity.WORKSHOP_ORDER }),
       ],
       [
-        source({ null_wert: 0, leer: '  ', marketing_locked: 'x' }),
+        source({ null_wert: 0, leer: '  ', [reserved]: 'x' }),
         { type: CustomFieldEntity.WORKSHOP_ORDER, id: 'order-1', values: {} },
       ],
       'de',
