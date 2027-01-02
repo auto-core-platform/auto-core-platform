@@ -50,6 +50,11 @@ export function readImportApplyBatchSize(): number {
   return readPositiveInt(process.env.IMPORT_APPLY_BATCH_SIZE, 50);
 }
 
+/** Rows per apply worker call for types that write a batch with one statement per table (legacy documents). */
+export function readImportSetApplyBatchSize(): number {
+  return readPositiveInt(process.env.IMPORT_SET_APPLY_BATCH_SIZE, 200);
+}
+
 const DEFAULT_UNDO_BATCH_SIZE = 200;
 const DEFAULT_UNDO_UNIT_ROW_BUDGET = 5_000;
 const DEFAULT_UNDO_UNIT_BUDGET_MS = 25_000;

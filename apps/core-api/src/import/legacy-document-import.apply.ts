@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   AuditLogAction,
   CostBearer,
@@ -13,7 +14,10 @@ import {
   resolveImportExternalId,
 } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
-import { createExternalMapping } from './import-external-id.store.js';
+import {
+  createExternalMapping,
+  createExternalMappings,
+} from './import-external-id.store.js';
 import { recordImportRowEntityId } from './import-row-snapshot.util.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import type {
@@ -37,6 +41,8 @@ type ResolvedDocument = NormalizedLegacyDocument & {
   site_id: string | null;
   legal_entity_id: string | null;
 };
+
+type ResolvedLine = NormalizedLegacyLine & { legacy_document_id: string };
 
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const money = (value: string) => new Prisma.Decimal(value);
@@ -80,14 +86,8 @@ function documentData(
   };
 }
 
-async function auditDocumentCreate(
-  tx: Prisma.TransactionClient,
-  ctx: LegacyDocumentApplyContext,
-  documentId: string,
-  doc: ResolvedDocument,
-  retainUntil: Date,
-): Promise<void> {
-  const after = {
+function documentAuditAfter(doc: ResolvedDocument, retainUntil: Date) {
+  return {
     doc_type: doc.doc_type,
     doc_no: doc.doc_no,
     doc_date: doc.doc_date,
@@ -95,6 +95,16 @@ async function auditDocumentCreate(
     retain_until: retainUntil.toISOString().slice(0, 10),
     legal_hold: doc.legal_hold,
   };
+}
+
+async function auditDocumentCreate(
+  tx: Prisma.TransactionClient,
+  ctx: LegacyDocumentApplyContext,
+  documentId: string,
+  doc: ResolvedDocument,
+  retainUntil: Date,
+): Promise<void> {
+  const after = documentAuditAfter(doc, retainUntil);
   const { tenantId, actorUserId, job } = ctx;
   await ctx.audit.writeEntityAudit(
     tx,
@@ -165,36 +175,41 @@ async function createDocument(
   await auditDocumentCreate(tx, ctx, created.id, doc, retainUntil);
 }
 
+function lineData(
+  ctx: LegacyDocumentApplyContext,
+  line: ResolvedLine,
+): Prisma.LegacyDocumentLineCreateManyInput {
+  const { source_row, ...projection } = line;
+  return {
+    tenant_id: ctx.tenantId,
+    legacy_document_id: line.legacy_document_id,
+    line_no: line.line_no,
+    line_type: line.line_type as LegacyDocumentLineType,
+    job_no: line.job_no,
+    job_text: line.job_text,
+    code: line.code,
+    description: line.description,
+    quantity: money(line.quantity),
+    unit_price: money(line.unit_price),
+    net: money(line.net),
+    vat_rate: money(line.vat_rate),
+    vat_note: line.vat_note,
+    cost_bearer: line.cost_bearer as CostBearer | null,
+    payload_json: {
+      source_row,
+      ...projection,
+    },
+  };
+}
+
 async function createLine(
   tx: Prisma.TransactionClient,
   ctx: LegacyDocumentApplyContext,
   row: ImportApplyRow,
-  line: NormalizedLegacyLine & { legacy_document_id: string },
+  line: ResolvedLine,
 ): Promise<void> {
-  const { source_row, ...projection } = line;
   try {
-    await tx.legacyDocumentLine.create({
-      data: {
-        tenant_id: ctx.tenantId,
-        legacy_document_id: line.legacy_document_id,
-        line_no: line.line_no,
-        line_type: line.line_type as LegacyDocumentLineType,
-        job_no: line.job_no,
-        job_text: line.job_text,
-        code: line.code,
-        description: line.description,
-        quantity: money(line.quantity),
-        unit_price: money(line.unit_price),
-        net: money(line.net),
-        vat_rate: money(line.vat_rate),
-        vat_note: line.vat_note,
-        cost_bearer: line.cost_bearer as CostBearer | null,
-        payload_json: {
-          source_row,
-          ...projection,
-        },
-      },
-    });
+    await tx.legacyDocumentLine.create({ data: lineData(ctx, line) });
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -213,6 +228,134 @@ async function createLine(
   );
 }
 
+const isLinePayload = (payload: Record<string, unknown>) =>
+  payload.record_kind === 'LINE';
+
+async function createDocumentsTogether(
+  tx: Prisma.TransactionClient,
+  ctx: LegacyDocumentApplyContext,
+  rows: ReadonlyArray<{ rowNo: number; doc: ResolvedDocument }>,
+  written: Map<number, string>,
+): Promise<void> {
+  if (rows.length === 0) return;
+  const entities = await tx.legalEntity.findMany({
+    where: {
+      tenant_id: ctx.tenantId,
+      id: { in: distinct(rows.map(({ doc }) => doc.legal_entity_id)) },
+    },
+    select: { id: true, country_iso: true },
+  });
+  const countries = new Map(entities.map((e) => [e.id, e.country_iso]));
+  const documents = rows.map(({ rowNo, doc }) => ({
+    rowNo,
+    doc,
+    id: randomUUID(),
+    retainUntil: legacyRetainUntil(
+      doc.doc_date,
+      doc.doc_type as LegacyDocumentType,
+      countries.get(doc.legal_entity_id ?? '') ?? null,
+    ),
+  }));
+  await tx.legacyDocument.createMany({
+    data: documents.map(({ id, doc, retainUntil }) => ({
+      ...documentData(ctx, doc, retainUntil),
+      id,
+    })),
+  });
+  await createExternalMappings(
+    tx,
+    documents.map(({ id, doc }) => ({
+      tenant_id: ctx.tenantId,
+      entity_type: ctx.entityType,
+      source_system: ctx.job.source_system,
+      external_id: doc.external_id,
+      entity_id: id,
+      first_seen_import_job_id: ctx.job.id,
+    })),
+  );
+  await ctx.audit.writeEntityAudits(
+    tx,
+    ctx.tenantId,
+    ctx.actorUserId,
+    ctx.job.id,
+    documents.map(({ id, doc, retainUntil }) => ({
+      entityType: 'LegacyDocument',
+      entityId: id,
+      action: AuditLogAction.CREATE,
+      before: null,
+      after: documentAuditAfter(doc, retainUntil),
+    })),
+  );
+  for (const { rowNo, id } of documents) written.set(rowNo, id);
+}
+
+async function createLinesTogether(
+  tx: Prisma.TransactionClient,
+  ctx: LegacyDocumentApplyContext,
+  rows: ReadonlyArray<{ rowNo: number; line: ResolvedLine }>,
+  written: Map<number, string>,
+): Promise<void> {
+  if (rows.length === 0) return;
+  const parentIds = distinct(rows.map(({ line }) => line.legacy_document_id));
+  const parents = await tx.legacyDocument.findMany({
+    where: { tenant_id: ctx.tenantId, id: { in: parentIds } },
+    select: { id: true },
+  });
+  if (parents.length !== parentIds.length) {
+    throw new ApplyRowStaleError();
+  }
+  await tx.legacyDocumentLine.createMany({
+    data: rows.map(({ line }) => lineData(ctx, line)),
+  });
+  for (const { rowNo, line } of rows) {
+    written.set(rowNo, line.legacy_document_id);
+  }
+}
+
+function distinct(values: ReadonlyArray<string | null>): string[] {
+  return [...new Set(values.filter((v): v is string => v !== null))];
+}
+
+/**
+ * Writes planned CREATE rows with one statement per table: the same records, mappings and audit entries as the
+ * single-row writer. Returns the record id of each row. Any refusal fails the whole call, so that the caller can
+ * roll back and apply the rows one by one.
+ */
+export async function createLegacyDocumentImportRows(
+  tx: Prisma.TransactionClient,
+  ctx: LegacyDocumentApplyContext,
+  rows: ImportApplyRow[],
+): Promise<Map<number, string>> {
+  const written = new Map<number, string>();
+  const payloads = rows.map((row) => ({
+    rowNo: row.row_no,
+    payload: row.normalized_json as Record<string, unknown>,
+  }));
+  await createDocumentsTogether(
+    tx,
+    ctx,
+    payloads
+      .filter(({ payload }) => !isLinePayload(payload))
+      .map(({ rowNo, payload }) => ({
+        rowNo,
+        doc: payload as unknown as ResolvedDocument,
+      })),
+    written,
+  );
+  await createLinesTogether(
+    tx,
+    ctx,
+    payloads
+      .filter(({ payload }) => isLinePayload(payload))
+      .map(({ rowNo, payload }) => ({
+        rowNo,
+        line: payload as unknown as ResolvedLine,
+      })),
+    written,
+  );
+  return written;
+}
+
 /** Writes one planned legacy row. Legacy records are write-once: only CREATE rows write. */
 export async function applyLegacyDocumentImportRow(
   tx: Prisma.TransactionClient,
@@ -224,7 +367,7 @@ export async function applyLegacyDocumentImportRow(
   }
   const payload = row.normalized_json as Record<string, unknown>;
   resolveImportExternalId(payload, row.external_id);
-  if (payload.record_kind === 'LINE') {
+  if (isLinePayload(payload)) {
     const parent = await tx.legacyDocument.findFirst({
       where: {
         tenant_id: ctx.tenantId,
@@ -235,14 +378,7 @@ export async function applyLegacyDocumentImportRow(
     if (!parent) {
       throw new ApplyRowStaleError();
     }
-    await createLine(
-      tx,
-      ctx,
-      row,
-      payload as unknown as NormalizedLegacyLine & {
-        legacy_document_id: string;
-      },
-    );
+    await createLine(tx, ctx, row, payload as unknown as ResolvedLine);
     return;
   }
   await createDocument(tx, ctx, row, payload as unknown as ResolvedDocument);
