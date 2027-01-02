@@ -130,8 +130,13 @@ const CONTENT_FIELDS: ReadonlySet<DraftField> = new Set([
   'mainLabourLineItemId',
 ])
 
+/** The promised amount and its bearer belong to an approval: only a claim open for one takes them. */
+const APPROVAL_FIELDS: ReadonlySet<DraftField> = new Set(['approvedAmount', 'differenceBearer'])
+
 export function canStillEdit(field: DraftField, status: WarrantyClaimStatus): boolean {
-  return CONTENT_FIELDS.has(field) ? isWarrantyClaimContentEditable(status) : status !== 'CLOSED'
+  if (CONTENT_FIELDS.has(field)) return isWarrantyClaimContentEditable(status)
+  if (APPROVAL_FIELDS.has(field)) return status === 'SUBMITTED_EXTERNALLY' || status === 'APPROVED'
+  return status !== 'CLOSED'
 }
 
 export type ClaimEditState = {
@@ -140,25 +145,42 @@ export type ClaimEditState = {
   base: ClaimBase
 }
 
+/** The own entries with another value than the claim's `theirs`. */
+export function differingFields(
+  own: WarrantyClaimDraft,
+  theirs: WarrantyClaimDraft,
+  fields: ReadonlyArray<DraftField>,
+): DraftField[] {
+  return fields.filter((field) => !sameEntry(field, own[field], theirs[field]))
+}
+
 /**
  * Brings a refused editor up to the reloaded claim. Untouched fields take the new values and the own entries
- * stay. `conflicts` are the own entries somebody else wrote over, or that are locked by now.
+ * stay. `conflicts` are the own entries that must not be saved without asking: somebody else wrote over them
+ * or they are locked by now, and, once the claim has another status, every one of them. `refused` are the
+ * entries of a refused status dialog: they were meant for that status change, so they are asked about too.
  */
-export function reloadEditState(state: ClaimEditState, claim: WarrantyClaim): ClaimEditState & { conflicts: DraftField[] } {
+export function reloadEditState(
+  state: ClaimEditState,
+  claim: WarrantyClaim,
+  refused: ReadonlyArray<DraftField> = [],
+): ClaimEditState & { conflicts: DraftField[]; statusMoved: boolean } {
   const server = draftFromClaim(claim)
   const base = claimValues(claim)
   const latest: Record<string, unknown> = { ...state.latest }
   const conflicts: DraftField[] = []
+  const statusMoved = state.base.status !== claim.status
   for (const field of Object.keys(server) as DraftField[]) {
     if (same(state.latest[field], state.saved[field])) {
       latest[field] = server[field]
       continue
     }
     const key = baseField(field)
-    const overtaken = !same(state.base[key], base[key]) || !canStillEdit(field, claim.status)
-    if (overtaken && !sameEntry(field, state.latest[field], server[field])) conflicts.push(field)
+    const ask =
+      statusMoved || refused.includes(field) || !same(state.base[key], base[key]) || !canStillEdit(field, claim.status)
+    if (ask && !sameEntry(field, state.latest[field], server[field])) conflicts.push(field)
   }
-  return { latest: latest as WarrantyClaimDraft, saved: server, base, conflicts }
+  return { latest: latest as WarrantyClaimDraft, saved: server, base, conflicts, statusMoved }
 }
 
 /**

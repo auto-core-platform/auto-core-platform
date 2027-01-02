@@ -11,11 +11,15 @@ export type ClaimEditRefs = {
   latest: MutableRefObject<WarrantyClaimDraft>
   saved: MutableRefObject<WarrantyClaimDraft>
   base: MutableRefObject<ClaimBase>
+  /** Entries of a refused status dialog. They are saved only once the advisor chose them. */
+  refused: MutableRefObject<DraftField[]>
 }
 
 export type ClaimReview = {
   conflicts: DraftField[]
   status: WarrantyClaimStatus
+  /** The badge of the new status when somebody else changed it, else null. */
+  movedTo: string | null
   /** The reloaded claim as a draft: the other person's values. */
   theirs: WarrantyClaimDraft
   /** Whether the choice is on screen. Kept here: a new status mounts the editor anew. */

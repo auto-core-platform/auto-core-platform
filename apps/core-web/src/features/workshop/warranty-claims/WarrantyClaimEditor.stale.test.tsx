@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { WarrantyClaim } from "@/api/types";
 import { i18n } from "@/lib/i18n";
+import { deCommon } from "@/test/de-common";
 import { deWorkshop } from "@/test/de-workshop";
 import {
   baseOf,
@@ -25,6 +26,7 @@ vi.mock("sonner", () => ({
 
 const ws = deWorkshop.warranty.stale;
 const conflict = deWorkshop.orderDetail.conflict;
+const saveFailed = deCommon.documentSave.error;
 
 const refusal = () => jsonResponse({ code: "WARRANTY_CLAIM_STALE", message: "stale" }, 409);
 
@@ -101,16 +103,19 @@ describe("WarrantyClaimEditor: saved by someone else (AUT-4236)", () => {
     expect(baseOf(patches()[1])).toEqual({ status: "DRAFT", complaint: "Fremder Text" });
     expect(screen.queryByText(ws.title)).not.toBeInTheDocument();
     expect(screen.getByLabelText(we.complaint)).toHaveValue("Mein Text");
+    await waitFor(() => expect(screen.queryAllByText(saveFailed)).toHaveLength(0));
   });
 
   it("takes the reloaded text when the own one is dropped", async () => {
     refuseFirstSave({ complaint: "Fremder Text" });
     renderEditor(claimFixture());
     await typeAndBeRefused();
+    expect(screen.getAllByText(saveFailed).length).toBeGreaterThan(0);
 
     reload();
     await screen.findByTestId("claim-conflict-complaint-theirs");
     fireEvent.click(screen.getByRole("button", { name: conflict.keepTheirs }));
+    await waitFor(() => expect(screen.queryAllByText(saveFailed)).toHaveLength(0));
 
     await waitFor(() => expect(screen.getByLabelText(we.complaint)).toHaveValue("Fremder Text"));
     await settle();
@@ -303,5 +308,73 @@ describe("WarrantyClaimEditor: saved by someone else (AUT-4236)", () => {
     await waitFor(() => expect(toastMock.error).toHaveBeenCalled());
     expect(screen.getByLabelText(we.complaint)).toHaveValue("Mein Text");
     expect(screen.getByText(ws.title)).toBeInTheDocument();
+  });
+
+  const decidedOn = "2026-10-12";
+  const submitted = { status: "SUBMITTED_EXTERNALLY", decisionDate: decidedOn } as const;
+
+  /** Records a decision that is refused because somebody else decided first, then reloads. */
+  async function decideTooLate(button: string, confirm: string, theirs: Partial<WarrantyClaim>, note?: string) {
+    refuseFirstSave({ decisionDate: decidedOn, ...theirs });
+    renderEditor(claimFixture(submitted));
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    const dialog = await screen.findByRole("dialog");
+    if (note) fireEvent.change(within(dialog).getByLabelText(wd.note), { target: { value: note } });
+    fireEvent.click(within(dialog).getByRole("button", { name: confirm }));
+    await screen.findByText(ws.title);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    reload();
+    return screen.findByRole("alertdialog");
+  }
+
+  it("asks before a refused rejection's note goes onto the claim somebody else approved", async () => {
+    const choice = await decideTooLate(
+      we.recordRejection,
+      wd.reject,
+      { status: "APPROVED" },
+      "Abgelehnt: Verschleiß",
+    );
+
+    expect(within(choice).getByTestId("claim-conflict-status")).toHaveTextContent(ws.newStatus);
+    expect(within(choice).getByTestId("claim-conflict-decisionNote-mine")).toHaveTextContent("Abgelehnt: Verschleiß");
+    await settle();
+    expect(patches()).toHaveLength(1);
+
+    fireEvent.click(within(choice).getByRole("button", { name: conflict.keepTheirs }));
+    await settle();
+    expect(patches()).toHaveLength(1);
+    expect(screen.getByLabelText(we.decisionNote)).toHaveValue("");
+  });
+
+  it("never sends a refused approval's amount to the claim somebody else rejected", async () => {
+    const choice = await decideTooLate(
+      we.recordApproval,
+      wd.approve,
+      { status: "REJECTED" },
+      "Genehmigt",
+    );
+
+    expect(within(choice).getByTestId("claim-conflict-approvedAmount")).toHaveTextContent(ws.locked);
+    await settle();
+    expect(patches()).toHaveLength(1);
+
+    fireEvent.click(within(choice).getByRole("button", { name: conflict.saveMine }));
+    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 2000 });
+    expect(payloadOf(patches()[1])).toEqual({ decisionNote: "Genehmigt" });
+    await waitFor(() => expect(screen.queryAllByText(saveFailed)).toHaveLength(0));
+  });
+
+  it("asks about a refused decision's entries although the status stayed", async () => {
+    const choice = await decideTooLate(
+      we.recordRejection,
+      wd.reject,
+      { status: "SUBMITTED_EXTERNALLY", externalReference: "OEM-7" },
+      "Abgelehnt: Verschleiß",
+    );
+
+    expect(within(choice).queryByTestId("claim-conflict-status")).not.toBeInTheDocument();
+    expect(within(choice).getByTestId("claim-conflict-decisionNote-mine")).toHaveTextContent("Abgelehnt: Verschleiß");
+    await settle();
+    expect(patches()).toHaveLength(1);
   });
 });

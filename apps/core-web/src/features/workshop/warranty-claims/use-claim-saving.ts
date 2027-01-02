@@ -14,11 +14,14 @@ import {
   baseFor,
   canStillEdit,
   claimValues,
+  differingFields,
   reloadEditState,
   takeOverEditState,
   type ClaimBase,
+  type DraftField,
 } from './claim-save-base'
 import { holdClaimEdit, readHeldClaimEdit, releaseClaimEdit, useHeldClaimEdit } from './claim-stale-store'
+import { claimStatusKey } from './claim-billing'
 import { draftFromClaim, type WarrantyClaimDraft } from './warranty-claim-form'
 
 export const WARRANTY_CLAIM_STALE_CODE = 'WARRANTY_CLAIM_STALE'
@@ -33,20 +36,23 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
   const held = useHeldClaimEdit(claim.id)
   const [initial] = useState(() => {
     const kept = readHeldClaimEdit(claim.id)?.refs
-    if (kept) return { latest: kept.latest.current, saved: kept.saved.current, base: kept.base.current }
+    if (kept) {
+      return { latest: kept.latest.current, saved: kept.saved.current, base: kept.base.current, refused: kept.refused.current }
+    }
     const draft = draftFromClaim(claim)
-    return { latest: draft, saved: draft, base: claimValues(claim) }
+    return { latest: draft, saved: draft, base: claimValues(claim), refused: [] }
   })
   // Last draft the API acknowledged. Saves send only what differs from it.
   const savedDraftRef = useRef<WarrantyClaimDraft>(initial.saved)
   const latestDraftRef = useRef<WarrantyClaimDraft>(initial.latest)
   const baseRef = useRef<ClaimBase>(initial.base)
+  const refusedRef = useRef<DraftField[]>(initial.refused)
   const [draft, setDraft] = useState<WarrantyClaimDraft>(initial.latest)
   const [reloading, setReloading] = useState(false)
   /** A save without a verdict of the server: it may have been stored. */
   const unansweredRef = useRef<UpdateWarrantyClaimPayload | null>(null)
   const queryClient = useQueryClient()
-  const refs = { latest: latestDraftRef, saved: savedDraftRef, base: baseRef }
+  const refs = { latest: latestDraftRef, saved: savedDraftRef, base: baseRef, refused: refusedRef }
 
   // A save of the editor before this one can be refused after this one is on screen: its entries are taken over.
   useEffect(() => {
@@ -59,8 +65,13 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
     latestDraftRef.current = taken.latest
     savedDraftRef.current = taken.saved
     baseRef.current = taken.base
+    refusedRef.current = held.refs.refused.current
     setDraft(latestDraftRef.current)
-    holdClaimEdit(claim.id, { latest: latestDraftRef, saved: savedDraftRef, base: baseRef }, held.review)
+    holdClaimEdit(
+      claim.id,
+      { latest: latestDraftRef, saved: savedDraftRef, base: baseRef, refused: refusedRef },
+      held.review,
+    )
   }, [held, claim.id, initial])
 
   const staleError = () => new ClientValidationError(t('errors:codes.WARRANTY_CLAIM_STALE'))
@@ -101,6 +112,19 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
     setDraft(next)
   }
 
+  /** Puts what a refused status dialog asked for into the form, to be chosen after the reload. */
+  const keepRefused = (entries: Partial<WarrantyClaimDraft>) => {
+    const fields = Object.keys(entries) as DraftField[]
+    refusedRef.current = [...new Set([...refusedRef.current, ...fields])]
+    show({ ...latestDraftRef.current, ...entries })
+    // The claim was reloaded already: the open choice lists them too.
+    const current = readHeldClaimEdit(claim.id)
+    if (!current?.review) return
+    const added = differingFields(latestDraftRef.current, current.review.theirs, fields)
+    const conflicts = [...new Set([...current.review.conflicts, ...added])]
+    holdClaimEdit(claim.id, current.refs, { ...current.review, conflicts })
+  }
+
   /** Reads the claim again. True when nothing is left to choose and the own entries can be saved. */
   const reload = async (): Promise<boolean> => {
     setReloading(true)
@@ -109,17 +133,20 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
       const next = reloadEditState(
         { latest: latestDraftRef.current, saved: savedDraftRef.current, base: baseRef.current },
         fresh,
+        refusedRef.current,
       )
       savedDraftRef.current = next.saved
       baseRef.current = next.base
       show(next.latest)
       if (next.conflicts.length === 0) {
+        refusedRef.current = []
         releaseClaimEdit(claim.id)
         return true
       }
       holdClaimEdit(claim.id, refs, {
         conflicts: next.conflicts,
         status: fresh.status,
+        movedTo: next.statusMoved ? claimStatusKey(fresh) : null,
         theirs: next.saved,
         open: true,
       })
@@ -150,6 +177,7 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
       dropped.map((field) => [field, savedDraftRef.current[field]]),
     )
     show({ ...latestDraftRef.current, ...server })
+    refusedRef.current = []
     releaseClaimEdit(claim.id)
   }
 
@@ -160,6 +188,7 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
     latestDraftRef,
     baseRef,
     show,
+    keepRefused,
     send,
     isHeld: () => readHeldClaimEdit(claim.id) !== null,
     stale: { held: held !== null, review: held?.review ?? null, reloading, reload, setOpen, resolve },

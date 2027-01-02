@@ -1933,7 +1933,8 @@
       "brandData": "Manufacturer fields",
       "causingPart": "Causing part",
       "mainLabour": "Main labour",
-      "locked": "Locked: copy it now."
+      "locked": "Locked: copy it now.",
+      "newStatus": "New status:"
     }
   },
   "orderHeader": {

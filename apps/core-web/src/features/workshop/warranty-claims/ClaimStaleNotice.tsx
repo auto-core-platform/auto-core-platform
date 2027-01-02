@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import type { WarrantyFieldKey } from '@/api/warranty-brands'
 import { useWarrantyFieldName } from '@/components/warranty/use-field-name'
@@ -119,6 +120,11 @@ export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNotice
           <AlertDialogHeader>
             <AlertDialogTitle>{t('warranty.stale.title')}</AlertDialogTitle>
           </AlertDialogHeader>
+          {review?.movedTo && (
+            <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="claim-conflict-status">
+              {t('warranty.stale.newStatus')} <StatusBadge status={review.movedTo} />
+            </p>
+          )}
           {review?.conflicts.map((field) => (
             <section key={field} className="space-y-1 text-sm" data-testid={`claim-conflict-${field}`}>
               <h3 className="font-medium">{t(FIELD_LABELS[field])}</h3>

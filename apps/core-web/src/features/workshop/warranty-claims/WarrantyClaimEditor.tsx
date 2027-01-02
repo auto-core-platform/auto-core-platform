@@ -261,7 +261,7 @@ export function WarrantyClaimEditor({
     } finally {
       // Refused as outdated: what the dialog asked for stays in the form, and the notice takes over.
       if (saving.isHeld()) {
-        saving.show({ ...latestDraftRef.current, ...dialogDraft(extra) });
+        saving.keepRefused(dialogDraft(extra));
         setDecisionOutcome(null);
         claimBrand.setSubmitOpen(false);
       }
@@ -367,11 +367,8 @@ export function WarrantyClaimEditor({
         stale={saving.stale}
         mine={draft}
         rows={rows}
-        onSave={() => {
-          persistDraft().catch((error: unknown) => {
-            if (!saving.isHeld()) toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
-          });
-        }}
+        // Through the autosave, so the indicator of the refused save follows this one.
+        onSave={() => void triggerAutoSave(latestDraftRef.current, { immediate: true })}
       />
 
       {statusNotice && <p className="rounded-md bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{statusNotice}</p>}

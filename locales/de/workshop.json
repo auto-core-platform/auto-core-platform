@@ -1933,7 +1933,8 @@
       "brandData": "Herstellerangaben",
       "causingPart": "Schadensteil",
       "mainLabour": "Hauptarbeit",
-      "locked": "Gesperrt: jetzt kopieren."
+      "locked": "Gesperrt: jetzt kopieren.",
+      "newStatus": "Neuer Status:"
     }
   },
   "orderHeader": {
