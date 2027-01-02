@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BankPayableService } from './bank-payable.service.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
 
@@ -20,23 +21,23 @@ function build(
 ) {
   const prisma = {
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ user_id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ user_id: 'user-1' }),
     },
     siteMembership: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([
           { site_id: 'site-1', site: { legal_entity_id: 'le-1' } },
         ]),
     },
     site: {
-      findMany: jest.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
+      findMany: vi.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
     },
-    legalEntity: { findMany: jest.fn().mockResolvedValue(entities) },
-    legalEntityBankAccount: { findMany: jest.fn().mockResolvedValue(accounts) },
-    user: { findUnique: jest.fn().mockResolvedValue(null) },
+    legalEntity: { findMany: vi.fn().mockResolvedValue(entities) },
+    legalEntityBankAccount: { findMany: vi.fn().mockResolvedValue(accounts) },
+    user: { findUnique: vi.fn().mockResolvedValue(null) },
     // Reached only after the account was resolved to exactly one legal entity.
-    $transaction: jest.fn().mockRejectedValue(REACHED),
+    $transaction: vi.fn().mockRejectedValue(REACHED),
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({ role: 'ADMIN', userId: 'u1' }),

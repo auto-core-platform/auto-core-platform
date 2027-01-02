@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import {
   normalizeLaborPriceGroupRow,
@@ -52,7 +53,7 @@ function plan(
 
 describe('labor price group import logic', () => {
   it.each(['-1', 'abc', '10,555', '', '100000000'])(
-    'rejects hourly_rate %p as a row error',
+    'rejects hourly_rate %o as a row error',
     (rate) => {
       const { row, issues } = normalizeLaborPriceGroupRow(
         record({ hourly_rate: rate }),

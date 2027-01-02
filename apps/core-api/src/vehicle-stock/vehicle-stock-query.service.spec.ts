@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import type { AuditService } from '../audit/audit.service.js';
 import type { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
@@ -24,95 +33,95 @@ describe('VehicleStockQueryService', () => {
   const tenantId = 'tenant-1';
   let service: VehicleStockQueryService;
   let prisma: {
-    $queryRaw: jest.Mock;
-    $transaction: jest.Mock;
+    $queryRaw: Mock;
+    $transaction: Mock;
     vehicle: {
-      count: jest.Mock;
-      findMany: jest.Mock;
-      findFirst: jest.Mock;
-      updateMany: jest.Mock;
+      count: Mock;
+      findMany: Mock;
+      findFirst: Mock;
+      updateMany: Mock;
     };
     vehiclePurchase: {
-      count: jest.Mock;
-      findMany: jest.Mock;
-      findFirst: jest.Mock;
+      count: Mock;
+      findMany: Mock;
+      findFirst: Mock;
     };
-    vehicleListing: { findFirst: jest.Mock };
-    storageLocation: { findFirst: jest.Mock };
-    customer: { findFirst: jest.Mock; findMany: jest.Mock };
-    auditLog: { findMany: jest.Mock };
+    vehicleListing: { findFirst: Mock };
+    storageLocation: { findFirst: Mock };
+    customer: { findFirst: Mock; findMany: Mock };
+    auditLog: { findMany: Mock };
     vehicleDeposit: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      create: jest.Mock;
-      updateMany: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      create: Mock;
+      updateMany: Mock;
     };
-    site: { findFirst: jest.Mock };
-    financeSettings: { findFirst: jest.Mock };
-    legalEntity: { findFirst: jest.Mock };
-    loanerBooking: { findMany: jest.Mock };
-    user: { findFirst: jest.Mock };
+    site: { findFirst: Mock };
+    financeSettings: { findFirst: Mock };
+    legalEntity: { findFirst: Mock };
+    loanerBooking: { findMany: Mock };
+    user: { findFirst: Mock };
   };
-  let audit: { recordTenantMutation: jest.Mock };
+  let audit: { recordTenantMutation: Mock };
   let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
-  let siteContext: { getSiteId: jest.Mock };
+  let siteContext: { getSiteId: Mock };
 
   beforeEach(() => {
     prisma = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
-      $transaction: jest.fn(
+      $transaction: vi.fn(
         async (callback: (tx: PrismaService) => Promise<unknown>) =>
           callback(prisma as unknown as PrismaService),
       ),
       vehicle: {
-        count: jest.fn(),
-        findMany: jest.fn(),
-        findFirst: jest.fn(),
-        updateMany: jest.fn(),
+        count: vi.fn(),
+        findMany: vi.fn(),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
       },
       vehiclePurchase: {
-        count: jest.fn(),
-        findMany: jest.fn(),
-        findFirst: jest.fn().mockResolvedValue({ id: 'purchase-1' }),
+        count: vi.fn(),
+        findMany: vi.fn(),
+        findFirst: vi.fn().mockResolvedValue({ id: 'purchase-1' }),
       },
       vehicleListing: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       storageLocation: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'loc-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'loc-1' }),
       },
       customer: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue({ id: 'cust-1' }),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       vehicleDeposit: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn(),
-        updateMany: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn(),
+        updateMany: vi.fn(),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ legal_entity_id: null }),
+        findFirst: vi.fn().mockResolvedValue({ legal_entity_id: null }),
       },
       financeSettings: {
-        findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+        findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
       },
-      legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      legalEntity: { findFirst: vi.fn().mockResolvedValue(null) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }) },
     };
-    audit = { recordTenantMutation: jest.fn() };
+    audit = { recordTenantMutation: vi.fn() };
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-1' }),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-1' }),
     };
-    siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+    siteContext = { getSiteId: vi.fn().mockResolvedValue('site-1') };
     service = new VehicleStockQueryService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,
@@ -1053,11 +1062,11 @@ describe('VehicleStockQueryService', () => {
 
     describe('expired reservation filter', () => {
       beforeEach(() => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-12-09T23:30:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-09T23:30:00.000Z'));
       });
       afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
       });
 
       it('lists RESERVED vehicles whose validity day is before today in Vienna', async () => {

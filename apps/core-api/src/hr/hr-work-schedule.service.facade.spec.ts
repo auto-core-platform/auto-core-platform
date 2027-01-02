@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HrWorkScheduleService,
   FALLBACK_AVG_WORKDAY_MINUTES,
@@ -5,20 +6,20 @@ import {
 
 describe('HrWorkScheduleService facade', () => {
   const reader = {
-    findForEmployee: jest.fn(),
-    resolveScheduleForDate: jest.fn(),
-    resolveCurrentSchedule: jest.fn(),
-    getCurrentAverageWorkdayMinutes: jest.fn(),
+    findForEmployee: vi.fn(),
+    resolveScheduleForDate: vi.fn(),
+    resolveCurrentSchedule: vi.fn(),
+    getCurrentAverageWorkdayMinutes: vi.fn(),
   };
   const writer = {
-    createForEmployee: jest.fn(),
-    updateForEmployee: jest.fn(),
+    createForEmployee: vi.fn(),
+    updateForEmployee: vi.fn(),
   };
-  const seeder = { seedInitialSchedule: jest.fn() };
+  const seeder = { seedInitialSchedule: vi.fn() };
   let service: HrWorkScheduleService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service = new HrWorkScheduleService(
       reader as never,
       writer as never,

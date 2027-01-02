@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -241,7 +242,7 @@ describe('assertKaufvertragSaleEligible', () => {
     );
   });
 
-  it.each([null, '', '   '])('refuses a vehicle without VIN (%p)', (vin) => {
+  it.each([null, '', '   '])('refuses a vehicle without VIN (%o)', (vin) => {
     expectUnprocessable(
       () => assertKaufvertragSaleEligible({ ...eligible, vin }),
       'KAUFVERTRAG_VIN_REQUIRED',

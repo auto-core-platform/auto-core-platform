@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { formatTyreDimension, parseTyreDimension } from './depot-dimension.js';
 
 describe('tyre dimension (ADR-0044 section 9)', () => {

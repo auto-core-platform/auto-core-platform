@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { Provider } from '@nestjs/common';
 import { WorkshopMediaUploadMcpService } from '../mechanic/workshop-media-upload-mcp.service.js';
 import { WeeklyReportMcpService } from '../reports/weekly-report/weekly-report-mcp.service.js';
@@ -12,8 +13,8 @@ export function mcpWritePipelineMediaWeeklyTestProviders(
     {
       provide: WorkshopMediaUploadMcpService,
       useValue: {
-        previewUploadSlot: jest.fn(),
-        createUploadSlot: jest.fn(),
+        previewUploadSlot: vi.fn(),
+        createUploadSlot: vi.fn(),
       },
     },
     {
@@ -28,12 +29,12 @@ export function mcpWritePipelineMediaWeeklyTestProviders(
               weeklyReportPdf.execute(
                 generateWeeklyReportPdfInputSchema.parse(input),
               ),
-            refreshReplayResult: jest.fn(),
+            refreshReplayResult: vi.fn(),
           }
         : {
-            preview: jest.fn(),
-            execute: jest.fn(),
-            refreshReplayResult: jest.fn(),
+            preview: vi.fn(),
+            execute: vi.fn(),
+            refreshReplayResult: vi.fn(),
           },
     },
   ];

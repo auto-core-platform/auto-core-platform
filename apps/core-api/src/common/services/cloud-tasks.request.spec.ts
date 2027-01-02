@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildTaskRequest,
   type BuildTaskRequestParams,
@@ -17,7 +17,7 @@ const params: BuildTaskRequestParams = {
 
 describe('buildTaskRequest', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('omits the schedule time when there is no positive delay', () => {
@@ -31,7 +31,7 @@ describe('buildTaskRequest', () => {
   });
 
   it('schedules the task the whole number of delay seconds ahead', () => {
-    jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+    vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
 
     expect(
       buildTaskRequest({ ...params, delaySeconds: 20.9 }).scheduleTime,

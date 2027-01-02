@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, Prisma } from '@prisma/client';
 import { loadImportedOrders } from './open-workshop-order-import.parents.js';
 import {
@@ -80,10 +80,10 @@ describe('open order import and the vehicle warranty (AUT-4587)', () => {
   });
 
   it('WHEN the server runs over midnight THEN the warranties of the new day are read', async () => {
-    const findMany = jest.fn(async (_args: unknown) => []);
+    const findMany = vi.fn(async (_args: unknown) => []);
     const prisma = {
       externalIdMapping: {
-        findMany: jest.fn(async () => [
+        findMany: vi.fn(async () => [
           { external_id: 'A', entity_id: 'wo-1' },
         ]),
       },
@@ -95,13 +95,13 @@ describe('open order import and the vehicle warranty (AUT-4587)', () => {
         { tenantId: 't1', sourceSystem: 's' },
         ['A'],
       );
-    jest.useFakeTimers({ now: new Date('2030-03-01T12:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2030-03-01T12:00:00Z') });
     try {
       await read();
-      jest.setSystemTime(new Date('2030-03-02T12:00:00Z'));
+      vi.setSystemTime(new Date('2030-03-02T12:00:00Z'));
       await read();
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
     const [first, second] = findMany.mock.calls.map(([args]) =>
       JSON.stringify(args),

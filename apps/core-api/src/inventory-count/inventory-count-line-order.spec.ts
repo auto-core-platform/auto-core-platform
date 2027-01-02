@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { compareCountLineOrder } from './inventory-count-line-order.js';
 
 const row = (id: string, binCode: string, sku: string) => ({ id, binCode, sku });

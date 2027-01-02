@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { pickPrimaryStockLocation } from './primary-stock-location.js';
 

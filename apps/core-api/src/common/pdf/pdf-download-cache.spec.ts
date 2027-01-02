@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { applyPdfDownloadCacheControlIfNeeded, isPdfDownloadGetRequest } from './pdf-download-cache.js';
 
 describe('pdf-download-cache', () => {

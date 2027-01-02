@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   carriesDownPayments,
   restoreCreditedDownPaymentInvoice,
@@ -8,12 +8,12 @@ type Query = (args: unknown) => Promise<unknown>;
 
 const fakeTx = (held: number, cancelled = false) => ({
   invoiceDownPayment: {
-    findMany: jest.fn<Query>(async () =>
+    findMany: vi.fn<Query>(async () =>
       Array.from({ length: held }, () => ({ invoice_id: 'dp-1' })),
     ),
-    findFirst: jest.fn<Query>(async () => (cancelled ? { id: 'l-1' } : null)),
+    findFirst: vi.fn<Query>(async () => (cancelled ? { id: 'l-1' } : null)),
   },
-  invoice: { updateMany: jest.fn<Query>(async () => ({ count: 1 })) },
+  invoice: { updateMany: vi.fn<Query>(async () => ({ count: 1 })) },
 });
 
 // Two tax-rate lines of the same down payment count as one.

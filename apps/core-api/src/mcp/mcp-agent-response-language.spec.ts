@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildAgentResponseLanguageInstruction } from './mcp-agent-response-language.js';
 
 describe('buildAgentResponseLanguageInstruction', () => {

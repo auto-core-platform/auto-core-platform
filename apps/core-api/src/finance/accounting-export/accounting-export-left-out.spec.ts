@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computePreviewHash } from './accounting-export-hash.js';
 import {
   isLeftOutOfExport,

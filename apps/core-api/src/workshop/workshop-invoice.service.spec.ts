@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkshopInvoiceService } from './workshop-invoice.service.js';
@@ -15,7 +16,7 @@ import { DomainEventStoreService } from '../domain-event-store/domain-event-stor
 
 describe('WorkshopInvoiceService', () => {
   let service: WorkshopInvoiceService;
-  const domainEventStore = { appendInTx: jest.fn() };
+  const domainEventStore = { appendInTx: vi.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -36,8 +37,8 @@ describe('WorkshopInvoiceService', () => {
 
   function billingTx(order: unknown, reopened: number) {
     const workshopOrder = {
-      findFirst: jest.fn().mockResolvedValue(order),
-      updateMany: jest.fn().mockResolvedValue({ count: reopened }),
+      findFirst: vi.fn().mockResolvedValue(order),
+      updateMany: vi.fn().mockResolvedValue({ count: reopened }),
     };
     mockPrisma.$transaction.mockImplementation(
       (run: (tx: unknown) => unknown) => run({ workshopOrder }),

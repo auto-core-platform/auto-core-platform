@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
 import Ajv2020Import from 'ajv/dist/2020.js';
@@ -507,12 +508,12 @@ describe('AutosignAdapter', () => {
     it('keeps API key, signing URL, fileData, form values and provider messages out of logs and errors', async () => {
       const sinks = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map(
         (level) =>
-          jest
+          vi
             .spyOn(Logger.prototype, level)
             .mockImplementation(() => undefined),
       );
       const consoles = (['log', 'warn', 'error'] as const).map((level) =>
-        jest.spyOn(console, level).mockImplementation(() => undefined),
+        vi.spyOn(console, level).mockImplementation(() => undefined),
       );
       const secretMessage = `leak ${SIGNING_URL} ${FORM_VALUE} ${API_KEY} ${FILE.toString('base64')}`;
       const { adapter } = adapterFor([

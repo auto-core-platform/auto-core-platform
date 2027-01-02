@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { VehicleInspectionRecordSource } from '@prisma/client';
 import { selectPickerlComputationRecords } from './apply-pickerl-record-selection.js';
 

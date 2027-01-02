@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   IMPORT_WORKER_DISPATCH_DEADLINE_SECONDS,
   IMPORT_WORKER_HANDOFF_GRACE_MS,

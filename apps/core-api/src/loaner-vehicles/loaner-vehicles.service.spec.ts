@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { LoanerBookingStatus, Prisma } from '@prisma/client';
 import {
@@ -14,20 +23,20 @@ import { fleetListHolderFilter } from './loaner-fleet-holder.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 describe('LoanerVehiclesService.createFleetVehicle duplicate (AUT-2518)', () => {
-  function buildService(create: jest.Mock, existing: unknown) {
+  function buildService(create: Mock, existing: unknown) {
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'veh-1', customer: null }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'veh-1', customer: null }),
       },
       loanerVehicle: {
-        findFirst: jest.fn().mockResolvedValue(existing),
+        findFirst: vi.fn().mockResolvedValue(existing),
         create,
       },
     };
-    const tenant = { getTenantId: jest.fn().mockResolvedValue('t-1') };
-    const site = { getSiteId: jest.fn().mockResolvedValue('s-1') };
-    const authorization = { assertWriteAccess: jest.fn() };
+    const tenant = { getTenantId: vi.fn().mockResolvedValue('t-1') };
+    const site = { getSiteId: vi.fn().mockResolvedValue('s-1') };
+    const authorization = { assertWriteAccess: vi.fn() };
     return new LoanerVehiclesService(
       prisma as never,
       tenant as never,
@@ -39,7 +48,7 @@ describe('LoanerVehiclesService.createFleetVehicle duplicate (AUT-2518)', () => 
   const dto = { vehicleId: 'veh-1', displayName: 'Fabia' } as never;
 
   it('rejects an existing fleet vehicle before insert', async () => {
-    const create = jest.fn();
+    const create = vi.fn();
     const service = buildService(create, { display_name: 'Haus Fabia' });
     await expect(service.createFleetVehicle(dto)).rejects.toMatchObject({
       response: {
@@ -56,7 +65,7 @@ describe('LoanerVehiclesService.createFleetVehicle duplicate (AUT-2518)', () => 
       clientVersion: 'test',
       meta: { target: ['tenant_id', 'vehicle_id'] },
     });
-    const service = buildService(jest.fn().mockRejectedValue(p2002), null);
+    const service = buildService(vi.fn().mockRejectedValue(p2002), null);
     await expect(service.createFleetVehicle(dto)).rejects.toMatchObject({
       response: { code: LOANER_VEHICLE_ALREADY_IN_FLEET },
     });
@@ -136,11 +145,11 @@ describe('LoanerVehiclesService', () => {
       const svc = new LoanerVehiclesService(
         {} as never,
         {
-          getTenantId: jest.fn().mockResolvedValue('t1'),
-          getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+          getTenantId: vi.fn().mockResolvedValue('t1'),
+          getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
         } as never,
-        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-        { assertWriteAccess: jest.fn() } as never,
+        { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: vi.fn() } as never,
       );
       await expect(
         svc.createBooking({
@@ -199,7 +208,7 @@ describe('LoanerVehiclesService', () => {
   });
 
   it('names the conflicting booking period in the overlap response', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
+    const findFirst = vi.fn().mockResolvedValue({
       planned_from: new Date('2026-12-07T07:30:00.000Z'),
       planned_to: new Date('2026-12-07T18:00:00.000Z'),
     });
@@ -244,7 +253,7 @@ describe('LoanerVehiclesService', () => {
     };
 
     // The overdue gate looks up HANDED_OVER bookings; only the overlap lookup finds `other`.
-    const bookingLookup = jest.fn(
+    const bookingLookup = vi.fn(
       async (args: { where: { status?: unknown } }) =>
         args.where.status === 'HANDED_OVER' ? null : other,
     );
@@ -253,27 +262,27 @@ describe('LoanerVehiclesService', () => {
       return new LoanerVehiclesService(
         prisma as never,
         {
-          getTenantId: jest.fn().mockResolvedValue('t1'),
-          getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+          getTenantId: vi.fn().mockResolvedValue('t1'),
+          getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
         } as never,
-        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-        { assertWriteAccess: jest.fn() } as never,
+        { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: vi.fn() } as never,
       );
     }
 
     it('names the conflicting period when createBooking hits the constraint', async () => {
       const prisma = {
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
         loanerVehicle: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'lv-1',
             active: true,
             status: 'AVAILABLE',
           }),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c1' }) },
         loanerBooking: {
-          create: jest.fn().mockRejectedValue(overlapError),
+          create: vi.fn().mockRejectedValue(overlapError),
           findFirst: bookingLookup,
         },
       };
@@ -293,7 +302,7 @@ describe('LoanerVehiclesService', () => {
     });
 
     it('excludes the booking itself when updateBooking hits the constraint', async () => {
-      const lookup = jest
+      const lookup = vi
         .fn()
         .mockResolvedValueOnce({
           id: 'b1',
@@ -303,9 +312,9 @@ describe('LoanerVehiclesService', () => {
         })
         .mockResolvedValue(other);
       const prisma = {
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
         loanerBooking: { findFirst: lookup },
-        $transaction: jest.fn().mockRejectedValue(overlapError),
+        $transaction: vi.fn().mockRejectedValue(overlapError),
       };
       await expect(
         build(prisma).updateBooking('b1', { notes: 'x' }),
@@ -320,19 +329,19 @@ describe('LoanerVehiclesService', () => {
     it('throws the real period from the pre-check in the transactional create', async () => {
       const tx = {
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         loanerVehicle: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'lv-1',
             active: true,
             status: 'AVAILABLE',
           }),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]),
-          findFirst: jest.fn().mockResolvedValue({
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c1' }) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'o1',
             customer_id: 'c1',
             status: 'IN_PROGRESS',
@@ -340,7 +349,7 @@ describe('LoanerVehiclesService', () => {
         },
         loanerBooking: {
           findFirst: bookingLookup,
-          create: jest.fn(),
+          create: vi.fn(),
         },
       };
       await expect(
@@ -364,7 +373,7 @@ describe('LoanerVehiclesService', () => {
   });
 
   it('skips the overlap lookup for unrelated errors', async () => {
-    const findFirst = jest.fn();
+    const findFirst = vi.fn();
     await expect(
       service.resolveOverlapPeriod(
         new Error('boom'),
@@ -382,9 +391,9 @@ describe('LoanerVehiclesService', () => {
 
   it('names the minimum odometer when the return reading is below the handover reading', async () => {
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
       loanerBooking: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'b1',
           odometer_out: 18450,
           loaner_vehicle: { site_id: 'site-1' },
@@ -394,11 +403,11 @@ describe('LoanerVehiclesService', () => {
     const returnService = new LoanerVehiclesService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('t1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('t1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { assertWriteAccess: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { assertWriteAccess: vi.fn() } as never,
     );
     await expect(
       returnService.returnBooking('b1', { odometerIn: 18000 } as never),
@@ -412,9 +421,9 @@ describe('LoanerVehiclesService', () => {
     setLoanerNowForTests(fixedNow);
 
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
       loanerBooking: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'booking-1',
             loaner_vehicle_id: 'lv-1',
@@ -462,14 +471,14 @@ describe('LoanerVehiclesService', () => {
     };
 
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     const siteContext = {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
     };
     const authorization = {
-      assertReadAccess: jest.fn(),
+      assertReadAccess: vi.fn(),
     };
 
     const overdueService = new LoanerVehiclesService(
@@ -526,17 +535,17 @@ describe('LoanerVehiclesService', () => {
       workshop_order: { id: 'order-uuid', order_number: 'WO-2026-0006' },
     };
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      loanerBooking: { findMany: jest.fn().mockResolvedValue([row]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: vi.fn().mockResolvedValue([row]) },
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { assertReadAccess: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: vi.fn() } as never,
     );
 
     const result = await svc.listBookings();
@@ -562,17 +571,17 @@ describe('LoanerVehiclesService', () => {
     });
     const rows = [mk('b3', 3), mk('b2', 2), mk('b1', 1)];
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: vi.fn().mockResolvedValue(rows) },
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { assertReadAccess: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: vi.fn() } as never,
     );
 
     const result = await svc.listBookings({ limit: 2, loanerVehicleId: 'v1' });
@@ -601,17 +610,17 @@ describe('LoanerVehiclesService', () => {
       planned_from: new Date(Date.UTC(2026, 5, 1, 0, i)),
     }));
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: vi.fn().mockResolvedValue(rows) },
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { assertReadAccess: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: vi.fn() } as never,
     );
 
     const result = await svc.listBookings({
@@ -629,17 +638,17 @@ describe('LoanerVehiclesService', () => {
     const fixedNow = new Date('2026-10-05T12:00:00.000Z');
     setLoanerNowForTests(fixedNow);
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const notPickedUpService = new LoanerVehiclesService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { assertReadAccess: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: vi.fn() } as never,
     );
 
     const result = await notPickedUpService.listNotPickedUp();
@@ -661,9 +670,9 @@ describe('LoanerVehiclesService', () => {
     const asOf = new Date('2026-10-05T12:00:00.000Z');
     const created = new Date('2026-09-30T08:00:00.000Z');
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
       loanerBooking: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'handed',
             status: LoanerBookingStatus.HANDED_OVER,
@@ -735,9 +744,9 @@ describe('LoanerVehiclesService', () => {
     setLoanerNowForTests(asOf);
 
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
       loanerVehicle: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'lv-1',
             tenant_id: 'tenant-1',
@@ -762,7 +771,7 @@ describe('LoanerVehiclesService', () => {
         ]),
       },
       loanerBooking: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValueOnce([])
           .mockResolvedValueOnce([
@@ -776,13 +785,13 @@ describe('LoanerVehiclesService', () => {
     const availabilityService = new LoanerVehiclesService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       {
-        getSiteId: jest.fn().mockResolvedValue('site-1'),
+        getSiteId: vi.fn().mockResolvedValue('site-1'),
       } as never,
-      { assertReadAccess: jest.fn() } as never,
+      { assertReadAccess: vi.fn() } as never,
     );
 
     const result = await availabilityService.getAvailability({
@@ -798,23 +807,23 @@ describe('LoanerVehiclesService', () => {
     const fleetVehicle = { id: 'lv-1', active: true, status: 'AVAILABLE' };
 
     function buildService(overdueRow: { id: string } | null, extra = {}) {
-      const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
-      const findFirst = jest.fn().mockResolvedValue(overdueRow);
+      const create = vi.fn().mockResolvedValue({ id: 'new-booking' });
+      const findFirst = vi.fn().mockResolvedValue(overdueRow);
       const prisma = {
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+        loanerVehicle: { findFirst: vi.fn().mockResolvedValue(fleetVehicle) },
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'cust-1' }) },
         loanerBooking: { findFirst, create },
         ...extra,
       };
       const svc = new LoanerVehiclesService(
         prisma as never,
         {
-          getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-          getAuthenticatedUser: jest.fn().mockReturnValue(null),
+          getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+          getAuthenticatedUser: vi.fn().mockReturnValue(null),
         } as never,
-        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-        { assertWriteAccess: jest.fn() } as never,
+        { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: vi.fn() } as never,
       );
       return { svc, prisma, create, findFirst };
     }
@@ -862,15 +871,15 @@ describe('LoanerVehiclesService', () => {
     it('createReservedBookingInTransaction rejects an overdue vehicle', async () => {
       const { svc } = buildService(null);
       const tx = {
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
-        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
+        loanerVehicle: { findFirst: vi.fn().mockResolvedValue(fleetVehicle) },
         loanerBooking: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'handed-over' }),
-          create: jest.fn(),
+          findFirst: vi.fn().mockResolvedValue({ id: 'handed-over' }),
+          create: vi.fn(),
         },
       };
       const error = await svc
@@ -895,7 +904,7 @@ describe('LoanerVehiclesService', () => {
         planned_to: new Date('2026-12-08T16:00:00.000Z'),
       };
       const { svc, prisma } = buildService({ id: 'handed-over' });
-      (prisma.loanerBooking.findFirst as jest.Mock)
+      (prisma.loanerBooking.findFirst as Mock)
         .mockResolvedValueOnce(existing)
         .mockResolvedValueOnce({ id: 'handed-over' });
       const error = await svc
@@ -934,30 +943,30 @@ describe('LoanerVehiclesService', () => {
     );
 
     function build(order: object | null, existing?: object) {
-      const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
-      const orderFind = jest.fn().mockResolvedValue(order);
+      const create = vi.fn().mockResolvedValue({ id: 'new-booking' });
+      const orderFind = vi.fn().mockResolvedValue(order);
       const prisma = {
-        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]), findFirst: orderFind },
+        loanerVehicle: { findFirst: vi.fn().mockResolvedValue(fleetVehicle) },
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'cust-1' }) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]), findFirst: orderFind },
         loanerBooking: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValueOnce(existing ?? null)
             .mockResolvedValue(null),
           create,
-          updateMany: jest.fn(),
+          updateMany: vi.fn(),
         },
-        $transaction: jest.fn(),
+        $transaction: vi.fn(),
       };
       const svc = new LoanerVehiclesService(
         prisma as never,
         {
-          getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-          getAuthenticatedUser: jest.fn().mockReturnValue(null),
+          getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+          getAuthenticatedUser: vi.fn().mockReturnValue(null),
         } as never,
-        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-        { assertWriteAccess: jest.fn() } as never,
+        { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: vi.fn() } as never,
       );
       return { svc, create, orderFind, prisma };
     }
@@ -1026,7 +1035,7 @@ describe('LoanerVehiclesService', () => {
         { id: 'wo-1', customer_id: 'cust-1', status: 'IN_PROGRESS' },
         existing,
       );
-      (prisma.customer.findFirst as jest.Mock).mockResolvedValue({
+      (prisma.customer.findFirst as Mock).mockResolvedValue({
         id: 'cust-2',
       });
       const error = await svc
@@ -1049,10 +1058,10 @@ describe('LoanerVehiclesService', () => {
           planned_to: endsTomorrow,
         },
       );
-      (prisma.customer.findFirst as jest.Mock).mockResolvedValue({
+      (prisma.customer.findFirst as Mock).mockResolvedValue({
         id: 'cust-2',
       });
-      (prisma.$transaction as jest.Mock).mockResolvedValue({ id: 'b-1' });
+      (prisma.$transaction as Mock).mockResolvedValue({ id: 'b-1' });
       await svc
         .updateBooking('b-1', { customerId: 'cust-2', workshopOrderId: null })
         .catch(() => undefined);
@@ -1073,7 +1082,7 @@ describe('LoanerVehiclesService', () => {
           planned_to: endsTomorrow,
         },
       );
-      (prisma.$transaction as jest.Mock).mockResolvedValue({ id: 'b-1' });
+      (prisma.$transaction as Mock).mockResolvedValue({ id: 'b-1' });
       await svc
         .updateBooking('b-1', { workshopOrderId: 'wo-1', notes: 'x' })
         .catch(() => undefined);
@@ -1105,21 +1114,21 @@ describe('LoanerVehiclesService', () => {
       const { svc } = build(null);
       const tx = {
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
-        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]),
-          findFirst: jest.fn().mockResolvedValue({
+        loanerVehicle: { findFirst: vi.fn().mockResolvedValue(fleetVehicle) },
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'cust-1' }) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'wo-1',
             customer_id: 'other',
             status: 'IN_PROGRESS',
           }),
         },
         loanerBooking: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          create: jest.fn(),
+          findFirst: vi.fn().mockResolvedValue(null),
+          create: vi.fn(),
         },
       };
       const error = await svc
@@ -1182,31 +1191,31 @@ describe('LoanerVehiclesService', () => {
     ])(
       'writes licence_checked_by_id for $name',
       async ({ userId, employee, explicitId, expected }) => {
-        const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+        const updateMany = vi.fn().mockResolvedValue({ count: 1 });
         const tx = {
-          workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+          workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
           vehicle: {
-            findFirst: jest.fn().mockResolvedValue(null),
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findFirst: vi.fn().mockResolvedValue(null),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
-          loanerBookingDriver: { createMany: jest.fn() },
+          loanerBookingDriver: { createMany: vi.fn() },
           loanerBooking: {
             updateMany,
-            findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+            findFirstOrThrow: vi.fn().mockResolvedValue(reserved),
           },
-          loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
-          loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+          loanerTermsVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+          loanerVehicle: { findFirst: vi.fn().mockResolvedValue(null) },
         };
         const prisma = {
-          workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-          user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
-          employee: { findFirst: jest.fn().mockResolvedValue(employee) },
-          loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
+          workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+          user: { findFirst: vi.fn().mockResolvedValue({ id: 'u1' }) },
+          employee: { findFirst: vi.fn().mockResolvedValue(employee) },
+          loanerBooking: { findFirst: vi.fn().mockResolvedValue(reserved) },
           vehicle: {
-            findFirst: jest.fn().mockResolvedValue({ mileage: null }),
+            findFirst: vi.fn().mockResolvedValue({ mileage: null }),
           },
           loanerVehicle: {
-            findFirst: jest.fn().mockResolvedValue({
+            findFirst: vi.fn().mockResolvedValue({
               id: 'lv-1',
               vehicle_id: 'v-1',
               active: true,
@@ -1214,18 +1223,18 @@ describe('LoanerVehiclesService', () => {
               vehicle: {},
             }),
           },
-          $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+          $transaction: vi.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
         };
         const svc = new LoanerVehiclesService(
           prisma as never,
           {
-            getTenantId: jest.fn().mockResolvedValue('t1'),
-            getAuthenticatedUser: jest
+            getTenantId: vi.fn().mockResolvedValue('t1'),
+            getAuthenticatedUser: vi
               .fn()
               .mockReturnValue(userId ? { userId } : undefined),
           } as never,
-          { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-          { assertWriteAccess: jest.fn() } as never,
+          { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+          { assertWriteAccess: vi.fn() } as never,
         );
 
         await svc.handOverBooking('b1', {
@@ -1251,30 +1260,30 @@ describe('LoanerVehiclesService', () => {
         planned_to: new Date(Date.now() + 86_400_000),
         loaner_vehicle: { vehicle_id: 'v-1' },
       };
-      const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      const createMany = vi.fn().mockResolvedValue({ count: 1 });
       const tx = {
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
-        loanerBookingDriver: { createMany: jest.fn() },
+        loanerBookingDriver: { createMany: vi.fn() },
         loanerBooking: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirstOrThrow: vi.fn().mockResolvedValue(reserved),
         },
-        loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
-        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        loanerTermsVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+        loanerVehicle: { findFirst: vi.fn().mockResolvedValue(null) },
         loanerVehicleDamage: { createMany },
       };
       const prisma = {
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-        user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
-        employee: { findFirst: jest.fn().mockResolvedValue(null) },
-        loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+        user: { findFirst: vi.fn().mockResolvedValue({ id: 'u1' }) },
+        employee: { findFirst: vi.fn().mockResolvedValue(null) },
+        loanerBooking: { findFirst: vi.fn().mockResolvedValue(reserved) },
+        vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage: null }) },
         loanerVehicle: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'lv-1',
             vehicle_id: 'v-1',
             active: true,
@@ -1282,16 +1291,16 @@ describe('LoanerVehiclesService', () => {
             vehicle: {},
           }),
         },
-        $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+        $transaction: vi.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
       };
       const svc = new LoanerVehiclesService(
         prisma as never,
         {
-          getTenantId: jest.fn().mockResolvedValue('t1'),
-          getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+          getTenantId: vi.fn().mockResolvedValue('t1'),
+          getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
         } as never,
-        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-        { assertWriteAccess: jest.fn() } as never,
+        { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: vi.fn() } as never,
       );
 
       await svc.handOverBooking('b1', {
@@ -1341,30 +1350,30 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
       planned_to: plannedTo,
       loaner_vehicle: { vehicle_id: 'v-1' },
     };
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      loanerBookingDriver: { createMany: jest.fn() },
+      loanerBookingDriver: { createMany: vi.fn() },
       loanerBooking: {
         updateMany,
-        findFirst: jest.fn().mockResolvedValue(overlap),
-        findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+        findFirst: vi.fn().mockResolvedValue(overlap),
+        findFirstOrThrow: vi.fn().mockResolvedValue(reserved),
       },
-      loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
-      loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+      loanerTermsVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+      loanerVehicle: { findFirst: vi.fn().mockResolvedValue(null) },
     };
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
-      employee: { findFirst: jest.fn().mockResolvedValue(null) },
-      loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findFirst: vi.fn().mockResolvedValue({ id: 'u1' }) },
+      employee: { findFirst: vi.fn().mockResolvedValue(null) },
+      loanerBooking: { findFirst: vi.fn().mockResolvedValue(reserved) },
+      vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage: null }) },
       loanerVehicle: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'lv-1',
           vehicle_id: 'v-1',
           active: true,
@@ -1372,16 +1381,16 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
           vehicle: {},
         }),
       },
-      $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+      $transaction: vi.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('t1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+        getTenantId: vi.fn().mockResolvedValue('t1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { assertWriteAccess: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { assertWriteAccess: vi.fn() } as never,
     );
     return { svc, updateMany, tx, prisma };
   }
@@ -1485,20 +1494,20 @@ describe('LoanerVehiclesService.markNoShow before the planned pickup (AUT-2350)'
 
   function setup(status: string) {
     setLoanerNowForTests(now);
-    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
     const tx = { loanerBooking: { updateMany } };
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
       loanerBooking: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'b1', status }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'b1', status }),
       },
-      $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+      $transaction: vi.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { assertWriteAccess: jest.fn() } as never,
+      { getTenantId: vi.fn().mockResolvedValue('t1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { assertWriteAccess: vi.fn() } as never,
     );
     return { svc, updateMany };
   }
@@ -1535,15 +1544,15 @@ describe('LoanerVehiclesService.markNoShow before the planned pickup (AUT-2350)'
 
 describe('LoanerVehiclesService.listFleet scope (AUT-3977)', () => {
   it('reads only the vehicles of the tenant and site the search runs on', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const service = new LoanerVehiclesService(
       { loanerVehicle: { findMany } } as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('t-1'),
+        getTenantId: vi.fn().mockResolvedValue('t-1'),
         getAuthenticatedUser: () => undefined,
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
-      { assertReadAccess: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('s-1') } as never,
+      { assertReadAccess: vi.fn() } as never,
     );
     await service.listFleet({});
 

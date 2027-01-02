@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
 import { McpOrderHistoryReadService } from '../mcp/mcp-order-history-read.service.js';
 import { renderEstimateSentEmail } from '../notifications/templates/customer-email-templates.js';
 
 describe('Custom fields secondary-use isolation (Anti-criterion 3)', () => {
   it('excludes custom_fields from MCP get_customer output even when customer detail has custom_fields', async () => {
     const customerService = {
-      findOne: jest.fn().mockResolvedValue({
+      findOne: vi.fn().mockResolvedValue({
         id: 'cust-1',
         tenant_id: 'tenant-1',
         type: 'PRIVATE',
@@ -26,21 +27,21 @@ describe('Custom fields secondary-use isolation (Anti-criterion 3)', () => {
       }),
     };
     const prisma = {
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopEstimate: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      salesOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopEstimate: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     };
     const siteContext = {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
     };
     const pickerlBarriers = {
-      loadBarrierFlags: jest.fn().mockResolvedValue({}),
+      loadBarrierFlags: vi.fn().mockResolvedValue({}),
     };
     const documentReads = {
-      listDocuments: jest.fn().mockResolvedValue({ data: [], meta: {} }),
+      listDocuments: vi.fn().mockResolvedValue({ data: [], meta: {} }),
     };
 
     const service = new McpOrderHistoryReadService(
@@ -97,28 +98,28 @@ describe('Custom fields secondary-use isolation (Anti-criterion 3)', () => {
 
     const prisma = {
       vehicle: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'v-1',
             custom_fields: { stellplatz: 'B4' },
             customer: { id: 'c-1', custom_fields: { flottennummer: 'FL-1' } },
           },
         ]),
-        count: jest.fn().mockResolvedValue(1),
+        count: vi.fn().mockResolvedValue(1),
       },
       customer: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'c-1',
             custom_fields: { flottennummer: 'FL-1' },
             vehicles: [{ id: 'v-1', custom_fields: { stellplatz: 'B4' } }],
           },
         ]),
-        count: jest.fn().mockResolvedValue(1),
+        count: vi.fn().mockResolvedValue(1),
       },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
-      externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      inspectionExchangeImport: { findMany: vi.fn().mockResolvedValue([]) },
+      externalInspectionResult: { findMany: vi.fn().mockResolvedValue([]) },
     };
 
     const searchRes = await executeSearchWorkshop(

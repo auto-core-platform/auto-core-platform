@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { VehicleStockController } from './vehicle-stock.controller.js';
@@ -21,7 +21,7 @@ type HandlerName = keyof typeof HANDLERS;
 function canActivate(role: string, handler: HandlerName): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(memberRow(role as LegacyRole)),
     },
@@ -72,7 +72,7 @@ describe('preparation fee cost routes permissions (AUT-4682)', () => {
   ): Promise<boolean> {
     const resolver = new PermissionResolver({
       tenantMember: {
-        findFirst: jest
+        findFirst: vi
           .fn<(args: object) => Promise<object | null>>()
           .mockResolvedValue(memberRow(role as LegacyRole)),
       },

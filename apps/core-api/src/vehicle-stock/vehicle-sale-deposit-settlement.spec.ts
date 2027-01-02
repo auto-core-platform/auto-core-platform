@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus, PaymentMethod, Prisma } from '@prisma/client';
 import { settleSalePartPayments } from './vehicle-sale-deposit-settlement.js';
 
@@ -13,11 +13,11 @@ const deposit = {
 
 function fakeTx() {
   return {
-    payment: { create: jest.fn(() => Promise.resolve({ id: 'p1' })) },
+    payment: { create: vi.fn(() => Promise.resolve({ id: 'p1' })) },
     vehicleDeposit: {
-      updateMany: jest.fn(() => Promise.resolve({ count: 1 })),
+      updateMany: vi.fn(() => Promise.resolve({ count: 1 })),
     },
-    invoice: { updateMany: jest.fn(() => Promise.resolve({ count: 1 })) },
+    invoice: { updateMany: vi.fn(() => Promise.resolve({ count: 1 })) },
   };
 }
 

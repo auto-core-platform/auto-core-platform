@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { SalesOrderStatus } from '@prisma/client';
 import {
   buildSalesOrderListWhere,
@@ -22,7 +23,7 @@ describe('sales order list cursor helpers', () => {
       expect(
         resolveSalesOrderCursorSort(
           sortField,
-          sortDirection as 'asc' | 'desc' | undefined,
+          sortDirection,
         ),
       ).toMatchObject({ field, direction });
     },

@@ -1,17 +1,18 @@
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleListingExportState } from '@prisma/client';
 import { applyListingContentHashUpdate } from './vehicle-listing-hash-sync.js';
 
 describe('applyListingContentHashUpdate', () => {
   it('skips channel dirtying when revision guard does not match', async () => {
     const vehicleListing = {
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     };
     const vehicleListingChannel = {
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
     };
     const prisma = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           make: 'VW',
           model: 'Golf',
           year: 2020,
@@ -26,13 +27,13 @@ describe('applyListingContentHashUpdate', () => {
         }),
       },
       vehicleEquipmentSelection: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       vehicleEquipmentFreeTextItem: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       vehicleMedia: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       vehicleListing,
       vehicleListingChannel,

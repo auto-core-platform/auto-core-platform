@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { REDACTED_APPROVAL_LINK } from './notification-body-redaction.js';
 import { NotificationOutboxReplayService } from './notification-outbox-replay.service.js';
@@ -10,10 +19,10 @@ describe('NotificationOutboxReplayService', () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   let prisma: {
-    notificationOutbox: { findFirst: jest.Mock; updateMany: jest.Mock };
+    notificationOutbox: { findFirst: Mock; updateMany: Mock };
   };
-  let tenantContext: { getAuthenticatedUser: jest.Mock };
-  let wakeUps: { enqueueWakeUp: jest.Mock };
+  let tenantContext: { getAuthenticatedUser: Mock };
+  let wakeUps: { enqueueWakeUp: Mock };
   let service: NotificationOutboxReplayService;
 
   /** A FAILED email row whose body is still stored: the replayable case. */
@@ -41,13 +50,13 @@ describe('NotificationOutboxReplayService', () => {
   beforeEach(() => {
     prisma = {
       notificationOutbox: {
-        findFirst: jest.fn().mockResolvedValue(failedEmailRow()),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(failedEmailRow()),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    tenantContext = { getAuthenticatedUser: jest.fn() };
+    tenantContext = { getAuthenticatedUser: vi.fn() };
     signedInAs('OWNER');
-    wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+    wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
     service = new NotificationOutboxReplayService(
       prisma as never,
       tenantContext as never,
@@ -56,7 +65,7 @@ describe('NotificationOutboxReplayService', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('role', () => {
@@ -258,7 +267,7 @@ describe('NotificationOutboxReplayService', () => {
   });
 
   it('keeps the row PENDING and still reports it replayed when the wake-up cannot be queued', async () => {
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     wakeUps.enqueueWakeUp.mockRejectedValue(

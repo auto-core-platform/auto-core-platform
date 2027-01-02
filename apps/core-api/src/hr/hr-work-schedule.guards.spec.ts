@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ForbiddenException,
   NotFoundException,
@@ -30,7 +31,7 @@ describe('hr-work-schedule.guards', () => {
   describe('assertScheduleEmployee', () => {
     it('rejects an employee that is not in the tenant', async () => {
       const prisma = {
-        employee: { findFirst: jest.fn().mockResolvedValue(null) },
+        employee: { findFirst: vi.fn().mockResolvedValue(null) },
       };
 
       await expect(
@@ -50,7 +51,7 @@ describe('hr-work-schedule.guards', () => {
     it('accepts an employee in the tenant', async () => {
       const prisma = {
         employee: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'employee-1' }),
         },
       };
 
@@ -67,7 +68,7 @@ describe('hr-work-schedule.guards', () => {
     it('rejects an employee of another site like an unknown one (AUT-4928)', async () => {
       const prisma = {
         employee: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'employee-1' }),
         },
       };
 
@@ -84,7 +85,7 @@ describe('hr-work-schedule.guards', () => {
 
   describe('assertAuthorizedScheduleSite', () => {
     const siteContext = {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
 
     it('rejects a site outside the caller authorized sites', async () => {

@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   prepareCollective,
   returnedPennyLine,
@@ -67,7 +68,7 @@ describe('collective invoice snapshot v3 (AUT-4537)', () => {
   });
 
   it('is resolved for printing with the number of the invoice', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
+    const findFirst = vi.fn().mockResolvedValue({
       id: 'invoice-1',
       status: 'ISSUED',
       invoice_number: 'RE-1',

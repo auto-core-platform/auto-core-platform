@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, PurchaseOrderStatus } from '@prisma/client';
 import { loadFreeIncoming } from './replenishment-supply.js';
 
@@ -40,7 +40,7 @@ function db(
   lines: ReturnType<typeof line>[],
   transfers: ReturnType<typeof jobTransfer>[],
 ) {
-  const findMany = jest.fn(
+  const findMany = vi.fn(
     (args: { where: { purchase_order: { status: { in: string[] } } } }) =>
       Promise.resolve(
         lines.filter((entry) =>
@@ -52,7 +52,7 @@ function db(
   );
   return {
     purchaseOrderItem: { findMany },
-    stockTransferLine: { findMany: jest.fn(() => Promise.resolve(transfers)) },
+    stockTransferLine: { findMany: vi.fn(() => Promise.resolve(transfers)) },
   } as never;
 }
 

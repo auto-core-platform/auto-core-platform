@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   actualValueToStore,
@@ -42,22 +43,22 @@ describe('AUT-4240 trade-in actual value', () => {
   function db(country: 'AT' | 'DE', actual: number | null) {
     return {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ legal_entity: { country_iso: country } }),
       },
       vehiclePurchase: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'p',
           purchase_price: d(5000),
           trade_in_actual_value: actual === null ? null : d(actual),
         }),
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
     };
   }
   const scope = { tenantId: 't', siteId: 's', standard: false };
-  const ledger = { append: jest.fn() };
+  const ledger = { append: vi.fn() };
   beforeEach(() => {
     ledger.append.mockReset();
   });
@@ -110,7 +111,7 @@ describe('AUT-4240 trade-in actual value', () => {
     return {
       ...tx,
       vehicleLedgerEntry: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce({ createdAt: receivedAt })
           .mockResolvedValueOnce(sold ? { id: 'sale-row' } : null)

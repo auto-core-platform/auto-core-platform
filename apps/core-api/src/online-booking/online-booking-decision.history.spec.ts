@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 
 const NOW = new Date('2026-12-10T10:00:00Z'); // a Thursday
@@ -23,8 +24,8 @@ function row(overrides: Record<string, unknown> = {}) {
 }
 
 function setup(rows: unknown[], expired = 0) {
-  const findMany = jest.fn().mockResolvedValue(rows);
-  const count = jest.fn().mockResolvedValue(expired);
+  const findMany = vi.fn().mockResolvedValue(rows);
+  const count = vi.fn().mockResolvedValue(expired);
   const service = new OnlineBookingDecisionService(
     { workshopBookingRequest: { findMany, count } } as never,
     { getTenantId: () => Promise.resolve('t-1') } as never,

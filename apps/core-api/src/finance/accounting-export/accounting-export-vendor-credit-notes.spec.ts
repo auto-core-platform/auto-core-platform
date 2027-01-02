@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, PurchaseTaxCode } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
@@ -58,12 +58,12 @@ describe('supplier credit notes in the accounting export (AUT-2779)', () => {
   });
 
   it('selects a credit by its posting day, without one by its date (AUT-4613)', async () => {
-    const findMany = jest.fn<(args: unknown) => Promise<unknown[]>>(
+    const findMany = vi.fn<(args: unknown) => Promise<unknown[]>>(
       async () => [],
     );
     const prisma = {
       vendorCreditNote: { findMany },
-      legalEntity: { findMany: jest.fn(async () => []) },
+      legalEntity: { findMany: vi.fn(async () => []) },
     } as unknown as PrismaService;
 
     await loadVendorCreditNoteCandidates(

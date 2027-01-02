@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { ConfirmBankTransactionDto } from '../bank-reconciliation/bank-matching.dto.js';
 import { CreateRevenueGroupDto } from '../finance/dto/create-revenue-group.dto.js';

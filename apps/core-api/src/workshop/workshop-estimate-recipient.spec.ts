@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 
 const driver = { id: 'driver' };

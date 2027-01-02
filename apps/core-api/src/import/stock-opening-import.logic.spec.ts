@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportRowAction, LocationType } from '@prisma/client';
 import {
   formatCostBasis,
@@ -276,7 +277,7 @@ describe('planStockOpeningRow', () => {
     ['1.234,5', '1.234,56', '1234.500', '1234.56'],
     ['10.000', '2.50', '10.000', '2.50'],
   ])(
-    'reads quantity %p and unit cost %p (AUT-4307)',
+    'reads quantity %o and unit cost %o (AUT-4307)',
     (quantity, unitCost, readQuantity, readCost) => {
       const row = plan(record({ quantity, unit_cost: unitCost }));
       expect(row.normalized).toMatchObject({
@@ -287,7 +288,7 @@ describe('planStockOpeningRow', () => {
   );
 
   it.each(['1,234,5', '12.34,5', '2,', ',5'])(
-    'refuses the quantity %p',
+    'refuses the quantity %o',
     (quantity) => {
       expect(plan(record({ quantity })).action).toBe(ImportRowAction.ERROR);
     },

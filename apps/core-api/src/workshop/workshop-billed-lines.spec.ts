@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import {
   guardBilledLines,
@@ -13,8 +14,8 @@ describe('workshop billed lines', () => {
   });
 
   function fakeTx(invoices: unknown[], taskBearer: CostBearer = 'CUSTOMER') {
-    const findMany = jest.fn().mockResolvedValue(invoices);
-    const findTask = jest.fn().mockResolvedValue({ cost_bearer: taskBearer });
+    const findMany = vi.fn().mockResolvedValue(invoices);
+    const findTask = vi.fn().mockResolvedValue({ cost_bearer: taskBearer });
     const tx = {
       invoice: { findMany },
       workshopTask: { findFirst: findTask },

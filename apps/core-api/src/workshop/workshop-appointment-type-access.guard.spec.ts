@@ -1,15 +1,16 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { WorkshopAppointmentTypeAccessGuard } from './workshop-appointment-type-access.guard.js';
 
 function build(opts: { permissions: string[]; onlineBooking: boolean }) {
   const resolver = {
-    resolveUser: jest
+    resolveUser: vi
       .fn()
       .mockResolvedValue({ permissions: new Set(opts.permissions) }),
   };
   const prisma = {
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ online_booking_enabled: opts.onlineBooking }),
     },

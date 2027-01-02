@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma, SupplierEInvoiceReceipt } from '@prisma/client';
 import {
   isAttachableReceipt,
@@ -44,8 +44,8 @@ describe('loadEInvoiceRelations (AUT-4302)', () => {
     iban: null,
   });
   const readerOf = (activeBill: { id: string; vendor_id: string } | null) => {
-    const findVendors = jest.fn(() => Promise.resolve([vendorOf('v-2')]));
-    const findBills = jest.fn(() => Promise.resolve([]));
+    const findVendors = vi.fn(() => Promise.resolve([vendorOf('v-2')]));
+    const findBills = vi.fn(() => Promise.resolve([]));
     const db = {
       vendor: {
         findMany: findVendors,

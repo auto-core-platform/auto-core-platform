@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { collectFileBillToIds } from './customer-import.file-bill-to.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 

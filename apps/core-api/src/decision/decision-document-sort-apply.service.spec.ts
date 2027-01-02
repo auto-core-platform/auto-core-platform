@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { DecisionDocumentSortApplier } from './decision-document-sort-apply.service.js';
 import type { ProviderCall } from './decision-live-apply.types.js';
 
@@ -22,30 +23,30 @@ function answer(choice: string): ProviderCall {
 function buildApplier(options: { tier?: 'AUTO' | 'PROPOSE' | 'HUMAN_ONLY' }) {
   const prisma = {
     documentBrandAsset: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const shadow = {
     resolveTraceId: () => TRACE_ID,
-    isShadowEnabled: jest.fn().mockReturnValue(false),
+    isShadowEnabled: vi.fn().mockReturnValue(false),
   };
   const policy = {
-    evaluateAction: jest.fn().mockResolvedValue({
+    evaluateAction: vi.fn().mockResolvedValue({
       tier: options.tier ?? 'AUTO',
       reasons: ['base_tier_auto'],
     }),
   };
   const proposals = {
-    persistPendingAction: jest.fn().mockResolvedValue({ id: 'proposal-1' }),
+    persistPendingAction: vi.fn().mockResolvedValue({ id: 'proposal-1' }),
   };
   const modes = {
-    resolveEffectiveMode: jest.fn().mockResolvedValue('live'),
+    resolveEffectiveMode: vi.fn().mockResolvedValue('live'),
   };
   const providerClient = {
     providerId: 'openrouter-jev',
-    ask: jest.fn().mockResolvedValue(answer('Lieferschein')),
+    ask: vi.fn().mockResolvedValue(answer('Lieferschein')),
   };
-  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const applier = new DecisionDocumentSortApplier(
     prisma as never,
     shadow as never,

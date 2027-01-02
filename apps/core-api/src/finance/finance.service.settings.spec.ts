@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { FinanceService } from './finance.service.js';
 import {
@@ -49,15 +50,15 @@ function build(
         ],
   });
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ role: options.role ?? 'OWNER' }),
   } as unknown as TenantContextService;
   const activeSite =
     options.activeSite === undefined ? SITE_SALES : options.activeSite;
   const siteContext = {
-    tryGetSite: jest
+    tryGetSite: vi
       .fn()
       .mockResolvedValue(activeSite ? { id: activeSite } : null),
   } as unknown as SiteContextService;
@@ -71,10 +72,10 @@ function build(
 
 describe('FinanceService settings per legal entity (AUT-1651)', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: NOW });
+    vi.useFakeTimers({ now: NOW });
   });
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('getSettings', () => {
@@ -189,7 +190,7 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
 
     it('takes the row lock for yesterday right after midnight in Vienna (AUT-4900)', async () => {
       const { service, tx, mocks } = build();
-      jest.setSystemTime(new Date('2026-12-07T23:30:00.000Z'));
+      vi.setSystemTime(new Date('2026-12-07T23:30:00.000Z'));
       const book = (day: string) =>
         service.validateTransactionDate(
           new Date(`${day}T00:00:00.000Z`),
@@ -601,7 +602,7 @@ describe('FinanceService default revenue groups (AUT-2595)', () => {
   it('rejects a default group that is not an active group of the tenant', async () => {
     const { service, prisma } = build();
     Object.assign(prisma, {
-      revenueGroup: { count: jest.fn().mockResolvedValue(0) },
+      revenueGroup: { count: vi.fn().mockResolvedValue(0) },
     });
     await expect(
       service.updateSettings({ default_revenue_group_labor_id: 999 }),
@@ -612,7 +613,7 @@ describe('FinanceService default revenue groups (AUT-2595)', () => {
 
   it('lets an admin clear a default group without any lookup', async () => {
     const { service, prisma } = build({ role: 'ADMIN' });
-    const count = jest.fn();
+    const count = vi.fn();
     Object.assign(prisma, { revenueGroup: { count } });
     await service.updateSettings({ default_revenue_group_labor_id: null });
     expect(count).not.toHaveBeenCalled();
@@ -640,10 +641,10 @@ describe('invoice number in the new year (AUT-3467)', () => {
   }
 
   beforeEach(() => {
-    jest.useFakeTimers({ now: JANUARY });
+    vi.useFakeTimers({ now: JANUARY });
   });
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('reads 1 for each legal entity as the 2027 series has no counter yet', async () => {
@@ -733,10 +734,10 @@ describe('invoice number in the new year (AUT-3467)', () => {
 
 describe('number series against issued invoices (AUT-3468)', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: NOW });
+    vi.useFakeTimers({ now: NOW });
   });
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   const year = calendarYearInTimeZone(NOW, 'Europe/Vienna');

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AutosignFailedRequestService } from './autosign-failed-request.service.js';
 
 const TENANT = 'tenant-1';
@@ -26,15 +27,15 @@ const failed = {
 function setup(connectionExists = true) {
   const prisma = {
     autosignConnection: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(connectionExists ? { id: CONNECTION } : null),
     },
-    signatureRequest: { findMany: jest.fn().mockResolvedValue([failed]) },
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    signatureRequest: { findMany: vi.fn().mockResolvedValue([failed]) },
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }) },
   };
   const requests = {
-    retryFailed: jest.fn().mockResolvedValue({
+    retryFailed: vi.fn().mockResolvedValue({
       id: 'req-2',
       status: 'PREPARING',
       replaces_request_id: 'req-1',

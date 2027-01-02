@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mocked } from 'vitest';
 import { Readable } from 'node:stream';
 import { HEADERS_METADATA } from '@nestjs/common/constants.js';
 import type { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
@@ -15,7 +16,7 @@ import type { WarrantyClaimService } from './warranty-claim.service.js';
 
 describe('WarrantyClaimController', () => {
   let controller: WarrantyClaimController;
-  let pdfService: jest.Mocked<
+  let pdfService: Mocked<
     Pick<
       WarrantyClaimPdfService,
       'getPdf' | 'requestGeneration' | 'generateNow'
@@ -24,9 +25,9 @@ describe('WarrantyClaimController', () => {
 
   beforeEach(() => {
     pdfService = {
-      getPdf: jest.fn(),
-      requestGeneration: jest.fn(),
-      generateNow: jest.fn(),
+      getPdf: vi.fn(),
+      requestGeneration: vi.fn(),
+      generateNow: vi.fn(),
     };
     controller = new WarrantyClaimController(
       {} as unknown as WarrantyClaimService,

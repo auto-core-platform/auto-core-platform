@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { createEnvFiskalyCredentialResolver } from './fiskaly-credentials.js';
 
 const resolve = createEnvFiskalyCredentialResolver({
@@ -25,7 +26,7 @@ describe('createEnvFiskalyCredentialResolver', () => {
   });
 
   it.each([undefined, '', 'not json', 'null'])(
-    'resolves nothing when the secret is %p',
+    'resolves nothing when the secret is %o',
     async (raw) => {
       const broken = createEnvFiskalyCredentialResolver({
         FISKALY_CREDENTIALS_JSON: raw,

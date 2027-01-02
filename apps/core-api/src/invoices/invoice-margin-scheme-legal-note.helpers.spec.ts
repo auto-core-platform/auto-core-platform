@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InvoiceTaxMode } from '@prisma/client';
 import {
   DEFAULT_AT_PROFILE_CODE,

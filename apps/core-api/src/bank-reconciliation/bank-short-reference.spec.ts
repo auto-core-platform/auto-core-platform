@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, type BankTransaction } from '@prisma/client';
 import { loadShortReferences } from './bank-short-reference.js';
 
@@ -24,7 +24,7 @@ const scope = {
 };
 
 async function load(reference: string, rows: ReturnType<typeof invoice>[]) {
-  const findMany = jest.fn<(args: unknown) => Promise<unknown[]>>();
+  const findMany = vi.fn<(args: unknown) => Promise<unknown[]>>();
   findMany.mockResolvedValue(rows);
   const db = {
     invoice: { findMany },

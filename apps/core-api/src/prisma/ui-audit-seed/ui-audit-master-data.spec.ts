@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { upsertBays } from './ui-audit-master-data.js';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 
@@ -5,16 +6,16 @@ type BayRow = { id: string; name: string; is_active: boolean };
 
 function buildCtx(rows: BayRow[]) {
   const bay = {
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async ({ where }: { where: { name: string } }) =>
         rows.find((r) => r.name === where.name) ?? null,
     ),
-    create: jest.fn(async ({ data }: { data: { name: string } }) => {
+    create: vi.fn(async ({ data }: { data: { name: string } }) => {
       const row = { id: `new-${data.name}`, name: data.name, is_active: true };
       rows.push(row);
       return row;
     }),
-    update: jest.fn(async ({ where }: { where: { id: string } }) => {
+    update: vi.fn(async ({ where }: { where: { id: string } }) => {
       const row = rows.find((r) => r.id === where.id);
       if (row) row.is_active = true;
       return row;

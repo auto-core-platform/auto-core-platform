@@ -1,22 +1,23 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CloudTasksService } from '../common/services/cloud-tasks.service.js';
 import { DocumentBrandingExtractionTaskService } from './document-branding-extraction-task.service.js';
 
 describe('DocumentBrandingExtractionTaskService', () => {
   const cloudTasks = {
-    enqueueDocumentBrandingExtraction: jest.fn(),
+    enqueueDocumentBrandingExtraction: vi.fn(),
   } as unknown as CloudTasksService;
   const prisma = {
-    documentBrandExtraction: { updateMany: jest.fn() },
+    documentBrandExtraction: { updateMany: vi.fn() },
   } as unknown as PrismaService;
   let service: DocumentBrandingExtractionTaskService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.mocked(cloudTasks.enqueueDocumentBrandingExtraction).mockResolvedValue({
+    vi.clearAllMocks();
+    vi.mocked(cloudTasks.enqueueDocumentBrandingExtraction).mockResolvedValue({
       taskId: 'task-1',
     });
-    jest.mocked(prisma.documentBrandExtraction.updateMany).mockResolvedValue({
+    vi.mocked(prisma.documentBrandExtraction.updateMany).mockResolvedValue({
       count: 1,
     });
     service = new DocumentBrandingExtractionTaskService(cloudTasks, prisma);
@@ -50,7 +51,7 @@ describe('DocumentBrandingExtractionTaskService', () => {
   });
 
   it('does not stamp a second dispatch when the worker claimed before bookkeeping', async () => {
-    jest.mocked(prisma.documentBrandExtraction.updateMany)
+    vi.mocked(prisma.documentBrandExtraction.updateMany)
       .mockResolvedValueOnce({ count: 0 })
       .mockResolvedValueOnce({ count: 1 });
 
@@ -74,7 +75,7 @@ describe('DocumentBrandingExtractionTaskService', () => {
   });
 
   it('leaves dispatch fields untouched when enqueue fails', async () => {
-    jest
+    vi
       .mocked(cloudTasks.enqueueDocumentBrandingExtraction)
       .mockRejectedValueOnce(new Error('Cloud Tasks unavailable'));
 

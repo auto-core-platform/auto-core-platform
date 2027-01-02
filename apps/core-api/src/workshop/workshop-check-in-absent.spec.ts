@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   CHECK_IN_ABSENT_ACKNOWLEDGEMENT_TEXT_DE,
   CHECK_IN_ABSENT_ACKNOWLEDGEMENT_TEXT_EN,
@@ -22,8 +23,8 @@ describe('completion without the customer (AUT-3913)', () => {
   describe('recorder name', () => {
     const prisma = (employee: unknown, user: unknown) =>
       ({
-        employee: { findFirst: jest.fn().mockResolvedValue(employee) },
-        user: { findFirst: jest.fn().mockResolvedValue(user) },
+        employee: { findFirst: vi.fn().mockResolvedValue(employee) },
+        user: { findFirst: vi.fn().mockResolvedValue(user) },
       }) as unknown as Parameters<typeof requireCheckInRecorderName>[0];
     const auth = { userId: 'uid', email: 'sam@example.com' };
 

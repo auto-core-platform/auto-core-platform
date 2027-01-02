@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   CUSTOMER_ERASE_TYRE_SETS_STORED,
@@ -13,7 +14,7 @@ const set = (n: number) => ({
 });
 
 const txWith = (sets: Array<ReturnType<typeof set>>) => {
-  const findMany = jest.fn().mockResolvedValue(sets);
+  const findMany = vi.fn().mockResolvedValue(sets);
   return { findMany, tx: { tyreSet: { findMany } } as never };
 };
 

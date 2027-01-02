@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   ConflictException,
   InternalServerErrorException,
   Logger,
@@ -13,14 +22,12 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 describe('AtpService', () => {
   let service: AtpService;
   let prisma: {
-    inventoryStock: { findFirst: jest.Mock };
-    partsReservation: { findMany: jest.Mock };
-    stockTransferReservation: { aggregate: jest.Mock };
-    salesOrderItemPick: { aggregate: jest.Mock };
-    salesOrderItemReservation: { aggregate: jest.Mock };
-    $executeRaw: jest.Mock<
-      Promise<number>,
-      [TemplateStringsArray, ...unknown[]]
+    inventoryStock: { findFirst: Mock };
+    partsReservation: { findMany: Mock };
+    stockTransferReservation: { aggregate: Mock };
+    salesOrderItemPick: { aggregate: Mock };
+    salesOrderItemReservation: { aggregate: Mock };
+    $executeRaw: Mock<(...args: [TemplateStringsArray, ...unknown[]]) => Promise<number>
     >;
   };
   let transactionClient: typeof prisma;
@@ -32,13 +39,13 @@ describe('AtpService', () => {
 
   beforeEach(async () => {
     prisma = {
-      inventoryStock: { findFirst: jest.fn() },
-      partsReservation: { findMany: jest.fn() },
+      inventoryStock: { findFirst: vi.fn() },
+      partsReservation: { findMany: vi.fn() },
       stockTransferReservation: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: {} }),
+        aggregate: vi.fn().mockResolvedValue({ _sum: {} }),
       },
       salesOrderItemPick: {
-        aggregate: jest.fn().mockResolvedValue({
+        aggregate: vi.fn().mockResolvedValue({
           _sum: {
             quantity: null,
             released_quantity: null,
@@ -47,18 +54,18 @@ describe('AtpService', () => {
         }),
       },
       salesOrderItemReservation: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { quantity: null } }),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { quantity: null } }),
       },
-      $executeRaw: jest.fn(),
+      $executeRaw: vi.fn(),
     };
     transactionClient = {
-      inventoryStock: { findFirst: jest.fn() },
-      partsReservation: { findMany: jest.fn() },
+      inventoryStock: { findFirst: vi.fn() },
+      partsReservation: { findMany: vi.fn() },
       stockTransferReservation: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: {} }),
+        aggregate: vi.fn().mockResolvedValue({ _sum: {} }),
       },
       salesOrderItemPick: {
-        aggregate: jest.fn().mockResolvedValue({
+        aggregate: vi.fn().mockResolvedValue({
           _sum: {
             quantity: null,
             released_quantity: null,
@@ -67,9 +74,9 @@ describe('AtpService', () => {
         }),
       },
       salesOrderItemReservation: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { quantity: null } }),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { quantity: null } }),
       },
-      $executeRaw: jest.fn(),
+      $executeRaw: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -78,11 +85,11 @@ describe('AtpService', () => {
         { provide: PrismaService, useValue: prisma },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue(TENANT_ID) },
+          useValue: { getTenantId: vi.fn().mockResolvedValue(TENANT_ID) },
         },
         {
           provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue(SITE_ID) },
+          useValue: { getSiteId: vi.fn().mockResolvedValue(SITE_ID) },
         },
       ],
     }).compile();
@@ -91,7 +98,7 @@ describe('AtpService', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('reserves a fractional quantity with a tenant/site/non-tote predicate', async () => {
@@ -310,7 +317,7 @@ describe('AtpService', () => {
       quantity_reserved: new Prisma.Decimal('1.1'),
       catalog_item: { unit: 'l' },
     });
-    const loggerError = jest
+    const loggerError = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
 
@@ -337,7 +344,7 @@ describe('AtpService', () => {
       quantity_reserved: new Prisma.Decimal('1.1'),
       catalog_item: { unit: 'l' },
     });
-    const loggerError = jest
+    const loggerError = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
 
@@ -352,7 +359,7 @@ describe('AtpService', () => {
   });
 
   it('sums read-side availability as 0 for a bin reserved above on-hand instead of failing (AUT-3123)', () => {
-    const loggerError = jest
+    const loggerError = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
 

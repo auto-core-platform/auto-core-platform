@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { EmployeeRole } from '@prisma/client';
 import { effectiveHours } from './workshop-planner.hours.js';
 import { buildCapacityMechanics } from './workshop-capacity.mechanics.js';
@@ -5,7 +6,7 @@ import { applyShare, loadProductiveShares } from './workshop-capacity.share.js';
 
 describe('productive share as capacity (AUT-3066)', () => {
   const sharesFor = (records: object[]) => {
-    const findMany = jest.fn().mockResolvedValue(records);
+    const findMany = vi.fn().mockResolvedValue(records);
     return {
       findMany,
       load: loadProductiveShares(

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { AtpService } from '../../inventory/atp.service.js';
 import { dropFromJobSlice, holdForJob } from './supplier-return-job-slice.js';
@@ -7,10 +7,10 @@ const decimal = (value: number) => new Prisma.Decimal(value);
 
 /** A transaction holding one order slice of a job with `quantity` ordered and `received` in the tote. */
 function transaction(quantity: number, received: number) {
-  const ok = () => jest.fn(async () => ({ count: 1 }));
+  const ok = () => vi.fn(async () => ({ count: 1 }));
   return {
     partsReservation: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         id: 'slice',
         quantity: decimal(quantity),
         quantity_received: decimal(received),
@@ -18,10 +18,10 @@ function transaction(quantity: number, received: number) {
         requisition_line: null,
       })),
       updateMany: ok(),
-      create: jest.fn(async () => ({ id: 'held' })),
+      create: vi.fn(async () => ({ id: 'held' })),
     },
     workshopTask: { updateMany: ok() },
-    inventoryStock: { findFirst: jest.fn(async () => ({ id: 'stock' })) },
+    inventoryStock: { findFirst: vi.fn(async () => ({ id: 'stock' })) },
   };
 }
 type Fake = ReturnType<typeof transaction>;
@@ -60,7 +60,7 @@ describe('job reservation of complained units', () => {
 
   it('holds accepted units for the job and reserves them', async () => {
     const tx = transaction(4, 3);
-    const reserveOnHand = jest.fn(async () => undefined);
+    const reserveOnHand = vi.fn(async () => undefined);
 
     await holdForJob(
       asTx(tx),

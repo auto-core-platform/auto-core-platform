@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, StockTransferStatus } from '@prisma/client';
 import { attachLineAvailability } from './stock-transfer-availability.js';
 import type { SerializedStockTransfer } from './stock-transfer-serializer.js';
@@ -27,8 +28,8 @@ function serialized(
 }
 
 function clientWith(rows: unknown[], own: unknown[] = []) {
-  const findMany = jest.fn().mockResolvedValue(rows);
-  const reservations = jest.fn().mockResolvedValue(own);
+  const findMany = vi.fn().mockResolvedValue(rows);
+  const reservations = vi.fn().mockResolvedValue(own);
   return {
     client: {
       inventoryStock: { findMany },

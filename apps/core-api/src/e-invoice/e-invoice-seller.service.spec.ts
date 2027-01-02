@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { AuditService } from '../audit/audit.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -6,7 +6,7 @@ import { EInvoiceSellerService } from './e-invoice-seller.service.js';
 
 /** A seller that is switched on while its release evidence is gone (AUT-4292). */
 function activeSellerWithoutEvidence() {
-  const updateMany = jest.fn(async () => ({ count: 1 }));
+  const updateMany = vi.fn(async () => ({ count: 1 }));
   const seller = {
     seller_contact_name: null,
     electronic_address: null,

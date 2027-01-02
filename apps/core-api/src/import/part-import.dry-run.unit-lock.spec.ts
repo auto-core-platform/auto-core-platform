@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ImportJobOptions } from './import.types.js';
 import { planPartDryRun } from './part-import.dry-run.js';
@@ -21,8 +22,8 @@ function setup(count: number, lockedIds: string[] = []) {
     specs: null,
   }));
   const lockTable = () => ({
-    findFirst: jest.fn(),
-    groupBy: jest.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+    groupBy: vi.fn().mockResolvedValue([]),
   });
   const tables = {
     inventoryStock: lockTable(),

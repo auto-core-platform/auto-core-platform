@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readBearerTokenFromAuthorizationHeader } from './read-bearer-authorization.js';
 
 describe('readBearerTokenFromAuthorizationHeader', () => {

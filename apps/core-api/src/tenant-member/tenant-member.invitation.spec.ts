@@ -1,3 +1,12 @@
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { Logger } from '@nestjs/common';
 import type { Auth } from 'firebase-admin/auth';
 import type { EmailProviderResolver } from '../notifications/email/email-provider.resolver.js';
@@ -25,8 +34,8 @@ describe('TenantInvitationService', () => {
   const resolver = { resolve: () => fake } as unknown as EmailProviderResolver;
   const service = new TenantInvitationService(resolver);
   const auth = {
-    generatePasswordResetLink: jest.fn(),
-  } as unknown as Auth & { generatePasswordResetLink: jest.Mock };
+    generatePasswordResetLink: vi.fn(),
+  } as unknown as Auth & { generatePasswordResetLink: Mock };
   const env = { ...process.env };
 
   beforeEach(() => {
@@ -85,7 +94,7 @@ describe('TenantInvitationService', () => {
   });
 
   it('keeps the link out of the log when a provider error repeats it', async () => {
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     fake.failNext(
@@ -134,7 +143,7 @@ describe('buildInvitationMessage', () => {
 describe('resolveInvitationStatuses', () => {
   it('marks members without a first sign-in as INVITED', async () => {
     const auth = {
-      getUsers: jest.fn().mockResolvedValue({
+      getUsers: vi.fn().mockResolvedValue({
         users: [
           { uid: 'a', metadata: { lastSignInTime: null } },
           {
@@ -153,7 +162,7 @@ describe('resolveInvitationStatuses', () => {
 
   it('returns an empty map when Firebase fails', async () => {
     const auth = {
-      getUsers: jest.fn().mockRejectedValue(new Error('down')),
+      getUsers: vi.fn().mockRejectedValue(new Error('down')),
     } as unknown as Auth;
 
     expect((await resolveInvitationStatuses(auth, ['a'])).size).toBe(0);

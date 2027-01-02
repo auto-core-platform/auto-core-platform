@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildSnapshot, logoPng } from './typst-pdf.spec.support.js';
 import { validateTypstSnapshot } from './typst-snapshot.js';

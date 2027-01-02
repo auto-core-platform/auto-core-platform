@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AuditLogAction, ImportRowAction } from '@prisma/client';
 import { applyLaborOperationImportRow } from './labor-operation-import.apply.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -11,11 +12,11 @@ function createApplyHarness(options: {
   } | null;
   operationFitments?: Array<Record<string, unknown>>;
 }) {
-  const fitmentUpdate = jest.fn();
-  const fitmentCreate = jest.fn().mockResolvedValue({ id: 'fit-new' });
+  const fitmentUpdate = vi.fn();
+  const fitmentCreate = vi.fn().mockResolvedValue({ id: 'fit-new' });
   const tx = {
     laborOperation: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'op-1',
         tenant_id: 'tenant-1',
         code: 'AW-100',
@@ -26,23 +27,23 @@ function createApplyHarness(options: {
         category_id: null,
         fitments: options.operationFitments ?? [],
       }),
-      update: jest.fn().mockResolvedValue({ id: 'op-1' }),
-      create: jest.fn(),
+      update: vi.fn().mockResolvedValue({ id: 'op-1' }),
+      create: vi.fn(),
     },
     laborFitment: {
-      findFirst: jest.fn().mockResolvedValue(options.existingFitment ?? null),
+      findFirst: vi.fn().mockResolvedValue(options.existingFitment ?? null),
       update: fitmentUpdate,
       create: fitmentCreate,
     },
     externalIdMapping: {
-      upsert: jest.fn().mockResolvedValue({}),
-      create: jest.fn(),
+      upsert: vi.fn().mockResolvedValue({}),
+      create: vi.fn(),
     },
-    auditLog: { create: jest.fn() },
-    importJobRow: { update: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: vi.fn() },
+    importJobRow: { update: vi.fn().mockResolvedValue({}) },
   };
   const audit: Pick<ImportAuditWriter, 'writeEntityAudit'> = {
-    writeEntityAudit: jest.fn().mockResolvedValue(undefined),
+    writeEntityAudit: vi.fn().mockResolvedValue(undefined),
   };
   const ctx = {
     tenantId: 'tenant-1',

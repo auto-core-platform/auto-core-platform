@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SYSTEM_PRISMA_OMITS_TENANT_MODELS,
   SystemPrismaService,
@@ -95,19 +95,19 @@ describe('SystemPrismaService', () => {
 
 describe('createSystemPrismaTransactionClient', () => {
   const fakeClient = {
-    user: { findFirst: jest.fn() },
-    tenant: { findMany: jest.fn() },
-    tenantMember: { findMany: jest.fn() },
-    platformAdmin: { findFirst: jest.fn() },
-    laborEntry: { findMany: jest.fn() },
-    financeSettings: { create: jest.fn() },
-    attendanceEvent: { findMany: jest.fn() },
-    customer: { findMany: jest.fn() },
-    vehicle: { findMany: jest.fn() },
-    auditLog: { create: jest.fn(), findMany: jest.fn() },
-    tenantRole: { findMany: jest.fn() },
-    tenantMemberRoleAssignment: { createMany: jest.fn() },
-    $executeRaw: jest.fn(),
+    user: { findFirst: vi.fn() },
+    tenant: { findMany: vi.fn() },
+    tenantMember: { findMany: vi.fn() },
+    platformAdmin: { findFirst: vi.fn() },
+    laborEntry: { findMany: vi.fn() },
+    financeSettings: { create: vi.fn() },
+    attendanceEvent: { findMany: vi.fn() },
+    customer: { findMany: vi.fn() },
+    vehicle: { findMany: vi.fn() },
+    auditLog: { create: vi.fn(), findMany: vi.fn() },
+    tenantRole: { findMany: vi.fn() },
+    tenantMemberRoleAssignment: { createMany: vi.fn() },
+    $executeRaw: vi.fn(),
   };
 
   it('forwards allowlisted delegates', () => {

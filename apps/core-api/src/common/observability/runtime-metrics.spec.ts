@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createServer,
   get,
@@ -111,7 +112,7 @@ describe('runtime metrics', () => {
   it('reports who waited for a connection or for the image slot', async () => {
     const databaseUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL = 'postgresql://direct:5432/core';
-    const waiting = jest
+    const waiting = vi
       .spyOn(Pool.prototype, 'waitingCount', 'get')
       .mockReturnValue(3);
     const release = fillImageDecodeSlot();

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   isSameRequesterName,
   findRequesterNameIds,
@@ -67,7 +68,7 @@ describe('requester name lookup (AUT-3780)', () => {
   });
 
   it('runs one capped, tenant-scoped query per distinct name', async () => {
-    const findMany = jest.fn().mockResolvedValue([{ id: 'c-1' }]);
+    const findMany = vi.fn().mockResolvedValue([{ id: 'c-1' }]);
 
     const ids = await findRequesterNameIds(
       { customer: { findMany } } as never,

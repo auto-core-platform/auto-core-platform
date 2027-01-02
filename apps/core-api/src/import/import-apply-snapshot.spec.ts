@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ImportJobStatus,
   ImportRowAction,
@@ -29,9 +30,9 @@ import type { ImportApplyJob } from './import-type-handler.js';
 
 describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   const dummyAudit = {
-    writeEntityAudit: jest.fn().mockResolvedValue(undefined),
-    writeImportJobAudit: jest.fn().mockResolvedValue(undefined),
-    writeImportJobUndoAudit: jest.fn().mockResolvedValue(undefined),
+    writeEntityAudit: vi.fn().mockResolvedValue(undefined),
+    writeImportJobAudit: vi.fn().mockResolvedValue(undefined),
+    writeImportJobUndoAudit: vi.fn().mockResolvedValue(undefined),
   } as any;
 
   const baseJob: ImportApplyJob = {
@@ -42,26 +43,26 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   };
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('Customer apply', () => {
     it('sets entity_id on import_job_rows when creating a customer', async () => {
       const tx = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          create: jest.fn().mockResolvedValue({ id: 'cust-123' }),
+          create: vi.fn().mockResolvedValue({ id: 'cust-123' }),
         },
         externalIdMapping: {
-          create: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 
@@ -120,24 +121,24 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(existingCustomer),
-          update: jest
+          findFirst: vi.fn().mockResolvedValue(existingCustomer),
+          update: vi
             .fn()
             .mockResolvedValue({ ...existingCustomer, first_name: 'NewFirst' }),
         },
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: vi.fn().mockResolvedValue([]),
         externalIdMapping: {
-          upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 
@@ -196,16 +197,16 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
         further_phone_digits: null,
       };
       const tx = {
-        $queryRaw: jest.fn().mockResolvedValue([]),
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(stored),
-          update: jest.fn().mockResolvedValue(stored),
+          findFirst: vi.fn().mockResolvedValue(stored),
+          update: vi.fn().mockResolvedValue(stored),
         },
         externalIdMapping: {
-          upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
-        importJobRow: { update: jest.fn().mockResolvedValue({}) },
+        importJobRow: { update: vi.fn().mockResolvedValue({}) },
       } as any;
 
       await applyCustomerImportRow(
@@ -266,30 +267,30 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
-        $queryRaw: jest.fn().mockResolvedValue([]),
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          create: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({
             ...existingCustomer,
             custom_fields: { tier: 'Gold' },
           }),
-          findFirst: jest.fn().mockResolvedValue(existingCustomer),
-          update: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue(existingCustomer),
+          update: vi.fn().mockResolvedValue({
             ...existingCustomer,
             custom_fields: { tier: 'Platinum' },
           }),
         },
         externalIdMapping: {
-          create: jest.fn().mockResolvedValue({ id: 'map-1' }),
-          upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'map-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 
@@ -358,12 +359,12 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Vehicle apply', () => {
     it('sets entity_id on CREATE and before_snapshot_json on UPDATE', async () => {
       const tx = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-        brand: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+        brand: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
         vehicle: {
-          create: jest.fn().mockResolvedValue({ id: 'veh-123' }),
-          findFirst: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({ id: 'veh-123' }),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'veh-123',
             tenant_id: 'tenant-1',
             make: 'VW',
@@ -377,14 +378,14 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
             customer_id: null,
             first_registration_date: new Date('2020-05-15T00:00:00.000Z'),
           }),
-          update: jest.fn().mockResolvedValue({ id: 'veh-123' }),
+          update: vi.fn().mockResolvedValue({ id: 'veh-123' }),
         },
         externalIdMapping: {
-          create: jest.fn().mockResolvedValue({ id: 'map-1' }),
-          upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'map-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 
@@ -459,26 +460,26 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-        brand: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+        brand: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
         vehicle: {
-          create: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({
             ...existingVehicle,
             custom_fields: { fleet_code: 'NEW-1' },
           }),
-          findFirst: jest.fn().mockResolvedValue(existingVehicle),
-          update: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue(existingVehicle),
+          update: vi.fn().mockResolvedValue({
             ...existingVehicle,
             custom_fields: { fleet_code: 'UPD-1' },
           }),
         },
         externalIdMapping: {
-          create: jest.fn().mockResolvedValue({ id: 'map-1' }),
-          upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'map-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 
@@ -547,10 +548,10 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Labor operation apply', () => {
     it('sets entity_id on CREATE and before_snapshot_json on UPDATE', async () => {
       const tx = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         laborOperation: {
-          create: jest.fn().mockResolvedValue({ id: 'labor-1' }),
-          findFirst: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({ id: 'labor-1' }),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'labor-1',
             tenant_id: 'tenant-1',
             code: 'INSP-1',
@@ -561,14 +562,14 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
             category_id: null,
             fitments: [],
           }),
-          update: jest.fn().mockResolvedValue({ id: 'labor-1' }),
+          update: vi.fn().mockResolvedValue({ id: 'labor-1' }),
         },
         externalIdMapping: {
-          create: jest.fn().mockResolvedValue({ id: 'map-1' }),
-          upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'map-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 
@@ -637,29 +638,29 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'c-1', tenant_id: 'tenant-1' }),
         },
         vehicle: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue({ customer_id: null }),
         },
         vehicleParty: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValueOnce([])
             .mockResolvedValue([existingParty]),
-          findFirst: jest.fn().mockResolvedValue(existingParty),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          update: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue(existingParty),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          update: vi.fn().mockResolvedValue({
             id: 'party-1',
             vehicle_id: 'v-1',
             customer_id: 'c-1',
@@ -667,7 +668,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
             valid_from: new Date('2020-01-01T00:00:00.000Z'),
             valid_to: null,
           }),
-          create: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({
             id: 'party-created',
             vehicle_id: 'v-1',
             customer_id: 'c-1',
@@ -677,10 +678,10 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
           }),
         },
         externalIdMapping: {
-          create: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 
@@ -752,12 +753,12 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Vehicle due date apply', () => {
     it('sets entity_id on CREATE and before_snapshot_json on UPDATE', async () => {
       const tx = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }),
         },
         vehicleNotice: {
-          create: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({
             id: 'notice-1',
             vehicle_id: 'v-1',
             type: 'SERVICE_DUE',
@@ -766,23 +767,23 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
             due_mileage: null,
             external_ref: 'DUE-1',
           }),
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'notice-1',
             tenant_id: 'tenant-1',
             due_date: new Date('2024-01-01T00:00:00.000Z'),
             due_mileage: 100000,
             body: 'Old note',
           }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         vehicleInspectionRecord: {
-          create: jest.fn().mockResolvedValue({ id: 'insp-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'insp-1' }),
         },
         externalIdMapping: {
-          create: jest.fn().mockResolvedValue({ id: 'map-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'map-1' }),
         },
         importJobRow: {
-          update: jest.fn().mockResolvedValue({}),
+          update: vi.fn().mockResolvedValue({}),
         },
       } as any;
 

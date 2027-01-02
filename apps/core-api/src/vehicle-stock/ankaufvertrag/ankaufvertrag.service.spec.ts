@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PermissionResolver } from '../../permissions/permission-resolver.js';
@@ -24,7 +24,7 @@ const ARCHIVE = {
 function costVisibilityFor(role: string) {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(memberRow(role as LegacyRole)),
     },
@@ -43,33 +43,33 @@ function setup(overrides: Record<string, unknown> = {}, role = 'OWNER') {
   const rows: Row[] = [];
   const prisma = {
     vehiclePurchase: {
-      findFirst: jest.fn(async () => purchase),
-      updateMany: jest
+      findFirst: vi.fn(async () => purchase),
+      updateMany: vi
         .fn<(args: unknown) => Promise<{ count: number }>>()
         .mockResolvedValue({ count: 1 }),
     },
     vehiclePurchaseContractVersion: {
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         [...rows].sort((a, b) => b.version - a.version),
       ),
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async ({ where }: { where: { version: number } }) =>
           rows.find((row) => row.version === where.version) ?? null,
       ),
-      create: jest.fn(async ({ data }: { data: Row }) => {
+      create: vi.fn(async ({ data }: { data: Row }) => {
         rows.push({ ...data, createdAt: new Date() });
       }),
     },
-    $transaction: jest.fn(async (run: (tx: unknown) => unknown) =>
+    $transaction: vi.fn(async (run: (tx: unknown) => unknown) =>
       run({
-        documentBrandProfile: { findFirst: jest.fn(async () => null) },
-        $queryRaw: jest.fn(async () => []),
+        documentBrandProfile: { findFirst: vi.fn(async () => null) },
+        $queryRaw: vi.fn(async () => []),
       }),
     ),
   };
   const archives = {
-    renderAndArchive: jest.fn(async () => ARCHIVE),
-    read: jest
+    renderAndArchive: vi.fn(async () => ARCHIVE),
+    read: vi
       .fn<(ref: unknown, pointer: unknown) => Promise<Buffer>>()
       .mockResolvedValue(Buffer.from('%PDF')),
   };

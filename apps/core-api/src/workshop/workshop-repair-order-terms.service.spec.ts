@@ -1,21 +1,21 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { WorkshopRepairOrderTermsService } from './workshop-repair-order-terms.service.js';
 
 const approvedAt = new Date('2026-03-01T10:00:00.000Z');
 
 function setup(options: { previous?: number; entity?: boolean } = {}) {
-  const create = jest.fn((args: { data: Record<string, unknown> }) =>
+  const create = vi.fn((args: { data: Record<string, unknown> }) =>
     Promise.resolve({ ...args.data, approved_at: approvedAt }),
   );
   const prisma = {
     legalEntity: {
-      findFirst: jest.fn(() =>
+      findFirst: vi.fn(() =>
         Promise.resolve(options.entity === false ? null : { id: 'le1' }),
       ),
     },
     repairOrderTermsVersion: {
-      findFirst: jest.fn(() =>
+      findFirst: vi.fn(() =>
         Promise.resolve(
           options.previous
             ? {
@@ -29,7 +29,7 @@ function setup(options: { previous?: number; entity?: boolean } = {}) {
       ),
       create,
     },
-    user: { findFirst: jest.fn(() => Promise.resolve({ id: 'user-1' })) },
+    user: { findFirst: vi.fn(() => Promise.resolve({ id: 'user-1' })) },
   };
   const tenantContext = {
     getTenantId: () => Promise.resolve('t1'),

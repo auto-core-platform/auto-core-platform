@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { attachPickerlDue } from './attach-pickerl-due.js';
 
 /** AUT-4238: the Austauschplakette hint is never shown after a heavy defect. */

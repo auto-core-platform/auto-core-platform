@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, WorkshopLineItemType } from '@prisma/client';
 import { refreshSiteOverrunState } from './workshop-estimate-deviation-refresh.js';
 
@@ -34,7 +35,7 @@ function stub(
 ) {
   const ids = Array.from({ length: count }, (_, i) => i);
   const overrun = {
-    findMany: jest.fn().mockResolvedValue(
+    findMany: vi.fn().mockResolvedValue(
       withRows
         ? ids.map((i) => ({
             id: `o${i}`,
@@ -49,13 +50,13 @@ function stub(
           }))
         : [],
     ),
-    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-    createMany: jest.fn().mockResolvedValue({ count: count }),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    createMany: vi.fn().mockResolvedValue({ count: count }),
   };
-  const auditLog = { createMany: jest.fn() };
+  const auditLog = { createMany: vi.fn() };
   const prisma = {
     workshopEstimateVersion: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         ids.map((i) => ({
           id: `v${i}`,
           snapshot: { totals: { total_gross: '192.00' }, lines: [] },
@@ -63,17 +64,17 @@ function stub(
         })),
       ),
     },
-    site: { findFirst: jest.fn().mockResolvedValue(null) },
+    site: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopOrder: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(ids.map((i) => order(`order-${i}`, unitPrice))),
     },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
     workshopEstimateOverrun: overrun,
     auditLog,
-    $transaction: jest.fn(async (cb: (tx: unknown) => unknown) =>
+    $transaction: vi.fn(async (cb: (tx: unknown) => unknown) =>
       cb({ workshopEstimateOverrun: overrun, auditLog }),
     ),
   };

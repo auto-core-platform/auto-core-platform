@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { occasionOf } from './tyre-prepare-occasion.js';
 
 const task = (title: string, declined = false) => ({

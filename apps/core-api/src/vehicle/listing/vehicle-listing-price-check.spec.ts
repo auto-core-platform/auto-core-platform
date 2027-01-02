@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { listingPriceWarnings } from './vehicle-listing-price-check.js';
 
@@ -8,7 +8,7 @@ const money = (value: number) => new Prisma.Decimal(value);
 function db(einstand: number, taxBasis: string | null = 'DEALER_MARGIN') {
   return {
     vehicleLedgerEntry: {
-      findMany: jest.fn<() => Promise<object[]>>().mockResolvedValue([
+      findMany: vi.fn<() => Promise<object[]>>().mockResolvedValue([
         {
           entry_type: 'PURCHASE',
           amount: money(einstand),
@@ -20,12 +20,12 @@ function db(einstand: number, taxBasis: string | null = 'DEALER_MARGIN') {
       ]),
     },
     vehiclePurchase: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<object>>()
         .mockResolvedValue({ tax_basis: taxBasis }),
     },
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<object>>()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
@@ -71,7 +71,7 @@ describe('listingPriceWarnings', () => {
     [11999, 15000, ['LARGE_CHANGE']],
     [18000, 15000, []],
     [18001, 15000, ['LARGE_CHANGE']],
-  ])('asks only above 20 %%: %d from %d', async (price, saved, expected) => {
+  ])('asks only above 20 %: %d from %d', async (price, saved, expected) => {
     await expect(warnings(price, saved)).resolves.toEqual(expected);
   });
 

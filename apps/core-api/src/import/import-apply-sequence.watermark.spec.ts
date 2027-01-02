@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { advanceContiguousApplySeqWatermark } from './import-apply-sequence.js';
 
 describe('advanceContiguousApplySeqWatermark', () => {

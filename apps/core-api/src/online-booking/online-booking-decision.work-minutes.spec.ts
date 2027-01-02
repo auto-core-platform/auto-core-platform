@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 
 /** Held Mon 2030-03-04, 08:00-14:00 Vienna. */
@@ -20,11 +21,11 @@ const HELD = {
 };
 
 function build(pause: { break_start: string; break_end: string } | null) {
-  const none = { findMany: jest.fn().mockResolvedValue([]) };
+  const none = { findMany: vi.fn().mockResolvedValue([]) };
   const prisma = {
-    workshopBookingRequest: { findMany: jest.fn().mockResolvedValue([HELD]) },
+    workshopBookingRequest: { findMany: vi.fn().mockResolvedValue([HELD]) },
     workshopOpeningHour: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           weekday: 1,
           is_closed: false,
@@ -35,7 +36,7 @@ function build(pause: { break_start: string; break_end: string } | null) {
       ]),
     },
     workshopHoliday: none,
-    site: { findFirst: jest.fn().mockResolvedValue(null) },
+    site: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopOrder: none,
     customer: none,
     vehicle: none,
@@ -43,8 +44,8 @@ function build(pause: { break_start: string; break_end: string } | null) {
   const service = new OnlineBookingDecisionService(
     ...([
       prisma,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
-      { getSiteId: jest.fn().mockResolvedValue('site-1') },
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') },
     ] as unknown as ConstructorParameters<typeof OnlineBookingDecisionService>),
   );
   return { service, prisma };

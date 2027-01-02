@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MechanicIdentityService } from './mechanic-identity.service.js';
 import {
@@ -11,22 +12,22 @@ describe('MechanicIdentityService', () => {
   let service: MechanicIdentityService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     service = new MechanicIdentityService(mockPrisma, mockTenantContext);
-    (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
+    (mockTenantContext.getAuthenticatedUser as Mock).mockReturnValue({
       userId: 'user-1',
       email: 'tech@workshop.at',
       tenantId: TENANT_ID,
       role: 'TECH',
     });
-    (mockTenantContext.getTenantId as jest.Mock).mockResolvedValue(TENANT_ID);
+    (mockTenantContext.getTenantId as Mock).mockResolvedValue(TENANT_ID);
   });
 
   // ─── resolveMechanic ────────────────────────────────────────────────────
 
   describe('resolveMechanic()', () => {
     it('throws ForbiddenException when there is no authenticated user', async () => {
-      (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue(
+      (mockTenantContext.getAuthenticatedUser as Mock).mockReturnValue(
         undefined,
       );
 
@@ -36,7 +37,7 @@ describe('MechanicIdentityService', () => {
     });
 
     it('throws NotFoundException when no linked MECHANIC employee is found', async () => {
-      (mockPrisma.employee.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.employee.findFirst as Mock).mockResolvedValue(null);
 
       await expect(service.resolveMechanic()).rejects.toThrow(
         NotFoundException,
@@ -44,7 +45,7 @@ describe('MechanicIdentityService', () => {
     });
 
     it('returns the employee id when user is TECH and employee is linked', async () => {
-      (mockPrisma.employee.findFirst as jest.Mock).mockResolvedValue({
+      (mockPrisma.employee.findFirst as Mock).mockResolvedValue({
         id: MECHANIC_ID,
       });
 
@@ -52,7 +53,7 @@ describe('MechanicIdentityService', () => {
     });
 
     it('queries employee by session userId (firebaseUid), tenant_id, MECHANIC role, and is_active', async () => {
-      (mockPrisma.employee.findFirst as jest.Mock).mockResolvedValue({
+      (mockPrisma.employee.findFirst as Mock).mockResolvedValue({
         id: MECHANIC_ID,
       });
 

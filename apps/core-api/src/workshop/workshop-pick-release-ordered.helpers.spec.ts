@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { PartsReservationStatus, Prisma } from '@prisma/client';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
@@ -25,19 +26,19 @@ function arrange(reservations: ReturnType<typeof slice>[], line: unknown = {
   workshop_task_id: 'task-1',
 }) {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(line) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    workshopTaskLineItem: { findFirst: vi.fn().mockResolvedValue(line) },
     partsReservation: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValueOnce(reservations.map(({ id }) => ({ id })))
         .mockResolvedValueOnce(reservations),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    partsRequisitionLine: { findMany: jest.fn().mockResolvedValue([]) },
+    partsRequisitionLine: { findMany: vi.fn().mockResolvedValue([]) },
     partsRequisition: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
   };
   return tx;

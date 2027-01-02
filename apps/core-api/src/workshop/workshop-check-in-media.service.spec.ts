@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { WorkshopMediaPurpose } from '@prisma/client';
 import sharp from 'sharp';
@@ -78,19 +79,19 @@ function file(
 function setup() {
   const tx = {
     workshopCheckIn: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopMedia: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn(),
-      delete: jest.fn().mockResolvedValue(undefined),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      delete: vi.fn().mockResolvedValue(undefined),
     },
     employee: {
-      findFirst: jest.fn().mockResolvedValue({ id: EMPLOYEE_ID }),
+      findFirst: vi.fn().mockResolvedValue({ id: EMPLOYEE_ID }),
     },
-    $queryRaw: jest.fn().mockResolvedValue([
+    $queryRaw: vi.fn().mockResolvedValue([
       {
         id: CHECK_IN_ID,
         workshop_order_id: ORDER_ID,
@@ -110,32 +111,32 @@ function setup() {
 
   const prisma = {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }),
+      findFirst: vi.fn().mockResolvedValue({ id: ORDER_ID }),
     },
     workshopCheckIn: {
-      findFirst: jest.fn().mockResolvedValue({ id: CHECK_IN_ID }),
+      findFirst: vi.fn().mockResolvedValue({ id: CHECK_IN_ID }),
     },
     workshopMedia: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
-    $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }) },
+    $transaction: vi.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ userId: 'u-1', email: 'u@x.test', role: 'OWNER' }),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ID) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ID) };
   const mediaStorage = {
-    uploadCheckInPhoto: jest.fn().mockResolvedValue(STORED),
-    uploadCheckInSignature: jest.fn().mockResolvedValue(STORED),
-    generateSignedReadUrl: jest.fn().mockResolvedValue('https://signed.test/x'),
-    deleteObjectIfExists: jest.fn().mockResolvedValue(undefined),
+    uploadCheckInPhoto: vi.fn().mockResolvedValue(STORED),
+    uploadCheckInSignature: vi.fn().mockResolvedValue(STORED),
+    generateSignedReadUrl: vi.fn().mockResolvedValue('https://signed.test/x'),
+    deleteObjectIfExists: vi.fn().mockResolvedValue(undefined),
   };
 
   const service = new WorkshopCheckInMediaService(

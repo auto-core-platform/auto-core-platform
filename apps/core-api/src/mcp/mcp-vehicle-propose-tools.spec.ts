@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.registry.js';
 import { MCP_REGISTERED_TOOL_INPUT_SCHEMAS } from './mcp-server.factory.js';
@@ -144,7 +145,7 @@ describe('MCP vehicle proposal tools (AUT-614)', () => {
     const deps = {
       prisma: {
         vehicle: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: '00000000-0000-4000-8000-000000000040',
               vin: null,
@@ -155,9 +156,9 @@ describe('MCP vehicle proposal tools (AUT-614)', () => {
             },
           ]),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        customer: { findFirst: vi.fn().mockResolvedValue(null) },
       },
-      tenantContext: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+      tenantContext: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
     } as never;
     const executor = vehicleCreateExecutor(deps, 'vehicle.create');
     const execution = {
@@ -168,7 +169,7 @@ describe('MCP vehicle proposal tools (AUT-614)', () => {
       buildResultSummary: executor.buildResultSummary,
     };
     const agentActionLog = {
-      record: jest.fn().mockResolvedValue({ traceId: 'trace-dry' }),
+      record: vi.fn().mockResolvedValue({ traceId: 'trace-dry' }),
     };
 
     const dryRunResult = await runMcpWriteDryRunPath({
@@ -205,9 +206,9 @@ describe('MCP vehicle proposal tools (AUT-614)', () => {
   it('persists vehicle proposal and replays idempotently on same idempotency_key', async () => {
     const stored: Record<string, unknown>[] = [];
     const tx = {
-      $executeRaw: jest.fn().mockResolvedValue(0),
+      $executeRaw: vi.fn().mockResolvedValue(0),
       agentProposal: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce(null)
           .mockResolvedValueOnce({
@@ -222,7 +223,7 @@ describe('MCP vehicle proposal tools (AUT-614)', () => {
               },
             },
           }),
-        create: jest.fn().mockImplementation(async ({ data }) => {
+        create: vi.fn().mockImplementation(async ({ data }) => {
           stored.push(data);
           return { id: 'proposal-v-1' };
         }),
@@ -230,19 +231,19 @@ describe('MCP vehicle proposal tools (AUT-614)', () => {
     };
     const deps = {
       prisma: {
-        $transaction: jest.fn(
+        $transaction: vi.fn(
           async (work: (client: typeof tx) => Promise<unknown>) => work(tx),
         ),
       },
       agentActionLog: {
-        recordInTransaction: jest
+        recordInTransaction: vi
           .fn()
           .mockResolvedValue({ traceId: 'trace-v-1' }),
       },
       commandIdempotency: {
-        completeInTransaction: jest.fn().mockResolvedValue(undefined),
+        completeInTransaction: vi.fn().mockResolvedValue(undefined),
       },
-      tenantContext: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+      tenantContext: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
     };
     const execution: McpWriteExecution = {
       toolName: 'propose_vehicle_create',

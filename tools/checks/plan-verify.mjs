@@ -43,7 +43,7 @@ function grepFiles(patterns, pathspecs) {
 function namesInTests(file) {
   const { base, dir, name } = path.posix.parse(file)
   if (base === 'migration.sql') return [path.posix.basename(dir)]
-  // Jest does not know the files in test/, so it cannot follow these imports.
+  // These files are not in `followed`: only src/ and scripts/ are.
   const isTestHelper = file.startsWith(`${API}/test/`) && !file.endsWith('.e2e-spec.ts')
   return isTestHelper ? [base, `${path.posix.basename(dir)}/${name}.js`] : [base]
 }
@@ -109,8 +109,8 @@ function planApiTests({ changedFiles, existing, naming, rules }) {
     pattern: API_TEST,
   })
   const leftOut = followed.length > 0 ? wholeApiSpecs(selected, rules) : []
-  const ignore = leftOut.length > 0 ? ['--testPathIgnorePatterns', '/node_modules/', ...leftOut] : []
-  const build = (part) => buildCheckCommand('api-test', ['--findRelatedTests', ...part, '--passWithNoTests', ...ignore])
+  const ignore = leftOut.map((file) => `--exclude=${file}`)
+  const build = (part) => buildCheckCommand('api-test-related', [...part, ...ignore])
   return { commands: splitForCommandLine([...followed, ...selected]).map(build), wide: [...wide, ...setup], leftOut }
 }
 

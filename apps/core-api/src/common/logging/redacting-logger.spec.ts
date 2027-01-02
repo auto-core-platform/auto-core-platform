@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { redactPersonalData } from './redact-personal-data.js';
 import { RedactingLogger } from './redacting-logger.js';
 
@@ -19,7 +20,7 @@ describe('redactPersonalData', () => {
 
 describe('RedactingLogger', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('masks personal data in the message and in the stack trace it writes', () => {
@@ -28,8 +29,8 @@ describe('RedactingLogger', () => {
       written.push(String(chunk));
       return true;
     };
-    jest.spyOn(process.stdout, 'write').mockImplementation(capture);
-    jest.spyOn(process.stderr, 'write').mockImplementation(capture);
+    vi.spyOn(process.stdout, 'write').mockImplementation(capture);
+    vi.spyOn(process.stderr, 'write').mockImplementation(capture);
 
     new RedactingLogger().error(
       'Mail to anna@example.com failed',

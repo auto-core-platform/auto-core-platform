@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CostBearer, Prisma } from '@prisma/client';
 import {
   resolvePartsPrice,

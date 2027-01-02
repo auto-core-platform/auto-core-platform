@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertListingVatDisplay } from './vehicle-listing-vat-display.js';
 
 describe('assertListingVatDisplay', () => {

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { PricingDb } from './parts-pricing.load.js';
 import { pricedCatalogRows } from './parts-pricing.spec.support.js';
@@ -34,12 +34,12 @@ export function groupPricingDb(world: {
   vehicleMake?: number | null;
 }): PricingDb {
   const find = (answer: (args: { where: { id?: string } }) => unknown) =>
-    jest.fn((args: { where: { id?: string } }) =>
+    vi.fn((args: { where: { id?: string } }) =>
       Promise.resolve(answer(args)),
     );
   return {
     catalogItem: {
-      findMany: jest.fn((args: { where: { id: { in: string[] } } }) =>
+      findMany: vi.fn((args: { where: { id: { in: string[] } } }) =>
         Promise.resolve(pricedCatalogRows(args.where, '50.00')),
       ),
     },

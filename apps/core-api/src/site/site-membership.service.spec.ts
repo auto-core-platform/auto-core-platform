@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -30,28 +31,28 @@ const nonAdminUser = {
 function createPrismaMock() {
   const mock = {
     site: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     siteMembership: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      create: jest.fn(),
-      delete: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      delete: vi.fn(),
     },
     tenantMember: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
     tenant: {
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
     },
     user: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
     },
-    $executeRaw: jest.fn(),
-    $transaction: jest.fn(),
+    $executeRaw: vi.fn(),
+    $transaction: vi.fn(),
   };
   mock.$transaction.mockImplementation((callback: (tx: unknown) => unknown) =>
     callback(mock),
@@ -63,19 +64,19 @@ describe('SiteMembershipService', () => {
   let service: SiteMembershipService;
   let prisma: ReturnType<typeof createPrismaMock>;
   let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
   const dashboardRealtime = {
-    emitSiteAccessScopeUpdated: jest.fn(),
-    emitSiteContextUpdated: jest.fn(),
+    emitSiteAccessScopeUpdated: vi.fn(),
+    emitSiteContextUpdated: vi.fn(),
   };
 
   beforeEach(async () => {
     prisma = createPrismaMock();
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue(adminUser),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: vi.fn().mockReturnValue(adminUser),
     };
 
     const module: TestingModule = await Test.createTestingModule({

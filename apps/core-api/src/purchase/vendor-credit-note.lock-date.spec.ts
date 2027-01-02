@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { VendorCreditNoteService } from './vendor-credit-note.service.js';
 import {
@@ -15,8 +16,8 @@ function saveDated(
   settings: object = { lock_date: new Date('2025-11-30T00:00:00.000Z') },
 ) {
   process.env.INVOICE_PDF_BUCKET = 'test-bucket';
-  const lockDate = jest.fn().mockResolvedValue(settings);
-  const create = jest.fn().mockResolvedValue({
+  const lockDate = vi.fn().mockResolvedValue(settings);
+  const create = vi.fn().mockResolvedValue({
     total_amount: D('60'),
     remaining_amount: D('60'),
     tax_rate: D('20'),
@@ -25,28 +26,28 @@ function saveDated(
     return_credits: [],
   });
   const tx = {
-    $queryRaw: jest.fn(),
-    $executeRaw: jest.fn(),
+    $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     legalEntityFinanceSettings: { findFirst: lockDate },
-    vendorCreditNote: { findFirst: jest.fn(), create },
+    vendorCreditNote: { findFirst: vi.fn(), create },
   };
   const service = new VendorCreditNoteService(
     {
       $transaction: (run: (client: typeof tx) => unknown) => run(tx),
-      vendor: { findFirst: jest.fn().mockResolvedValue({ id: 'v1' }) },
+      vendor: { findFirst: vi.fn().mockResolvedValue({ id: 'v1' }) },
       site: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           legal_entity: { id: 'le-2', country_iso: 'AT' },
         }),
       },
-      user: { findFirst: jest.fn().mockResolvedValue(null) },
+      user: { findFirst: vi.fn().mockResolvedValue(null) },
     } as never,
     {
       getTenantId: () => Promise.resolve('t1'),
       getAuthenticatedUser: () => undefined,
     } as never,
     { getSiteId: () => Promise.resolve('s1') } as never,
-    { publishImmutableObject: jest.fn() } as never,
+    { publishImmutableObject: vi.fn() } as never,
   );
   const call = service.create(
     {

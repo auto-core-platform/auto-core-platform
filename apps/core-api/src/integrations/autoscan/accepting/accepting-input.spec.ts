@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readDifference } from './accepting-input.js';
 
 describe('readDifference (AUT-1192)', () => {

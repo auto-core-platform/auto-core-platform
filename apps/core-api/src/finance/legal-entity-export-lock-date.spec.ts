@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertClosedExportPeriod } from './accounting-export/accounting-export-period.js';
 import { asMember } from './closing-permission.spec.support.js';
 import { createFinanceFakeTx } from './legal-entity-finance-settings.spec.support.js';

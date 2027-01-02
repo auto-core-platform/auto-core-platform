@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 import {
   UI_AUDIT_CATALOG_CODES,
@@ -21,7 +21,7 @@ describe('UI audit catalog codes (AUT-1448)', () => {
   });
 
   it('writes tenant-scoped, idempotent updates', async () => {
-    const updateMany = jest.fn<(args: unknown) => Promise<{ count: number }>>();
+    const updateMany = vi.fn<(args: unknown) => Promise<{ count: number }>>();
     updateMany.mockResolvedValue({ count: 1 });
     const ctx = {
       tenantId: 'tenant-1',

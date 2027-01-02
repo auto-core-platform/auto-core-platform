@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parsePickingListNumber, pickingListNumber } from './picking-number.js';
 
 describe('picking list number (AUT-2441)', () => {

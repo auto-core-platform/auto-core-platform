@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   VEHICLE_SALE_ON_LOAN,
@@ -6,9 +7,9 @@ import {
 
 describe('assertVehicleNotOnLoan (AUT-3982)', () => {
   const makeTx = (openBooking: unknown, loan: unknown) => ({
-    vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    vehicle: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     loanerBooking: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValueOnce(openBooking)
         .mockResolvedValueOnce(loan),

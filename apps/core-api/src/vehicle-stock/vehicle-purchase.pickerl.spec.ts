@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import {
   PICKERL_MONTH_PATTERN,
@@ -10,7 +10,7 @@ import {
 const RECEIVED = new Date('2026-05-10T12:00:00.000Z');
 
 function txWith(latest: { year: number; month: number } | null) {
-  const findFirst = jest
+  const findFirst = vi
     .fn<(args: unknown) => Promise<unknown>>()
     .mockResolvedValue(
       latest && {
@@ -18,7 +18,7 @@ function txWith(latest: { year: number; month: number } | null) {
         plaketten_valid_until_month: latest.month,
       },
     );
-  const create = jest.fn<(args: unknown) => Promise<unknown>>();
+  const create = vi.fn<(args: unknown) => Promise<unknown>>();
   return {
     tx: {
       vehicleInspectionRecord: { findFirst, create },
@@ -92,7 +92,7 @@ describe('recordPurchasePickerl', () => {
 
 describe('removePurchasePickerl', () => {
   it('removes only the records of that purchase inside the tenant', async () => {
-    const deleteMany = jest.fn<(args: unknown) => Promise<unknown>>();
+    const deleteMany = vi.fn<(args: unknown) => Promise<unknown>>();
     const tx = {
       vehicleInspectionRecord: { deleteMany },
     } as unknown as Prisma.TransactionClient;

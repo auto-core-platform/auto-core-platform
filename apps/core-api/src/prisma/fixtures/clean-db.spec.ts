@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { TABLE_CLEANERS, cleanDb } from './clean-db.js';
@@ -13,7 +14,7 @@ describe('cleanDb', () => {
     const executedDeletes: string[] = [];
 
     const mockPrisma: any = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([
           { table_name: 'tenants' },
@@ -30,80 +31,80 @@ describe('cleanDb', () => {
           { table_name: 'inventory_transactions' },
         ]),
       tenant: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () => executedDeletes.push('tenants')),
       },
       brand: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () => executedDeletes.push('brands')),
       },
       storageLocation: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('storage_locations'),
           ),
       },
       inventoryStock: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('inventory_stocks'),
           ),
       },
       purchaseOrder: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('purchase_orders'),
           ),
       },
       purchaseOrderItem: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('purchase_order_items'),
           ),
       },
       purchaseInvoice: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('purchase_invoices'),
           ),
       },
       purchaseInvoiceLine: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('purchase_invoice_lines'),
           ),
       },
       partsRequisition: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('parts_requisitions'),
           ),
       },
       partsRequisitionLine: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('parts_requisition_lines'),
           ),
       },
       partsReservation: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('parts_reservations'),
           ),
       },
       inventoryTransaction: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('inventory_transactions'),
@@ -147,7 +148,7 @@ describe('cleanDb', () => {
 
   it('skips tables that do not exist in the database', async () => {
     const mockPrisma: any = {
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
     };
 
     const cleaned = await cleanDb(mockPrisma);
@@ -183,7 +184,7 @@ describe('cleanDb', () => {
   it('runs accounting profile cleaners when those tables exist', async () => {
     const executedDeletes: string[] = [];
     const mockPrisma: any = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([
           { table_name: 'accounting_exports' },
@@ -191,21 +192,21 @@ describe('cleanDb', () => {
           { table_name: 'legal_entities' },
         ]),
       accountingExport: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('accounting_exports'),
           ),
       },
       legalEntityAccountingProfile: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('legal_entity_accounting_profiles'),
           ),
       },
       legalEntity: {
-        deleteMany: jest
+        deleteMany: vi
           .fn()
           .mockImplementation(async () =>
             executedDeletes.push('legal_entities'),
@@ -230,11 +231,11 @@ describe('cleanDb', () => {
   it('deletes self-referencing labor categories with parent_id first', async () => {
     const deleteCalls: unknown[] = [];
     const mockPrisma: any = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ table_name: 'labor_categories' }]),
       laborCategory: {
-        deleteMany: jest.fn().mockImplementation(async (args) => {
+        deleteMany: vi.fn().mockImplementation(async (args) => {
           deleteCalls.push(args ?? 'all');
         }),
       },
@@ -261,19 +262,19 @@ describe('cleanDb', () => {
     const purchaseCleaner = TABLE_CLEANERS[tables.indexOf('vehicle_purchases')];
     const customerCleaner = TABLE_CLEANERS[tables.indexOf('customers')];
     const vehicleSale = {
-      deleteMany: jest.fn().mockResolvedValue({ count: 3 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 3 }),
     };
-    const invoice = { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) };
+    const invoice = { deleteMany: vi.fn().mockResolvedValue({ count: 3 }) };
     const vehicleLedgerEntry = {
-      deleteMany: jest.fn().mockResolvedValue({ count: 6 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 6 }),
     };
     const vehiclePurchase = {
-      deleteMany: jest.fn().mockResolvedValue({ count: 3 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 3 }),
     };
     const vehicle = {
-      findMany: jest.fn().mockResolvedValue([{ id: 'demo-v1' }]),
+      findMany: vi.fn().mockResolvedValue([{ id: 'demo-v1' }]),
     };
-    const customer = { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) };
+    const customer = { deleteMany: vi.fn().mockResolvedValue({ count: 3 }) };
 
     expect(saleIndex).toBeGreaterThan(-1);
     expect(saleIndex).toBeLessThan(vehicleIndex);
@@ -350,7 +351,7 @@ describe('cleanDb', () => {
 
   it('keeps platform agent policy rules when cleaning tenant rules', async () => {
     const agentPolicyRule = {
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     };
     const tables = TABLE_CLEANERS.map((cleaner) => cleaner.table);
     const agentPolicyCleaner =

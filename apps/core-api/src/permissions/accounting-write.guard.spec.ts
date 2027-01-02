@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { CreditNotesController } from '../credit-notes/credit-notes.controller.js';
 import { SavedViewsController } from '../saved-views/saved-views.controller.js';
 import { VehicleSaleController } from '../vehicle-stock/vehicle-sale.controller.js';

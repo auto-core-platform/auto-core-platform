@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 
 describe('salesOrderBarcode (AUT-1205)', () => {

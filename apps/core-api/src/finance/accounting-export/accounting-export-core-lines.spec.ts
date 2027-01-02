@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DATEV_ALLOCATION_RULES } from './accounting-export-allocation-rules.js';
 import { buildInvoiceRows } from './accounting-export-booking-rows.js';
 

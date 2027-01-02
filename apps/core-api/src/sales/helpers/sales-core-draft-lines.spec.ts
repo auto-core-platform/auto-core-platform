@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InvoiceLineKind, LegalEntityCountry, Prisma } from '@prisma/client';
 import {
   deriveDraftCoreLines,

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { classifyDocumentTextHeuristic } from './document-sort.heuristic.js';
 
 describe('classifyDocumentTextHeuristic', () => {

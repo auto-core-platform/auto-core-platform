@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { PlannerBookingDto } from './dto/workshop-planner.dto.js';
 import { withMechanicOverlapWarnings } from './workshop-planner.mechanic-overlaps.js';
 

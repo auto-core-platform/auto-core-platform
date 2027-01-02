@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { Prisma } from '@prisma/client';
 import { WorkshopBoardService } from './workshop-board.service.js';
 
@@ -11,10 +20,10 @@ const OPENING_HOURS = Array.from({ length: 7 }, (_, weekday) => ({
   close_time: '17:00',
 }));
 const SCHEDULE = {
-  assertBayFreeForOrder: jest.fn().mockResolvedValue({ nextBookedAt: null }),
+  assertBayFreeForOrder: vi.fn().mockResolvedValue({ nextBookedAt: null }),
 };
 const SETTINGS = {
-  getSettingsForSite: jest.fn().mockResolvedValue({
+  getSettingsForSite: vi.fn().mockResolvedValue({
     timezone: 'Europe/Vienna',
     openingHours: OPENING_HOURS,
   }),
@@ -26,30 +35,30 @@ describe('WorkshopBoardService.getBoardActive', () => {
   const end = new Date('2026-12-07T09:00:00.000Z');
 
   function build(
-    findMany: jest.Mock,
-    laborFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
-    auditFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
-    outboxFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
-    eventFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
+    findMany: Mock,
+    laborFindMany: Mock = vi.fn().mockResolvedValue([]),
+    auditFindMany: Mock = vi.fn().mockResolvedValue([]),
+    outboxFindMany: Mock = vi.fn().mockResolvedValue([]),
+    eventFindMany: Mock = vi.fn().mockResolvedValue([]),
   ) {
     const prisma = {
       workshopOrder: { findMany },
       auditLog: { findMany: auditFindMany },
       notificationOutbox: { findMany: outboxFindMany },
       domainEvent: { findMany: eventFindMany },
-      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
       laborEntry: { findMany: laborFindMany },
-      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const service = new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -80,7 +89,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns the scheduled window and keeps the tenant/site scope', async () => {
     const { service, findMany } = build(
-      jest
+      vi
         .fn()
         .mockResolvedValue([
           { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
@@ -101,7 +110,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('offers the next status step from the order and task states (AUT-3757)', async () => {
     const { service } = build(
-      jest
+      vi
         .fn()
         .mockResolvedValueOnce([
           {
@@ -124,7 +133,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns concern, purpose and warranty mark within the tenant/site scope (AUT-3741)', async () => {
     const { service, findMany } = build(
-      jest.fn().mockResolvedValue([
+      vi.fn().mockResolvedValue([
         {
           ...baseOrder,
           purpose: 'STOCK_PREP',
@@ -157,7 +166,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('adds the KVA state of the newest estimate version in the same query', async () => {
     const { service, findMany } = build(
-      jest
+      vi
         .fn()
         .mockResolvedValueOnce([
           {
@@ -204,7 +213,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns finished, not handed over orders separately with tenant/site scope (AUT-1861)', async () => {
     const done = new Date('2026-12-07T14:30:00.000Z');
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
@@ -270,7 +279,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
   it('returns the promised pickup of an open order, null when none was promised (AUT-3739)', async () => {
     const promised = new Date('2026-12-07T15:00:00.000Z');
     const { service } = build(
-      jest.fn().mockResolvedValue([
+      vi.fn().mockResolvedValue([
         { ...baseOrder, pickup_promised_at: promised },
         { ...baseOrder, id: 'o2', pickup_promised_at: null },
       ]),
@@ -294,16 +303,16 @@ describe('WorkshopBoardService.getBoardActive', () => {
       pickup_promised_at: null,
     });
     const { service, auditFindMany, outboxFindMany } = build(
-      jest
+      vi
         .fn()
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([order('a'), order('b'), order('c')]),
       undefined,
-      jest.fn().mockResolvedValue([
+      vi.fn().mockResolvedValue([
         { entity_id: 'a', occurred_at: called },
         { entity_id: 'b', occurred_at: called },
       ]),
-      jest
+      vi
         .fn()
         .mockResolvedValue([{ workshop_order_id: 'b', createdAt: mailed }]),
     );
@@ -333,7 +342,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     'counts a contact only for the latest completion: %s (AUT-3756)',
     async (_label, from_status, to_status, expected) => {
       const called = new Date('2026-12-07T10:00:00.000Z');
-      const eventFindMany = jest.fn().mockResolvedValue([
+      const eventFindMany = vi.fn().mockResolvedValue([
         {
           entity_id: 'a',
           occurred_at: new Date('2026-12-07T15:00:00.000Z'),
@@ -341,7 +350,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
         },
       ]);
       const { service } = build(
-        jest
+        vi
           .fn()
           .mockResolvedValueOnce([])
           .mockResolvedValueOnce([
@@ -353,7 +362,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
             },
           ]),
         undefined,
-        jest.fn().mockResolvedValue([{ entity_id: 'a', occurred_at: called }]),
+        vi.fn().mockResolvedValue([{ entity_id: 'a', occurred_at: called }]),
         undefined,
         eventFindMany,
       );
@@ -373,7 +382,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
   );
 
   it('returns the order priority within the tenant and site scope (AUT-3740)', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       { ...baseOrder, priority: 'URGENT' },
       { ...baseOrder, id: 'o2', priority: null },
     ]);
@@ -389,7 +398,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
   });
 
   it('returns an empty completed list when nothing is waiting for pickup', async () => {
-    const { service } = build(jest.fn().mockResolvedValue([]));
+    const { service } = build(vi.fn().mockResolvedValue([]));
     const result = await service.getBoardActive();
     expect(result.completed).toEqual([]);
   });
@@ -404,7 +413,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
       line_items: [],
     });
     const { service, laborFindMany } = build(
-      jest.fn().mockResolvedValue([
+      vi.fn().mockResolvedValue([
         {
           ...baseOrder,
           scheduled_start_at: null,
@@ -416,7 +425,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
           ],
         },
       ]),
-      jest.fn().mockResolvedValue([
+      vi.fn().mockResolvedValue([
         {
           workshop_task_id: 't1',
           started_at: since,
@@ -464,7 +473,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     'task status %s with closed entry reason %s gives pauseReason %s',
     async (status, reason, expected) => {
       const { service } = build(
-        jest.fn().mockResolvedValue([
+        vi.fn().mockResolvedValue([
           {
             ...baseOrder,
             scheduled_start_at: null,
@@ -480,7 +489,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
             ],
           },
         ]),
-        jest.fn().mockResolvedValue([
+        vi.fn().mockResolvedValue([
           {
             workshop_task_id: 't1',
             started_at: start,
@@ -499,7 +508,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns null for unplanned orders', async () => {
     const { service } = build(
-      jest
+      vi
         .fn()
         .mockResolvedValue([
           { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
@@ -515,10 +524,10 @@ describe('WorkshopBoardService.getBoardActive', () => {
   });
 
   describe('day filter (Europe/Vienna)', () => {
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('keeps on-floor, unplanned and overdue orders but drops appointments after the day', async () => {
-      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      const { service, findMany } = build(vi.fn().mockResolvedValue([]));
       await service.getBoardActive('2026-12-06');
 
       const where = findMany.mock.calls[0][0].where;
@@ -532,7 +541,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
 
     it('uses the summer-time offset for the day boundary', async () => {
-      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      const { service, findMany } = build(vi.fn().mockResolvedValue([]));
       await service.getBoardActive('2026-07-10');
 
       const where = findMany.mock.calls[0][0].where;
@@ -542,8 +551,8 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
 
     it('defaults to today in Vienna, not in UTC', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-06T23:30:00.000Z') });
-      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      vi.useFakeTimers({ now: new Date('2026-12-06T23:30:00.000Z') });
+      const { service, findMany } = build(vi.fn().mockResolvedValue([]));
       await service.getBoardActive();
 
       // 23:30Z on the 6th is already the 7th in Vienna, so the cut-off is the start of the 8th.
@@ -553,7 +562,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
 
     it('rejects a calendar-impossible date', async () => {
-      const { service, findMany } = build(jest.fn());
+      const { service, findMany } = build(vi.fn());
       await expect(service.getBoardActive('2026-02-31')).rejects.toThrow(
         'valid YYYY-MM-DD',
       );
@@ -563,23 +572,23 @@ describe('WorkshopBoardService.getBoardActive', () => {
 });
 
 describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
-  function build(findMany: jest.Mock) {
+  function build(findMany: Mock) {
     const prisma = {
       workshopOrder: { findMany },
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+      inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
     };
     return new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -587,7 +596,7 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
   }
 
   it('adds INVOICED and COMPLETED-with-live-invoice orders of the board day (not the pickup set), still scoped to tenant and site', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await build(findMany).getBoardActive('2026-12-07', true);
 
     const where = findMany.mock.calls[0][0].where;
@@ -611,7 +620,7 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
   });
 
   it('keeps finished orders out by default', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await build(findMany).getBoardActive('2026-12-07');
 
     const where = findMany.mock.calls[0][0].where;
@@ -630,7 +639,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
   ])(
     'asks only for active plannable rows of the tenant, never %s staff by default',
     async () => {
-      const findMany = jest.fn().mockResolvedValue([
+      const findMany = vi.fn().mockResolvedValue([
         {
           id: 'm1',
           name: 'Mech',
@@ -643,21 +652,21 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
       const prisma = {
         employee: { findMany },
         site: {
-          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+          findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
         },
-        bay: { findMany: jest.fn().mockResolvedValue([]) },
-        attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-        employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
-        leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+        bay: { findMany: vi.fn().mockResolvedValue([]) },
+        attendanceEvent: { findMany: vi.fn().mockResolvedValue([]) },
+        employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
+        leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
       };
       const service = new WorkshopBoardService(
         prisma as never,
         {
-          getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-          getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+          getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+          getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
         } as never,
-        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-        { appendInTx: jest.fn() },
+        { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+        { appendInTx: vi.fn() },
         SETTINGS as never,
         SCHEDULE as never,
         {} as never,
@@ -688,7 +697,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
   it('keeps only mechanics whose current schedule version is at the active site', async () => {
     const prisma = {
       employee: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             row('here', 'site-1'),
@@ -698,21 +707,21 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
           ]),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
-      bay: { findMany: jest.fn().mockResolvedValue([]) },
-      attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
-      leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+      bay: { findMany: vi.fn().mockResolvedValue([]) },
+      attendanceEvent: { findMany: vi.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
+      leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const service = new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -736,7 +745,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
     async (role) => {
       const prisma = {
         employee: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'm1',
               name: 'm1',
@@ -748,27 +757,27 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
           ]),
         },
         site: {
-          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+          findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
         },
-        bay: { findMany: jest.fn().mockResolvedValue([]) },
+        bay: { findMany: vi.fn().mockResolvedValue([]) },
         attendanceEvent: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([
               { employee_id: 'm1', type: 'CLOCK_IN', occurred_at: new Date() },
             ]),
         },
-        employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
-        leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+        employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
+        leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
       };
       const service = new WorkshopBoardService(
         prisma as never,
         {
-          getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-          getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+          getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+          getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
         } as never,
-        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-        { appendInTx: jest.fn() },
+        { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+        { appendInTx: vi.fn() },
         SETTINGS as never,
         SCHEDULE as never,
         {} as never,
@@ -790,11 +799,11 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
     new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -813,12 +822,12 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
   it('sums only LABOR quantities of all tasks as plannedLaborHours', async () => {
     const part = { ...labor(9), type: 'PART', item_no: 'P1' };
     const prisma = {
-      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: vi.fn().mockResolvedValue([]) },
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'o1',
             order_number: 'WO-1',
@@ -858,8 +867,8 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
           },
         ]),
       },
-      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
     };
 
     const result = await service(prisma).getBoardActive();
@@ -889,7 +898,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
     });
     const prisma = {
       employee: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             row('works', [{ site_id: null, days: [day(true)] }]),
@@ -898,12 +907,12 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
           ]),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'UTC' }),
       },
-      bay: { findMany: jest.fn().mockResolvedValue([]) },
-      attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
-      leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+      bay: { findMany: vi.fn().mockResolvedValue([]) },
+      attendanceEvent: { findMany: vi.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
+      leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
     };
 
     const result = await service(prisma).getBoardResources();
@@ -934,9 +943,9 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
   // Wed 2026-12-09 10:00 Vienna; only the clock is faked, promises keep working.
   const NOW = new Date('2026-12-09T09:00:00.000Z');
   beforeEach(() => {
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: NOW,
-      doNotFake: [
+      toNotFake: [
         'nextTick',
         'setImmediate',
         'clearImmediate',
@@ -948,7 +957,7 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
       ],
     });
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   const order = (
     id: string,
@@ -1089,24 +1098,24 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
     ],
   ])('%s', async (_name, over, today, total, date) => {
     const prisma = {
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: vi.fn().mockResolvedValue([]) },
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([order('o1', over)]),
+        findMany: vi.fn().mockResolvedValue([order('o1', over)]),
       },
-      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
-      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const service = new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -1145,7 +1154,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
     ];
     const prisma = {
       employee: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'm1',
             name: 'm1',
@@ -1157,21 +1166,21 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
         ]),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
-      bay: { findMany: jest.fn().mockResolvedValue([]) },
-      attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
-      leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+      bay: { findMany: vi.fn().mockResolvedValue([]) },
+      attendanceEvent: { findMany: vi.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
+      leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const service = new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -1190,7 +1199,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
   it('reports no clock events for another board day, only the leave of that day', async () => {
     const prisma = {
       employee: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'm1',
             name: 'm1',
@@ -1210,13 +1219,13 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
         ]),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
-      bay: { findMany: jest.fn().mockResolvedValue([]) },
-      attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
+      bay: { findMany: vi.fn().mockResolvedValue([]) },
+      attendanceEvent: { findMany: vi.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
       leaveRequest: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             { employee_id: 'm2', end_on: new Date('2999-01-03T00:00:00Z') },
@@ -1226,11 +1235,11 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
     const service = new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -1273,10 +1282,10 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
   ) {
     // What `findPickLineCoverage` reads: the PENDING_PICK catalog lines and the free stock in the bin.
     const prisma = {
-      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: vi.fn().mockResolvedValue([]) },
       workshopTaskLineItem: {
-        findMany: jest.fn().mockResolvedValue(
+        findMany: vi.fn().mockResolvedValue(
           lines
             .filter(
               (line) =>
@@ -1292,10 +1301,10 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
             })),
         ),
       },
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: vi.fn().mockResolvedValue([]) },
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'o1',
             order_number: 'WO-1',
@@ -1329,7 +1338,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
         ]),
       },
       inventoryStock: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockImplementation((args: { where: { location?: object } }) =>
             Promise.resolve(
@@ -1348,17 +1357,17 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
           ),
       },
       catalogItem: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'c1', sku: 'KAT-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'c1', sku: 'KAT-1' }]),
       },
     };
     const service = new WorkshopBoardService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       SCHEDULE as never,
       {} as never,
@@ -1449,12 +1458,12 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
   const BAY_ID = '22222222-2222-4222-8222-222222222222';
   const CONFLICT = { code: 'WORKSHOP_BAY_OCCUPIED' };
 
-  function build(bayId: string | null, assertBayFree: jest.Mock) {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+  function build(bayId: string | null, assertBayFree: Mock) {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const tx = { workshopOrder: { updateMany } };
     const prisma = {
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: ORDER_ID,
           status: 'INTAKE',
           mechanic_id: null,
@@ -1462,7 +1471,7 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
           scheduled_start_at: null,
           scheduled_end_at: null,
         }),
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           id: ORDER_ID,
           order_number: 'WO-1',
           status: 'INTAKE',
@@ -1474,15 +1483,15 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
         }),
       },
       bay: {
-        findFirst: jest.fn().mockResolvedValue({ id: BAY_ID, is_active: true }),
+        findFirst: vi.fn().mockResolvedValue({ id: BAY_ID, is_active: true }),
       },
-      $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
+      $transaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
     };
     const service = new WorkshopBoardService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { appendInTx: jest.fn() },
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: vi.fn() },
       SETTINGS as never,
       { assertBayFreeForOrder: assertBayFree } as never,
       {} as never,
@@ -1491,7 +1500,7 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
   }
 
   it('saves nothing when the shared bay check rejects the bay', async () => {
-    const assertBayFree = jest.fn().mockRejectedValue(CONFLICT);
+    const assertBayFree = vi.fn().mockRejectedValue(CONFLICT);
     const { service, updateMany } = build(null, assertBayFree);
 
     await expect(
@@ -1502,7 +1511,7 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
 
   it('runs the shared bay check inside the transaction and then saves', async () => {
     const nextBookedAt = new Date('2026-08-21T12:00:00.000Z');
-    const assertBayFree = jest.fn().mockResolvedValue({ nextBookedAt });
+    const assertBayFree = vi.fn().mockResolvedValue({ nextBookedAt });
     const { service, updateMany, tx } = build(null, assertBayFree);
 
     await expect(
@@ -1521,7 +1530,7 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
     ['the bay does not change', BAY_ID, BAY_ID],
     ['the bay is unassigned', BAY_ID, null],
   ])('skips the bay check when %s', async (_label, current, requested) => {
-    const assertBayFree = jest.fn();
+    const assertBayFree = vi.fn();
     const { service } = build(current, assertBayFree);
 
     await service.assignBoard({ orderId: ORDER_ID, bayId: requested });

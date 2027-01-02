@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   vendorMatchText,
   vendorSearchMatch,
@@ -82,7 +83,7 @@ describe('supplier search (AUT-3706)', () => {
   ])(
     'WHEN %s finds %j THEN the phonetic fallback is %s',
     async (text, hits, phonetic) => {
-      const findMany = jest.fn().mockResolvedValue(hits);
+      const findMany = vi.fn().mockResolvedValue(hits);
       const result = await resolveVendorSearchWhere(
         { vendor: { findMany } },
         { tenant_id: 't' },

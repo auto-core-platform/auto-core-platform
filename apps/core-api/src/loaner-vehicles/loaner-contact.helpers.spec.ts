@@ -1,9 +1,9 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { recordLoanerContact } from './loaner-contact.helpers.js';
 
 function client(user: object | null, count = 1) {
-  const findFirst = jest.fn(async () => user);
-  const updateMany = jest.fn(async () => ({ count }));
+  const findFirst = vi.fn(async () => user);
+  const updateMany = vi.fn(async () => ({ count }));
   return {
     findFirst,
     updateMany,

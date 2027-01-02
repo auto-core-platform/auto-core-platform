@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleTestDriveService } from './vehicle-test-drive.service.js';
 
 const row = (erase_after: Date | null) => ({
@@ -22,7 +22,7 @@ const serviceWith = (rows: unknown[]) =>
   new VehicleTestDriveService(
     {
       vehicleTestDrive: {
-        findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(rows),
+        findMany: vi.fn<() => Promise<unknown>>().mockResolvedValue(rows),
       },
     } as never,
     { getTenantId: async () => 't1' } as never,

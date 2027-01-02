@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   customerPhones,
   dedupePhones,
@@ -68,7 +69,7 @@ describe('customer phones (AUT-4905)', () => {
     ['0316 555123', '0316 555124', false],
     ['Zentrale', ' Zentrale ', true],
     [null, '', false],
-  ])('compares %p with %p as %p', (a, b, same) => {
+  ])('compares %o with %o as %o', (a, b, same) => {
     expect(isSamePhone(a, b)).toBe(same);
   });
 
@@ -135,12 +136,12 @@ describe('customer phones (AUT-4905)', () => {
 
   it('computes the columns from the row it reads after the lock', async () => {
     const order: string[] = [];
-    const findFirst = jest.fn(() => {
+    const findFirst = vi.fn(() => {
       order.push('read');
       return Promise.resolve(stored());
     });
     const tx = {
-      $queryRaw: jest.fn(() => {
+      $queryRaw: vi.fn(() => {
         order.push('lock');
         return Promise.resolve([]);
       }),

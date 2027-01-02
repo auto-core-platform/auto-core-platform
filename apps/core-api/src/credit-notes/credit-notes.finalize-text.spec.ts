@@ -1,11 +1,11 @@
-import { jest } from '@jest/globals';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CreditNoteStatus } from '@prisma/client';
 import { CreditNotesService } from './credit-notes.service.js';
 
 describe('CreditNotesService reason that no PDF font can show', () => {
-  const transaction = jest.fn();
+  const transaction = vi.fn();
   const prisma = {
-    creditNote: { findFirst: jest.fn(async () => null) },
+    creditNote: { findFirst: vi.fn(async () => null) },
     $transaction: transaction,
   };
   const service = new CreditNotesService(
@@ -26,7 +26,7 @@ describe('CreditNotesService reason that no PDF font can show', () => {
   };
 
   beforeAll(() => {
-    jest.spyOn(internals, 'loadCreditNote').mockImplementation(async () => ({
+    vi.spyOn(internals, 'loadCreditNote').mockImplementation(async () => ({
       id: 'cn-1',
       site_id: 'site-1',
       status: CreditNoteStatus.DRAFT,
@@ -34,7 +34,7 @@ describe('CreditNotesService reason that no PDF font can show', () => {
       version: 1,
       items: [],
     }));
-    jest
+    vi
       .spyOn(internals, 'assertCreditWriteAccess')
       .mockImplementation(async () => undefined);
   });

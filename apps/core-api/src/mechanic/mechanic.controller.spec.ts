@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
@@ -33,20 +34,20 @@ describe('MechanicController', () => {
   let controller: MechanicController;
 
   const mockMechanicService = {
-    resolveMechanic: jest.fn().mockResolvedValue(MECHANIC_ID),
-    getMechanicQueue: jest.fn().mockResolvedValue([]),
-    getMechanicDayOverview: jest.fn(),
-    getMechanicTaskDetail: jest.fn(),
-    getMechanicTaskScope: jest.fn(),
-    startTask: jest.fn(),
-    switchTask: jest.fn(),
-    pauseTask: jest.fn(),
-    completeTask: jest.fn(),
-    saveDiagnostics: jest.fn(),
-    requestPart: jest.fn(),
-    createMediaUploadPolicy: jest.fn(),
-    saveMediaMetadata: jest.fn(),
-    uploadVoiceNote: jest.fn(),
+    resolveMechanic: vi.fn().mockResolvedValue(MECHANIC_ID),
+    getMechanicQueue: vi.fn().mockResolvedValue([]),
+    getMechanicDayOverview: vi.fn(),
+    getMechanicTaskDetail: vi.fn(),
+    getMechanicTaskScope: vi.fn(),
+    startTask: vi.fn(),
+    switchTask: vi.fn(),
+    pauseTask: vi.fn(),
+    completeTask: vi.fn(),
+    saveDiagnostics: vi.fn(),
+    requestPart: vi.fn(),
+    createMediaUploadPolicy: vi.fn(),
+    saveMediaMetadata: vi.fn(),
+    uploadVoiceNote: vi.fn(),
   };
 
   const baseDetail: MechanicTaskDetailDto = {
@@ -72,18 +73,18 @@ describe('MechanicController', () => {
     updatedAt: new Date(),
   };
   const mockPartHandover = {
-    receiveStagedPart: jest.fn(),
-    receiveAllStagedParts: jest.fn(),
+    receiveStagedPart: vi.fn(),
+    receiveAllStagedParts: vi.fn(),
   };
   const mockInspectionService = {
-    getTaskChecklistForMechanic: jest.fn(),
-    updateTaskChecklistForMechanic: jest.fn(),
+    getTaskChecklistForMechanic: vi.fn(),
+    updateTaskChecklistForMechanic: vi.fn(),
   };
-  const mockPartSuggestions = { search: jest.fn() };
-  const mockVehicleFiles = { getVehicleFile: jest.fn() };
-  const mockCheckIns = { getCheckIn: jest.fn() };
+  const mockPartSuggestions = { search: vi.fn() };
+  const mockVehicleFiles = { getVehicleFile: vi.fn() };
+  const mockCheckIns = { getCheckIn: vi.fn() };
   const mockFindingService = {
-    submitFinding: jest.fn(),
+    submitFinding: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -108,7 +109,7 @@ describe('MechanicController', () => {
     }).compile();
 
     controller = module.get(MechanicController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockMechanicService.resolveMechanic.mockResolvedValue(MECHANIC_ID);
   });
 
@@ -435,7 +436,7 @@ describe('MechanicController', () => {
       model: 'whisper-1',
       durationSeconds: 9.3,
     };
-    mockMechanicService.uploadVoiceNote = jest
+    mockMechanicService.uploadVoiceNote = vi
       .fn()
       .mockResolvedValue(expectedDraft);
 

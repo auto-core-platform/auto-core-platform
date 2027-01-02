@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { AttendanceEventType as T } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
@@ -33,39 +34,39 @@ const later = [
 describe('HrAttendanceShiftService (AUT-2399)', () => {
   let service: HrAttendanceShiftService;
   let prisma: {
-    $transaction: jest.Mock;
-    $executeRaw: jest.Mock;
-    employee: { findFirst: jest.Mock };
-    site: { findFirst: jest.Mock };
-    employeeWorkSchedule: { findFirst: jest.Mock };
+    $transaction: Mock;
+    $executeRaw: Mock;
+    employee: { findFirst: Mock };
+    site: { findFirst: Mock };
+    employeeWorkSchedule: { findFirst: Mock };
     attendanceEvent: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      create: jest.Mock;
-      findFirstOrThrow: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      create: Mock;
+      findFirstOrThrow: Mock;
     };
   };
-  let audit: { recordTenantMutation: jest.Mock };
+  let audit: { recordTenantMutation: Mock };
 
   beforeEach(async () => {
     let n = 0;
     prisma = {
-      $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
-      $executeRaw: jest.fn().mockResolvedValue(1),
-      employee: { findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }) },
+      $transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      employee: { findFirst: vi.fn().mockResolvedValue({ id: 'emp-1' }) },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
-      employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
+      employeeWorkSchedule: { findFirst: vi.fn().mockResolvedValue(null) },
       attendanceEvent: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue(later),
-        create: jest
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue(later),
+        create: vi
           .fn()
           .mockImplementation(({ data }) =>
             Promise.resolve({ id: `new-${++n}`, ...data }),
           ),
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           id: 'new-2',
           employee_id: 'emp-1',
           type: T.CLOCK_OUT,
@@ -79,7 +80,7 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
         }),
       },
     };
-    audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
+    audit = { recordTenantMutation: vi.fn().mockResolvedValue(undefined) };
     const module = await Test.createTestingModule({
       providers: [
         HrAttendanceShiftService,
@@ -87,12 +88,12 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
         { provide: PrismaService, useValue: prisma },
         {
           provide: HrIdentityService,
-          useValue: { assertOwnerAdmin: jest.fn() },
+          useValue: { assertOwnerAdmin: vi.fn() },
         },
         { provide: AuditService, useValue: audit },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
         },
       ],
     }).compile();

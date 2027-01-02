@@ -1,13 +1,14 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 describe('recordPurchaseCreateAudit', () => {
-  const tx = { auditLog: { createMany: jest.fn() } };
+  const tx = { auditLog: { createMany: vi.fn() } };
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('writes CREATE rows with the acting user and without nested lines', async () => {
-    jest.spyOn(TenantContextStorage, 'getUser').mockReturnValue({
+    vi.spyOn(TenantContextStorage, 'getUser').mockReturnValue({
       userId: 'u1',
       tenantId: 't1',
       email: 'lead@example.test',
@@ -31,7 +32,7 @@ describe('recordPurchaseCreateAudit', () => {
   });
 
   it('writes nothing without an authenticated user', async () => {
-    jest.spyOn(TenantContextStorage, 'getUser').mockReturnValue(undefined);
+    vi.spyOn(TenantContextStorage, 'getUser').mockReturnValue(undefined);
 
     await recordPurchaseCreateAudit(tx as never, 'PurchaseOrderItem', [
       { id: 'l1' },

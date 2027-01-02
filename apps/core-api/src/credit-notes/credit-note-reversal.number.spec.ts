@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { generateCreditNoteReversalNumber } from './credit-note-reversal.number.js';
 
@@ -5,16 +6,16 @@ function fakeTx(prefix: string, takenCounts: number[] = [0]) {
   let current = 0;
   return {
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'settings-1' }),
-      update: jest.fn().mockResolvedValue({ credit_note_prefix: prefix }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'settings-1' }),
+      update: vi.fn().mockResolvedValue({ credit_note_prefix: prefix }),
     },
     creditNoteSequence: {
-      upsert: jest.fn(() =>
+      upsert: vi.fn(() =>
         Promise.resolve({ reversal_current: (current += 1) }),
       ),
     },
     creditNote: {
-      count: jest.fn(() => Promise.resolve(takenCounts.shift() ?? 0)),
+      count: vi.fn(() => Promise.resolve(takenCounts.shift() ?? 0)),
     },
   };
 }

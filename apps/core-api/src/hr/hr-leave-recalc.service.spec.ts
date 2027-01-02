@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HrLeaveRecalcService } from './hr-leave-recalc.service.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
@@ -23,20 +24,20 @@ function leave(
 
 describe('HrLeaveRecalcService', () => {
   const prisma = {
-    leaveRequest: { findMany: jest.fn(), updateMany: jest.fn() },
+    leaveRequest: { findMany: vi.fn(), updateMany: vi.fn() },
   };
-  const tenantContext = { getTenantId: jest.fn() };
+  const tenantContext = { getTenantId: vi.fn() };
   const workday = {
-    loadTenantCalendar: jest.fn(),
-    loadSchedulesByEmployee: jest.fn(),
-    loadSiteCalendars: jest.fn(),
-    sumChargeable: jest.fn(),
+    loadTenantCalendar: vi.fn(),
+    loadSchedulesByEmployee: vi.fn(),
+    loadSiteCalendars: vi.fn(),
+    sumChargeable: vi.fn(),
   };
-  const hooks = { register: jest.fn() };
+  const hooks = { register: vi.fn() };
   let service: HrLeaveRecalcService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     tenantContext.getTenantId.mockResolvedValue(TENANT_ID);
     workday.loadTenantCalendar.mockResolvedValue(calendar);
     workday.loadSchedulesByEmployee.mockResolvedValue(new Map());
@@ -242,7 +243,7 @@ describe('HrLeaveRecalcService', () => {
 
     const realPrisma = {
       leaveRequest: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'leave-graz',
             employee_id: 'emp-graz',
@@ -252,22 +253,22 @@ describe('HrLeaveRecalcService', () => {
             day_part: 'FULL',
           },
         ]),
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
       employeeWorkSchedule: {
-        findMany: jest.fn().mockResolvedValue([grazSchedule]),
+        findMany: vi.fn().mockResolvedValue([grazSchedule]),
       },
       workshopOpeningHour: {
-        findMany: jest.fn().mockResolvedValue(grazHours),
+        findMany: vi.fn().mockResolvedValue(grazHours),
       },
       workshopHoliday: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
     const realWorkday = new HrWorkdayService(
       realPrisma as never,
       {
-        readSettings: jest.fn().mockResolvedValue({
+        readSettings: vi.fn().mockResolvedValue({
           timezone: 'Europe/Vienna',
           openingHours: wienHours,
         }),

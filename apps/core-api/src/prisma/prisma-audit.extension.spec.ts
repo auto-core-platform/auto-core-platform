@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   InternalServerErrorException,
   NotFoundException,
@@ -64,17 +65,17 @@ function runWithContext<T>(
 }
 
 describe('Prisma Audit Extension', () => {
-  let mockAuditLogCreate: jest.Mock;
-  let mockAuditLogCreateMany: jest.Mock;
-  let mockModelFindFirst: jest.Mock;
-  let mockModelFindMany: jest.Mock;
+  let mockAuditLogCreate: Mock;
+  let mockAuditLogCreateMany: Mock;
+  let mockModelFindFirst: Mock;
+  let mockModelFindMany: Mock;
   let mockContext: Record<string, unknown>;
 
   beforeEach(() => {
-    mockAuditLogCreate = jest.fn().mockResolvedValue({ id: 'audit-log-1' });
-    mockAuditLogCreateMany = jest.fn().mockResolvedValue({ count: 2 });
-    mockModelFindFirst = jest.fn();
-    mockModelFindMany = jest.fn();
+    mockAuditLogCreate = vi.fn().mockResolvedValue({ id: 'audit-log-1' });
+    mockAuditLogCreateMany = vi.fn().mockResolvedValue({ count: 2 });
+    mockModelFindFirst = vi.fn();
+    mockModelFindMany = vi.fn();
     mockContext = {
       revenueGroup: {
         findFirst: mockModelFindFirst,
@@ -123,7 +124,7 @@ describe('Prisma Audit Extension', () => {
         selected: Record<string, unknown>,
         data: Record<string, unknown>,
       ) => {
-        const financeFindFirst = jest
+        const financeFindFirst = vi
           .fn()
           .mockResolvedValueOnce(fullBefore)
           .mockResolvedValueOnce(afterFull);
@@ -131,7 +132,7 @@ describe('Prisma Audit Extension', () => {
           ...mockContext,
           financeSettings: { findFirst: financeFindFirst },
         };
-        const queryFn = jest.fn().mockResolvedValue(selected);
+        const queryFn = vi.fn().mockResolvedValue(selected);
         const result = await runWithContext(undefined, undefined, () =>
           applyAuditUpdate.call(
             ctx,
@@ -197,12 +198,12 @@ describe('Prisma Audit Extension', () => {
         async (model, delegateName) => {
           const before = { id: 12, name: 'Old', code: 'x' };
           const after = { id: 12, name: 'New', code: 'x' };
-          const findFirst = jest
+          const findFirst = vi
             .fn()
             .mockResolvedValueOnce(before)
             .mockResolvedValueOnce(after);
           const ctx = { ...mockContext, [delegateName]: { findFirst } };
-          const queryFn = jest.fn().mockResolvedValue({ name: 'New' });
+          const queryFn = vi.fn().mockResolvedValue({ name: 'New' });
           await runWithContext(undefined, undefined, () =>
             applyAuditUpdate.call(
               ctx,
@@ -224,12 +225,12 @@ describe('Prisma Audit Extension', () => {
       );
 
       it('falls back to the partial row when the re-read throws', async () => {
-        const findFirst = jest
+        const findFirst = vi
           .fn()
           .mockResolvedValueOnce(fullBefore)
           .mockRejectedValueOnce(new Error('validation'));
         const ctx = { ...mockContext, financeSettings: { findFirst } };
-        const queryFn = jest
+        const queryFn = vi
           .fn()
           .mockResolvedValue({ next_workshop_order_number: 6 });
         const result = await runWithContext(undefined, undefined, () =>
@@ -283,7 +284,7 @@ describe('Prisma Audit Extension', () => {
       };
 
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       const result = await runWithContext(
         { userId: 'user-1', email: 'user@example.com', role: 'MANAGER' },
@@ -377,7 +378,7 @@ describe('Prisma Audit Extension', () => {
               data: { counter_collective_billing: true },
               omit,
             },
-            jest.fn().mockResolvedValue(rows.result),
+            vi.fn().mockResolvedValue(rows.result),
           ),
         );
         const [[written]] = mockAuditLogCreate.mock.calls as [
@@ -432,7 +433,7 @@ describe('Prisma Audit Extension', () => {
       const beforeRow = { id: 'cust-2', name: 'Before' };
       const afterRow = { id: 'cust-2', name: 'After' };
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       await runWithContext(
         undefined,
@@ -470,7 +471,7 @@ describe('Prisma Audit Extension', () => {
       };
 
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       await runWithContext(undefined, undefined, () =>
         applyAuditUpdate.call(
@@ -523,7 +524,7 @@ describe('Prisma Audit Extension', () => {
       };
 
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       await runWithContext(undefined, undefined, () =>
         applyAuditUpdate.call(
@@ -564,7 +565,7 @@ describe('Prisma Audit Extension', () => {
     it('stamps SYSTEM actor_type for JOB source or worker role', async () => {
       const row = { id: 'cust-1', name: 'Customer' };
       mockModelFindFirst.mockResolvedValue(row);
-      const queryFn = jest.fn().mockResolvedValue({ ...row, name: 'Updated' });
+      const queryFn = vi.fn().mockResolvedValue({ ...row, name: 'Updated' });
 
       await runWithContext(
         { userId: 'cloud-tasks-worker', email: '', role: 'worker' },
@@ -592,7 +593,7 @@ describe('Prisma Audit Extension', () => {
     it('stamps MIGRATION actor_type for SCRIPT source', async () => {
       const row = { id: 'cust-1', name: 'Customer' };
       mockModelFindFirst.mockResolvedValue(row);
-      const queryFn = jest.fn().mockResolvedValue({ ...row, name: 'Updated' });
+      const queryFn = vi.fn().mockResolvedValue({ ...row, name: 'Updated' });
 
       await runWithContext(
         { userId: 'script-runner', email: '', role: 'ADMIN' },
@@ -618,7 +619,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('bypasses non-audited models without calling auditLog.create', async () => {
-      const queryFn = jest
+      const queryFn = vi
         .fn()
         .mockResolvedValue({ id: 'tenant-1', name: 'New Tenant' });
 
@@ -638,7 +639,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('strictly prevents recursive auditing on AuditLog model', async () => {
-      const queryFn = jest.fn().mockResolvedValue({ id: 'audit-log-1' });
+      const queryFn = vi.fn().mockResolvedValue({ id: 'audit-log-1' });
 
       await runWithContext(undefined, undefined, () =>
         applyAuditUpdate.call(
@@ -655,7 +656,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('throws InternalServerErrorException when tenant context is missing for audited model', async () => {
-      const queryFn = jest.fn();
+      const queryFn = vi.fn();
 
       await expect(
         applyAuditUpdate.call(
@@ -673,7 +674,7 @@ describe('Prisma Audit Extension', () => {
 
     it('does not write AuditLog when business mutation query throws', async () => {
       mockModelFindFirst.mockResolvedValue({ id: 'cust-1', name: 'Customer' });
-      const queryFn = jest
+      const queryFn = vi
         .fn()
         .mockRejectedValue(new Error('DB update failed'));
 
@@ -701,7 +702,7 @@ describe('Prisma Audit Extension', () => {
         phone: '999999',
       };
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(beforeRow);
+      const queryFn = vi.fn().mockResolvedValue(beforeRow);
 
       const result = await runWithContext(
         { userId: 'user-2', email: 'admin@acme.com', role: 'ADMIN' },
@@ -752,7 +753,7 @@ describe('Prisma Audit Extension', () => {
         authorizationHeader: 'Bearer secret-token',
       };
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(beforeRow);
+      const queryFn = vi.fn().mockResolvedValue(beforeRow);
 
       await runWithContext(undefined, undefined, () =>
         applyAuditDelete.call(
@@ -784,7 +785,7 @@ describe('Prisma Audit Extension', () => {
 
     it('still writes a DELETE audit row when changed fields are empty', async () => {
       mockModelFindFirst.mockResolvedValue({ id: 'veh-1', make: 'VW' });
-      const queryFn = jest.fn().mockResolvedValue({ id: 'veh-1', make: 'VW' });
+      const queryFn = vi.fn().mockResolvedValue({ id: 'veh-1', make: 'VW' });
 
       await runWithContext(undefined, undefined, () =>
         applyAuditDelete.call(
@@ -808,7 +809,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('bypasses non-audited models on delete without writing AuditLog', async () => {
-      const queryFn = jest.fn().mockResolvedValue({ id: 'tenant-1' });
+      const queryFn = vi.fn().mockResolvedValue({ id: 'tenant-1' });
 
       await runWithContext(undefined, undefined, () =>
         applyAuditDelete.call(
@@ -826,7 +827,7 @@ describe('Prisma Audit Extension', () => {
 
     it('does not write AuditLog when delete query throws', async () => {
       mockModelFindFirst.mockResolvedValue({ id: 'cust-1' });
-      const queryFn = jest.fn().mockRejectedValue(new Error('FK constraint'));
+      const queryFn = vi.fn().mockRejectedValue(new Error('FK constraint'));
 
       await expect(
         runWithContext(undefined, undefined, () =>
@@ -853,7 +854,7 @@ describe('Prisma Audit Extension', () => {
         .mockResolvedValueOnce([beforeRow]) // prefetch before
         .mockResolvedValueOnce([afterRow]); // postfetch after
 
-      const queryFn = jest.fn().mockResolvedValue({ count: 1 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 1 });
 
       const result = await runWithContext(
         { userId: 'user-1', email: 'user@example.com', role: 'MANAGER' },
@@ -920,7 +921,7 @@ describe('Prisma Audit Extension', () => {
           mockContext,
           'RevenueGroup',
           { where: { is_default: true }, data: { is_default: false } },
-          jest.fn().mockResolvedValue({ count: 1 }),
+          vi.fn().mockResolvedValue({ count: 1 }),
         ),
       );
 
@@ -946,7 +947,7 @@ describe('Prisma Audit Extension', () => {
         .mockResolvedValueOnce(beforeRows)
         .mockResolvedValueOnce(afterRows);
 
-      const queryFn = jest.fn().mockResolvedValue({ count: 2 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 2 });
 
       const result = await runWithContext(undefined, undefined, () =>
         applyAuditUpdateMany.call(
@@ -1026,7 +1027,7 @@ describe('Prisma Audit Extension', () => {
         version: 2,
       };
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       await runWithContext(undefined, undefined, () =>
         applyAuditUpdate.call(
@@ -1061,7 +1062,7 @@ describe('Prisma Audit Extension', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       };
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       const result = await runWithContext(undefined, undefined, () =>
         applyAuditUpdate.call(
@@ -1092,7 +1093,7 @@ describe('Prisma Audit Extension', () => {
       mockModelFindMany
         .mockResolvedValueOnce([beforeRow])
         .mockResolvedValueOnce([afterRow]);
-      const queryFn = jest.fn().mockResolvedValue({ count: 1 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 1 });
 
       await runWithContext(undefined, undefined, () =>
         applyAuditUpdateMany.call(
@@ -1300,13 +1301,13 @@ describe('Prisma Audit Extension', () => {
       };
       // The client captured at extension definition only sees committed rows.
       mockModelFindMany.mockResolvedValue([beforeRow]);
-      const txFindMany = jest
+      const txFindMany = vi
         .fn()
         .mockResolvedValueOnce([beforeRow])
         .mockResolvedValueOnce([afterRow]);
-      const txAuditLogCreateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const txAuditLogCreateMany = vi.fn().mockResolvedValue({ count: 1 });
       const txClient = {
-        vehicle: { findFirst: jest.fn(), findMany: txFindMany },
+        vehicle: { findFirst: vi.fn(), findMany: txFindMany },
         auditLog: { createMany: txAuditLogCreateMany },
       };
 
@@ -1350,13 +1351,13 @@ describe('Prisma Audit Extension', () => {
     it('writes the audit row through the active transaction client', async () => {
       const beforeRow = { id: 'cust-1', name: 'Old Customer' };
       const afterRow = { id: 'cust-1', name: 'New Customer' };
-      const txAuditLogCreate = jest
+      const txAuditLogCreate = vi
         .fn()
         .mockResolvedValue({ id: 'tx-audit-2' });
       const txClient = {
         customer: {
-          findFirst: jest.fn().mockResolvedValue(beforeRow),
-          findMany: jest.fn(),
+          findFirst: vi.fn().mockResolvedValue(beforeRow),
+          findMany: vi.fn(),
         },
         auditLog: { create: txAuditLogCreate },
       };
@@ -1401,7 +1402,7 @@ describe('Prisma Audit Extension', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       };
       mockModelFindMany.mockResolvedValue([beforeRow]);
-      const txFindMany = jest
+      const txFindMany = vi
         .fn()
         .mockResolvedValueOnce([beforeRow])
         .mockResolvedValueOnce([afterRow]);
@@ -1437,7 +1438,7 @@ describe('Prisma Audit Extension', () => {
 
     it('writes 0 audit logs and returns count 0 when no rows match or atomic status guard fails', async () => {
       mockModelFindMany.mockResolvedValue([]);
-      const queryFn = jest.fn().mockResolvedValue({ count: 0 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 0 });
 
       const result = await runWithContext(undefined, undefined, () =>
         applyAuditUpdateMany.call(
@@ -1471,7 +1472,7 @@ describe('Prisma Audit Extension', () => {
         .mockResolvedValueOnce(beforeRows)
         .mockResolvedValueOnce(afterRows);
 
-      const queryFn = jest.fn().mockResolvedValue({ count: 2 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 2 });
 
       await runWithContext(undefined, undefined, () =>
         applyAuditUpdateMany.call(
@@ -1509,7 +1510,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('bypasses non-audited models without writing audit logs in updateMany', async () => {
-      const queryFn = jest.fn().mockResolvedValue({ count: 5 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 5 });
 
       const result = await runWithContext(undefined, undefined, () =>
         applyAuditUpdateMany.call(
@@ -1527,7 +1528,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('throws InternalServerErrorException when tenant context is missing on updateMany', async () => {
-      const queryFn = jest.fn();
+      const queryFn = vi.fn();
 
       await expect(
         applyAuditUpdateMany.call(
@@ -1553,7 +1554,7 @@ describe('Prisma Audit Extension', () => {
       ];
 
       mockModelFindMany.mockResolvedValue(beforeRows);
-      const queryFn = jest.fn().mockResolvedValue({ count: 2 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 2 });
 
       const result = await runWithContext(
         { userId: 'user-del', email: 'del@acme.com', role: 'ADMIN' },
@@ -1617,7 +1618,7 @@ describe('Prisma Audit Extension', () => {
 
     it('writes 0 audit logs when deleteMany affects 0 rows', async () => {
       mockModelFindMany.mockResolvedValue([]);
-      const queryFn = jest.fn().mockResolvedValue({ count: 0 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 0 });
 
       const result = await runWithContext(undefined, undefined, () =>
         applyAuditDeleteMany.call(
@@ -1639,7 +1640,7 @@ describe('Prisma Audit Extension', () => {
         { id: 'vend-1', apiKey: 'secret-1', name: 'Vendor 1' },
       ];
       mockModelFindMany.mockResolvedValue(beforeRows);
-      const queryFn = jest.fn().mockResolvedValue({ count: 1 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 1 });
 
       await runWithContext(undefined, undefined, () =>
         applyAuditDeleteMany.call(
@@ -1663,7 +1664,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('bypasses non-audited models on deleteMany without writing audit logs', async () => {
-      const queryFn = jest.fn().mockResolvedValue({ count: 3 });
+      const queryFn = vi.fn().mockResolvedValue({ count: 3 });
 
       const result = await runWithContext(undefined, undefined, () =>
         applyAuditDeleteMany.call(
@@ -1681,7 +1682,7 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('throws InternalServerErrorException when tenant context is missing on deleteMany', async () => {
-      const queryFn = jest.fn();
+      const queryFn = vi.fn();
 
       await expect(
         applyAuditDeleteMany.call(
@@ -1759,13 +1760,13 @@ describe('Prisma Audit Extension', () => {
         lock_date: '2026-10-31T00:00:00.000Z',
         invoice_prefix: 'RE-2026-',
       };
-      const financeFindFirst = jest.fn().mockResolvedValue(beforeRow);
+      const financeFindFirst = vi.fn().mockResolvedValue(beforeRow);
       const contextWithFinance = {
         ...mockContext,
         financeSettings: { findFirst: financeFindFirst },
       };
       const { invokeOp } = createAuditTestClient(contextWithFinance);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       const result = await runWithContext(undefined, undefined, () =>
         invokeOp(
@@ -1810,11 +1811,11 @@ describe('Prisma Audit Extension', () => {
       const contextWithFinance = {
         ...mockContext,
         financeSettings: {
-          findFirst: jest.fn().mockResolvedValue(existingRow),
+          findFirst: vi.fn().mockResolvedValue(existingRow),
         },
       };
       const { invokeOp } = createAuditTestClient(contextWithFinance);
-      const queryFn = jest.fn().mockResolvedValue(existingRow);
+      const queryFn = vi.fn().mockResolvedValue(existingRow);
 
       const result = await runWithContext(undefined, undefined, () =>
         invokeOp(
@@ -1843,11 +1844,11 @@ describe('Prisma Audit Extension', () => {
       const contextWithBrand = {
         ...mockContext,
         brand: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       };
       const { invokeOp } = createAuditTestClient(contextWithBrand);
-      const queryFn = jest.fn().mockResolvedValue(createdRow);
+      const queryFn = vi.fn().mockResolvedValue(createdRow);
 
       const result = await runWithContext(undefined, undefined, () =>
         invokeOp(
@@ -1888,11 +1889,11 @@ describe('Prisma Audit Extension', () => {
       const contextWithBrand = {
         ...mockContext,
         brand: {
-          findFirst: jest.fn().mockRejectedValue(new Error('Unknown argument')),
+          findFirst: vi.fn().mockRejectedValue(new Error('Unknown argument')),
         },
       };
       const { invokeOp } = createAuditTestClient(contextWithBrand);
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       const result = await runWithContext(undefined, undefined, () =>
         invokeOp(
@@ -1930,7 +1931,7 @@ describe('Prisma Audit Extension', () => {
       const collector = new DryRunChangeCollector();
       const contextWithBrand = {
         ...mockContext,
-        brand: { findFirst: jest.fn().mockResolvedValue(null) },
+        brand: { findFirst: vi.fn().mockResolvedValue(null) },
       };
       const { invokeOp } = createAuditTestClient(contextWithBrand);
 
@@ -1957,7 +1958,7 @@ describe('Prisma Audit Extension', () => {
 
     it('bypasses non-audited models on upsert without writing AuditLog', async () => {
       const { invokeOp } = createAuditTestClient(mockContext);
-      const queryFn = jest.fn().mockResolvedValue({ id: 'tenant-1' });
+      const queryFn = vi.fn().mockResolvedValue({ id: 'tenant-1' });
 
       const result = await runWithContext(undefined, undefined, () =>
         invokeOp(
@@ -1974,7 +1975,7 @@ describe('Prisma Audit Extension', () => {
 
     it('throws InternalServerErrorException when tenant context is missing on upsert', async () => {
       const { invokeOp } = createAuditTestClient(mockContext);
-      const queryFn = jest.fn();
+      const queryFn = vi.fn();
 
       await expect(
         invokeOp(
@@ -2013,28 +2014,28 @@ describe('Prisma Audit Extension', () => {
         const txStagedWrites: string[] = [];
 
         const txCustomerDelegate = {
-          findFirst: jest.fn().mockResolvedValue(beforeRow),
-          findMany: jest
+          findFirst: vi.fn().mockResolvedValue(beforeRow),
+          findMany: vi
             .fn()
             .mockResolvedValueOnce([beforeRow])
             .mockResolvedValueOnce([afterRow]),
-          update: jest.fn().mockImplementation(async () => {
+          update: vi.fn().mockImplementation(async () => {
             txStagedWrites.push('update');
             return afterRow;
           }),
-          delete: jest.fn().mockImplementation(async () => {
+          delete: vi.fn().mockImplementation(async () => {
             txStagedWrites.push('delete');
             return beforeRow;
           }),
-          upsert: jest.fn().mockImplementation(async () => {
+          upsert: vi.fn().mockImplementation(async () => {
             txStagedWrites.push('upsert');
             return afterRow;
           }),
-          updateMany: jest.fn().mockImplementation(async () => {
+          updateMany: vi.fn().mockImplementation(async () => {
             txStagedWrites.push('updateMany');
             return { count: 1 };
           }),
-          deleteMany: jest.fn().mockImplementation(async () => {
+          deleteMany: vi.fn().mockImplementation(async () => {
             txStagedWrites.push('deleteMany');
             return { count: 1 };
           }),
@@ -2043,16 +2044,16 @@ describe('Prisma Audit Extension', () => {
         const txClient = {
           customer: txCustomerDelegate,
           auditLog: {
-            create: jest
+            create: vi
               .fn()
               .mockRejectedValue(new Error('audit insert failed')),
-            createMany: jest
+            createMany: vi
               .fn()
               .mockRejectedValue(new Error('audit insert failed')),
           },
         };
 
-        const txFn = jest.fn(
+        const txFn = vi.fn(
           async (cb: (tx: typeof txClient) => Promise<unknown>) => {
             try {
               const res = await cb(txClient);
@@ -2068,24 +2069,24 @@ describe('Prisma Audit Extension', () => {
         const outerCtx = {
           ...mockContext,
           customer: {
-            findFirst: jest.fn().mockResolvedValue(beforeRow),
-            findMany: jest
+            findFirst: vi.fn().mockResolvedValue(beforeRow),
+            findMany: vi
               .fn()
               .mockResolvedValueOnce([beforeRow])
               .mockResolvedValueOnce([afterRow]),
           },
           auditLog: {
-            create: jest
+            create: vi
               .fn()
               .mockRejectedValue(new Error('audit insert failed')),
-            createMany: jest
+            createMany: vi
               .fn()
               .mockRejectedValue(new Error('audit insert failed')),
           },
           $transaction: txFn,
         };
         const { invokeOp } = createAuditTestClient(outerCtx);
-        const outerQueryFn = jest.fn().mockImplementation(async () => {
+        const outerQueryFn = vi.fn().mockImplementation(async () => {
           committedWrites.push('outer-non-tx');
           return operation === 'updateMany' || operation === 'deleteMany'
             ? { count: 1 }
@@ -2123,12 +2124,12 @@ describe('Prisma Audit Extension', () => {
       async (operation, args) => {
         const beforeRow = { id: 'cust-1', name: 'Before' };
         const afterRow = { id: 'cust-1', name: 'After' };
-        const txAuditCreate = jest.fn().mockResolvedValue({ id: 'audit-1' });
-        const txAuditCreateMany = jest.fn().mockResolvedValue({ count: 1 });
+        const txAuditCreate = vi.fn().mockResolvedValue({ id: 'audit-1' });
+        const txAuditCreateMany = vi.fn().mockResolvedValue({ count: 1 });
         const txClient = {
           customer: {
-            findFirst: jest.fn().mockResolvedValue(beforeRow),
-            findMany: jest
+            findFirst: vi.fn().mockResolvedValue(beforeRow),
+            findMany: vi
               .fn()
               .mockResolvedValueOnce([beforeRow])
               .mockResolvedValueOnce([afterRow]),
@@ -2138,13 +2139,13 @@ describe('Prisma Audit Extension', () => {
             createMany: txAuditCreateMany,
           },
         };
-        const outerTxFn = jest.fn();
+        const outerTxFn = vi.fn();
         const outerCtx = {
           ...mockContext,
           $transaction: outerTxFn,
         };
         const { invokeOp } = createAuditTestClient(outerCtx);
-        const queryFn = jest
+        const queryFn = vi
           .fn()
           .mockResolvedValue(
             operation === 'updateMany' || operation === 'deleteMany'
@@ -2180,14 +2181,14 @@ describe('Prisma Audit Extension', () => {
 
       const txClient = {
         customer: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValueOnce(beforeRows)
             .mockResolvedValueOnce(afterRows),
-          updateMany: jest.fn().mockResolvedValue({ count: totalRows }),
+          updateMany: vi.fn().mockResolvedValue({ count: totalRows }),
         },
         auditLog: {
-          createMany: jest
+          createMany: vi
             .fn()
             .mockImplementation(async (args: { data: unknown[] }) => {
               inFlightCreateMany += 1;
@@ -2205,7 +2206,7 @@ describe('Prisma Audit Extension', () => {
 
       const outerCtx = {
         ...mockContext,
-        $transaction: jest.fn(
+        $transaction: vi.fn(
           async (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient),
         ),
       };
@@ -2216,7 +2217,7 @@ describe('Prisma Audit Extension', () => {
           'Customer',
           'updateMany',
           { where: { tenant_id: TENANT_ID }, data: { name: 'After' } },
-          jest.fn(),
+          vi.fn(),
         ),
       );
 
@@ -2228,12 +2229,12 @@ describe('Prisma Audit Extension', () => {
       const beforeRow = { id: 'cust-1', name: 'Before' };
       const afterRow = { id: 'cust-1', name: 'After' };
       mockModelFindFirst.mockResolvedValue(beforeRow);
-      const outerTxFn = jest.fn();
+      const outerTxFn = vi.fn();
       const outerCtx = {
         ...mockContext,
         $transaction: outerTxFn,
       };
-      const queryFn = jest.fn().mockResolvedValue(afterRow);
+      const queryFn = vi.fn().mockResolvedValue(afterRow);
 
       await runWithContext(undefined, undefined, () =>
         PrismaTransactionContext.runInBatch(() =>
@@ -2255,14 +2256,14 @@ describe('Prisma Audit Extension', () => {
     it('defers dashboard realtime emits until the audit transaction commits and suppresses them on rollback', async () => {
       const beforeRow = { id: 'cust-1', name: 'Before' };
       const afterRow = { id: 'cust-1', name: 'After' };
-      const emitEntityUpdated = jest.fn();
+      const emitEntityUpdated = vi.fn();
       let emittedBeforeAuditInsert = false;
 
       const makeClient = (shouldFailAudit: boolean) => {
         const txClient = {
           customer: {
-            findFirst: jest.fn().mockResolvedValue(beforeRow),
-            update: jest.fn().mockImplementation(async () => {
+            findFirst: vi.fn().mockResolvedValue(beforeRow),
+            update: vi.fn().mockImplementation(async () => {
               emitRealtimeForOperation(
                 { emitEntityUpdated },
                 'Customer',
@@ -2273,7 +2274,7 @@ describe('Prisma Audit Extension', () => {
             }),
           },
           auditLog: {
-            create: jest.fn().mockImplementation(async () => {
+            create: vi.fn().mockImplementation(async () => {
               emittedBeforeAuditInsert =
                 emitEntityUpdated.mock.calls.length > 0;
               if (shouldFailAudit) {
@@ -2286,7 +2287,7 @@ describe('Prisma Audit Extension', () => {
 
         return {
           ...mockContext,
-          $transaction: jest.fn(
+          $transaction: vi.fn(
             async (cb: (tx: typeof txClient) => Promise<unknown>) =>
               cb(txClient),
           ),
@@ -2300,7 +2301,7 @@ describe('Prisma Audit Extension', () => {
             makeClient(true),
             'Customer',
             { where: { id: 'cust-1' }, data: { name: 'After' } },
-            jest.fn(),
+            vi.fn(),
           ),
         ),
       ).rejects.toThrow('audit insert failed');
@@ -2313,7 +2314,7 @@ describe('Prisma Audit Extension', () => {
           commitClient,
           'Customer',
           { where: { id: 'cust-1' }, data: { name: 'After' } },
-          jest.fn(),
+          vi.fn(),
         ),
       );
       expect(emittedBeforeAuditInsert).toBe(false);
@@ -2326,15 +2327,15 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('schedules vehicle media purge on vehicle delete and flushes only after audit transaction commits', async () => {
-      const deleteVehicleMediaPrefix = jest.fn().mockResolvedValue(undefined);
+      const deleteVehicleMediaPrefix = vi.fn().mockResolvedValue(undefined);
       const storage: VehicleMediaStorage = {
         resolveBucket: () => 'b',
         objectPrefix: () => 'p/',
-        readObject: jest.fn(),
+        readObject: vi.fn(),
         storeProcessedObject: async () => 'k',
         deleteObjects: async () => undefined,
         deleteVehicleMediaPrefix,
-        deleteTenantVehicleMediaPrefix: jest.fn(),
+        deleteTenantVehicleMediaPrefix: vi.fn(),
       };
       const previousStorage = getVehicleMediaPurgeStorage();
       registerVehicleMediaPurgeStorage(storage);
@@ -2350,8 +2351,8 @@ describe('Prisma Audit Extension', () => {
         const makeClient = (shouldFailAudit: boolean) => {
           const txClient = {
             vehicle: {
-              findFirst: jest.fn().mockResolvedValue(beforeVehicle),
-              delete: jest.fn().mockImplementation(async () => {
+              findFirst: vi.fn().mockResolvedValue(beforeVehicle),
+              delete: vi.fn().mockImplementation(async () => {
                 await scheduleVehicleMediaPrefixPurges([
                   { id: 'veh-1', tenant_id: TENANT_ID },
                 ]);
@@ -2359,7 +2360,7 @@ describe('Prisma Audit Extension', () => {
               }),
             },
             auditLog: {
-              create: jest.fn().mockImplementation(async () => {
+              create: vi.fn().mockImplementation(async () => {
                 purgedBeforeAuditInsert =
                   deleteVehicleMediaPrefix.mock.calls.length > 0;
                 if (shouldFailAudit) {
@@ -2372,7 +2373,7 @@ describe('Prisma Audit Extension', () => {
 
           return {
             ...mockContext,
-            $transaction: jest.fn(
+            $transaction: vi.fn(
               async (cb: (tx: typeof txClient) => Promise<unknown>) =>
                 cb(txClient),
             ),
@@ -2386,7 +2387,7 @@ describe('Prisma Audit Extension', () => {
               makeClient(true),
               'Vehicle',
               { where: { id: 'veh-1' } },
-              jest.fn(),
+              vi.fn(),
             ),
           ),
         ).rejects.toThrow('audit insert failed');
@@ -2399,7 +2400,7 @@ describe('Prisma Audit Extension', () => {
             commitClient,
             'Vehicle',
             { where: { id: 'veh-1' } },
-            jest.fn(),
+            vi.fn(),
           ),
         );
         expect(purgedBeforeAuditInsert).toBe(false);
@@ -2432,13 +2433,13 @@ describe('Prisma Audit Extension', () => {
     ] as const)(
       'propagates cross-tenant %s rejection from the extended tx client without writing an audit log',
       async (operation, handler, args) => {
-        const txAuditCreate = jest.fn();
-        const txAuditCreateMany = jest.fn();
+        const txAuditCreate = vi.fn();
+        const txAuditCreateMany = vi.fn();
         const txClient = {
           customer: {
-            findFirst: jest.fn().mockResolvedValue(null),
-            findMany: jest.fn().mockResolvedValue([]),
-            [operation]: jest
+            findFirst: vi.fn().mockResolvedValue(null),
+            findMany: vi.fn().mockResolvedValue([]),
+            [operation]: vi
               .fn()
               .mockRejectedValue(
                 new NotFoundException(
@@ -2454,7 +2455,7 @@ describe('Prisma Audit Extension', () => {
 
         const extendedClient = {
           ...mockContext,
-          $transaction: jest.fn(
+          $transaction: vi.fn(
             async (cb: (tx: typeof txClient) => Promise<unknown>) =>
               cb(txClient),
           ),
@@ -2467,7 +2468,7 @@ describe('Prisma Audit Extension', () => {
               extendedClient,
               'Customer',
               args,
-              jest.fn(),
+              vi.fn(),
             ),
           ),
         ).rejects.toThrow(NotFoundException);
@@ -2487,11 +2488,11 @@ describe('Prisma Audit Extension', () => {
     it('opens $transaction on the extended client passed to createAuditExtension', async () => {
       const beforeRow = { id: 'cust-1', name: 'Before' };
       const afterRow = { id: 'cust-1', name: 'After' };
-      const txCustomerUpdate = jest.fn().mockResolvedValue(afterRow);
-      const txAuditCreate = jest.fn().mockResolvedValue({ id: 'audit-1' });
+      const txCustomerUpdate = vi.fn().mockResolvedValue(afterRow);
+      const txAuditCreate = vi.fn().mockResolvedValue({ id: 'audit-1' });
       const txClient = {
         customer: {
-          findFirst: jest.fn().mockResolvedValue(beforeRow),
+          findFirst: vi.fn().mockResolvedValue(beforeRow),
           update: txCustomerUpdate,
         },
         auditLog: { create: txAuditCreate },
@@ -2502,23 +2503,21 @@ describe('Prisma Audit Extension', () => {
         Record<string, (p: any) => Promise<unknown>>
       > = {};
       interface FakeExtendedClient {
-        $transaction: jest.Mock;
-        $extends: jest.Mock<
-          FakeExtendedClient,
-          [
+        $transaction: Mock;
+        $extends: Mock<(...args: [
             {
               query: {
                 $allModels: Record<string, (p: any) => Promise<unknown>>;
               };
             },
-          ]
+          ]) => FakeExtendedClient
         >;
       }
       const fakeExtendedClient: FakeExtendedClient = {
-        $transaction: jest.fn(
+        $transaction: vi.fn(
           async (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient),
         ),
-        $extends: jest.fn(
+        $extends: vi.fn(
           (def: {
             query: { $allModels: Record<string, (p: any) => Promise<unknown>> };
           }): FakeExtendedClient => {
@@ -2537,7 +2536,7 @@ describe('Prisma Audit Extension', () => {
         capturedHooks.$allModels.update.call(fakeExtendedClient, {
           model: 'Customer',
           args: { where: { id: 'cust-1' }, data: { name: 'After' } },
-          query: jest.fn(),
+          query: vi.fn(),
         }),
       );
 

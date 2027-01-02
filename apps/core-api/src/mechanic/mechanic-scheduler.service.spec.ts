@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { LaborPauseReason } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
@@ -5,8 +6,8 @@ import { MechanicSchedulerService } from './mechanic-scheduler.service.js';
 
 const mockSystemPrisma = {
   laborEntry: {
-    findMany: jest.fn(),
-    updateMany: jest.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   ...cronJobLockTestStub(),
 } as unknown as SystemPrismaService;
@@ -16,11 +17,11 @@ describe('MechanicSchedulerService', () => {
 
   beforeEach(() => {
     scheduler = new MechanicSchedulerService(mockSystemPrisma);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('does nothing when no open entries are found', async () => {
-    (mockSystemPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
+    (mockSystemPrisma.laborEntry.findMany as Mock).mockResolvedValue([]);
 
     await scheduler.closeOrphanedLaborEntries();
 
@@ -28,11 +29,11 @@ describe('MechanicSchedulerService', () => {
   });
 
   it('closes all open entries with AUTO_SHIFT_CLOSE reason', async () => {
-    (mockSystemPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([
+    (mockSystemPrisma.laborEntry.findMany as Mock).mockResolvedValue([
       { id: 'entry-1', tenant_id: 'tenant-1' },
       { id: 'entry-2', tenant_id: 'tenant-2' },
     ]);
-    (mockSystemPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
+    (mockSystemPrisma.laborEntry.updateMany as Mock).mockResolvedValue({
       count: 1,
     });
 
@@ -40,7 +41,7 @@ describe('MechanicSchedulerService', () => {
 
     expect(mockSystemPrisma.laborEntry.updateMany).toHaveBeenCalledTimes(2);
 
-    const call1 = (mockSystemPrisma.laborEntry.updateMany as jest.Mock).mock
+    const call1 = (mockSystemPrisma.laborEntry.updateMany as Mock).mock
       .calls[0][0];
     expect(call1.where).toEqual({
       id: 'entry-1',
@@ -50,7 +51,7 @@ describe('MechanicSchedulerService', () => {
     expect(call1.data.pause_reason).toBe(LaborPauseReason.AUTO_SHIFT_CLOSE);
     expect(call1.data.ended_at).toBeInstanceOf(Date);
 
-    const call2 = (mockSystemPrisma.laborEntry.updateMany as jest.Mock).mock
+    const call2 = (mockSystemPrisma.laborEntry.updateMany as Mock).mock
       .calls[1][0];
     expect(call2.where).toEqual({
       id: 'entry-2',
@@ -61,13 +62,13 @@ describe('MechanicSchedulerService', () => {
   });
 
   it('AUT-3007: queries only open entries started more than 14 hours ago (cutoff filter of the query)', async () => {
-    (mockSystemPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
+    (mockSystemPrisma.laborEntry.findMany as Mock).mockResolvedValue([]);
     const before = Date.now();
 
     await scheduler.run();
     const after = Date.now();
 
-    const args = (mockSystemPrisma.laborEntry.findMany as jest.Mock).mock
+    const args = (mockSystemPrisma.laborEntry.findMany as Mock).mock
       .calls[0][0] as {
       where: { ended_at: null; started_at: { lt: Date } };
       select: unknown;
@@ -106,7 +107,7 @@ describe('MechanicSchedulerService', () => {
 
     const racePrisma = {
       laborEntry: {
-        findMany: jest.fn(async ({ where }: { where: { ended_at: null } }) => {
+        findMany: vi.fn(async ({ where }: { where: { ended_at: null } }) => {
           const open = entries
             .filter((e) => matchesWhere(e, where))
             .map((e) => ({ id: e.id, tenant_id: 't1' }));
@@ -115,7 +116,7 @@ describe('MechanicSchedulerService', () => {
           entries[0].pause_reason = LaborPauseReason.OTHER;
           return open;
         }),
-        update: jest.fn(
+        update: vi.fn(
           async ({
             where,
             data,
@@ -130,7 +131,7 @@ describe('MechanicSchedulerService', () => {
             return row;
           },
         ),
-        updateMany: jest.fn(
+        updateMany: vi.fn(
           async ({
             where,
             data,

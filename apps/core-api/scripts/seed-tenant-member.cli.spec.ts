@@ -1,13 +1,22 @@
-import { jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 
 const txMarker = { marker: 'transaction-client' };
-const upsertMember = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-const poolEnd = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+const upsertMember = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const poolEnd = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
 const firebaseAuth = {
-  getUserByEmail: jest.fn<(email: string) => Promise<unknown>>(),
-  createUser: jest.fn<(input: unknown) => Promise<unknown>>(),
-  getUser: jest.fn<(uid: string) => Promise<unknown>>(),
-  setCustomUserClaims: jest
+  getUserByEmail: vi.fn<(email: string) => Promise<unknown>>(),
+  createUser: vi.fn<(input: unknown) => Promise<unknown>>(),
+  getUser: vi.fn<(uid: string) => Promise<unknown>>(),
+  setCustomUserClaims: vi
     .fn<(uid: string, claims: unknown) => Promise<void>>()
     .mockResolvedValue(undefined),
 };
@@ -15,12 +24,12 @@ const firebaseAuth = {
 type AsyncFn = (...args: any[]) => Promise<any>;
 
 type FakePrisma = {
-  tenant: { findFirst: jest.Mock<AsyncFn> };
-  user: { findFirst: jest.Mock<AsyncFn>; create: jest.Mock<AsyncFn>; update: jest.Mock<AsyncFn> };
-  tenantMember: { upsert: jest.Mock<AsyncFn> };
-  site: { findMany: jest.Mock<AsyncFn> };
-  $transaction: jest.Mock<AsyncFn>;
-  $disconnect: jest.Mock<AsyncFn>;
+  tenant: { findFirst: Mock<AsyncFn> };
+  user: { findFirst: Mock<AsyncFn>; create: Mock<AsyncFn>; update: Mock<AsyncFn> };
+  tenantMember: { upsert: Mock<AsyncFn> };
+  site: { findMany: Mock<AsyncFn> };
+  $transaction: Mock<AsyncFn>;
+  $disconnect: Mock<AsyncFn>;
 };
 
 let fakePrisma: FakePrisma;
@@ -31,27 +40,27 @@ class FakePrismaClient {
   }
 }
 
-jest.unstable_mockModule('dotenv/config', () => ({}));
-jest.unstable_mockModule('pg', () => ({
+vi.doMock('dotenv/config', () => ({}));
+vi.doMock('pg', () => ({
   Pool: class {
     end = poolEnd;
   },
 }));
-jest.unstable_mockModule('@prisma/adapter-pg', () => ({
+vi.doMock('@prisma/adapter-pg', () => ({
   PrismaPg: class {},
 }));
-jest.unstable_mockModule('@prisma/client', () => ({
+vi.doMock('@prisma/client', () => ({
   PrismaClient: FakePrismaClient,
   TenantMemberRole: { OWNER: 'OWNER', ADMIN: 'ADMIN', TECH: 'TECH', SALES: 'SALES' },
   EmployeeRole: { MECHANIC: 'MECHANIC' },
   PlatformAdminRole: { SUPER_ADMIN: 'SUPER_ADMIN' },
 }));
-jest.unstable_mockModule('../src/auth/firebase-admin.js', () => ({
+vi.doMock('../src/auth/firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => firebaseAuth,
 }));
-jest.unstable_mockModule('../src/auth/scope-epoch-access-writes.js', () => ({
+vi.doMock('../src/auth/scope-epoch-access-writes.js', () => ({
   upsertActiveTenantMemberWithMemberEpoch: upsertMember,
-  ensureActiveSiteMembershipWithMemberEpoch: jest.fn<AsyncFn>(),
+  ensureActiveSiteMembershipWithMemberEpoch: vi.fn<AsyncFn>(),
 }));
 
 const { runSeedTenantMemberCli } = await import('./seed-tenant-member.js');
@@ -59,12 +68,12 @@ const { runSeedTenantMemberCli } = await import('./seed-tenant-member.js');
 function createFakePrisma(): FakePrisma {
   const prisma: FakePrisma = {
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn<AsyncFn>()
         .mockResolvedValue({ id: 'tenant-1', slug: 'uitz', is_active: true }),
     },
     user: {
-      findFirst: jest.fn<AsyncFn>().mockImplementation(async (args: any) =>
+      findFirst: vi.fn<AsyncFn>().mockImplementation(async (args: any) =>
         args?.include
           ? {
               id: 'user-1',
@@ -83,22 +92,22 @@ function createFakePrisma(): FakePrisma {
             }
           : null,
       ),
-      create: jest
+      create: vi
         .fn<AsyncFn>()
         .mockResolvedValue({ id: 'user-1', active_tenant_id: 'tenant-1' }),
-      update: jest.fn<AsyncFn>(),
+      update: vi.fn<AsyncFn>(),
     },
-    tenantMember: { upsert: jest.fn<AsyncFn>() },
-    site: { findMany: jest.fn<AsyncFn>().mockResolvedValue([]) },
-    $transaction: jest.fn<AsyncFn>(async (cb: (tx: unknown) => unknown) => cb(txMarker)),
-    $disconnect: jest.fn<AsyncFn>().mockResolvedValue(undefined),
+    tenantMember: { upsert: vi.fn<AsyncFn>() },
+    site: { findMany: vi.fn<AsyncFn>().mockResolvedValue([]) },
+    $transaction: vi.fn<AsyncFn>(async (cb: (tx: unknown) => unknown) => cb(txMarker)),
+    $disconnect: vi.fn<AsyncFn>().mockResolvedValue(undefined),
   };
   return prisma;
 }
 
 describe('runSeedTenantMemberCli', () => {
   const originalUrl = process.env.DATABASE_URL;
-  let logSpy: jest.SpiedFunction<typeof console.log>;
+  let logSpy: MockInstance<typeof console.log>;
 
   beforeEach(() => {
     process.env.DATABASE_URL = 'postgresql://user:pw@localhost:5432/test';
@@ -111,7 +120,7 @@ describe('runSeedTenantMemberCli', () => {
       email: 'new@auto.core.at',
     });
     firebaseAuth.getUser.mockReset().mockResolvedValue({ uid: 'fb-1', customClaims: {} });
-    logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {

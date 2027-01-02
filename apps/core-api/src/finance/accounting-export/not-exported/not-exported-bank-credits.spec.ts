@@ -1,12 +1,12 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
 import type { NotExportedScope } from './not-exported-scope.js';
 
-const leftOutIds = jest
+const leftOutIds = vi
   .fn<() => Promise<Set<string>>>()
   .mockResolvedValue(new Set());
-jest.unstable_mockModule('./not-exported-left-out-payments.js', () => ({
+vi.doMock('./not-exported-left-out-payments.js', () => ({
   loadLeftOutPaymentIds: leftOutIds,
 }));
 const { loadBankCredits } = await import('./not-exported-bank-credits.js');
@@ -43,7 +43,7 @@ function scope(
   options: { source?: string; events?: unknown[] } = {},
 ): NotExportedScope {
   const findMany = (result: unknown[]) => ({
-    findMany: jest.fn<() => Promise<unknown[]>>().mockResolvedValue(result),
+    findMany: vi.fn<() => Promise<unknown[]>>().mockResolvedValue(result),
   });
   const prisma = {
     bankTransaction: findMany(rows),
@@ -51,7 +51,7 @@ function scope(
     auditLog: findMany(options.events ?? []),
     user: findMany([]),
     legalEntityAccountingProfile: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue({
         serializer_params: { customerPaymentSource: options.source },
       }),
     },

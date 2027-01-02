@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.registry.js';
 import { MCP_REGISTERED_TOOL_INPUT_SCHEMAS } from './mcp-server.factory.js';
@@ -107,18 +108,18 @@ describe('MCP vehicle notice proposal tool (AUT-642)', () => {
 
   describe('executor', () => {
     function build(vehicleExists: boolean, role: string | undefined) {
-      const create = jest.fn().mockResolvedValue({ id: 'notice-1' });
+      const create = vi.fn().mockResolvedValue({ id: 'notice-1' });
       const prisma = {
         vehicle: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue(vehicleExists ? { id: VEHICLE_ID } : null),
         },
         vehicleNotice: { create },
-        $transaction: jest.fn(async (work: (tx: unknown) => Promise<unknown>) =>
+        $transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) =>
           work({
             vehicleNotice: {
-              create: jest.fn().mockResolvedValue({
+              create: vi.fn().mockResolvedValue({
                 id: 'notice-1',
                 vehicle_id: VEHICLE_ID,
                 type: 'REMARK',
@@ -133,13 +134,13 @@ describe('MCP vehicle notice proposal tool (AUT-642)', () => {
                 resolved_workshop_order: null,
               }),
             },
-            auditLog: { create: jest.fn().mockResolvedValue({}) },
+            auditLog: { create: vi.fn().mockResolvedValue({}) },
           }),
         ),
       };
       const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi
           .fn()
           .mockReturnValue(role ? { userId: 'approver-1', role } : undefined),
       };

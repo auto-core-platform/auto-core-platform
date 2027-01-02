@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import { pickClientSafeHttpErrorStructuredDetails } from '../common/errors/client-safe-http-error-codes.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';

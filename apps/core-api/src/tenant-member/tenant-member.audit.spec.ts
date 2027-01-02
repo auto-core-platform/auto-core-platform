@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InternalServerErrorException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { platformMembershipAuditActor } from './tenant-member.audit.js';

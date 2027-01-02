@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { CustomerType } from '@prisma/client';
 import {

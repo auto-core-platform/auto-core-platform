@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PartsReservationStatus, PurchaseOrderStatus } from '@prisma/client';
 import { PartsRequisitionService } from '../../parts-requisition/parts-requisition.service.js';
 import { PurchaseService } from '../../purchase/purchase.service.js';
@@ -40,19 +41,19 @@ function build(states: Reservation[], openLine: { id: string } | null = null) {
   const found = [...states];
   const prisma = {
     catalogItem: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'cat-1', brand_id: null }),
-      findFirstOrThrow: jest
+      findFirst: vi.fn().mockResolvedValue({ id: 'cat-1', brand_id: null }),
+      findFirstOrThrow: vi
         .fn()
         .mockResolvedValue({ sku: 'S', name: 'N', retail_price: 1 }),
     },
-    vendor: { findFirst: jest.fn().mockResolvedValue({ id: 'vendor-1' }) },
+    vendor: { findFirst: vi.fn().mockResolvedValue({ id: 'vendor-1' }) },
     partsReservation: {
-      findFirst: jest.fn(() =>
+      findFirst: vi.fn(() =>
         Promise.resolve(found.length > 1 ? found.shift() : found[0]),
       ),
     },
     workshopOrder: {
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         order_number: 'WO-11',
         staging_location_id: 'tote-1',
         vehicle: { make_brand_id: 5 },
@@ -60,20 +61,20 @@ function build(states: Reservation[], openLine: { id: string } | null = null) {
       }),
     },
     workshopTaskLineItem: {
-      findFirst: jest.fn().mockResolvedValue(openLine),
-      create: jest.fn().mockReturnValue('create'),
+      findFirst: vi.fn().mockResolvedValue(openLine),
+      create: vi.fn().mockReturnValue('create'),
     },
-    workshopTask: { updateMany: jest.fn().mockReturnValue('update') },
-    $transaction: jest.fn().mockResolvedValue([{ id: 'line-new' }, {}]),
+    workshopTask: { updateMany: vi.fn().mockReturnValue('update') },
+    $transaction: vi.fn().mockResolvedValue([{ id: 'line-new' }, {}]),
   };
   const requisitions = {
-    createRequisitionSheet: jest.fn().mockResolvedValue({ id: 'req-1' }),
-    createPurchaseOrderForRequisition: jest
+    createRequisitionSheet: vi.fn().mockResolvedValue({ id: 'req-1' }),
+    createPurchaseOrderForRequisition: vi
       .fn()
       .mockResolvedValue(po(PurchaseOrderStatus.DRAFT)),
   };
-  const purchases = { markAsSent: jest.fn().mockResolvedValue({}) };
-  const log = jest.fn();
+  const purchases = { markAsSent: vi.fn().mockResolvedValue({}) };
+  const log = vi.fn();
   const ctx = {
     tenantId: 't1',
     sites: { main: 's1' },

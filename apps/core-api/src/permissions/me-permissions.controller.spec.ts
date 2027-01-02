@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { MePermissionsController } from './me-permissions.controller.js';
 import { PermissionGuard } from './permission.guard.js';
 import { PermissionResolver } from './permission-resolver.js';
@@ -18,7 +18,7 @@ const ROLES: LegacyRole[] = [
 function resolverFor(membership: object | null) {
   return new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(membership),
     },

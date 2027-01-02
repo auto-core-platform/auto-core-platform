@@ -4,13 +4,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSessionService } from './auth-session.service.js';
 import type { SessionLineageGate } from './scope-context/session-lineage-gate.service.js';
 
-const getFirebaseAdminAuth = jest.fn();
+const getFirebaseAdminAuth = vi.fn();
 
-jest.unstable_mockModule('./firebase-admin.js', () => ({
+vi.doMock('./firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
 }));
 
@@ -18,9 +18,9 @@ const { AuthService } = await import('./auth.service.js');
 
 describe('AuthService Firebase verification', () => {
   const authSessionService = {
-    resolveTenantUser: jest.fn<AuthSessionService['resolveTenantUser']>(),
-    resolvePlatformAdmin: jest.fn<AuthSessionService['resolvePlatformAdmin']>(),
-    noTenantSessionError: jest.fn<AuthSessionService['noTenantSessionError']>(),
+    resolveTenantUser: vi.fn<AuthSessionService['resolveTenantUser']>(),
+    resolvePlatformAdmin: vi.fn<AuthSessionService['resolvePlatformAdmin']>(),
+    noTenantSessionError: vi.fn<AuthSessionService['noTenantSessionError']>(),
   };
 
   beforeEach(() => {
@@ -45,7 +45,7 @@ describe('AuthService Firebase verification', () => {
   });
 
   const lineageGate = {
-    assertNotEnded: jest.fn<SessionLineageGate['assertNotEnded']>(),
+    assertNotEnded: vi.fn<SessionLineageGate['assertNotEnded']>(),
   };
 
   function createAuthService() {
@@ -86,7 +86,7 @@ describe('AuthService Firebase verification', () => {
 
   it('resolves membership from the database for verified Firebase tokens', async () => {
     const firebaseAuth = {
-      verifyIdToken: jest
+      verifyIdToken: vi
         .fn<(token: string) => Promise<object>>()
         .mockResolvedValue({
           uid: 'firebase-user-id',
@@ -130,7 +130,7 @@ describe('AuthService Firebase verification', () => {
 
   it('marks emailVerified as false when Firebase token has email_verified false or missing', async () => {
     const firebaseAuth = {
-      verifyIdToken: jest
+      verifyIdToken: vi
         .fn<(token: string) => Promise<object>>()
         .mockResolvedValue({
           uid: 'unverified-user-id',
@@ -353,7 +353,7 @@ describe('AuthService Firebase verification', () => {
 
     function mockVerifyRejects(error: unknown) {
       getFirebaseAdminAuth.mockReturnValue({
-        verifyIdToken: jest
+        verifyIdToken: vi
           .fn<(token: string) => Promise<object>>()
           .mockRejectedValue(error),
       });
@@ -388,7 +388,7 @@ describe('AuthService Firebase verification', () => {
     );
 
     it('maps a code-less verifyIdToken error to 503 without SDK text and logs it', async () => {
-      const logSpy = jest
+      const logSpy = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
       mockVerifyRejects(new Error('ETIMEDOUT'));
@@ -407,7 +407,7 @@ describe('AuthService Firebase verification', () => {
     });
 
     it('maps a getFirebaseAdminAuth failure to 503 without leaking its message', async () => {
-      const logSpy = jest
+      const logSpy = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
       getFirebaseAdminAuth.mockImplementation(() => {
@@ -430,7 +430,7 @@ describe('AuthService Firebase verification', () => {
       'still returns 401 when the decoded token lacks %s',
       async (_name, decoded) => {
         getFirebaseAdminAuth.mockReturnValue({
-          verifyIdToken: jest
+          verifyIdToken: vi
             .fn<(token: string) => Promise<object>>()
             .mockResolvedValue(decoded),
         });

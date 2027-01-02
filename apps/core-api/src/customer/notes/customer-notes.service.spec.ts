@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { AuditLogAction, CustomerNoteRetentionClass } from '@prisma/client';
 import { CustomerNotesService } from './customer-notes.service.js';
@@ -29,14 +30,14 @@ function createService(
     updated_at: new Date('2026-11-25T10:00:00.000Z'),
   };
   const prisma = {
-    customer: { findFirst: jest.fn().mockResolvedValue({ id: customerId }) },
+    customer: { findFirst: vi.fn().mockResolvedValue({ id: customerId }) },
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(memberRow('SALES', { id: 'mem-1' })),
     },
     workshopOrder: {
-      groupBy: jest.fn().mockResolvedValue(
+      groupBy: vi.fn().mockResolvedValue(
         overrides?.lastWorkshopAt
           ? [
               {
@@ -47,10 +48,10 @@ function createService(
           : [],
       ),
     },
-    salesOrder: { groupBy: jest.fn().mockResolvedValue([]) },
+    salesOrder: { groupBy: vi.fn().mockResolvedValue([]) },
     invoice: {
-      groupBy: jest.fn().mockResolvedValue([]),
-      findFirst: jest
+      groupBy: vi.fn().mockResolvedValue([]),
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           overrides?.invoiceDate
@@ -58,32 +59,32 @@ function createService(
             : null,
         ),
     },
-    creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-    loanerBooking: { groupBy: jest.fn().mockResolvedValue([]) },
+    creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+    loanerBooking: { groupBy: vi.fn().mockResolvedValue([]) },
     customerNote: {
-      findMany: jest.fn().mockResolvedValue([noteRow]),
-      findFirst: jest.fn().mockResolvedValue(noteRow),
-      create: jest.fn().mockResolvedValue(noteRow),
-      update: jest.fn().mockResolvedValue({ ...noteRow, pinned: true }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([noteRow]),
+      findFirst: vi.fn().mockResolvedValue(noteRow),
+      create: vi.fn().mockResolvedValue(noteRow),
+      update: vi.fn().mockResolvedValue({ ...noteRow, pinned: true }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
+    $transaction: vi.fn().mockImplementation(async (fn) => fn(prisma)),
   };
   const auditService = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const service = new CustomerNotesService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'user-1',
         role,
       }),
     } as never,
     auditService as never,
     {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     } as never,
   );
   return { service, prisma, auditService };

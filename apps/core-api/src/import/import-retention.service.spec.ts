@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
 import { importJobRowPurgeCutoffs } from './import-retention.helpers.js';
@@ -62,8 +63,8 @@ describe('ImportRetentionService', () => {
 
     const service = new ImportRetentionService(
       prisma as never,
-      { tenant: { findMany: jest.fn() }, ...cronJobLockTestStub() } as never,
-      { runAsWorker: jest.fn() } as never,
+      { tenant: { findMany: vi.fn() }, ...cronJobLockTestStub() } as never,
+      { runAsWorker: vi.fn() } as never,
     );
 
     const counts = await service.purgeForTenant(tenantId, now);

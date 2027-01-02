@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   buildEstimateSnapshot,
   buildEstimateSnapshotInput,
@@ -27,7 +28,7 @@ describe('formatAddressCountry', () => {
   });
 
   it.each(['Austria', 'Österreich', 'Deutschland (DE)', 'XX1'])(
-    'never changes free text %p',
+    'never changes free text %o',
     (text) => {
       expect(formatAddressCountry(text, 'AT', 'de')).toBe(text);
       expect(formatAddressCountry(text, 'AT', 'en')).toBe(text);

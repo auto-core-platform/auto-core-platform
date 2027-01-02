@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PublicApiReadService } from './public-api-read.service.js';
@@ -9,36 +10,36 @@ const NOW = new Date('2026-10-09T10:00:00.000Z');
 function createHarness() {
   const prisma = {
     site: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(ACTIVE_SITE_IDS.map((id) => ({ id }))),
     },
     customer: {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      findFirst: vi.fn(),
     },
     vehicle: {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      findFirst: vi.fn(),
     },
     invoice: {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      findFirst: vi.fn(),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      findFirst: vi.fn(),
     },
     inventoryStock: {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     },
   };
-  const tenantContext = { getTenantId: jest.fn(async () => TENANT_ID) };
+  const tenantContext = { getTenantId: vi.fn(async () => TENANT_ID) };
   const service = new PublicApiReadService(
     prisma as never,
     tenantContext as never,

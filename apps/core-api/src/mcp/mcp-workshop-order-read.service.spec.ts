@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   Prisma,
@@ -100,7 +101,7 @@ function buildService(options: {
 
   const prisma = {
     site: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         options.siteMissing
           ? null
           : {
@@ -112,7 +113,7 @@ function buildService(options: {
       ),
     },
     workshopOrder: {
-      findMany: jest.fn(async ({ where }: { where: Record<string, unknown> }) =>
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
         orders.filter((row) => {
           if (where.tenant_id && row.tenant_id !== where.tenant_id) {
             return false;
@@ -127,7 +128,7 @@ function buildService(options: {
           return true;
         }),
       ),
-      count: jest.fn(
+      count: vi.fn(
         async ({
           where,
         }: {
@@ -139,16 +140,16 @@ function buildService(options: {
       ),
     },
     workshopEstimateVersion: {
-      groupBy: jest.fn().mockResolvedValue(grouped),
-      findMany: jest.fn().mockResolvedValue(versions),
+      groupBy: vi.fn().mockResolvedValue(grouped),
+      findMany: vi.fn().mockResolvedValue(versions),
     },
   };
 
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
+    getTenantId: vi.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(options.siteId ?? SITE_A),
+    getSiteId: vi.fn().mockResolvedValue(options.siteId ?? SITE_A),
   };
 
   const service = new McpWorkshopOrderReadService(

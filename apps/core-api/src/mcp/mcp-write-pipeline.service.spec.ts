@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -24,23 +33,23 @@ import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
 
 describe('McpWritePipelineService', () => {
   let service: McpWritePipelineService;
-  let mockAgentPolicy: Pick<jest.Mocked<AgentPolicyService>, 'evaluateAction'>;
+  let mockAgentPolicy: Pick<Mocked<AgentPolicyService>, 'evaluateAction'>;
   let mockDryRun: Pick<
-    jest.Mocked<DryRunService>,
+    Mocked<DryRunService>,
     'executeInRollbackTransaction'
   >;
-  let mockAgentActionLog: { record: jest.Mock; recordInTransaction: jest.Mock };
+  let mockAgentActionLog: { record: Mock; recordInTransaction: Mock };
   let mockAgentProposals: Pick<
-    jest.Mocked<AgentProposalService>,
+    Mocked<AgentProposalService>,
     'persistPendingAction'
   >;
-  let mockPrisma: { $transaction: jest.Mock };
+  let mockPrisma: { $transaction: Mock };
   let mockCommandIdempotency: Pick<
-    jest.Mocked<McpWriteCommandIdempotencyService>,
+    Mocked<McpWriteCommandIdempotencyService>,
     'beginOrReplay' | 'completeInTransaction' | 'abandon'
   >;
-  let mockRequestContext: Pick<jest.Mocked<RequestContextService>, 'getTraceId'>;
-  let mockTenantContext: Pick<jest.Mocked<TenantContextService>, 'getTenantId'>;
+  let mockRequestContext: Pick<Mocked<RequestContextService>, 'getTraceId'>;
+  let mockTenantContext: Pick<Mocked<TenantContextService>, 'getTenantId'>;
 
   const mockContext: McpWriteToolContext = {
     agentId: 'test-agent',
@@ -49,8 +58,8 @@ describe('McpWritePipelineService', () => {
 
   const createMockExecution = (
     toolName: 'propose_line_item' | 'draft_workshop_order' | 'reserve_part' | 'release_reservation',
-  ): McpWriteExecution & { execute: jest.Mock } => {
-    const executeFn = jest.fn().mockResolvedValue({ id: 'created-id' });
+  ): McpWriteExecution & { execute: Mock } => {
+    const executeFn = vi.fn().mockResolvedValue({ id: 'created-id' });
     const policyActionMap: Record<string, string> = {
       propose_line_item: 'workshop_order.propose_line',
       draft_workshop_order: 'workshop_order.create',
@@ -60,9 +69,9 @@ describe('McpWritePipelineService', () => {
     return {
       toolName,
       policyActionType: policyActionMap[toolName] ?? 'unknown',
-      buildPolicyContext: jest.fn().mockResolvedValue({}),
+      buildPolicyContext: vi.fn().mockResolvedValue({}),
       execute: executeFn,
-      buildResultSummary: jest.fn().mockReturnValue({ id: 'created-id' }),
+      buildResultSummary: vi.fn().mockReturnValue({ id: 'created-id' }),
     };
   };
 
@@ -75,11 +84,11 @@ describe('McpWritePipelineService', () => {
   });
 
   const setupDefaultMocks = () => {
-    mockAgentPolicy = { evaluateAction: jest.fn() };
-    mockDryRun = { executeInRollbackTransaction: jest.fn() };
+    mockAgentPolicy = { evaluateAction: vi.fn() };
+    mockDryRun = { executeInRollbackTransaction: vi.fn() as never };
     mockAgentActionLog = {
-      record: jest.fn(),
-      recordInTransaction: jest.fn(
+      record: vi.fn(),
+      recordInTransaction: vi.fn(
         async (
           _input: unknown,
           _tx: unknown,
@@ -92,32 +101,32 @@ describe('McpWritePipelineService', () => {
       ),
     };
     mockAgentProposals = {
-      persistPendingAction: jest.fn().mockResolvedValue({ id: 'proposal-1' }),
+      persistPendingAction: vi.fn().mockResolvedValue({ id: 'proposal-1' }),
     };
     const tx = {
       tag: 'tx' as const,
       agentProposal: {
-        create: jest.fn().mockResolvedValue({ id: 'proposal-1' }),
+        create: vi.fn().mockResolvedValue({ id: 'proposal-1' }),
       },
     };
     mockPrisma = {
-      $transaction: jest.fn(async (callback: (innerTx: typeof tx) => unknown) =>
+      $transaction: vi.fn(async (callback: (innerTx: typeof tx) => unknown) =>
         callback(tx),
       ),
     };
     mockCommandIdempotency = {
-      beginOrReplay: jest.fn().mockResolvedValue({
+      beginOrReplay: vi.fn().mockResolvedValue({
         kind: 'execute',
         claim: { receiptId: 'receipt-1', originalTraceId: 'trace-claim' },
       }),
-      completeInTransaction: jest.fn().mockResolvedValue(undefined),
-      abandon: jest.fn().mockResolvedValue(undefined),
+      completeInTransaction: vi.fn().mockResolvedValue(undefined),
+      abandon: vi.fn().mockResolvedValue(undefined),
     };
     mockRequestContext = {
-      getTraceId: jest.fn().mockReturnValue('trace-claim'),
+      getTraceId: vi.fn().mockReturnValue('trace-claim'),
     };
     mockTenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     };
   };
 
@@ -420,7 +429,7 @@ describe('McpWritePipelineService', () => {
   describe('PROPOSE tier (explicit)', () => {
     it('does not execute for real, returns needs_approval, logs PROPOSED with payload', async () => {
       const execution = createMockExecution('draft_workshop_order');
-      execution.buildExecutionContext = jest
+      execution.buildExecutionContext = vi
         .fn()
         .mockResolvedValue({ site_id: 'site-preview' });
       const input = { customer_id: 'cust-1', vehicle_id: 'veh-1', purpose: 'REPAIR' };

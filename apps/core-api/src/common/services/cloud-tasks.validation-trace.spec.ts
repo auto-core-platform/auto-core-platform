@@ -1,15 +1,15 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-const mockGetClient = jest.fn();
-const mockGetTraceData = jest.fn();
+const mockGetClient = vi.fn();
+const mockGetTraceData = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   getClient: mockGetClient,
   getTraceData: mockGetTraceData,
-  startSpan: jest.fn(),
-  getActiveSpan: jest.fn(),
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
+  startSpan: vi.fn(),
+  getActiveSpan: vi.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
 }));
 
 const { CloudTasksService } = await import('./cloud-tasks.service.js');
@@ -19,13 +19,13 @@ const SENTRY_TRACE = `${'a'.repeat(32)}-${'b'.repeat(16)}-1`;
 
 function createService() {
   const service = new CloudTasksService();
-  const createTask = jest.fn<(request: unknown) => Promise<unknown[]>>();
+  const createTask = vi.fn<(request: unknown) => Promise<unknown[]>>();
   (
     service as unknown as {
       client: {
-        createTask: jest.Mock;
-        queuePath: jest.Mock;
-        taskPath: jest.Mock<
+        createTask: Mock;
+        queuePath: Mock;
+        taskPath: Mock<
           (
             project: string,
             location: string,
@@ -37,8 +37,8 @@ function createService() {
     }
   ).client = {
     createTask,
-    queuePath: jest.fn(() => 'projects/test-project/queues/pdf-queue'),
-    taskPath: jest.fn(
+    queuePath: vi.fn(() => 'projects/test-project/queues/pdf-queue'),
+    taskPath: vi.fn(
       (_project: string, _location: string, _queue: string, task: string) =>
         `projects/test-project/queues/pdf-queue/tasks/${task}`,
     ),

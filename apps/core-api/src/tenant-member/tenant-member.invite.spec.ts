@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import type { SystemPrismaClient } from '../prisma/system-prisma.types.js';
@@ -9,9 +10,9 @@ import {
 
 function createUsersDelegate() {
   return {
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   };
 }
 

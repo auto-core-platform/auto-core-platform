@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { loadStagedBoxes } from './workshop-pick-staged.js';
@@ -25,8 +26,8 @@ const booking = (orderId: string, createdAt: Date, firstName: string) => ({
 });
 
 function makePrisma(orders: unknown[], bookings: unknown[] = []) {
-  const findOrders = jest.fn().mockResolvedValue(orders);
-  const findBookings = jest.fn().mockResolvedValue(bookings);
+  const findOrders = vi.fn().mockResolvedValue(orders);
+  const findBookings = vi.fn().mockResolvedValue(bookings);
   return {
     findOrders,
     findBookings,

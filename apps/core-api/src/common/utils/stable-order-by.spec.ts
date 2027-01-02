@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { withIdTieBreak } from './stable-order-by.js';
 
 describe('withIdTieBreak', () => {

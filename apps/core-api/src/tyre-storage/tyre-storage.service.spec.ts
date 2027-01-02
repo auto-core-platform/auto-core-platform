@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -28,50 +29,50 @@ describe('TyreStorageService', () => {
   beforeEach(() => {
     clock = new TyreStorageClock();
     mockTenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue({ userId, role: 'ADMIN' }),
-      hasRole: jest.fn().mockReturnValue(true),
-      isOfficeUser: jest.fn().mockReturnValue(true),
-      getMembership: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      hasRole: vi.fn().mockReturnValue(true),
+      isOfficeUser: vi.fn().mockReturnValue(true),
+      getMembership: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     mockSiteContext = {
-      getSiteId: jest.fn().mockResolvedValue(siteId),
+      getSiteId: vi.fn().mockResolvedValue(siteId),
     };
     const storedTyreSets: any[] = [];
     mockPrisma = {
-      $transaction: jest
+      $transaction: vi
         .fn()
         .mockImplementation(async (cb: (tx: any) => Promise<any>) =>
           cb(mockPrisma),
         ),
       customer: {
-        findFirst: jest.fn().mockResolvedValue({ id: customerId }),
+        findFirst: vi.fn().mockResolvedValue({ id: customerId }),
       },
       user: {
-        findUnique: jest.fn().mockResolvedValue({ locale: 'de' }),
+        findUnique: vi.fn().mockResolvedValue({ locale: 'de' }),
       },
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       storageLocation: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirst: jest.fn().mockResolvedValue({
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({
           id: locationId,
           site_id: siteId,
           type: 'customer_storage',
         }),
       },
       tyreStorageSettings: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           due_for_swap_days: 30,
           winter_swap_month: 10,
           winter_swap_day: 15,
           summer_swap_month: 4,
           summer_swap_day: 15,
         }),
-        upsert: jest.fn().mockResolvedValue({
+        upsert: vi.fn().mockResolvedValue({
           due_for_swap_days: 30,
           winter_swap_month: 10,
           winter_swap_day: 15,
@@ -80,18 +81,18 @@ describe('TyreStorageService', () => {
         }),
       },
       tyreSetDisposal: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       tyreSetPreparation: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        findMany: jest.fn().mockResolvedValue([]),
-        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       tyreSetSequence: {
-        upsert: jest.fn().mockResolvedValue({ current: 1 }),
+        upsert: vi.fn().mockResolvedValue({ current: 1 }),
       },
       tyreSet: {
-        create: jest.fn().mockImplementation(async ({ data }: any) => {
+        create: vi.fn().mockImplementation(async ({ data }: any) => {
           const row = {
             id: setId,
             tenant_id: tenantId,
@@ -126,7 +127,7 @@ describe('TyreStorageService', () => {
           storedTyreSets.push(row);
           return row;
         }),
-        findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
+        findFirst: vi.fn().mockImplementation(async ({ where }: any) => {
           const row = storedTyreSets.find(
             (s) =>
               (!where?.id || s.id === where.id) &&
@@ -143,7 +144,7 @@ describe('TyreStorageService', () => {
             },
           };
         }),
-        updateMany: jest
+        updateMany: vi
           .fn()
           .mockImplementation(async ({ where, data }: any) => {
             const match = storedTyreSets.find(
@@ -168,7 +169,7 @@ describe('TyreStorageService', () => {
             }
             return { count: 1 };
           }),
-        update: jest.fn().mockImplementation(async ({ where, data }: any) => {
+        update: vi.fn().mockImplementation(async ({ where, data }: any) => {
           const match = storedTyreSets.find((s) => s.id === where.id);
           if (!match) return null;
           for (const [key, val] of Object.entries(data)) {
@@ -176,24 +177,24 @@ describe('TyreStorageService', () => {
           }
           return match;
         }),
-        findMany: jest.fn().mockImplementation(async ({ where }: any) => {
+        findMany: vi.fn().mockImplementation(async ({ where }: any) => {
           return storedTyreSets.filter(
             (s) =>
               (!where?.status || s.status === where.status) &&
               (!where?.tenant_id || s.tenant_id === where.tenant_id),
           );
         }),
-        count: jest.fn().mockResolvedValue(0),
+        count: vi.fn().mockResolvedValue(0),
       },
       tyreSetEvent: {
-        create: jest.fn().mockResolvedValue({ id: 'event-1' }),
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
-        count: jest.fn().mockResolvedValue(0),
+        create: vi.fn().mockResolvedValue({ id: 'event-1' }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
       },
       tyreMeasurement: {
-        findMany: jest.fn().mockResolvedValue([]),
-        groupBy: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
+        groupBy: vi.fn().mockResolvedValue([]),
       },
     };
 
@@ -634,10 +635,10 @@ describe('TyreStorageService', () => {
     });
 
     beforeEach(() => {
-      mockPrisma.workshopOrder = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrisma.workshopOrder = { findMany: vi.fn().mockResolvedValue([]) };
       mockPrisma.tyreMeasurement = {
-        groupBy: jest.fn().mockResolvedValue([]),
-        findMany: jest.fn().mockResolvedValue([]),
+        groupBy: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       };
     });
 
@@ -1091,16 +1092,16 @@ describe('TyreStorageService', () => {
       clock.setOverride(new Date('2026-11-20T10:00:00Z'));
       mockPrisma.tyreStorageSettings.upsert.mockResolvedValue(feeSettings);
       mockPrisma.tyreStorageSettings.findFirst.mockResolvedValue(feeSettings);
-      mockPrisma.$queryRaw = jest.fn().mockResolvedValue([]);
+      mockPrisma.$queryRaw = vi.fn().mockResolvedValue([]);
       mockPrisma.workshopOrder = {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: orderId,
           vehicle_id: null,
           status: 'INTAKE',
         }),
       };
       mockPrisma.workshopTask = {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'task-1',
             title: 'Service',
@@ -1109,15 +1110,15 @@ describe('TyreStorageService', () => {
             line_items: [],
           },
         ]),
-        create: jest.fn().mockResolvedValue({ id: 'task-own' }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: vi.fn().mockResolvedValue({ id: 'task-own' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       };
       mockPrisma.workshopTaskLineItem = {
-        create: jest.fn().mockResolvedValue({ id: 'line-1' }),
+        create: vi.fn().mockResolvedValue({ id: 'line-1' }),
       };
-      mockPrisma.invoice = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrisma.invoice = { findMany: vi.fn().mockResolvedValue([]) };
       mockPrisma.tenant = {
-        findUnique: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+        findUnique: vi.fn().mockResolvedValue({ default_locale: 'de' }),
       };
     });
 

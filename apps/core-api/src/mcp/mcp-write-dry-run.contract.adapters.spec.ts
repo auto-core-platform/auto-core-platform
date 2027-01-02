@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { McpWriteToolName } from './mcp.constants.js';
 import {
   buildWriteExecution,
@@ -58,7 +59,7 @@ describe('MCP write dry_run real adapter services (AUT-612)', () => {
     const fixture = await createPipelineDryRunFixture({
       useRealAdapters: true,
     });
-    const previewSpy = jest.spyOn(
+    const previewSpy = vi.spyOn(
       fixture.mockWorkshopMediaUploadMcp,
       'previewUploadSlot',
     );

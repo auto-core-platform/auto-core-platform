@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, PurchaseOrderStatus } from '@prisma/client';
 import { PartSupplyService } from './part-supply.service.js';
 
@@ -79,13 +79,13 @@ function setup(rows: {
   sales?: object | null;
   transferLines?: object[];
 }) {
-  const findTransferLines = jest
+  const findTransferLines = vi
     .fn<(args: object) => Promise<object[]>>()
     .mockResolvedValue(rows.transferLines ?? []);
-  const findWorkshop = jest
+  const findWorkshop = vi
     .fn<(args: object) => Promise<object | null>>()
     .mockResolvedValue(rows.workshop ?? null);
-  const findSales = jest
+  const findSales = vi
     .fn<(args: object) => Promise<object | null>>()
     .mockResolvedValue(rows.sales ?? null);
   const service = new PartSupplyService(

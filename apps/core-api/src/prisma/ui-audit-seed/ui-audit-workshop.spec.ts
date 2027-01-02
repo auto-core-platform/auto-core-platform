@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { WorkshopTaskStatus } from '@prisma/client';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 import type {
@@ -34,28 +35,28 @@ function buildMaster(): UiAuditMasterData {
 function buildContext() {
   let taskCounter = 0;
   const intake = {
-    create: jest.fn().mockResolvedValue({ id: 'order-1' }),
+    create: vi.fn().mockResolvedValue({ id: 'order-1' }),
   };
   const tasks = {
-    createTask: jest.fn(() =>
+    createTask: vi.fn(() =>
       Promise.resolve({ id: `task-${(taskCounter += 1)}` }),
     ),
-    replaceTaskLineItems: jest.fn().mockResolvedValue({}),
-    updateTask: jest.fn().mockResolvedValue({}),
+    replaceTaskLineItems: vi.fn().mockResolvedValue({}),
+    updateTask: vi.fn().mockResolvedValue({}),
   };
   const estimates = {
-    createForOrder: jest
+    createForOrder: vi
       .fn()
       .mockResolvedValue({ versions: [{ id: 'version-1', version: 1 }] }),
-    sendVersion: jest.fn().mockResolvedValue({ total_gross: '120.00' }),
+    sendVersion: vi.fn().mockResolvedValue({ total_gross: '120.00' }),
   };
   const approval = {
-    recordAdvisorDecision: jest.fn().mockResolvedValue({}),
+    recordAdvisorDecision: vi.fn().mockResolvedValue({}),
   };
   const workshopInvoice = {
-    createInvoiceFromOrder: jest.fn().mockResolvedValue({ id: 'invoice-1' }),
+    createInvoiceFromOrder: vi.fn().mockResolvedValue({ id: 'invoice-1' }),
   };
-  const invoices = { issueInvoice: jest.fn().mockResolvedValue({}) };
+  const invoices = { issueInvoice: vi.fn().mockResolvedValue({}) };
   const byName: Record<string, unknown> = {
     WorkshopIntakeService: intake,
     WorkshopTaskService: tasks,
@@ -65,7 +66,7 @@ function buildContext() {
     InvoicesService: invoices,
   };
   const app = {
-    get: jest.fn((token: { name: string }) => {
+    get: vi.fn((token: { name: string }) => {
       const found = byName[token.name];
       if (!found) throw new Error(`No mock for ${token.name}`);
       return found;
@@ -74,19 +75,19 @@ function buildContext() {
   const ctx = {
     app,
     prisma: {
-      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
-      invoice: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
+      invoice: { findFirst: vi.fn().mockResolvedValue(null) },
       // No catalog article: the pickable part line is skipped.
-      catalogItem: { findFirst: jest.fn().mockResolvedValue(null) },
+      catalogItem: { findFirst: vi.fn().mockResolvedValue(null) },
       // The requested part line of UIA-WO-11.
-      $transaction: jest.fn().mockResolvedValue([]),
-      workshopTaskLineItem: { create: jest.fn() },
-      workshopTask: { updateMany: jest.fn() },
+      $transaction: vi.fn().mockResolvedValue([]),
+      workshopTaskLineItem: { create: vi.fn() },
+      workshopTask: { updateMany: vi.fn() },
     },
     tenantId: 'tenant-1',
     sites: { main: 'site-main', graz: 'site-graz' },
     admin: { firebaseUid: 'admin', email: 'admin@x', role: 'ADMIN' },
-    log: jest.fn(),
+    log: vi.fn(),
   } as unknown as UiAuditSeedContext;
   return { ctx, intake, tasks, approval, workshopInvoice, invoices };
 }
@@ -178,8 +179,8 @@ describe('seedUiAuditWorkshop: continue a stopped run (AUT-1277)', () => {
     invoice: { id: string; status: string } | null,
   ) {
     const prisma = harness.ctx.prisma as unknown as {
-      workshopOrder: { findFirst: jest.Mock };
-      invoice: { findFirst: jest.Mock };
+      workshopOrder: { findFirst: Mock };
+      invoice: { findFirst: Mock };
     };
     prisma.workshopOrder.findFirst.mockResolvedValue({ id: 'order-existing' });
     prisma.invoice.findFirst.mockResolvedValue(invoice);

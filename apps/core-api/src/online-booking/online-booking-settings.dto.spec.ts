@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { UpdateOnlineBookingSettingsDto } from './dto/online-booking.dto.js';
@@ -16,7 +17,7 @@ describe('UpdateOnlineBookingSettingsDto privacyNoticeUrl (AUT-3794)', () => {
     expect(dto.privacyNoticeUrl).toBe('https://example.at/datenschutz');
   });
 
-  it.each(['', '  ', null])('removes the link for %p', async (value) => {
+  it.each(['', '  ', null])('removes the link for %o', async (value) => {
     const { dto, errors } = await check(value);
     expect(errors).toHaveLength(0);
     expect(dto.privacyNoticeUrl).toBeNull();
@@ -29,7 +30,7 @@ describe('UpdateOnlineBookingSettingsDto privacyNoticeUrl (AUT-3794)', () => {
     'https://user:pw@example.at/',
     `https://example.at/${'a'.repeat(500)}`,
     12,
-  ])('rejects %p', async (value) => {
+  ])('rejects %o', async (value) => {
     const { errors } = await check(value);
     expect(errors).not.toHaveLength(0);
   });

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import {
   BadRequestException,
@@ -74,20 +75,20 @@ function build(
 ) {
   const created: Array<Record<string, unknown>> = [];
   const tx = {
-    brand: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    brand: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
     catalogItem: {
-      findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+      findMany: vi.fn((args?: { where?: { id?: { in?: string[] } } }) =>
         Promise.resolve(pricedCatalogRows(args?.where, '12.50')),
       ),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue({
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({
         line_items_version: 3,
         workshop_order: {
           status: opts.status ?? 'IN_PROGRESS',
@@ -100,10 +101,10 @@ function build(
           },
         },
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     laborPackage: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'pkg-1',
         name: 'Service A',
         make_brand_id: null,
@@ -111,13 +112,13 @@ function build(
       }),
     },
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ id: 'reservation-1', ...data }),
       ),
     },
     inventoryStock: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         opts.freeStock
           ? [
               {
@@ -130,12 +131,12 @@ function build(
           : [],
       ),
     },
-    catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    invoice: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogItemDefaultLocation: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    invoice: { findMany: vi.fn().mockResolvedValue([]) },
     workshopTaskLineItem: {
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
         const row = { id: `line-${created.length + 1}`, ...data };
         created.push(row);
         return Promise.resolve(row);
@@ -143,16 +144,16 @@ function build(
     },
   };
   const prisma = {
-    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+    $transaction: vi.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ userId: 'u', role: opts.role ?? 'OWNER' }),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
-  const atp = { reserveOnHand: jest.fn().mockResolvedValue(undefined) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue('site-1') };
+  const atp = { reserveOnHand: vi.fn().mockResolvedValue(undefined) };
   const service = new WorkshopPackageLineService(
     prisma as never,
     tenantContext as never,

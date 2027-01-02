@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { hashInvoiceSnapshot } from './invoice-snapshot-hash.js';
 
 describe('canonical invoice snapshot hash', () => {

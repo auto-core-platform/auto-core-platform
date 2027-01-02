@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -10,10 +11,10 @@ import {
 function txWith(schedules: { site_id: string | null }[] | null) {
   return {
     site: {
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     employee: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         schedules === null
           ? null
           : {
@@ -24,7 +25,7 @@ function txWith(schedules: { site_id: string | null }[] | null) {
             },
       ),
     },
-    bay: { findFirst: jest.fn() },
+    bay: { findFirst: vi.fn() },
   };
 }
 

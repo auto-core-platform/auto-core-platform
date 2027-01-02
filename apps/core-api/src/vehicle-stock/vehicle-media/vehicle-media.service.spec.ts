@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { readFile } from 'node:fs/promises';
@@ -31,63 +32,63 @@ describe('VehicleMediaService', () => {
 
   let service: VehicleMediaService;
   let prisma: {
-    vehicle: { findFirst: jest.Mock };
-    user: { findUnique: jest.Mock };
-    tenantMember: { findFirst: jest.Mock };
+    vehicle: { findFirst: Mock };
+    user: { findUnique: Mock };
+    tenantMember: { findFirst: Mock };
     vehicleMedia: {
-      findMany: jest.Mock;
-      findFirst: jest.Mock;
-      aggregate: jest.Mock;
-      count: jest.Mock;
-      create: jest.Mock;
-      updateMany: jest.Mock;
-      update: jest.Mock;
-      delete: jest.Mock;
+      findMany: Mock;
+      findFirst: Mock;
+      aggregate: Mock;
+      count: Mock;
+      create: Mock;
+      updateMany: Mock;
+      update: Mock;
+      delete: Mock;
     };
-    vehicleListingPhoto: { deleteMany: jest.Mock };
-    vehiclePurchase: { findFirst: jest.Mock };
-    $transaction: jest.Mock;
+    vehicleListingPhoto: { deleteMany: Mock };
+    vehiclePurchase: { findFirst: Mock };
+    $transaction: Mock;
   };
   let storage: VehicleMediaStorage & {
-    storeProcessedObject: jest.Mock;
-    deleteObjects: jest.Mock;
+    storeProcessedObject: Mock;
+    deleteObjects: Mock;
   };
 
   beforeEach(async () => {
     prisma = {
-      vehicle: { findFirst: jest.fn() },
+      vehicle: { findFirst: vi.fn() },
       user: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+        findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
       },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
       vehicleMedia: {
-        findMany: jest.fn(),
-        findFirst: jest.fn(),
-        aggregate: jest.fn(),
-        count: jest.fn(),
-        create: jest.fn(),
-        updateMany: jest.fn(),
-        update: jest.fn(),
-        delete: jest.fn(),
+        findMany: vi.fn(),
+        findFirst: vi.fn(),
+        aggregate: vi.fn(),
+        count: vi.fn(),
+        create: vi.fn(),
+        updateMany: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
       },
       vehicleListingPhoto: {
-        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
-      vehiclePurchase: { findFirst: jest.fn().mockResolvedValue(null) },
-      $transaction: jest.fn(async (cb) => cb(prisma)),
+      vehiclePurchase: { findFirst: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn(async (cb) => cb(prisma)),
     };
     storage = {
       resolveBucket: () => 'test-bucket',
       objectPrefix: () => 'prefix/',
-      readObject: jest.fn(),
-      storeProcessedObject: jest
+      readObject: vi.fn(),
+      storeProcessedObject: vi
         .fn()
         .mockImplementation(async (params) => `key/${params.variantName}.jpg`),
-      deleteObjects: jest.fn(),
-      deleteVehicleMediaPrefix: jest.fn(),
-      deleteTenantVehicleMediaPrefix: jest.fn(),
+      deleteObjects: vi.fn(),
+      deleteVehicleMediaPrefix: vi.fn(),
+      deleteTenantVehicleMediaPrefix: vi.fn(),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -392,7 +393,7 @@ describe('VehicleMediaService', () => {
       },
       content_type: 'image/jpeg',
     });
-    jest.mocked(storage.readObject).mockResolvedValue(Buffer.from('jpg'));
+    vi.mocked(storage.readObject).mockResolvedValue(Buffer.from('jpg'));
 
     await service.readContent(vehicleId, 'photo-1', 'thumbnail');
 

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   errorName,
   evaluateDecisionTier,
@@ -8,7 +9,7 @@ import type { DecisionResult } from './decision.types.js';
 describe('decision-live-apply helpers', () => {
   describe('evaluateDecisionTier', () => {
     it('evaluates the action with an empty context and returns tier and reasons', async () => {
-      const evaluateAction = jest.fn().mockResolvedValue({
+      const evaluateAction = vi.fn().mockResolvedValue({
         tier: 'PROPOSE',
         reasons: ['tenant_override'],
         rule_id: 'rule-1',

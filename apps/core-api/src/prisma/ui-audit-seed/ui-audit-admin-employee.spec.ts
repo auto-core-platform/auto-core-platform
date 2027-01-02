@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { AttendanceEventType, EmployeeRole } from '@prisma/client';
 import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
 import { HrLeaveService } from '../../hr/hr-leave.service.js';
@@ -24,31 +24,31 @@ type State = {
 function buildContext(state: State) {
   const prisma = {
     employee: {
-      findFirst: jest.fn(async () => state.employee),
-      create: jest.fn(async () => ({ id: 'emp-new' })),
+      findFirst: vi.fn(async () => state.employee),
+      create: vi.fn(async () => ({ id: 'emp-new' })),
     },
     employeeWorkSchedule: {
-      count: jest.fn(async () => state.scheduleCount),
+      count: vi.fn(async () => state.scheduleCount),
     },
     employeeLeaveBalance: {
-      findFirst: jest.fn(async () => state.balance),
+      findFirst: vi.fn(async () => state.balance),
     },
     attendanceEvent: {
-      count: jest.fn(async () => state.attendanceCount),
+      count: vi.fn(async () => state.attendanceCount),
     },
   };
   const system = {
     user: {
-      findUnique: jest.fn(async () => ({
+      findUnique: vi.fn(async () => ({
         id: ADMIN_USER_ID,
         firebaseUid: 'fb-admin',
         memberships: [{ role: 'ADMIN' }],
       })),
     },
   };
-  const attendance = { punchEmployee: jest.fn(async () => ({})) };
-  const leave = { patchLeaveBalance: jest.fn(async () => ({})) };
-  const schedules = { createForEmployee: jest.fn(async () => ({})) };
+  const attendance = { punchEmployee: vi.fn(async () => ({})) };
+  const leave = { patchLeaveBalance: vi.fn(async () => ({})) };
+  const schedules = { createForEmployee: vi.fn(async () => ({})) };
   const services = new Map<unknown, unknown>([
     [SystemPrismaService, system],
     [HrAttendanceService, attendance],
@@ -65,7 +65,7 @@ function buildContext(state: State) {
       email: 'testauto@auto.core.at',
       role: 'ADMIN',
     },
-    log: jest.fn(),
+    log: vi.fn(),
   } as unknown as UiAuditSeedContext;
   return { ctx, prisma, attendance, leave, schedules };
 }

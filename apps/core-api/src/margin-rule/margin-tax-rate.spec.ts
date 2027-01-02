@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
 import { loadTaxRateResolver } from './margin-tax-rate.js';
 
 describe('loadTaxRateResolver', () => {
   const db = (groups: unknown[], country: string | null = null) => ({
-    revenueGroup: { findMany: jest.fn().mockResolvedValue(groups) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue(groups) },
     legalEntity: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(country ? { country_iso: country } : null),
     },

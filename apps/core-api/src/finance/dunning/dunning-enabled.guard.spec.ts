@@ -1,13 +1,14 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { DunningEnabledGuard } from './dunning-enabled.guard.js';
 
 function guardWith(flag: boolean | null) {
-  const findFirst = jest
+  const findFirst = vi
     .fn()
     .mockResolvedValue(flag === null ? null : { dunning_enabled: flag });
   const guard = new DunningEnabledGuard(
     { financeSettings: { findFirst } } as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
   );
   return { guard, findFirst };
 }

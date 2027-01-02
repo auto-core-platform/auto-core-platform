@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { BadRequestException, type Type } from '@nestjs/common';
 import { createGlobalValidationPipe } from '../validation.pipe.js';
 

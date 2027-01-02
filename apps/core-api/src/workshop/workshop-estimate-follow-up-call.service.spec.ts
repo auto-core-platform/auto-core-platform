@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-up-call.service.js';
 
@@ -12,12 +12,12 @@ function setup(options: {
   createdAt?: Date;
   order?: object;
 }) {
-  const blockPhoneContact = jest
+  const blockPhoneContact = vi
     .fn<(params: object) => Promise<void>>()
     .mockResolvedValue(undefined);
   const prisma = {
     workshopEstimateVersion: {
-      findFirst: jest.fn<() => Promise<object | null>>().mockResolvedValue({
+      findFirst: vi.fn<() => Promise<object | null>>().mockResolvedValue({
         status: options.status ?? 'SENT',
         valid_until: options.valid_until ?? null,
         createdAt: options.createdAt ?? new Date('2026-12-10T10:00:00.000Z'),
@@ -28,16 +28,16 @@ function setup(options: {
       }),
     },
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<object | null>>()
         .mockResolvedValue({ id: 'member-1' }),
     },
-    $transaction: jest.fn(async (fn: (tx: object) => Promise<unknown>) =>
+    $transaction: vi.fn(async (fn: (tx: object) => Promise<unknown>) =>
       fn({}),
     ),
   };
   const consent = {
-    loadPhoneContactStateByCustomerIds: jest
+    loadPhoneContactStateByCustomerIds: vi
       .fn<() => Promise<Map<string, string>>>()
       .mockResolvedValue(new Map([['c1', options.state ?? 'UNKNOWN']])),
     blockPhoneContact,

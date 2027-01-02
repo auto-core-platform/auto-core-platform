@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   assertDefaultRevenueGroupsValid,
@@ -7,14 +8,14 @@ import {
 
 function db(settings: Record<string, number | null> | null) {
   return {
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(settings) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(settings) },
     revenueGroup: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 1, name: 'Arbeit 20%', is_active: true },
         { id: 2, name: 'Nebenleistungen 20%', is_active: true },
         { id: 3, name: 'Alt', is_active: false },
       ]),
-      count: jest.fn(),
+      count: vi.fn(),
     },
   };
 }

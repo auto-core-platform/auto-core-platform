@@ -1,5 +1,5 @@
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { shareInvoiceCost, shareLineCost } from './gross-profit.cost.js';
 import { grossProfitPeriods } from './gross-profit.period.js';
 import {

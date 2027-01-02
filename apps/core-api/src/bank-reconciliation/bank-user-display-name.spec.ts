@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { userDisplayName } from './bank-user-display-name.js';
 
 describe('userDisplayName', () => {

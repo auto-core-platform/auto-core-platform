@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -21,63 +22,63 @@ import { InventoryService } from './inventory.service.js';
 
 describe('InventoryItemMutationsService', () => {
   let service: InventoryItemMutationsService;
-  const ledgerService = { recordTransactions: jest.fn() };
-  const auditService = { recordTenantMutation: jest.fn() };
+  const ledgerService = { recordTransactions: vi.fn() };
+  const auditService = { recordTenantMutation: vi.fn() };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
   };
   const siteContext = {
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   };
   const valuationService = {
-    resolveLastEk: jest.fn().mockResolvedValue(null),
+    resolveLastEk: vi.fn().mockResolvedValue(null),
   };
-  const inventoryService = { createItem: jest.fn() };
+  const inventoryService = { createItem: vi.fn() };
   const tx = {
     catalogItem: {
-      update: jest.fn(),
+      update: vi.fn(),
     },
     storageLocation: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     site: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     inventoryStock: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
-    partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
-    stockTransferReservation: { findMany: jest.fn().mockResolvedValue([]) },
+    partsReservation: { findMany: vi.fn().mockResolvedValue([]) },
+    stockTransferReservation: { findMany: vi.fn().mockResolvedValue([]) },
     inventoryTransaction: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    purchaseReceipt: { findMany: jest.fn().mockResolvedValue([]) },
-    $executeRaw: jest.fn(),
-    stockTransferLine: { findFirst: jest.fn().mockResolvedValue(null) },
-    purchaseOrderItem: { findFirst: jest.fn().mockResolvedValue(null) },
-    workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    purchaseReceipt: { findMany: vi.fn().mockResolvedValue([]) },
+    $executeRaw: vi.fn(),
+    stockTransferLine: { findFirst: vi.fn().mockResolvedValue(null) },
+    purchaseOrderItem: { findFirst: vi.fn().mockResolvedValue(null) },
+    workshopTaskLineItem: { findFirst: vi.fn().mockResolvedValue(null) },
     inventoryValuation: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
   };
   const prisma = {
-    $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
+    $transaction: vi.fn((fn: (client: typeof tx) => Promise<unknown>) =>
       fn(tx),
     ),
     catalogItem: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      update: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
     },
-    brand: { findFirst: jest.fn() },
-    revenueGroup: { findFirst: jest.fn() },
-    user: { findFirst: jest.fn() },
+    brand: { findFirst: vi.fn() },
+    revenueGroup: { findFirst: vi.fn() },
+    user: { findFirst: vi.fn() },
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'ADMIN' });
     siteContext.listAuthorizedSiteIds.mockResolvedValue(['site-1']);
     valuationService.resolveLastEk.mockResolvedValue(null);
@@ -1092,14 +1093,14 @@ describe('InventoryItemMutationsService', () => {
       ['deactivated', { is_active: false, deletedAt: null }],
       ['deleted', { is_active: true, deletedAt: new Date() }],
     ] as const;
-    const createMany = jest.fn();
+    const createMany = vi.fn();
     let real: InventoryItemMutationsService;
 
     beforeEach(async () => {
       const txWithLocations = tx as typeof tx & {
-        storageLocation: { findFirst: jest.Mock; findMany?: jest.Mock };
+        storageLocation: { findFirst: Mock; findMany?: Mock };
       };
-      txWithLocations.storageLocation.findMany = jest.fn();
+      txWithLocations.storageLocation.findMany = vi.fn();
       const ledger = new LedgerService(
         prisma as never,
         tenantContext as never,
@@ -1128,7 +1129,7 @@ describe('InventoryItemMutationsService', () => {
 
     const mockBin = (state: Record<string, unknown>) =>
       (
-        tx.storageLocation as unknown as { findMany: jest.Mock }
+        tx.storageLocation as unknown as { findMany: Mock }
       ).findMany.mockResolvedValue([
         {
           id: 'loc-1',

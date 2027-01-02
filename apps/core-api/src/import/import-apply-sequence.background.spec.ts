@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -136,7 +137,7 @@ function createSequenceWorkerPrisma(
       },
     },
     importJobRow: {
-      update: jest.fn(),
+      update: vi.fn(),
       groupBy: rowPlan
         ? async () => {
             const groups: Array<{
@@ -277,7 +278,7 @@ describe('import apply_seq background apply', () => {
     );
     const syncRunner = new RowByRowApplyRunner(
       syncPrisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -287,7 +288,7 @@ describe('import apply_seq background apply', () => {
     );
     const syncHandlerWithPlan = new TrackingVehiclePartyImportHandler(
       syncPrisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       syncRunner,
     );
     const syncResult = await syncHandlerWithPlan.apply({
@@ -320,7 +321,7 @@ describe('import apply_seq background apply', () => {
     );
     const bgRunner = new RowByRowApplyRunner(
       bgPrisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -330,7 +331,7 @@ describe('import apply_seq background apply', () => {
     );
     const bgTracking = new TrackingVehiclePartyImportHandler(
       bgPrisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       bgRunner,
     );
     let bgTotals = { ...totalsJson };
@@ -384,7 +385,7 @@ describe('import apply_seq background apply', () => {
     const { prisma } = createSequenceWorkerPrisma(worker);
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -394,7 +395,7 @@ describe('import apply_seq background apply', () => {
     );
     const handler = new TrackingVehiclePartyImportHandler(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       runner,
     );
     const allRows = assignVehiclePartyApplySeqs([
@@ -464,7 +465,7 @@ describe('import apply_seq background apply', () => {
     const { prisma } = createSequenceWorkerPrisma(worker);
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -518,7 +519,7 @@ describe('import apply_seq background apply', () => {
     const { prisma, getStatus } = createSequenceWorkerPrisma(worker);
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -580,7 +581,7 @@ describe('import apply_seq background apply', () => {
     );
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -641,7 +642,7 @@ describe('import apply_seq background apply', () => {
     );
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -710,7 +711,7 @@ describe('import apply_seq background apply', () => {
     );
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -783,7 +784,7 @@ describe('import apply_seq background apply', () => {
     let failRow2Once = true;
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -846,7 +847,7 @@ describe('import apply_seq background apply', () => {
     const { prisma, getStatus } = createSequenceWorkerPrisma(worker);
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,

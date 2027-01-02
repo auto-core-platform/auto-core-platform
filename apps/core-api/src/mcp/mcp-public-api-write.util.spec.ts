@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MCP_WRITE_TOOL_NAMES } from './mcp.constants.js';
 import {
   PUBLIC_API_APPOINTMENT_ACTION,

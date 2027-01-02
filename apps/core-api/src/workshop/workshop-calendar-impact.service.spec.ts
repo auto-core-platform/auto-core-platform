@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
@@ -45,7 +46,7 @@ const SATURDAY_ORDER = {
 
 describe('WorkshopCalendarImpactService', () => {
   let service: WorkshopCalendarImpactService;
-  const settingsService = { getSettingsForSite: jest.fn() };
+  const settingsService = { getSettingsForSite: vi.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({

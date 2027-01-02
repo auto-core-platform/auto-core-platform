@@ -2,7 +2,7 @@
  * AUT-4298 (ADR-0054 §6): the real packaging script on a native Typst PDF/A-3b, checked with
  * veraPDF, including broken output intents and attachments as negative controls.
  */
-import { beforeAll, describe, expect, it } from '@jest/globals';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

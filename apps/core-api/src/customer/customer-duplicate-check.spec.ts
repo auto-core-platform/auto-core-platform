@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { findDuplicateCandidates } from './customer-duplicate-check.js';
 import {
   createDuplicateCheckPrisma,

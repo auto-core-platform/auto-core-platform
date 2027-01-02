@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -26,71 +27,71 @@ describe('VehiclePurchaseService', () => {
   const vehicleId = 'vehicle-1';
   let service: VehiclePurchaseService;
   let prisma: {
-    $transaction: jest.Mock;
+    $transaction: Mock;
     vehiclePurchase: {
-      create: jest.Mock;
-      updateMany: jest.Mock;
-      findFirst: jest.Mock;
-      update: jest.Mock;
-      deleteMany: jest.Mock;
-      findMany: jest.Mock;
-      count: jest.Mock;
+      create: Mock;
+      updateMany: Mock;
+      findFirst: Mock;
+      update: Mock;
+      deleteMany: Mock;
+      findMany: Mock;
+      count: Mock;
     };
     vehicle: {
-      create: jest.Mock;
-      findFirst: jest.Mock;
-      updateMany: jest.Mock;
+      create: Mock;
+      findFirst: Mock;
+      updateMany: Mock;
     };
-    financeSettings: { upsert: jest.Mock; update: jest.Mock };
-    vendor: { findFirst: jest.Mock };
-    customer: { findFirst: jest.Mock };
-    brand: { findFirst: jest.Mock };
-    vehicleMakeAlias: { findFirst: jest.Mock };
-    vehicleParty: { findMany: jest.Mock };
-    workshopOrder: { findMany: jest.Mock };
-    storageLocation: { findFirst: jest.Mock };
-    vehicleLedgerEntry: { count: jest.Mock };
-    user: { findUnique: jest.Mock };
-    tenantMember: { findFirst: jest.Mock };
-    siteMembership: { findFirst: jest.Mock };
-    $queryRaw: jest.Mock;
+    financeSettings: { upsert: Mock; update: Mock };
+    vendor: { findFirst: Mock };
+    customer: { findFirst: Mock };
+    brand: { findFirst: Mock };
+    vehicleMakeAlias: { findFirst: Mock };
+    vehicleParty: { findMany: Mock };
+    workshopOrder: { findMany: Mock };
+    storageLocation: { findFirst: Mock };
+    vehicleLedgerEntry: { count: Mock };
+    user: { findUnique: Mock };
+    tenantMember: { findFirst: Mock };
+    siteMembership: { findFirst: Mock };
+    $queryRaw: Mock;
   };
-  let tenantContext: { getTenantId: jest.Mock };
-  let ledger: { append: jest.Mock };
+  let tenantContext: { getTenantId: Mock };
+  let ledger: { append: Mock };
 
   beforeEach(async () => {
     prisma = {
-      $transaction: jest.fn(),
+      $transaction: vi.fn(),
       vehiclePurchase: {
-        create: jest.fn(),
-        updateMany: jest.fn(),
-        findFirst: jest.fn(),
-        update: jest.fn(),
-        deleteMany: jest.fn(),
-        findMany: jest.fn(),
-        count: jest.fn(),
+        create: vi.fn(),
+        updateMany: vi.fn(),
+        findFirst: vi.fn(),
+        update: vi.fn(),
+        deleteMany: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
       },
       vehicle: {
-        create: jest.fn(),
-        findFirst: jest.fn(),
-        updateMany: jest.fn(),
+        create: vi.fn(),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
       },
       financeSettings: {
-        upsert: jest.fn(),
-        update: jest.fn(),
+        upsert: vi.fn(),
+        update: vi.fn(),
       },
-      vendor: { findFirst: jest.fn() },
-      customer: { findFirst: jest.fn() },
-      brand: { findFirst: jest.fn().mockResolvedValue(null) },
-      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
-      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      storageLocation: { findFirst: jest.fn() },
-      vehicleLedgerEntry: { count: jest.fn() },
-      user: { findUnique: jest.fn() },
-      tenantMember: { findFirst: jest.fn() },
-      siteMembership: { findFirst: jest.fn() },
-      $queryRaw: jest
+      vendor: { findFirst: vi.fn() },
+      customer: { findFirst: vi.fn() },
+      brand: { findFirst: vi.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
+      vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      storageLocation: { findFirst: vi.fn() },
+      vehicleLedgerEntry: { count: vi.fn() },
+      user: { findUnique: vi.fn() },
+      tenantMember: { findFirst: vi.fn() },
+      siteMembership: { findFirst: vi.fn() },
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
     };
@@ -99,10 +100,10 @@ describe('VehiclePurchaseService', () => {
         callback(prisma),
     );
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-user-1' }),
     } as any;
-    ledger = { append: jest.fn() };
+    ledger = { append: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -112,8 +113,8 @@ describe('VehiclePurchaseService', () => {
         {
           provide: SiteContextService,
           useValue: {
-            getSiteId: jest.fn().mockResolvedValue('site-1'),
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+            getSiteId: vi.fn().mockResolvedValue('site-1'),
+            listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
           },
         },
         { provide: VehicleLedgerService, useValue: ledger },
@@ -561,9 +562,9 @@ describe('VehiclePurchaseService', () => {
       const field = { key: 'nr', label: 'Nummer', label_en: null };
       Object.assign(prisma, {
         customFieldDefinition: {
-          findMany: jest.fn().mockResolvedValue([field]),
+          findMany: vi.fn().mockResolvedValue([field]),
         },
-        auditLog: { create: jest.fn().mockResolvedValue({}) },
+        auditLog: { create: vi.fn().mockResolvedValue({}) },
       });
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
       prisma.vehiclePurchase.findFirst.mockResolvedValue(defaultDraftPurchase);

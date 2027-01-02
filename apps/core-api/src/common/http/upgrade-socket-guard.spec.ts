@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import { createConnection, type AddressInfo, type Socket } from 'node:net';
 import * as httpSecurity from './http-security.js';

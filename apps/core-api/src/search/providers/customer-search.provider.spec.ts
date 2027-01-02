@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CustomFieldType } from '@prisma/client';
 import { parseSearchQuery } from '../search-query.parser.js';
 import type { SearchContext } from '../search.types.js';
@@ -14,10 +15,10 @@ const FLEET = {
 
 function setup() {
   const prisma = {
-    customFieldDefinition: { findMany: jest.fn().mockResolvedValue([FLEET]) },
-    externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
+    customFieldDefinition: { findMany: vi.fn().mockResolvedValue([FLEET]) },
+    externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
     customer: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'c1',
           first_name: 'Erika',

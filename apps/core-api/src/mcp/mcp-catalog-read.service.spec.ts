@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { SiteContextService } from '../common/services/site-context.service.js';
@@ -215,8 +216,8 @@ function runQuery(rows: Row[], args: FindArgs): Row[] {
 
 function delegate(rows: Row[]) {
   return {
-    findMany: jest.fn(async (args: FindArgs = {}) => runQuery(rows, args)),
-    findFirst: jest.fn(
+    findMany: vi.fn(async (args: FindArgs = {}) => runQuery(rows, args)),
+    findFirst: vi.fn(
       async (args: FindArgs = {}) => runQuery(rows, args)[0] ?? null,
     ),
   };
@@ -702,11 +703,11 @@ function createService(
     inventoryStock: delegate(tables.inventoryStock),
   };
   const tenantContext = {
-    getTenantId: jest.fn(async () => TENANT_A),
-    getAuthenticatedUser: jest.fn(() => ({ role: overrides.role ?? 'OWNER' })),
+    getTenantId: vi.fn(async () => TENANT_A),
+    getAuthenticatedUser: vi.fn(() => ({ role: overrides.role ?? 'OWNER' })),
   } as unknown as TenantContextService;
   const siteContext = {
-    findSiteId: jest.fn(async () =>
+    findSiteId: vi.fn(async () =>
       overrides.siteId === undefined ? SITE_A : overrides.siteId,
     ),
   } as unknown as SiteContextService;

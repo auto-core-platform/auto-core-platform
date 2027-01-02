@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assertInvoiceDateInRange,
   assertInvoiceDateInRangeForSite,
@@ -39,13 +40,13 @@ describe('assertInvoiceDateInRange (AUT-3267)', () => {
 describe('assertInvoiceDateInRangeForSite (AUT-3267)', () => {
   // 23:30 UTC on 14 June is already 15 June in Vienna.
   beforeEach(() =>
-    jest.useFakeTimers({ now: new Date('2030-06-14T23:30:00.000Z') }),
+    vi.useFakeTimers({ now: new Date('2030-06-14T23:30:00.000Z') }),
   );
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   const prismaIn = (timezone: string) =>
     ({
-      site: { findFirst: jest.fn().mockResolvedValue({ timezone }) },
+      site: { findFirst: vi.fn().mockResolvedValue({ timezone }) },
     }) as never;
 
   it('takes today from the site time zone, not from UTC', async () => {

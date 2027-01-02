@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { createEstimateRevisionInTx } from './workshop-estimate-revision.command.js';
 
 describe('createEstimateRevisionInTx', () => {
@@ -5,22 +6,22 @@ describe('createEstimateRevisionInTx', () => {
     const calls: string[] = [];
     const tx = {
       workshopOrder: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'order-1', status: 'INTAKE' }),
       },
       workshopEstimate: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'estimate-1',
           versions: [{ version: 1, status: 'APPROVED' }],
         }),
       },
       workshopEstimateVersion: {
-        updateMany: jest.fn(async () => {
+        updateMany: vi.fn(async () => {
           calls.push('demote');
           return { count: 1 };
         }),
-        create: jest.fn(async () => {
+        create: vi.fn(async () => {
           calls.push('create');
           return { id: 'version-2' };
         }),

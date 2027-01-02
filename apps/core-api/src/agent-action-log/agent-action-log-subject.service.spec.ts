@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
@@ -48,10 +49,10 @@ describe('readActionSubjectIds', () => {
 
 describe('AgentActionLogSubjectService', () => {
   const prisma = {
-    agentProposal: { findMany: jest.fn() },
-    workshopOrder: { findMany: jest.fn() },
-    customer: { findMany: jest.fn() },
-    vehicle: { findMany: jest.fn() },
+    agentProposal: { findMany: vi.fn() },
+    workshopOrder: { findMany: vi.fn() },
+    customer: { findMany: vi.fn() },
+    vehicle: { findMany: vi.fn() },
   };
   const service = new AgentActionLogSubjectService(
     prisma as unknown as PrismaService,
@@ -62,7 +63,7 @@ describe('AgentActionLogSubjectService', () => {
   );
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     prisma.agentProposal.findMany.mockResolvedValue([]);
   });
 

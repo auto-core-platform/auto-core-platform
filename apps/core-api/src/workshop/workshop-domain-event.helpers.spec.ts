@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { DOMAIN_EVENT_TYPES } from '../domain-event-store/domain-event.constants.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
@@ -11,7 +12,7 @@ import {
 const tx = {} as DomainEventTxClient;
 
 function storeMock() {
-  const appendInTx = jest.fn().mockResolvedValue(null);
+  const appendInTx = vi.fn().mockResolvedValue(null);
   return {
     appendInTx,
     store: { appendInTx },

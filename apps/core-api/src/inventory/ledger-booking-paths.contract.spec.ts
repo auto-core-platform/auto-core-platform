@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { LocationType, Prisma, TransactionType } from '@prisma/client';
 import { recordCountEntry } from '../inventory-count/inventory-count-entry.js';
 import { validateCatalogItemsForVendor } from '../purchase/purchase-order-guards.helpers.js';
@@ -17,13 +18,13 @@ type BookingPath = (unit: string, quantity: number) => Promise<unknown> | void;
 const countEntry: BookingPath = (unit, quantity) => {
   const tx = {
     inventoryCountLine: {
-      findFirstOrThrow: jest.fn().mockResolvedValue({ catalog_item: { unit } }),
-      update: jest.fn(),
+      findFirstOrThrow: vi.fn().mockResolvedValue({ catalog_item: { unit } }),
+      update: vi.fn(),
     },
     inventoryTransaction: {
-      aggregate: jest.fn().mockResolvedValue({ _max: { seq: null } }),
+      aggregate: vi.fn().mockResolvedValue({ _max: { seq: null } }),
     },
-    inventoryCountEntry: { create: jest.fn() },
+    inventoryCountEntry: { create: vi.fn() },
   };
   return recordCountEntry(
     tx as never,
@@ -64,9 +65,9 @@ const goodsReceipt: BookingPath = (unit, quantity) => {
 
 const purchaseOrderLineUpdate: BookingPath = async (unit, quantity) => {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     purchaseOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'po-1',
         status: 'DRAFT',
         items: [
@@ -80,9 +81,9 @@ const purchaseOrderLineUpdate: BookingPath = async (unit, quantity) => {
         ],
       }),
     },
-    catalogItem: { findFirst: jest.fn().mockResolvedValue({ unit }) },
+    catalogItem: { findFirst: vi.fn().mockResolvedValue({ unit }) },
     purchaseOrderItem: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   await executeUpdatePurchaseOrderItem(
@@ -102,21 +103,21 @@ const purchaseOrderLineUpdate: BookingPath = async (unit, quantity) => {
 function viaLedger(type: TransactionType): BookingPath {
   return async (unit, quantity) => {
     const tx = {
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+      user: { findFirst: vi.fn().mockResolvedValue({ id: 'u-1' }) },
       storageLocation: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             { id: 'bin-1', site_id: 's-1', type: LocationType.bin, name: 'B' },
           ]),
       },
       inventoryTransaction: {
-        createManyAndReturn: jest
+        createManyAndReturn: vi
           .fn()
           .mockResolvedValue([{ id: 'x-1', seq: 1n }]),
       },
       inventoryStock: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValueOnce([])
           .mockResolvedValueOnce([
@@ -127,21 +128,21 @@ function viaLedger(type: TransactionType): BookingPath {
               quantity_on_hand: new Prisma.Decimal(quantity),
             },
           ]),
-        createMany: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        createMany: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       catalogItem: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'i-1', unit }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'i-1', unit }]),
       },
     };
     const service = new LedgerService(
       tx as never,
-      { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
-      { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['s-1']) } as never,
+      { getTenantId: vi.fn().mockResolvedValue('t-1') } as never,
+      { listAuthorizedSiteIds: vi.fn().mockResolvedValue(['s-1']) } as never,
       {
-        prepareAndLockBatch: jest.fn().mockResolvedValue({
+        prepareAndLockBatch: vi.fn().mockResolvedValue({
           stampedCostBasisByIndex: [null],
-          commit: jest.fn(),
+          commit: vi.fn(),
         }),
       } as never,
     );
@@ -163,7 +164,7 @@ function viaAtp(
   return async (unit, quantity) => {
     const prisma = {
       inventoryStock: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'st-1',
           location_id: 'bin-1',
           quantity_on_hand: new Prisma.Decimal(100),
@@ -171,12 +172,12 @@ function viaAtp(
           catalog_item: { unit },
         }),
       },
-      $executeRaw: jest.fn().mockResolvedValue(1),
+      $executeRaw: vi.fn().mockResolvedValue(1),
     };
     const service = new AtpService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('t-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('s-1') } as never,
     );
     await run(service, quantity);
   };

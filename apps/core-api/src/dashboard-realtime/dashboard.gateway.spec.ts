@@ -1,7 +1,16 @@
 import { EventEmitter } from 'node:events';
 import { Logger } from '@nestjs/common';
 import type { Socket, Server } from 'socket.io';
-import { jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
 import type { AuthService } from '../auth/auth.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import type { TenantAuthenticatedUser } from '../auth/types/authenticated-user.js';
@@ -20,22 +29,22 @@ import {
 } from './dashboard-events.types.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
 import type { LegacyRole } from '../permissions/operation-types.js';
-const mockCreateAdapter = jest.fn(() => 'mock-redis-adapter');
+const mockCreateAdapter = vi.fn(() => 'mock-redis-adapter');
 
-const mockPubQuit = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockPubConnect = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockSubQuit = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockSubConnect = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockPubOn = jest.fn();
-const mockSubOn = jest.fn();
+const mockPubQuit = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockPubConnect = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockSubQuit = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockSubConnect = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockPubOn = vi.fn();
+const mockSubOn = vi.fn();
 
-jest.unstable_mockModule('@socket.io/redis-adapter', () => ({
+vi.doMock('@socket.io/redis-adapter', () => ({
   createAdapter: mockCreateAdapter,
 }));
 
-const mockRedis = jest.fn().mockImplementation(function () {
+const mockRedis = vi.fn().mockImplementation(function () {
   return {
-    duplicate: jest.fn().mockReturnValue({
+    duplicate: vi.fn().mockReturnValue({
       on: mockSubOn,
       connect: mockSubConnect,
       quit: mockSubQuit,
@@ -45,13 +54,13 @@ const mockRedis = jest.fn().mockImplementation(function () {
     quit: mockPubQuit,
   };
 });
-jest.unstable_mockModule('ioredis', () => ({ Redis: mockRedis }));
+vi.doMock('ioredis', () => ({ Redis: mockRedis }));
 
-const mockWaitForRunningCronJobs = jest.fn(() => Promise.resolve());
+const mockWaitForRunningCronJobs = vi.fn(() => Promise.resolve());
 
-jest.unstable_mockModule('../scheduler/cron-job-advisory-lock.js', () => ({
+vi.doMock('../scheduler/cron-job-advisory-lock.js', () => ({
   waitForRunningCronJobs: mockWaitForRunningCronJobs,
-  withCronJobLock: jest.fn(),
+  withCronJobLock: vi.fn(),
 }));
 
 const { createAdapter } = await import('@socket.io/redis-adapter');
@@ -123,8 +132,8 @@ describe('engine.io connection error logging', () => {
 
   it('logs one structured warning for each engine.io connection error on the root server', () => {
     const engine = new EventEmitter();
-    const root = { adapter: jest.fn(), engine } as unknown as Server;
-    const logger = { warn: jest.fn() } as unknown as Logger;
+    const root = { adapter: vi.fn(), engine } as unknown as Server;
+    const logger = { warn: vi.fn() } as unknown as Logger;
 
     attachEngineConnectionErrorLogging(root, logger);
     engine.emit('connection_error', {
@@ -145,9 +154,9 @@ describe('engine.io connection error logging', () => {
 
   it('reaches the root engine when Nest passes a namespace, which has no engine of its own', () => {
     const engine = new EventEmitter();
-    const root = { adapter: jest.fn(), engine } as unknown as Server;
+    const root = { adapter: vi.fn(), engine } as unknown as Server;
     const namespace = { server: root, adapter: {} } as unknown as Server;
-    const logger = { warn: jest.fn() } as unknown as Logger;
+    const logger = { warn: vi.fn() } as unknown as Logger;
 
     attachEngineConnectionErrorLogging(namespace, logger);
     engine.emit('connection_error', {
@@ -165,17 +174,17 @@ describe('engine.io connection error logging', () => {
 
   it('wires engine connection errors into the gateway logger when afterInit receives a namespace', () => {
     const engine = new EventEmitter();
-    const root = { adapter: jest.fn(), engine } as unknown as Server;
+    const root = { adapter: vi.fn(), engine } as unknown as Server;
     const namespace = {
       server: root,
       adapter: {},
-      use: jest.fn(),
+      use: vi.fn(),
     } as unknown as Server;
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
 
-    const authService = { authenticateBearerToken: jest.fn() };
+    const authService = { authenticateBearerToken: vi.fn() };
     const namespaceGateway = new DashboardGateway(
       authService as unknown as AuthService,
       asFake<PermissionResolver>({}),
@@ -199,7 +208,7 @@ describe('engine.io connection error logging', () => {
   });
 
   it('ignores servers that expose no root engine', () => {
-    const logger = { warn: jest.fn() } as unknown as Logger;
+    const logger = { warn: vi.fn() } as unknown as Logger;
 
     expect(() =>
       attachEngineConnectionErrorLogging({} as unknown as Server, logger),
@@ -335,13 +344,13 @@ describe('session maximum age (AUT-747)', () => {
     const originalAge = process.env.REALTIME_MAX_CONNECTION_AGE_MS;
 
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       process.env.REALTIME_MAX_CONNECTION_AGE_MS = '60000';
     });
 
     afterEach(() => {
-      jest.useRealTimers();
-      jest.restoreAllMocks();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
       if (originalAge === undefined) {
         delete process.env.REALTIME_MAX_CONNECTION_AGE_MS;
       } else {
@@ -353,19 +362,19 @@ describe('session maximum age (AUT-747)', () => {
       const gateway = new DashboardGateway(
         asFake<AuthService>({
           authenticateBearerToken:
-            jest.fn<
+            vi.fn<
               (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
             >(),
         }),
         asFake<PermissionResolver>({
-          resolveMemberAccess: jest
+          resolveMemberAccess: vi
             .fn<PermissionResolver['resolveMemberAccess']>()
             .mockResolvedValue({ role: 'ADMIN', permissions: new Set() }),
         }),
         siteContext,
       );
       const server = asFake<Server>({
-        use: jest.fn<(fn: unknown) => Server>(),
+        use: vi.fn<(fn: unknown) => Server>(),
         engine: new EventEmitter() as unknown as Server['engine'],
       });
       gateway.afterInit(server, '');
@@ -378,15 +387,15 @@ describe('session maximum age (AUT-747)', () => {
       client.data = { tenantId: 'tenant-a', userId: 'user-1' };
 
       await gateway.handleConnection(client);
-      jest.advanceTimersByTime(53_999);
+      vi.advanceTimersByTime(53_999);
       expect(client.disconnect).not.toHaveBeenCalled();
 
-      jest.advanceTimersByTime(6_001);
+      vi.advanceTimersByTime(6_001);
       expect(client.disconnect).toHaveBeenCalledWith(true);
     });
 
     it('arms the max-age timer before the site resolution finishes', async () => {
-      const resolveSiteId = jest
+      const resolveSiteId = vi
         .fn<SiteContextService['resolveSiteId']>()
         .mockReturnValue(new Promise<string | null>(() => undefined));
       const gateway = liveGateway(
@@ -396,22 +405,22 @@ describe('session maximum age (AUT-747)', () => {
       client.data = { tenantId: 'tenant-a', userId: 'user-1' };
 
       void gateway.handleConnection(client);
-      await jest.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
       expect(resolveSiteId).toHaveBeenCalledTimes(1);
-      expect(jest.getTimerCount()).toBe(1);
-      jest.advanceTimersByTime(60_000);
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(60_000);
       expect(client.disconnect).toHaveBeenCalledWith(true);
     });
 
     it('does not reject, logs ws_site_resolve_failed and disconnects when the site resolution fails', async () => {
-      const resolveSiteId = jest
+      const resolveSiteId = vi
         .fn<SiteContextService['resolveSiteId']>()
         .mockRejectedValue(new Error('P2024 pool timeout'));
       const gateway = liveGateway(
         asFake<SiteContextService>({ resolveSiteId }),
       );
-      const warnSpy = jest.spyOn(Logger.prototype, 'warn');
-      const debugSpy = jest.spyOn(Logger.prototype, 'debug');
+      const warnSpy = vi.spyOn(Logger.prototype, 'warn');
+      const debugSpy = vi.spyOn(Logger.prototype, 'debug');
       const client = createClient();
       client.data = { tenantId: 'tenant-a', userId: 'user-1' };
 
@@ -438,7 +447,7 @@ describe('session maximum age (AUT-747)', () => {
 
       await gateway.handleConnection(client);
       gateway.handleDisconnect(client);
-      jest.advanceTimersByTime(120_000);
+      vi.advanceTimersByTime(120_000);
 
       expect(client.disconnect).not.toHaveBeenCalled();
     });
@@ -450,7 +459,7 @@ describe('session maximum age (AUT-747)', () => {
       client.data = { tenantId: 'tenant-a', userId: 'user-1' };
 
       await gateway.handleConnection(client);
-      jest.advanceTimersByTime(24 * 60 * 60 * 1000);
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000);
 
       expect(client.disconnect).not.toHaveBeenCalled();
     });
@@ -476,12 +485,12 @@ describe('reassignSocketSiteRoom', () => {
   it('joins the new site room and keeps the other authorized site rooms (AUT-2508)', () => {
     const mockSocket = {
       rooms: new Set(['tenant_t1', 'user_u1', 'site_old']),
-      leave: jest.fn(),
-      join: jest.fn(),
+      leave: vi.fn(),
+      join: vi.fn(),
       data: {} as Record<string, unknown>,
     };
 
-    reassignSocketSiteRoom(mockSocket as any, 'new_site');
+    reassignSocketSiteRoom(mockSocket, 'new_site');
 
     expect(mockSocket.leave).not.toHaveBeenCalled();
     expect(mockSocket.join).toHaveBeenCalledWith('site_new_site');
@@ -491,12 +500,12 @@ describe('reassignSocketSiteRoom', () => {
   it('only clears the active site when the new site is null', () => {
     const mockSocket = {
       rooms: new Set(['site_old']),
-      leave: jest.fn(),
-      join: jest.fn(),
+      leave: vi.fn(),
+      join: vi.fn(),
       data: {} as Record<string, unknown>,
     };
 
-    reassignSocketSiteRoom(mockSocket as any, null);
+    reassignSocketSiteRoom(mockSocket, null);
 
     expect(mockSocket.leave).not.toHaveBeenCalled();
     expect(mockSocket.join).not.toHaveBeenCalled();
@@ -591,13 +600,13 @@ function createClient(token?: string): Socket {
   const rooms = new Set<string>();
   return asFake<Socket>({
     rooms,
-    leave: jest.fn<(room: string) => Promise<void>>(async (room: string) => {
+    leave: vi.fn<(room: string) => Promise<void>>(async (room: string) => {
       rooms.delete(room);
     }),
     id: 'socket-1',
-    once: jest.fn<Socket['once']>(),
+    once: vi.fn<Socket['once']>(),
     conn: asFake<Socket['conn']>({
-      once: jest.fn<Socket['conn']['once']>(),
+      once: vi.fn<Socket['conn']['once']>(),
       readyState: 'open',
     }),
     handshake: {
@@ -611,26 +620,26 @@ function createClient(token?: string): Socket {
       query: {},
       auth: token ? { token } : {},
     },
-    join: jest.fn<(room: string) => Promise<void>>(async (room: string) => {
+    join: vi.fn<(room: string) => Promise<void>>(async (room: string) => {
       rooms.add(room);
     }),
-    disconnect: jest.fn<(close?: boolean) => Socket>(),
+    disconnect: vi.fn<(close?: boolean) => Socket>(),
     data: {},
   });
 }
 
 describe('DashboardGateway', () => {
   let authService: {
-    authenticateBearerToken: jest.Mock<
+    authenticateBearerToken: Mock<
       (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
     >;
-    verifiedTokenSubject: jest.Mock<() => Promise<string | undefined>>;
+    verifiedTokenSubject: Mock<() => Promise<string | undefined>>;
   };
-  let siteContext: jest.Mocked<
+  let siteContext: Mocked<
     Pick<SiteContextService, 'resolveSiteId' | 'listAuthorizedSiteIds'>
   >;
-  const findMembers = jest.fn<() => Promise<object[]>>();
-  const findMember = jest.fn<() => Promise<object | null>>();
+  const findMembers = vi.fn<() => Promise<object[]>>();
+  const findMember = vi.fn<() => Promise<object | null>>();
   const permissions = new PermissionResolver({
     tenantMember: { findMany: findMembers, findFirst: findMember },
   } as never);
@@ -649,25 +658,25 @@ describe('DashboardGateway', () => {
     findMember.mockResolvedValue(memberRow('ADMIN'));
     authService = {
       authenticateBearerToken:
-        jest.fn<
+        vi.fn<
           (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
         >(),
-      verifiedTokenSubject: jest
+      verifiedTokenSubject: vi
         .fn<() => Promise<string | undefined>>()
         .mockResolvedValue(undefined),
     };
     siteContext = {
-      resolveSiteId: jest
+      resolveSiteId: vi
         .fn<SiteContextService['resolveSiteId']>()
         .mockResolvedValue(null),
-      listAuthorizedSiteIds: jest
+      listAuthorizedSiteIds: vi
         .fn<SiteContextService['listAuthorizedSiteIds']>()
         .mockResolvedValue([]),
     };
     gateway = createGateway();
 
     const mockServer = asFake<Server>({
-      use: jest.fn<(fn: typeof middleware) => Server>(function (
+      use: vi.fn<(fn: typeof middleware) => Server>(function (
         this: Server,
         fn,
       ) {
@@ -682,9 +691,9 @@ describe('DashboardGateway', () => {
     function attachRoomSockets(sockets: Array<{ tenantId?: string }>) {
       const remote = sockets.map((data) => ({
         data,
-        disconnect: jest.fn<(close?: boolean) => void>(),
+        disconnect: vi.fn<(close?: boolean) => void>(),
       }));
-      const inRoom = jest.fn((_room: string) => ({
+      const inRoom = vi.fn((_room: string) => ({
         fetchSockets: async () => remote,
       }));
       (gateway as unknown as { server: unknown }).server = { in: inRoom };
@@ -725,7 +734,7 @@ describe('DashboardGateway', () => {
   describe('middleware authentication', () => {
     it('rejects connection when socket auth token is missing', async () => {
       const client = createClient();
-      const next = jest.fn<(...args: unknown[]) => void>();
+      const next = vi.fn<(...args: unknown[]) => void>();
 
       await new Promise<void>((resolve) => {
         middleware(client, (...args: any[]) => {
@@ -741,7 +750,7 @@ describe('DashboardGateway', () => {
 
     it('rejects connection when socket auth token is invalid', async () => {
       const client = createClient('bad-token');
-      const next = jest.fn<(...args: unknown[]) => void>();
+      const next = vi.fn<(...args: unknown[]) => void>();
       authService.authenticateBearerToken.mockRejectedValue(
         new Error('invalid token'),
       );
@@ -762,7 +771,7 @@ describe('DashboardGateway', () => {
 
     it('authenticates and attaches user data to socket from jwt tenantId', async () => {
       const client = createClient('jwt-token');
-      const next = jest.fn<(...args: unknown[]) => void>();
+      const next = vi.fn<(...args: unknown[]) => void>();
       authService.authenticateBearerToken.mockResolvedValue({
         userId: 'user-1',
         email: 'user@example.com',
@@ -790,7 +799,7 @@ describe('DashboardGateway', () => {
     it('joins tenant-prefixed room based on socket.data and logs structured event', async () => {
       const client = createClient();
       client.data = { tenantId: 'tenant-a', userId: 'user-1' };
-      const loggerDebugSpy = jest.spyOn((gateway as any).logger, 'debug');
+      const loggerDebugSpy = vi.spyOn((gateway as any).logger, 'debug');
 
       await gateway.handleConnection(client);
 
@@ -842,7 +851,7 @@ describe('DashboardGateway', () => {
     it('logs structured ws_disconnect event with socket metadata', () => {
       const client = createClient();
       client.data = { tenantId: 'tenant-a', userId: 'user-1' };
-      const loggerDebugSpy = jest.spyOn((gateway as any).logger, 'debug');
+      const loggerDebugSpy = vi.spyOn((gateway as any).logger, 'debug');
 
       gateway.handleDisconnect(client);
 
@@ -862,11 +871,11 @@ describe('DashboardGateway', () => {
 
   it('emits realtime updates only to tenant-prefixed room without tenantId in payload', () => {
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const except = jest
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const except = vi
       .fn<(room: string) => { emit: typeof emit }>()
       .mockReturnValue({ emit });
-    const to = jest
+    const to = vi
       .fn<Server['to']>()
       .mockReturnValue(
         asFake<ReturnType<Server['to']>>({ emit, except: except as never }),
@@ -906,7 +915,7 @@ describe('DashboardGateway', () => {
       Object.assign(client, {
         id,
         data: { tenantId, userId },
-        join: jest.fn<(room: string) => Promise<void>>(async (room: string) => {
+        join: vi.fn<(room: string) => Promise<void>>(async (room: string) => {
           let members = rooms.get(room);
           if (!members) {
             members = new Set();
@@ -915,7 +924,7 @@ describe('DashboardGateway', () => {
           members.add(client);
           client.rooms.add(room);
         }),
-        leave: jest.fn<(room: string) => Promise<void>>(
+        leave: vi.fn<(room: string) => Promise<void>>(
           async (room: string) => {
             rooms.get(room)?.delete(client);
             client.rooms.delete(room);
@@ -925,7 +934,7 @@ describe('DashboardGateway', () => {
       return client;
     };
 
-    const to = jest.fn<Server['to']>((room: string | string[]) => {
+    const to = vi.fn<Server['to']>((room: string | string[]) => {
       const targetRooms = Array.isArray(room) ? room : [room];
       const send = (
         event: string,
@@ -1395,10 +1404,10 @@ describe('DashboardGateway', () => {
         'tenant_tenant-a',
         'user_user-1',
       ]);
-      const emit = jest.fn();
+      const emit = vi.fn();
       gateway.server = asFake<Server>({
-        to: jest.fn().mockReturnValue({ emit }),
-        in: jest.fn().mockReturnValue({
+        to: vi.fn().mockReturnValue({ emit }),
+        in: vi.fn().mockReturnValue({
           fetchSockets: async () => [client],
         }),
       } as never);
@@ -1424,13 +1433,13 @@ describe('DashboardGateway', () => {
   it('tells a member whose roles were replaced in their private room, without permissions, and then applies the new access', async () => {
     findMember.mockResolvedValue(memberRow('SALES'));
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const to = jest
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const to = vi
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
     gateway.server = asFake<Server>({
       to,
-      in: jest.fn().mockReturnValue({ fetchSockets: async () => [] }),
+      in: vi.fn().mockReturnValue({ fetchSockets: async () => [] }),
     } as never);
     const before = await permissions.resolveMemberAccess('tenant-a', 'user-1');
 
@@ -1459,8 +1468,8 @@ describe('DashboardGateway', () => {
 
   it('emits claims refresh events only to the affected user room', () => {
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const to = jest
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const to = vi
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
     gateway.server = asFake<Server>({ to });
@@ -1478,8 +1487,8 @@ describe('DashboardGateway', () => {
 
   it('emits site access scope events only to the affected user room', () => {
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const to = jest
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const to = vi
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
     gateway.server = asFake<Server>({ to });
@@ -1498,7 +1507,7 @@ describe('DashboardGateway', () => {
     users: { userId: string; tenantId: string }[],
   ) {
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     gateway.server = asFake<Server>({
       in: () =>
         asFake<ReturnType<Server['in']>>({
@@ -1609,7 +1618,7 @@ describe('DashboardGateway', () => {
     function connect(sockets: { userId: string; tenantId: string }[]) {
       const emits = new Map<
         string,
-        jest.Mock<(event: string, body: Record<string, unknown>) => boolean>
+        Mock<(event: string, body: Record<string, unknown>) => boolean>
       >();
       const rooms: string[] = [];
       gateway.server = asFake<Server>({
@@ -1619,7 +1628,7 @@ describe('DashboardGateway', () => {
             fetchSockets: async () =>
               sockets.map((entry) => {
                 const emit =
-                  jest.fn<
+                  vi.fn<
                     (event: string, body: Record<string, unknown>) => boolean
                   >();
                 emits.set(entry.userId, emit);
@@ -1680,7 +1689,7 @@ describe('DashboardGateway', () => {
     ) {
       const emits = new Map<
         string,
-        jest.Mock<(event: string, payload: Record<string, unknown>) => boolean>
+        Mock<(event: string, payload: Record<string, unknown>) => boolean>
       >();
       const rooms: string[] = [];
       gateway.server = asFake<Server>({
@@ -1692,7 +1701,7 @@ describe('DashboardGateway', () => {
                 .filter((entry) => `site_${entry.site}` === room)
                 .map((entry) => {
                   const emit =
-                    jest.fn<
+                    vi.fn<
                       (
                         event: string,
                         payload: Record<string, unknown>,
@@ -1872,14 +1881,14 @@ describe('DashboardGateway', () => {
 
   it('moves the active site of every user-room socket, keeps its other site rooms, then emits site context updated', async () => {
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const to = jest
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const to = vi
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
-    const leave = jest.fn();
-    const join = jest.fn();
+    const leave = vi.fn();
+    const join = vi.fn();
     const socketData = { activeSiteId: 'site-old', tenantId: 'tenant-a' };
-    const fetchSockets = jest
+    const fetchSockets = vi
       .fn<ReturnType<Server['in']>['fetchSockets']>()
       .mockResolvedValue([
         asFake<RemoteSocketFake>({
@@ -1889,7 +1898,7 @@ describe('DashboardGateway', () => {
           join,
         }),
       ]);
-    const inRoom = jest
+    const inRoom = vi
       .fn<Server['in']>()
       .mockReturnValue(asFake<ReturnType<Server['in']>>({ fetchSockets }));
     gateway.server = asFake<Server>({
@@ -1914,13 +1923,13 @@ describe('DashboardGateway', () => {
 
   it('leaves a socket of another tenant out of the site change (AUT-2752)', async () => {
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const leave = jest.fn();
-    const joinA = jest.fn();
-    const joinB = jest.fn();
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const leave = vi.fn();
+    const joinA = vi.fn();
+    const joinB = vi.fn();
     const foreignData = { activeSiteId: 'site-a1', tenantId: 'tenant-a' };
     const ownData = { activeSiteId: 'site-b0', tenantId: 'tenant-b' };
-    const fetchSockets = jest
+    const fetchSockets = vi
       .fn<ReturnType<Server['in']>['fetchSockets']>()
       .mockResolvedValue([
         asFake<RemoteSocketFake>({
@@ -1937,10 +1946,10 @@ describe('DashboardGateway', () => {
         }),
       ]);
     gateway.server = asFake<Server>({
-      to: jest
+      to: vi
         .fn<Server['to']>()
         .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit })),
-      in: jest
+      in: vi
         .fn<Server['in']>()
         .mockReturnValue(asFake<ReturnType<Server['in']>>({ fetchSockets })),
     });
@@ -1958,14 +1967,14 @@ describe('DashboardGateway', () => {
 
   it('clears only the active site when site context updates with null', async () => {
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const to = jest
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const to = vi
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
-    const leave = jest.fn();
-    const join = jest.fn();
+    const leave = vi.fn();
+    const join = vi.fn();
     const socketData = { activeSiteId: 'site-old', tenantId: 'tenant-a' };
-    const fetchSockets = jest
+    const fetchSockets = vi
       .fn<ReturnType<Server['in']>['fetchSockets']>()
       .mockResolvedValue([
         asFake<RemoteSocketFake>({
@@ -1977,7 +1986,7 @@ describe('DashboardGateway', () => {
       ]);
     gateway.server = asFake<Server>({
       to,
-      in: jest
+      in: vi
         .fn<Server['in']>()
         .mockReturnValue(asFake<ReturnType<Server['in']>>({ fetchSockets })),
     });
@@ -1995,10 +2004,10 @@ describe('DashboardGateway', () => {
   });
 
   it('follows repeated site context changes without dropping rooms', async () => {
-    const leave = jest.fn();
-    const join = jest.fn();
+    const leave = vi.fn();
+    const join = vi.fn();
     const emit =
-      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+      vi.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const remoteSocket = (activeSiteId: string, siteRoom: string) =>
       asFake<RemoteSocketFake>({
         data: { activeSiteId, tenantId: 'tenant-a' },
@@ -2006,15 +2015,15 @@ describe('DashboardGateway', () => {
         leave,
         join,
       });
-    const fetchSockets = jest
+    const fetchSockets = vi
       .fn<ReturnType<Server['in']>['fetchSockets']>()
       .mockResolvedValueOnce([remoteSocket('site-old', 'site_site-old')])
       .mockResolvedValueOnce([remoteSocket('site-old', 'site_site-new')]);
     gateway.server = asFake<Server>({
-      to: jest
+      to: vi
         .fn<Server['to']>()
         .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit })),
-      in: jest
+      in: vi
         .fn<Server['in']>()
         .mockReturnValue(asFake<ReturnType<Server['in']>>({ fetchSockets })),
     });
@@ -2056,11 +2065,11 @@ describe('DashboardGateway', () => {
     });
 
     it('attaches Redis adapter when REDIS_URL is provided and connect succeeds', async () => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       const gatewayWithRedis = createGateway();
       const mockServer = {
-        use: jest.fn(),
-        adapter: jest.fn(),
+        use: vi.fn(),
+        adapter: vi.fn(),
       };
 
       gatewayWithRedis.afterInit(
@@ -2080,16 +2089,16 @@ describe('DashboardGateway', () => {
     });
 
     it('attaches Redis adapter to root server when afterInit receives a Namespace object', async () => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       const gatewayWithRedis = createGateway();
       const rootServer = {
-        adapter: jest.fn(),
+        adapter: vi.fn(),
       };
       const mockNamespace = {
         name: '/dashboard-realtime',
         adapter: { rooms: new Map(), sids: new Map() }, // Namespace.adapter is an Adapter instance, not a function
         server: rootServer,
-        use: jest.fn(),
+        use: vi.fn(),
       };
 
       gatewayWithRedis.afterInit(
@@ -2103,13 +2112,13 @@ describe('DashboardGateway', () => {
     });
 
     it('does not attach adapter or log success when connect fails outside production', async () => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       mockPubConnect.mockRejectedValueOnce(new Error('Connection refused'));
 
       const gatewayWithRedis = createGateway();
       const mockServer = {
-        use: jest.fn(),
-        adapter: jest.fn(),
+        use: vi.fn(),
+        adapter: vi.fn(),
       };
 
       gatewayWithRedis.afterInit(
@@ -2123,7 +2132,7 @@ describe('DashboardGateway', () => {
     });
 
     it('registers handshake auth before Redis connect completes', async () => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       let releaseConnect: (() => void) | undefined;
       mockPubConnect.mockImplementation(
         () =>
@@ -2134,8 +2143,8 @@ describe('DashboardGateway', () => {
 
       const gatewayWithRedis = createGateway();
       const mockServer = {
-        use: jest.fn(),
-        adapter: jest.fn(),
+        use: vi.fn(),
+        adapter: vi.fn(),
       };
 
       gatewayWithRedis.afterInit(
@@ -2152,15 +2161,15 @@ describe('DashboardGateway', () => {
     });
 
     it('fails closed from onApplicationBootstrap when Redis connect fails in production', async () => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'production';
       mockPubConnect.mockRejectedValueOnce(new Error('Connection refused'));
 
       const gatewayWithRedis = createGateway();
       const mockServer = {
-        use: jest.fn(),
-        adapter: jest.fn(),
+        use: vi.fn(),
+        adapter: vi.fn(),
       };
 
       try {
@@ -2180,11 +2189,11 @@ describe('DashboardGateway', () => {
     });
 
     it('keeps default in-memory adapter when REDIS_URL is unset', () => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       const gatewayWithoutRedis = createGateway();
       const mockServer = {
-        use: jest.fn(),
-        adapter: jest.fn(),
+        use: vi.fn(),
+        adapter: vi.fn(),
       };
 
       gatewayWithoutRedis.afterInit(mockServer as unknown as Server, undefined);
@@ -2194,11 +2203,11 @@ describe('DashboardGateway', () => {
     });
 
     it('closes the Redis clients at shutdown after the running cron jobs', async () => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       const gatewayWithRedis = createGateway();
       const mockServer = {
-        use: jest.fn(),
-        adapter: jest.fn(),
+        use: vi.fn(),
+        adapter: vi.fn(),
       };
 
       gatewayWithRedis.afterInit(

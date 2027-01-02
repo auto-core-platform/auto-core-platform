@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { verifyWebhook } from './standard-webhooks.js';
 import type {
   OutboundNetwork,
@@ -19,12 +20,12 @@ function harness(
   post: OutboundNetwork['post'] = () => Promise.resolve({ status: 204 }),
 ) {
   const network = {
-    resolve: jest.fn(() =>
+    resolve: vi.fn(() =>
       addresses instanceof Error
         ? Promise.reject(addresses)
         : Promise.resolve(addresses),
     ),
-    post: jest.fn(post),
+    post: vi.fn(post),
   };
   return { network, sender: new WebhookSenderService(network) };
 }
@@ -41,7 +42,7 @@ describe('WebhookSenderService', () => {
     );
 
     expect(result).toEqual({ outcome: 'DELIVERED', statusCode: 204 });
-    const sent = network.post.mock.calls[0][0] as OutboundPostRequest;
+    const sent = network.post.mock.calls[0][0];
     expect(sent.address).toBe(PUBLIC_IP);
     expect(sent.hostname).toBe('hooks.example.com');
     expect(sent.path).toBe('/in?x=1');
@@ -139,8 +140,8 @@ describe('WebhookSenderService', () => {
 
   it('reports a resolve that runs into the deadline as TIMEOUT', async () => {
     const network = {
-      resolve: jest.fn(() => Promise.reject(new Error('OUTBOUND_TIMEOUT'))),
-      post: jest.fn(),
+      resolve: vi.fn(() => Promise.reject(new Error('OUTBOUND_TIMEOUT'))),
+      post: vi.fn(),
     };
 
     const result = await new WebhookSenderService(network).send(

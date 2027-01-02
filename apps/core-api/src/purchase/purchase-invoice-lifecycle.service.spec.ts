@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -17,44 +18,44 @@ describe('PurchaseInvoiceLifecycleService', () => {
 
   beforeEach(() => {
     mockPrisma = {
-      $transaction: jest
+      $transaction: vi
         .fn()
         .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
       purchaseInvoice: {
-        findFirst: jest.fn(),
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirst: vi.fn(),
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           invoice_date: new Date('2026-12-02T00:00:00.000Z'),
         }),
-        updateMany: jest.fn(),
-        deleteMany: jest.fn(),
+        updateMany: vi.fn(),
+        deleteMany: vi.fn(),
       },
-      purchaseInvoicePayment: { count: jest.fn() },
-      site: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
+      purchaseInvoicePayment: { count: vi.fn() },
+      site: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
       purchaseInvoiceLine: {
-        count: jest.fn(),
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
-        deleteMany: jest.fn(),
+        count: vi.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn(),
       },
       purchaseOrderItem: {
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
-      inventoryRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
-      $queryRaw: jest.fn().mockResolvedValue([]),
-      legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
+      inventoryRevaluation: { findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      legalEntity: { findFirst: vi.fn().mockResolvedValue({ id: 'le-1' }) },
       legalEntityFinanceSettings: {
-        findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+        findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
       },
       purchaseInvoiceSequence: {
-        upsert: jest.fn().mockResolvedValue({ current: 1 }),
+        upsert: vi.fn().mockResolvedValue({ current: 1 }),
       },
     };
 
     service = new PurchaseInvoiceLifecycleService(mockPrisma, {
-      lock: jest.fn(async () => []),
-      book: jest.fn(),
-      takeBack: jest.fn(),
+      lock: vi.fn(async () => []),
+      book: vi.fn(),
+      takeBack: vi.fn(),
     } as any);
   });
 
@@ -259,7 +260,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
 
     beforeEach(() => {
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
-      mockPrisma.purchaseInvoiceLine.create = jest.fn();
+      mockPrisma.purchaseInvoiceLine.create = vi.fn();
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(draft('119.99'));
     });
@@ -330,7 +331,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
         line(assignmentOpen),
       ]);
       mockPrisma.supplierEInvoiceReceipt = {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           grand_total: new Prisma.Decimal(fileTotal),
           content: null,
         }),
@@ -350,9 +351,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
 
     beforeEach(() => {
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
-      mockPrisma.purchaseInvoiceLine.create = jest.fn();
+      mockPrisma.purchaseInvoiceLine.create = vi.fn();
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
-      mockPrisma.purchaseOrderItem.findMany = jest.fn().mockResolvedValue([]);
+      mockPrisma.purchaseOrderItem.findMany = vi.fn().mockResolvedValue([]);
     });
 
     it('locks the bill before it reads it, also without an e-invoice', async () => {
@@ -905,7 +906,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
         ],
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
-      mockPrisma.purchaseInvoice.create = jest
+      mockPrisma.purchaseInvoice.create = vi
         .fn()
         .mockResolvedValue({ id: 'inv-rev-1' });
 
@@ -943,7 +944,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
         ],
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
-      mockPrisma.purchaseInvoice.create = jest
+      mockPrisma.purchaseInvoice.create = vi
         .fn()
         .mockResolvedValue({ id: 'inv-rev-1' });
 
@@ -1000,7 +1001,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
         lines: [],
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
-      mockPrisma.purchaseInvoice.create = jest.fn();
+      mockPrisma.purchaseInvoice.create = vi.fn();
 
       await expect(
         service.createCounterEntry(
@@ -1068,7 +1069,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
       mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(1);
-      mockPrisma.purchaseInvoice.create = jest.fn();
+      mockPrisma.purchaseInvoice.create = vi.fn();
 
       await expect(
         service.createCounterEntry('t-1', 'inv-1', '2026-12-01', 'reason'),

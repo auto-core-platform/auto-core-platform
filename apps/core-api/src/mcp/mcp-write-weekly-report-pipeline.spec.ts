@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
 import { createHash } from 'node:crypto';
 import { AgentPolicyTier, Prisma } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -28,20 +37,20 @@ import { expectCommitted } from './mcp-write-pipeline.spec.support.js';
 describe('McpWritePipelineService generate_weekly_report_pdf', () => {
   let service: McpWritePipelineService;
   let mockDryRun: Pick<
-    jest.Mocked<DryRunService>,
+    Mocked<DryRunService>,
     'executeInRollbackTransaction'
   >;
-  let mockAgentPolicy: Pick<jest.Mocked<AgentPolicyService>, 'evaluateAction'>;
-  let mockAgentActionLog: { record: jest.Mock; recordInTransaction: jest.Mock };
-  let mockPrisma: { $transaction: jest.Mock };
+  let mockAgentPolicy: Pick<Mocked<AgentPolicyService>, 'evaluateAction'>;
+  let mockAgentActionLog: { record: Mock; recordInTransaction: Mock };
+  let mockPrisma: { $transaction: Mock };
   let weeklyReportPdf: WeeklyReportPdfService;
   let storage: {
-    deleteExpiredEphemeralWeeklyReports: jest.Mock;
-    uploadEphemeralWeeklyReportPdf: jest.Mock;
-    createSignedReadUrl: jest.Mock;
+    deleteExpiredEphemeralWeeklyReports: Mock;
+    uploadEphemeralWeeklyReportPdf: Mock;
+    createSignedReadUrl: Mock;
   };
-  let rateLimit: { assertAllowed: jest.Mock };
-  let renderer: { render: jest.Mock };
+  let rateLimit: { assertAllowed: Mock };
+  let renderer: { render: Mock };
 
   const mockContext: McpWriteToolContext = {
     agentId: 'agent-1',
@@ -69,36 +78,36 @@ describe('McpWritePipelineService generate_weekly_report_pdf', () => {
 
   beforeEach(async () => {
     storage = {
-      deleteExpiredEphemeralWeeklyReports: jest.fn().mockResolvedValue(0),
-      uploadEphemeralWeeklyReportPdf: jest
+      deleteExpiredEphemeralWeeklyReports: vi.fn().mockResolvedValue(0),
+      uploadEphemeralWeeklyReportPdf: vi
         .fn()
         .mockResolvedValue({ bucket: 'pdf-bucket', key: 'ephemeral/k.pdf' }),
-      createSignedReadUrl: jest.fn().mockResolvedValue({
+      createSignedReadUrl: vi.fn().mockResolvedValue({
         url: signedUrl,
         expiresAt: signedExpiresAt,
       }),
     };
-    rateLimit = { assertAllowed: jest.fn().mockResolvedValue(undefined) };
-    renderer = { render: jest.fn().mockResolvedValue(pdfBuffer) };
+    rateLimit = { assertAllowed: vi.fn().mockResolvedValue(undefined) };
+    renderer = { render: vi.fn().mockResolvedValue(pdfBuffer) };
 
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     const siteContext = {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
     const prisma = {
       site: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'site-1',
           timezone: 'Europe/Vienna',
         }),
       },
     };
     const data = {
-      load: jest.fn().mockResolvedValue({
+      load: vi.fn().mockResolvedValue({
         period: {
           from: '2026-10-12',
           to: '2026-10-18',
@@ -146,18 +155,18 @@ describe('McpWritePipelineService generate_weekly_report_pdf', () => {
     );
 
     mockAgentPolicy = {
-      evaluateAction: jest.fn(),
+      evaluateAction: vi.fn(),
     };
     mockDryRun = {
-      executeInRollbackTransaction: jest.fn(),
+      executeInRollbackTransaction: vi.fn() as never,
     };
     mockAgentActionLog = {
-      recordInTransaction: jest.fn(),
-      record: jest.fn(),
+      recordInTransaction: vi.fn(),
+      record: vi.fn(),
     };
     mockPrisma = {
-      $transaction: jest.fn((fn) =>
-        fn({ tag: 'tx', agentActionLog: { create: jest.fn() } }),
+      $transaction: vi.fn((fn) =>
+        fn({ tag: 'tx', agentActionLog: { create: vi.fn() } }),
       ),
     };
 
@@ -171,7 +180,7 @@ describe('McpWritePipelineService generate_weekly_report_pdf', () => {
         { provide: PrismaService, useValue: mockPrisma },
         {
           provide: McpWriteCommandIdempotencyService,
-          useValue: { beginOrReplay: jest.fn(), completeInTransaction: jest.fn() },
+          useValue: { beginOrReplay: vi.fn(), completeInTransaction: vi.fn() },
         },
         { provide: RequestContextService, useValue: { getTraceId: () => 'trace-1' } },
         { provide: TenantContextService, useValue: {} },

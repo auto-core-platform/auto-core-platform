@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Prisma } from '@prisma/client';
 import { outcomeForScannerStatus } from './scanner-request-log.service.js';

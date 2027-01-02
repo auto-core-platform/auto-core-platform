@@ -7,7 +7,15 @@ import {
   NotFoundException,
   type ExecutionContext,
 } from '@nestjs/common';
-import { jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Readable } from 'node:stream';
 import { InvoiceStatus } from '@prisma/client';
@@ -16,8 +24,8 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
 
-const mockCaptureException = jest.fn();
-jest.unstable_mockModule('@sentry/node', () => ({
+const mockCaptureException = vi.fn();
+vi.doMock('@sentry/node', () => ({
   captureException: mockCaptureException,
 }));
 
@@ -44,40 +52,40 @@ const { InternalOrderCloseService } =
 describe('InvoicesController', () => {
   let controller: InstanceType<typeof InvoicesController>;
   let invoicesService: {
-    createDraftInvoice: jest.Mock<(orderId: string) => Promise<unknown>>;
-    issueInvoice: jest.Mock<(invoiceId: string) => Promise<unknown>>;
-    updateDiscounts: jest.Mock<
+    createDraftInvoice: Mock<(orderId: string) => Promise<unknown>>;
+    issueInvoice: Mock<(invoiceId: string) => Promise<unknown>>;
+    updateDiscounts: Mock<
       (invoiceId: string, dto: unknown) => Promise<unknown>
     >;
   };
   let invoicePdfService: {
-    requestGeneration: jest.Mock<
+    requestGeneration: Mock<
       (invoiceId: string, params: { targetBaseUrl: string }) => Promise<unknown>
     >;
-    generateNow: jest.Mock<(invoiceId: string) => Promise<unknown>>;
-    getPdf: jest.Mock<(invoiceId: string) => Promise<PdfStreamResult>>;
+    generateNow: Mock<(invoiceId: string) => Promise<unknown>>;
+    getPdf: Mock<(invoiceId: string) => Promise<PdfStreamResult>>;
   };
 
   const originalTargetBaseUrl = process.env.CLOUD_TASKS_TARGET_BASE_URL;
 
   beforeEach(async () => {
     invoicesService = {
-      createDraftInvoice: jest.fn<(orderId: string) => Promise<unknown>>(),
-      issueInvoice: jest.fn<(invoiceId: string) => Promise<unknown>>(),
+      createDraftInvoice: vi.fn<(orderId: string) => Promise<unknown>>(),
+      issueInvoice: vi.fn<(invoiceId: string) => Promise<unknown>>(),
       updateDiscounts:
-        jest.fn<(invoiceId: string, dto: unknown) => Promise<unknown>>(),
+        vi.fn<(invoiceId: string, dto: unknown) => Promise<unknown>>(),
     };
 
     invoicePdfService = {
       requestGeneration:
-        jest.fn<
+        vi.fn<
           (
             invoiceId: string,
             params: { targetBaseUrl: string },
           ) => Promise<unknown>
         >(),
-      generateNow: jest.fn<(invoiceId: string) => Promise<unknown>>(),
-      getPdf: jest.fn<(invoiceId: string) => Promise<PdfStreamResult>>(),
+      generateNow: vi.fn<(invoiceId: string) => Promise<unknown>>(),
+      getPdf: vi.fn<(invoiceId: string) => Promise<PdfStreamResult>>(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -85,26 +93,26 @@ describe('InvoicesController', () => {
       providers: [
         { provide: InvoicesService, useValue: invoicesService },
         { provide: InvoicePdfService, useValue: invoicePdfService },
-        { provide: InvoicePreviewService, useValue: { getPreview: jest.fn() } },
+        { provide: InvoicePreviewService, useValue: { getPreview: vi.fn() } },
         {
           provide: OrderCostBearerSummaryService,
-          useValue: { getSummary: jest.fn() },
+          useValue: { getSummary: vi.fn() },
         },
         {
           provide: WarrantyPayerOptionsService,
-          useValue: { getOptions: jest.fn() },
+          useValue: { getOptions: vi.fn() },
         },
         {
           provide: TenantContextService,
-          useValue: { setTenantIdForWorker: jest.fn() },
+          useValue: { setTenantIdForWorker: vi.fn() },
         },
         { provide: PermissionResolver, useValue: {} },
         {
           provide: EInvoiceArchiveReader,
-          useValue: { legalPdf: jest.fn(async () => null) },
+          useValue: { legalPdf: vi.fn(async () => null) },
         },
         { provide: InvoiceTaxCaseService, useValue: {} },
-        { provide: InternalOrderCloseService, useValue: { close: jest.fn() } },
+        { provide: InternalOrderCloseService, useValue: { close: vi.fn() } },
       ],
     })
       .overrideGuard(InvoicePreviewThrottlerGuard)
@@ -112,7 +120,7 @@ describe('InvoicesController', () => {
       .compile();
 
     controller = module.get(InvoicesController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
@@ -171,7 +179,7 @@ describe('InvoicesController', () => {
     it('Scenario 5: denies access (403) when caller lacks invoice.issue permission', async () => {
       const resolver = new PermissionResolver({
         tenantMember: {
-          findFirst: jest
+          findFirst: vi
             .fn<() => Promise<object | null>>()
             .mockResolvedValue(memberRow('TECH')),
         },
@@ -203,7 +211,7 @@ describe('InvoicesController', () => {
       async (handler) => {
         const resolver = new PermissionResolver({
           tenantMember: {
-            findFirst: jest
+            findFirst: vi
               .fn<() => Promise<object | null>>()
               .mockResolvedValue(memberRow('TECH')),
           },
@@ -306,7 +314,7 @@ describe('InvoicesController', () => {
     it('swallows non-retryable 4xx HttpException and captures Sentry warning', async () => {
       const notFoundError = new NotFoundException('Invoice not found');
       invoicePdfService.generateNow.mockRejectedValue(notFoundError);
-      const warnSpy = jest
+      const warnSpy = vi
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => {});
 
@@ -331,7 +339,7 @@ describe('InvoicesController', () => {
         'Only ISSUED invoices can be rendered as PDF',
       );
       invoicePdfService.generateNow.mockRejectedValue(badRequestError);
-      const warnSpy = jest
+      const warnSpy = vi
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => {});
 

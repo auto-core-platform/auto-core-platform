@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -27,7 +28,7 @@ describe('MechanicMediaService', () => {
   let service: MechanicMediaService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     service = new MechanicMediaService(
       mockPrisma,
@@ -35,13 +36,13 @@ describe('MechanicMediaService', () => {
       mockMediaStorage,
       mockSiteAccess,
     );
-    (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
+    (mockTenantContext.getAuthenticatedUser as Mock).mockReturnValue({
       userId: 'user-1',
       email: 'tech@workshop.at',
       tenantId: TENANT_ID,
       role: 'TECH',
     });
-    (mockTenantContext.getTenantId as jest.Mock).mockResolvedValue(TENANT_ID);
+    (mockTenantContext.getTenantId as Mock).mockResolvedValue(TENANT_ID);
   });
 
   // ─── createMediaUploadPolicy ───────────────────────────────────────────────
@@ -61,7 +62,7 @@ describe('MechanicMediaService', () => {
     });
 
     it('throws NotFoundException when task not found', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(null);
 
       await expect(
         service.createMediaUploadPolicy(MECHANIC_ID, TASK_ID, {
@@ -72,7 +73,7 @@ describe('MechanicMediaService', () => {
     });
 
     it('throws UnprocessableEntityException when task is DONE', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTaskForMedia({ status: WorkshopTaskStatus.DONE }),
       );
 
@@ -85,11 +86,11 @@ describe('MechanicMediaService', () => {
     });
 
     it('calls mediaStorage.generateUploadPolicy with tenant-scoped params', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTaskForMedia(),
       );
       const expiresAt = new Date(Date.now() + 900_000);
-      (mockMediaStorage.generateUploadPolicy as jest.Mock).mockResolvedValue({
+      (mockMediaStorage.generateUploadPolicy as Mock).mockResolvedValue({
         uploadUrl: 'https://storage.googleapis.com/bucket',
         formFields: { key: 'tenants/t1/orders/o1/tasks/t1/uuid.jpg' },
         storageBucket: 'workshop-media',
@@ -142,7 +143,7 @@ describe('MechanicMediaService', () => {
     // constructor succeeds; no additional setup is needed here.
 
     it('throws NotFoundException when task not found', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(null);
 
       await expect(
         service.saveMediaMetadata(MECHANIC_ID, TASK_ID, {
@@ -155,7 +156,7 @@ describe('MechanicMediaService', () => {
     });
 
     it('throws UnprocessableEntityException when task is DONE', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTaskForMedia({ status: WorkshopTaskStatus.DONE }),
       );
 
@@ -170,7 +171,7 @@ describe('MechanicMediaService', () => {
     });
 
     it('throws BadRequestException when storageBucket does not match configured bucket', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTaskForMedia(),
       );
 
@@ -185,7 +186,7 @@ describe('MechanicMediaService', () => {
     });
 
     it('throws BadRequestException when storageKey does not start with expected tenant prefix', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTaskForMedia(),
       );
 
@@ -215,7 +216,7 @@ describe('MechanicMediaService', () => {
     ])(
       'rejects a storageKey with %s under the correct prefix',
       async (_label, storageKey) => {
-        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
           makeTaskForMedia(),
         );
 
@@ -234,7 +235,7 @@ describe('MechanicMediaService', () => {
     it.each(['image/heic'] as const)(
       'applies the image size cap to %s',
       async (mimeType) => {
-        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
           makeTaskForMedia(),
         );
 
@@ -250,11 +251,11 @@ describe('MechanicMediaService', () => {
     );
 
     it('persists WorkshopMedia without manual realtime emit (extension handles it)', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTaskForMedia(),
       );
       const now = new Date();
-      (mockPrisma.workshopMedia.create as jest.Mock).mockResolvedValue({
+      (mockPrisma.workshopMedia.create as Mock).mockResolvedValue({
         id: 'media-1',
         workshop_order_id: ORDER_ID,
         workshop_task_id: TASK_ID,
@@ -324,18 +325,18 @@ describe('MechanicMediaService', () => {
     const sentFinding = (id: string) => ({
       payload_json: { finding: { media: [{ id }] } },
     });
-    const task = mockPrisma.workshopTask.findFirst as jest.Mock;
-    const findMany = mockPrisma.workshopMedia.findMany as jest.Mock;
-    const findFirst = mockPrisma.workshopMedia.findFirst as jest.Mock;
-    const remove = mockPrisma.workshopMedia.delete as jest.Mock;
-    const proposals = mockPrisma.agentProposal.findMany as jest.Mock;
-    const signedUrl = mockMediaStorage.generateSignedReadUrl as jest.Mock;
-    const removeObject = mockMediaStorage.deleteObjectIfExists as jest.Mock;
+    const task = mockPrisma.workshopTask.findFirst as Mock;
+    const findMany = mockPrisma.workshopMedia.findMany as Mock;
+    const findFirst = mockPrisma.workshopMedia.findFirst as Mock;
+    const remove = mockPrisma.workshopMedia.delete as Mock;
+    const proposals = mockPrisma.agentProposal.findMany as Mock;
+    const signedUrl = mockMediaStorage.generateSignedReadUrl as Mock;
+    const removeObject = mockMediaStorage.deleteObjectIfExists as Mock;
 
     beforeEach(() => {
       task.mockResolvedValue(makeTask());
       proposals.mockResolvedValue([sentFinding('m-sent')]);
-      (mockPrisma.$transaction as jest.Mock).mockImplementation(
+      (mockPrisma.$transaction as Mock).mockImplementation(
         (work: (tx: unknown) => unknown) => work(mockPrisma),
       );
     });

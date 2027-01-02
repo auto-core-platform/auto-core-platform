@@ -1,9 +1,9 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleMileageService } from './vehicle-mileage.service.js';
 
 const fn = (value: unknown) =>
-  jest.fn<(args?: unknown) => Promise<unknown>>().mockResolvedValue(value);
+  vi.fn<(args?: unknown) => Promise<unknown>>().mockResolvedValue(value);
 
 function setup(mileage: number | null | 'missing') {
   const prisma = {
@@ -44,7 +44,7 @@ function setup(mileage: number | null | 'missing') {
         },
       ]),
     },
-    $transaction: jest.fn(
+    $transaction: vi.fn(
       async (run: (tx: unknown) => Promise<unknown>): Promise<unknown> =>
         run(prisma),
     ),

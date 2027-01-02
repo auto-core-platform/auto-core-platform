@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { DocumentBrandingController } from './document-branding.controller.js';
 import { DocumentBrandingService } from './document-branding.service.js';
@@ -6,15 +7,15 @@ import { DocumentBrandingExtractionService } from './document-branding-extractio
 
 describe('DocumentBrandingController quota headers', () => {
   const branding = {
-    preview: jest.fn(),
+    preview: vi.fn(),
   } as unknown as DocumentBrandingService;
   const uploads = {
-    upload: jest.fn(),
+    upload: vi.fn(),
   } as unknown as DocumentBrandingUploadService;
   const extractions = {
-    create: jest.fn(),
+    create: vi.fn(),
   } as unknown as DocumentBrandingExtractionService;
-  const response = { setHeader: jest.fn() };
+  const response = { setHeader: vi.fn() };
   const controller = new DocumentBrandingController(
     branding,
     uploads,
@@ -23,11 +24,11 @@ describe('DocumentBrandingController quota headers', () => {
   );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('sets Retry-After on preview quota responses', async () => {
-    jest
+    vi
       .mocked(branding.preview)
       .mockRejectedValue(
         new HttpException(
@@ -44,7 +45,7 @@ describe('DocumentBrandingController quota headers', () => {
   });
 
   it('sets Retry-After on asset upload quota responses', async () => {
-    jest
+    vi
       .mocked(uploads.upload)
       .mockRejectedValue(
         new HttpException(

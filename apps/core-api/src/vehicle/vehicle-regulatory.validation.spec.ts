@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   VEHICLE_CO2_NEDC_OUT_OF_RANGE_CODE,

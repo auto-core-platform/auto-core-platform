@@ -1,7 +1,7 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const captureMessage = jest.fn();
-jest.unstable_mockModule('@sentry/node', () => ({ captureMessage }));
+const captureMessage = vi.fn();
+vi.doMock('@sentry/node', () => ({ captureMessage }));
 const { OnlineBookingMailBrakes } =
   await import('./online-booking-mail-brakes.js');
 

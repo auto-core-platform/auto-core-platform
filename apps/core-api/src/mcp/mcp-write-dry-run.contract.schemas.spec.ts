@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { mcpWriteToolInputSchemas } from './mcp-tool-schemas.js';
 import './mcp-tool-descriptions.bootstrap.js';
 import { MCP_TOOL_DESCRIPTIONS } from './mcp-tool-descriptions.js';

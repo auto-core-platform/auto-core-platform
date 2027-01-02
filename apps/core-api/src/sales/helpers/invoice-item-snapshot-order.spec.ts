@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { orderItemsBySnapshot } from './invoice-item-snapshot-order.js';
 
 const invoice = (overrides: Record<string, unknown> = {}) => ({

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { collectSubtreeIds } from './inventory-count-scope.helpers.js';
 import { formatInventoryCountNumber } from './inventory-count-number.util.js';
 import { INVENTORY_COUNT_TRANSITIONS } from './inventory-count-transitions.js';

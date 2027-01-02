@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -10,32 +11,32 @@ import { LaborCategoryService } from './labor-category.service.js';
 
 const mockPrisma = {
   laborCategory: {
-    findMany: jest.fn(),
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    count: jest.fn(),
-    create: jest.fn(),
-    updateMany: jest.fn(),
-    delete: jest.fn(),
-    deleteMany: jest.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+    updateMany: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
   laborOperation: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   catalogProviderSettings: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
 };
 
 const mockTenantContextService = {
-  getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+  getTenantId: vi.fn().mockResolvedValue('tenant-1'),
 };
 
 describe('LaborCategoryService', () => {
   let service: LaborCategoryService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockTenantContextService.getTenantId.mockResolvedValue('tenant-1');
     service = new LaborCategoryService(
       mockPrisma as unknown as PrismaService,

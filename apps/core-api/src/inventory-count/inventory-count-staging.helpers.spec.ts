@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { LocationType, PartsReservationStatus, Prisma } from '@prisma/client';
 import {
   filterZeroableUncountedLineIds,
@@ -9,7 +10,7 @@ import Decimal = Prisma.Decimal;
 
 describe('inventory-count-staging.helpers (AUT-3153)', () => {
   it('loads staged quantities scoped to tenant_id and site_id and sums per item/tote', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         quantity_staged: new Decimal(2),
         workshop_task_line_item: {
@@ -60,7 +61,7 @@ describe('inventory-count-staging.helpers (AUT-3153)', () => {
   });
 
   it('loads order links and hasStagedParts only for staging_tote lines', async () => {
-    const partsReservationFindMany = jest.fn().mockResolvedValue([
+    const partsReservationFindMany = vi.fn().mockResolvedValue([
       {
         workshop_task_line_item: {
           catalog_item_id: 'item-1',
@@ -74,7 +75,7 @@ describe('inventory-count-staging.helpers (AUT-3153)', () => {
         },
       },
     ]);
-    const workshopOrderFindMany = jest.fn().mockResolvedValue([
+    const workshopOrderFindMany = vi.fn().mockResolvedValue([
       {
         id: 'wo-1',
         order_number: 'WO-2026-0070',
@@ -112,7 +113,7 @@ describe('inventory-count-staging.helpers (AUT-3153)', () => {
   });
 
   it('filterZeroableUncountedLineIds skips staging totes with staged parts but keeps regular bins and empty totes', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         quantity_staged: new Decimal(2),
         workshop_task_line_item: {

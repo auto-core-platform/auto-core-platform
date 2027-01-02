@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { LegacyOpenItemRestoreService } from './legacy-open-item-restore.service.js';
 
@@ -19,20 +20,20 @@ const state = {
 };
 
 /** `$transaction` stands for the whole locked restore: it resolves once committed and rejects on a refusal. */
-function build(transaction: jest.Mock) {
-  const emitEntityUpdated = jest.fn();
+function build(transaction: Mock) {
+  const emitEntityUpdated = vi.fn();
   const prisma = {
     $transaction: transaction,
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
     },
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ name: 'Muster GmbH' }),
+      findFirst: vi.fn().mockResolvedValue({ name: 'Muster GmbH' }),
     },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     getAuthenticatedUser: () => ({ userId: 'uid-1', role: 'ADMIN' }),
   };
   const service = new LegacyOpenItemRestoreService(
@@ -46,7 +47,7 @@ function build(transaction: jest.Mock) {
 describe('LegacyOpenItemRestoreService live reload', () => {
   it('sends exactly one snapshot event for the restored run after the commit', async () => {
     const { service, emitEntityUpdated } = build(
-      jest.fn().mockResolvedValue(state),
+      vi.fn().mockResolvedValue(state),
     );
     await service.restore('job-2', 'run-1');
     expect(emitEntityUpdated.mock.calls).toEqual([
@@ -64,7 +65,7 @@ describe('LegacyOpenItemRestoreService live reload', () => {
 
   it('sends nothing when the restore is refused', async () => {
     const { service, emitEntityUpdated } = build(
-      jest.fn().mockRejectedValue(new ConflictException()),
+      vi.fn().mockRejectedValue(new ConflictException()),
     );
     await expect(service.restore('job-2', 'run-1')).rejects.toThrow(
       ConflictException,

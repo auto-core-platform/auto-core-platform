@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 

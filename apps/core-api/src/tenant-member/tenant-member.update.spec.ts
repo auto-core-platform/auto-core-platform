@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { TenantMemberRole } from '@prisma/client';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -160,10 +161,10 @@ describe('membership role change when the audit insert fails', () => {
       },
     });
     let committedRole: TenantMemberRole = TenantMemberRole.ADMIN;
-    const auditCreate = jest
+    const auditCreate = vi
       .fn()
       .mockRejectedValue(new Error('audit insert failed'));
-    const update = jest.fn(
+    const update = vi.fn(
       async (args: { data: { role?: TenantMemberRole } }) => ({
         ...membership,
         ...args.data,
@@ -177,25 +178,25 @@ describe('membership role change when the audit insert fails', () => {
     };
     const systemPrisma = {
       tenantMember: {
-        findFirst: jest.fn(
+        findFirst: vi.fn(
           (args?: { select?: { roleAssignments?: unknown } }) =>
             Promise.resolve(
               roleHistoryRead(args) ??
                 (args?.select?.roleAssignments ? null : membership),
             ),
         ),
-        findUnique: jest.fn().mockResolvedValue(null),
-        findFirstOrThrow: jest.fn().mockResolvedValue(committedMembership),
+        findUnique: vi.fn().mockResolvedValue(null),
+        findFirstOrThrow: vi.fn().mockResolvedValue(committedMembership),
         update,
-        count: jest.fn().mockResolvedValue(1),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        count: vi.fn().mockResolvedValue(1),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       tenant: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      $executeRaw: jest.fn().mockResolvedValue(1),
+      $executeRaw: vi.fn().mockResolvedValue(1),
       user: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'user-1',
           firebaseUid: 'firebase-uid-1',
           email: 'tech@autocore.com',
@@ -210,7 +211,7 @@ describe('membership role change when the audit insert fails', () => {
         }),
       },
       auditLog: { create: auditCreate },
-      $transaction: jest.fn(
+      $transaction: vi.fn(
         async (
           fn: (
             client: typeof systemPrisma,
@@ -223,8 +224,8 @@ describe('membership role change when the audit insert fails', () => {
       ),
     };
     const tenantContext = {
-      getRequiredTenantId: jest.fn().mockReturnValue('tenant-a'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getRequiredTenantId: vi.fn().mockReturnValue('tenant-a'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'admin-user',
         email: 'admin@autocore.com',
         tenantId: 'tenant-a',
@@ -232,17 +233,17 @@ describe('membership role change when the audit insert fails', () => {
       }),
     };
     const realtime = {
-      emitClaimsUpdated: jest.fn(),
-      emitSiteContextUpdated: jest.fn(),
-      emitSiteAccessScopeUpdated: jest.fn(),
+      emitClaimsUpdated: vi.fn(),
+      emitSiteContextUpdated: vi.fn(),
+      emitSiteAccessScopeUpdated: vi.fn(),
     };
 
     class TestableTenantMemberService extends TenantMemberService {
       public override getFirebaseAuth() {
         return {
-          getUser: jest.fn().mockResolvedValue({ customClaims: {} }),
-          setCustomUserClaims: jest.fn().mockResolvedValue(undefined),
-          revokeRefreshTokens: jest.fn().mockResolvedValue(undefined),
+          getUser: vi.fn().mockResolvedValue({ customClaims: {} }),
+          setCustomUserClaims: vi.fn().mockResolvedValue(undefined),
+          revokeRefreshTokens: vi.fn().mockResolvedValue(undefined),
         } as never;
       }
     }
@@ -251,8 +252,8 @@ describe('membership role change when the audit insert fails', () => {
       systemPrisma as unknown as SystemPrismaService,
       tenantContext as unknown as TenantContextService,
       realtime as unknown as DashboardRealtimeService,
-      { $transaction: jest.fn() } as unknown as PrismaService,
-      { deliver: jest.fn() } as unknown as TenantInvitationService,
+      { $transaction: vi.fn() } as unknown as PrismaService,
+      { deliver: vi.fn() } as unknown as TenantInvitationService,
     );
 
     let thrown: unknown;

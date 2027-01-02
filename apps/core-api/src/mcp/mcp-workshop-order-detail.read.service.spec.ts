@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   WorkshopLineItemType,
   WorkshopOrderPurpose,
@@ -76,10 +77,10 @@ function orderDetail() {
 
 function buildService(order = orderDetail()) {
   const workshopIntake = {
-    findOne: jest.fn().mockResolvedValue(order),
+    findOne: vi.fn().mockResolvedValue(order),
   };
   const mechanicFindings = {
-    listForOrder: jest.fn().mockResolvedValue({ data: [{ id: 'finding-1' }] }),
+    listForOrder: vi.fn().mockResolvedValue({ data: [{ id: 'finding-1' }] }),
   };
 
   const service = new McpWorkshopOrderDetailReadService(

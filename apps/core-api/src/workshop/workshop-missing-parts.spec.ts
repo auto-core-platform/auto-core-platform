@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   findMissingPartLineIds,
@@ -46,7 +46,7 @@ function db(onShelf: number, ordered = 0) {
       : [],
   };
   const many = (rows: unknown[]) => ({
-    findMany: jest.fn<() => Promise<unknown[]>>().mockResolvedValue(rows),
+    findMany: vi.fn<() => Promise<unknown[]>>().mockResolvedValue(rows),
   });
   return {
     workshopTaskLineItem: many([pickLine]),

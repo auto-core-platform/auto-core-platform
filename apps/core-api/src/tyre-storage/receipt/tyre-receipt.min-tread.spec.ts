@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { lowestTreadMm } from './tyre-receipt.min-tread.js';
 
 describe('lowestTreadMm', () => {

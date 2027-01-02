@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { RegisterPaymentService } from './register-payment.service.js';
 
 type Stored = { signing_state: string; request_hash: string | null };
@@ -6,7 +6,7 @@ type Stored = { signing_state: string; request_hash: string | null };
 /** AUT-4490: a booking that was refused after its draft existed must not block the retry. */
 describe('RegisterPaymentService.requestKey', () => {
   function service(rows: Record<string, Stored>) {
-    const findFirst = jest.fn((args: { where: { idempotency_key: string } }) =>
+    const findFirst = vi.fn((args: { where: { idempotency_key: string } }) =>
       Promise.resolve(rows[args.where.idempotency_key] ?? null),
     );
     const unused = undefined as never;

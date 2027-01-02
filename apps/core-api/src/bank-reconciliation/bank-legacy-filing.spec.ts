@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
 import {
@@ -28,15 +28,15 @@ const row = {
 };
 
 function service(permissions: string[]) {
-  const findMany = jest.fn(async () => [row]);
-  const empty = { findMany: jest.fn(async () => []) };
+  const findMany = vi.fn(async () => [row]);
+  const empty = { findMany: vi.fn(async () => []) };
   const prisma = {
-    tenantMember: { findFirst: jest.fn(async () => ({ user_id: 'user-1' })) },
+    tenantMember: { findFirst: vi.fn(async () => ({ user_id: 'user-1' })) },
     siteMembership: empty,
-    bankTransaction: { findFirst: jest.fn(async () => transfer) },
+    bankTransaction: { findFirst: vi.fn(async () => transfer) },
     payment: empty,
     invoice: empty,
-    financeSettings: { findFirst: jest.fn(async () => null) },
+    financeSettings: { findFirst: vi.fn(async () => null) },
     legacyDocument: { findMany },
   };
   const tenantContext = {
@@ -59,7 +59,7 @@ function service(permissions: string[]) {
 
 describe('legacy open item hints (AUT-2978)', () => {
   it('scopes the lookup to tenant, legal entity and open items of the applied snapshot', async () => {
-    const findMany = jest.fn(async () => [row]);
+    const findMany = vi.fn(async () => [row]);
     const hints = await loadLegacyOpenItemHints(
       { legacyDocument: { findMany } } as never,
       transfer,
@@ -85,7 +85,7 @@ describe('legacy open item hints (AUT-2978)', () => {
   });
 
   it('does not query without a document number in the reference', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
     await expect(
       loadLegacyOpenItemHints({ legacyDocument: { findMany } } as never, {
         ...transfer,

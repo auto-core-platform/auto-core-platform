@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
@@ -442,7 +443,7 @@ describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
   });
 
   it.each(['', '[]'])(
-    'treats blank cells and the brand list %p as no change',
+    'treats blank cells and the brand list %o as no change',
     (supportedBrands) => {
       const planned = plan(contextWith(), {
         name: 'Teile Müller GmbH',

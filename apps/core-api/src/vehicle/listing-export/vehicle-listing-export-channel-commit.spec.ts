@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { VehicleListingDesiredState } from '@prisma/client';
 import { commitListingChannelGeneratedExport } from './vehicle-listing-export-channel-commit.js';
@@ -9,7 +10,7 @@ describe('commitListingChannelGeneratedExport', () => {
   const contentSha256 = 'a'.repeat(64);
 
   it('updates export metadata when the channel is still ACTIVE', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const tx = { vehicleListingChannel: { updateMany } };
 
     await commitListingChannelGeneratedExport(tx, {
@@ -34,7 +35,7 @@ describe('commitListingChannelGeneratedExport', () => {
   it('refuses to downgrade when sale deactivated the channel concurrently', async () => {
     const tx = {
       vehicleListingChannel: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
     };
 

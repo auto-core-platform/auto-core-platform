@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   gtinVariants,
   lookupPickScanCode,
@@ -6,9 +6,9 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 function db(order: unknown, item: unknown) {
-  const orderFind = jest.fn<(args: unknown) => Promise<unknown>>();
+  const orderFind = vi.fn<(args: unknown) => Promise<unknown>>();
   orderFind.mockResolvedValue(order);
-  const itemFind = jest.fn<(args: unknown) => Promise<unknown>>();
+  const itemFind = vi.fn<(args: unknown) => Promise<unknown>>();
   itemFind.mockResolvedValue(item);
   const prisma = {
     workshopOrder: { findFirst: orderFind },

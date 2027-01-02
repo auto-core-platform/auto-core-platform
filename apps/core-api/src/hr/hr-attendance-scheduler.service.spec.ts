@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -13,29 +14,29 @@ import { HrAttendanceSchedulerService } from './hr-attendance-scheduler.service.
 describe('HrAttendanceSchedulerService', () => {
   let service: HrAttendanceSchedulerService;
   let systemPrisma: {
-    $transaction: jest.Mock;
-    $executeRaw: jest.Mock;
-    laborEntry: { updateMany: jest.Mock };
+    $transaction: Mock;
+    $executeRaw: Mock;
+    laborEntry: { updateMany: Mock };
     attendanceEvent: {
-      groupBy: jest.Mock;
-      findMany: jest.Mock;
-      findFirst: jest.Mock;
-      create: jest.Mock;
+      groupBy: Mock;
+      findMany: Mock;
+      findFirst: Mock;
+      create: Mock;
     };
   };
 
   beforeEach(async () => {
     systemPrisma = {
-      $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
+      $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
         cb(systemPrisma),
       ),
-      $executeRaw: jest.fn().mockResolvedValue(1),
-      laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      laborEntry: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       attendanceEvent: {
-        groupBy: jest.fn(),
-        findMany: jest.fn(),
-        findFirst: jest.fn(),
-        create: jest.fn().mockResolvedValue({ id: 'evt-new' }),
+        groupBy: vi.fn(),
+        findMany: vi.fn(),
+        findFirst: vi.fn(),
+        create: vi.fn().mockResolvedValue({ id: 'evt-new' }),
       },
       ...cronJobLockTestStub(),
     };
@@ -418,7 +419,7 @@ describe('HrAttendanceSchedulerService', () => {
         )[0] ?? null;
 
     const attendanceEventDelegate = {
-      groupBy: jest.fn(async () => [
+      groupBy: vi.fn(async () => [
         {
           tenant_id: 'tenant-1',
           employee_id: 'e1',
@@ -430,7 +431,7 @@ describe('HrAttendanceSchedulerService', () => {
           _max: { occurred_at: events[1].occurred_at },
         },
       ]),
-      findMany: jest.fn(async () => {
+      findMany: vi.fn(async () => {
         const snapshot = [events[0], events[1]];
         // Simulate employee e1 clocking out right after the scheduler's read.
         events.push({
@@ -444,14 +445,14 @@ describe('HrAttendanceSchedulerService', () => {
         });
         return snapshot;
       }),
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async ({
           where,
         }: {
           where: { tenant_id: string; employee_id: string };
         }) => findLatestForEmployee(where.tenant_id, where.employee_id),
       ),
-      create: jest.fn(
+      create: vi.fn(
         async ({
           data,
         }: {
@@ -476,11 +477,11 @@ describe('HrAttendanceSchedulerService', () => {
 
     const racePrisma = {
       attendanceEvent: attendanceEventDelegate,
-      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
-          $executeRaw: jest.fn(),
+          $executeRaw: vi.fn(),
           attendanceEvent: attendanceEventDelegate,
-          laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+          laborEntry: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
         }),
       ),
       ...cronJobLockTestStub(),
@@ -611,7 +612,7 @@ describe('HrAttendanceSchedulerService', () => {
           laborEntry: systemPrisma.laborEntry,
           attendanceEvent: {
             findFirst: systemPrisma.attendanceEvent.findFirst,
-            create: jest.fn(async (args: { data: unknown }) => {
+            create: vi.fn(async (args: { data: unknown }) => {
               stagedCreates.push(args.data);
               return { id: `evt-${txCalls}` };
             }),
@@ -691,13 +692,13 @@ describe('HrAttendanceSchedulerService', () => {
           $executeRaw: systemPrisma.$executeRaw,
           laborEntry: systemPrisma.laborEntry,
           attendanceEvent: {
-            findFirst: jest.fn(
+            findFirst: vi.fn(
               async (args: { where: { employee_id: string } }) => {
                 currentEmployeeId = args.where.employee_id;
                 return systemPrisma.attendanceEvent.findFirst(args);
               },
             ),
-            create: jest.fn(async (args: unknown) =>
+            create: vi.fn(async (args: unknown) =>
               systemPrisma.attendanceEvent.create(args),
             ),
           },
@@ -711,7 +712,7 @@ describe('HrAttendanceSchedulerService', () => {
       },
     );
 
-    const logError = jest
+    const logError = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
 
@@ -749,7 +750,7 @@ describe('HrAttendanceSchedulerService', () => {
     systemPrisma.attendanceEvent.findMany.mockResolvedValue(rows);
     systemPrisma.attendanceEvent.findFirst.mockResolvedValue(rows[0]);
     systemPrisma.$transaction.mockRejectedValueOnce(new Error('broken row'));
-    const logError = jest
+    const logError = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
 

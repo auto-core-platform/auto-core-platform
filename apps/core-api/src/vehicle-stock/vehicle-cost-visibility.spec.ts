@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -56,7 +57,7 @@ function visibility(permissions: string[]) {
     getTenantId: () => Promise.resolve('t1'),
   } as unknown as TenantContextService;
   const resolver = {
-    resolve: jest.fn().mockResolvedValue({
+    resolve: vi.fn().mockResolvedValue({
       role: 'SALES',
       permissions: new Set(permissions),
     }),

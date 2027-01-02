@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -37,32 +38,32 @@ function build(options: {
   sites: string[];
   stocks?: unknown[];
 }) {
-  const findFirst = jest.fn().mockResolvedValue(options.found);
+  const findFirst = vi.fn().mockResolvedValue(options.found);
   const prisma = {
     stockTransfer: { findFirst },
     storageLocation: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'bin1', code: 'A-07', name: 'Regal' },
         { id: 'bin2', code: 'A-08', name: 'Regal' },
       ]),
     },
     inventoryStock: {
-      findMany: jest.fn().mockResolvedValue(options.stocks ?? []),
+      findMany: vi.fn().mockResolvedValue(options.stocks ?? []),
     },
-    stockTransferReservation: { findMany: jest.fn().mockResolvedValue([]) },
+    stockTransferReservation: { findMany: vi.fn().mockResolvedValue([]) },
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
     },
   };
   const access = {
-    loadCallerAccess: jest.fn().mockResolvedValue({
+    loadCallerAccess: vi.fn().mockResolvedValue({
       userId: 'u1',
       tenantId: 'tenant-1',
       isAdmin: false,
       accessBySite: new Map(options.sites.map((s) => [s, 'SALES'])),
     }),
   };
-  const render = jest.fn().mockResolvedValue(Buffer.from('%PDF-1'));
+  const render = vi.fn().mockResolvedValue(Buffer.from('%PDF-1'));
   const service = new StockTransferDocumentService(
     prisma as never,
     access as never,

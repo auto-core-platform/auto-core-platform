@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ExecutionContext,
   ForbiddenException,
@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-const mockVerifyIdToken = jest.fn<
+const mockVerifyIdToken = vi.fn<
   (options: { idToken: string; audience: string }) => Promise<{
     getPayload: () => {
       email?: string;
@@ -15,8 +15,8 @@ const mockVerifyIdToken = jest.fn<
   }>
 >();
 
-jest.unstable_mockModule('google-auth-library', () => ({
-  OAuth2Client: jest.fn().mockImplementation(function () {
+vi.doMock('google-auth-library', () => ({
+  OAuth2Client: vi.fn().mockImplementation(function () {
     return {
       verifyIdToken: mockVerifyIdToken,
     };

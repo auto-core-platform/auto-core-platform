@@ -1,5 +1,5 @@
 /**
- * Installs the pinned Typst toolchain once before a Jest run, so that specs can render
+ * Installs the pinned Typst toolchain once before a run of Vitest or Jest, so that specs can render
  * documents. The sandbox launcher needs a C compiler; the Playwright container of the
  * CI e2e job ships none. CI restores the finished toolchain from its cache; only when that
  * is empty is the compiler added there (CI containers running as root only).

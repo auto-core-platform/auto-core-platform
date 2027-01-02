@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { normalizeOpenItemRow } from '../../import/legacy-open-item-import.logic.js';
 import type { ImportRowIssue } from '../../import/import.types.js';
 import {

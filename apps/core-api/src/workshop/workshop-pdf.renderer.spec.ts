@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createCanvas } from '@napi-rs/canvas';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -292,7 +293,7 @@ describe('WorkshopPdfRenderer', () => {
   ])('keeps a job card with %s on the page', async (_name, task, marker) => {
     const order = buildWorkshopPdfFixtureOrder();
     const [first] = order.tasks ?? [];
-    order.tasks = [{ ...first, ...task } as NonNullable<typeof first>];
+    order.tasks = [{ ...first, ...task }];
 
     const runs = await textRuns(
       await renderer.render(order, {

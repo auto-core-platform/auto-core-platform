@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -90,7 +91,7 @@ function conflictApplyInput(
 }
 
 function recordRowUpdates(rowUpdates: unknown[]) {
-  return jest.fn(async (args: { data: unknown }) => {
+  return vi.fn(async (args: { data: unknown }) => {
     rowUpdates.push(args.data);
   });
 }
@@ -103,12 +104,12 @@ describe('RowByRowApplyRunner row outcomes', () => {
       update: recordRowUpdates(rowUpdates),
     };
     const importJob = {
-      update: jest.fn(async () => ({
+      update: vi.fn(async () => ({
         id: 'job-409',
         status: ImportJobStatus.APPLIED,
       })),
-      updateMany: jest.fn(),
-      findFirst: jest.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
     };
     const tx = withApplyPersistedTotalsTransactionClient(
       {
@@ -190,12 +191,12 @@ describe('RowByRowApplyRunner row outcomes', () => {
       $transaction: async (fn: (client: typeof tx) => Promise<unknown>) =>
         fn(tx),
       importJob: {
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
         findFirst: async () => ({
           id: 'job-409',
           status: ImportJobStatus.APPLIED,
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
       importJobRow: {
         update: recordRowUpdates(rowUpdates),
@@ -249,7 +250,7 @@ const DUPLICATED_IN_JOB_ROW_NO = 4;
 
 function externalIdMappingFixture() {
   return {
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async ({ where }: { where: { external_id?: string } }) =>
         where.external_id === DUPLICATED_IN_JOB_EXTERNAL_ID
           ? { first_seen_import_job_id: 'job-parity' }
@@ -259,7 +260,7 @@ function externalIdMappingFixture() {
 }
 
 function rowFindFirst() {
-  return jest.fn(
+  return vi.fn(
     async ({ where }: { where: { row_no?: number; external_id?: string } }) =>
       where.external_id === DUPLICATED_IN_JOB_EXTERNAL_ID
         ? { row_no: DUPLICATED_IN_JOB_ROW_NO }
@@ -268,7 +269,7 @@ function rowFindFirst() {
 }
 
 function rowUpdateRecorder(rowUpdates: RowUpdate[]) {
-  return jest.fn(
+  return vi.fn(
     async (args: {
       where: {
         row_no?: number;
@@ -331,7 +332,7 @@ function createBackgroundApplyPrisma(
   const importJobRow = {
     findFirst: rowFindFirst(),
     update: rowUpdateRecorder(rowUpdates),
-    count: jest.fn(async (args?: { where?: { action?: ImportRowAction } }) =>
+    count: vi.fn(async (args?: { where?: { action?: ImportRowAction } }) =>
       args?.where?.action === ImportRowAction.ERROR ? jobTotals.error : 5,
     ),
   };
@@ -373,19 +374,19 @@ function createBackgroundApplyPrisma(
     externalIdMapping,
     $transaction: async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
     importJob: {
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
       findFirst: async () => ({
         id: 'job-parity',
         status: jobStatus,
         totals_json: { ...jobTotals },
         options_json: { worker },
       }),
-      update: jest.fn(),
+      update: vi.fn(),
     },
     importJobRow: {
       findFirst: rowFindFirst(),
       update: rowUpdateRecorder(rowUpdates),
-      count: jest.fn(async () => 5),
+      count: vi.fn(async () => 5),
     },
     maxApplySeq,
   };
@@ -395,22 +396,22 @@ function createSyncApplyPrisma(rowUpdates: RowUpdate[]) {
   const importJobRow = {
     findFirst: rowFindFirst(),
     update: rowUpdateRecorder(rowUpdates),
-    count: jest.fn(async () => 5),
+    count: vi.fn(async () => 5),
   };
   const importJob = {
-    update: jest.fn(async () => ({
+    update: vi.fn(async () => ({
       id: 'job-parity',
       status: ImportJobStatus.APPLIED,
     })),
-    updateMany: jest.fn(),
-    findFirst: jest.fn(),
+    updateMany: vi.fn(),
+    findFirst: vi.fn(),
   };
   const tx = withApplyPersistedTotalsTransactionClient(
     {
       externalIdMapping: externalIdMappingFixture(),
       importJobRow: {
         findFirst: rowFindFirst(),
-        count: jest.fn(async () => 5),
+        count: vi.fn(async () => 5),
       },
     },
     { expectedRows: 5 },

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -50,7 +51,7 @@ describe('site.validator', () => {
 
   describe('validateSiteCreateInput', () => {
     it.each(['CH', '', 'at'])(
-      'keeps the legacy Vienna fallback for %p',
+      'keeps the legacy Vienna fallback for %o',
       (country) => {
         const result = validateSiteCreateInput(
           { code: 'S1', name: 'Site 1', legalEntityId: 'le-1' },

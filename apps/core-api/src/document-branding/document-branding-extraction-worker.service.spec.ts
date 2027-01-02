@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingAssetStorage } from './document-branding-asset-storage.js';
@@ -44,65 +45,65 @@ describe('DocumentBrandingExtractionWorkerService', () => {
 
   let prisma: Record<string, any>;
   let transaction: Record<string, any>;
-  let storage: Record<string, jest.Mock>;
-  let processor: Record<string, jest.Mock>;
-  let provider: Record<string, jest.Mock>;
-  let tasks: { enqueue: jest.Mock };
+  let storage: Record<string, Mock>;
+  let processor: Record<string, Mock>;
+  let provider: Record<string, Mock>;
+  let tasks: { enqueue: Mock };
   let service: DocumentBrandingExtractionWorkerService;
 
   beforeEach(() => {
     transaction = {
       documentBrandExtraction: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'entity-1' }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'entity-1' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       documentBrandAsset: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'source-1' }),
-        create: jest.fn().mockResolvedValue({}),
+        findFirst: vi.fn().mockResolvedValue({ id: 'source-1' }),
+        create: vi.fn().mockResolvedValue({}),
       },
     };
     prisma = {
       documentBrandExtraction: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirst: jest
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce({ attempt_count: 1 })
           .mockResolvedValueOnce(extraction),
       },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'membership-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'membership-1' }),
       },
-      legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'entity-1' }) },
-      documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(source) },
-      $transaction: jest.fn((callback) => callback(transaction)),
+      legalEntity: { findFirst: vi.fn().mockResolvedValue({ id: 'entity-1' }) },
+      documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(source) },
+      $transaction: vi.fn((callback) => callback(transaction)),
     };
     storage = {
-      readGeneration: jest.fn().mockResolvedValue(sourceBytes),
-      storeImmutable: jest
+      readGeneration: vi.fn().mockResolvedValue(sourceBytes),
+      storeImmutable: vi
         .fn()
         .mockResolvedValue({ bucket: 'private-branding', generation: '9' }),
-      deleteGeneration: jest.fn().mockResolvedValue(undefined),
+      deleteGeneration: vi.fn().mockResolvedValue(undefined),
     };
     processor = {
-      normalizePng: jest
+      normalizePng: vi
         .fn()
         .mockResolvedValue({ bytes: sourceBytes, width: 2, height: 2 }),
-      cropLogo: jest
+      cropLogo: vi
         .fn()
         .mockResolvedValue({ bytes: sourceBytes, width: 2, height: 2 }),
     };
     provider = {
-      isAvailable: jest.fn().mockReturnValue(true),
-      getMetadata: jest.fn().mockReturnValue({
+      isAvailable: vi.fn().mockReturnValue(true),
+      getMetadata: vi.fn().mockReturnValue({
         providerId: 'mock-provider',
         modelId: 'mock-model',
       }),
-      extract: jest.fn().mockResolvedValue(response),
+      extract: vi.fn().mockResolvedValue(response),
     };
-    tasks = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    tasks = { enqueue: vi.fn().mockResolvedValue(undefined) };
     service = new DocumentBrandingExtractionWorkerService(
       prisma as unknown as PrismaService,
       storage as unknown as DocumentBrandingAssetStorage,

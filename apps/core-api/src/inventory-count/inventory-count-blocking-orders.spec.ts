@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { loadBlockingOrders } from './inventory-count-blocking-orders.js';
@@ -13,17 +13,17 @@ describe('loadBlockingOrders (AUT-3152)', () => {
     reserved: unknown[] = [],
     transferHolds: unknown[] = [],
   ) {
-    const findTransferHolds = jest.fn((_args: unknown) =>
+    const findTransferHolds = vi.fn((_args: unknown) =>
       Promise.resolve(transferHolds),
     );
-    const findReservations = jest.fn((_args: unknown) => Promise.resolve([]));
-    const findPicks = jest.fn((_args: unknown) => Promise.resolve(picks));
+    const findReservations = vi.fn((_args: unknown) => Promise.resolve([]));
+    const findPicks = vi.fn((_args: unknown) => Promise.resolve(picks));
     const prisma = {
       partsReservation: { findMany: findReservations },
       salesOrderItemPick: { findMany: findPicks },
       stockTransferReservation: { findMany: findTransferHolds },
       salesOrderItemReservation: {
-        findMany: jest.fn((_args: unknown) => Promise.resolve(reserved)),
+        findMany: vi.fn((_args: unknown) => Promise.resolve(reserved)),
       },
     } as unknown as PrismaService;
     return { prisma, findReservations, findPicks, findTransferHolds };

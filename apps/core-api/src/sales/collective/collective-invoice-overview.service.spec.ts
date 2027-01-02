@@ -1,5 +1,5 @@
 import { Logger, NotFoundException } from '@nestjs/common';
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   collectiveRecipient,
   collectiveTx,
@@ -85,8 +85,8 @@ function callsOf({ $queryRaw, ...models }: ReturnType<typeof setup>['db']) {
 
 describe('CollectiveInvoiceOverviewService (AUT-4540)', () => {
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('needs the same number of reads for 1 and for 100 customers', async () => {
@@ -144,7 +144,7 @@ describe('CollectiveInvoiceOverviewService (AUT-4540)', () => {
   });
 
   it('keeps the page when the check of one customer fails unexpectedly', async () => {
-    const log = jest
+    const log = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
     const { overview } = setup({
@@ -171,9 +171,9 @@ describe('CollectiveInvoiceOverviewService (AUT-4540)', () => {
 
   it('has one row per site, each with the calendar of its site', async () => {
     // Half past midnight on 1 December in Vienna, still November in London.
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2026-11-30T23:30:00.000Z'),
-      doNotFake: ['setImmediate', 'nextTick'],
+      toNotFake: ['setImmediate', 'nextTick'],
     });
     const { overview } = setup({
       sites: [

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import './workshop-estimate-send-propose.preview-install.js';
 import { WorkshopEstimateSendProposeService } from './workshop-estimate-send-propose.service.js';
 
@@ -9,26 +10,26 @@ const ORDER_ID = '00000000-0000-4000-8000-000000000104';
 
 describe('WorkshopEstimateSendProposeService previewSend', () => {
   const mockEstimates = {
-    createDraft: jest.fn(),
-    createRevision: jest.fn(),
-    sendVersion: jest.fn(),
+    createDraft: vi.fn(),
+    createRevision: vi.fn(),
+    sendVersion: vi.fn(),
   };
 
   const service = new WorkshopEstimateSendProposeService(
     {
       user: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+        findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
       },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
-      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+      financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+      revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ id: SITE_ID }),
+        findFirst: vi.fn().mockResolvedValue({ id: SITE_ID }),
       },
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: ORDER_ID,
           site_id: SITE_ID,
           customer: {
@@ -55,21 +56,21 @@ describe('WorkshopEstimateSendProposeService previewSend', () => {
         }),
       },
       workshopEstimate: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       workshopEstimateVersion: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
     } as never,
     {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         role: 'ADMIN',
         userId: 'firebase-uid-1',
       }),
     } as never,
     {
-      getSiteId: jest.fn().mockResolvedValue(SITE_ID),
+      getSiteId: vi.fn().mockResolvedValue(SITE_ID),
     } as never,
     mockEstimates as never,
   );

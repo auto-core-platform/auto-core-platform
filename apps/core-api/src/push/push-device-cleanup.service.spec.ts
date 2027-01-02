@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
 import { PushDeviceCleanupService } from './push-device-cleanup.service.js';
 import {
@@ -8,24 +9,24 @@ import {
 function setup(activeMembers: string[] = ['user-1']) {
   const prisma = {
     pushDevice: {
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-      groupBy: jest
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      groupBy: vi
         .fn()
         .mockResolvedValue([{ user_id: 'user-1' }, { user_id: 'user-2' }]),
     },
   };
   const systemPrisma = {
-    tenant: { findMany: jest.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
+    tenant: { findMany: vi.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
     tenantMember: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(activeMembers.map((user_id) => ({ user_id }))),
     },
     ...cronJobLockTestStub(),
   };
   const requestContext = {
-    runAsWorker: jest.fn((_t: string, run: () => unknown) => run()),
+    runAsWorker: vi.fn((_t: string, run: () => unknown) => run()),
   };
   const service = new PushDeviceCleanupService(
     prisma as never,

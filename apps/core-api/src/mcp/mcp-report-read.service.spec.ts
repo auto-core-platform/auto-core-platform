@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { FinanceService } from '../finance/finance.service.js';
@@ -32,16 +33,16 @@ function dueRow(index: number, status: 'OVERDUE' | 'DUE_SOON' = 'DUE_SOON') {
 
 describe('McpReportReadService', () => {
   let service: McpReportReadService;
-  let siteContext: { getSiteId: jest.Mock };
-  let vehicles: { getPickerlDuePage: jest.Mock };
-  let workshopKpis: { getReport: jest.Mock };
-  let finance: { getRevenueReport: jest.Mock };
-  let novaCalculation: { calculate: jest.Mock };
+  let siteContext: { getSiteId: Mock };
+  let vehicles: { getPickerlDuePage: Mock };
+  let workshopKpis: { getReport: Mock };
+  let finance: { getRevenueReport: Mock };
+  let novaCalculation: { calculate: Mock };
 
   beforeEach(() => {
-    siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
+    siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE) };
     finance = {
-      getRevenueReport: jest.fn().mockResolvedValue({
+      getRevenueReport: vi.fn().mockResolvedValue({
         period: {
           from: '2026-10-01',
           to: '2026-10-31',
@@ -60,10 +61,10 @@ describe('McpReportReadService', () => {
       }),
     };
     vehicles = {
-      getPickerlDuePage: jest.fn().mockResolvedValue({ rows: [], total: 0 }),
+      getPickerlDuePage: vi.fn().mockResolvedValue({ rows: [], total: 0 }),
     };
     workshopKpis = {
-      getReport: jest.fn().mockResolvedValue({
+      getReport: vi.fn().mockResolvedValue({
         data: [],
         meta: {
           from: '2026-10-01',
@@ -94,7 +95,7 @@ describe('McpReportReadService', () => {
       }),
     };
     novaCalculation = {
-      calculate: jest.fn().mockResolvedValue({
+      calculate: vi.fn().mockResolvedValue({
         novaAmountEuro: 900,
         tariffVersionId: 'tariff-2026-01',
         appliedRuleIds: [],
@@ -112,7 +113,7 @@ describe('McpReportReadService', () => {
       workshopKpis as unknown as WorkshopKpiReportsService,
       novaCalculation as unknown as NovaCalculationService,
       {
-        assertAvailable: jest.fn().mockResolvedValue(undefined),
+        assertAvailable: vi.fn().mockResolvedValue(undefined),
       } as unknown as McpCapabilityGateService,
     );
   });

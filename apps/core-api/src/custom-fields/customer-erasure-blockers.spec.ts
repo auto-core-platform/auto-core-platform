@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus, PaymentStatus, Prisma } from '@prisma/client';
 import { buildOpenLoanerFeeWhere } from '../loaner-vehicles/loaner-fee.helpers.js';
 import {
@@ -24,40 +25,40 @@ function createMockClient(
 ): ErasureBlockerPrismaClient {
   return {
     invoice: {
-      findMany: jest.fn().mockResolvedValue(overrides.invoices ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.invoices ?? []),
     },
     legacyDocument: {
-      findMany: jest.fn().mockResolvedValue(overrides.legacyDocuments ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.legacyDocuments ?? []),
     },
-    customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+    customerAdvance: { findMany: vi.fn().mockResolvedValue([]) },
     vehicleDeposit: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue(overrides.keptDeposits ?? []),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue(overrides.keptDeposits ?? []),
     },
     vehicle: {
-      findMany: jest.fn().mockResolvedValue(overrides.vehicles ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.vehicles ?? []),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue(overrides.workshopOrders ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.workshopOrders ?? []),
     },
     salesOrder: {
-      findMany: jest.fn().mockResolvedValue(overrides.salesOrders ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.salesOrders ?? []),
     },
     vehicleOrder: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     vehicleSale: {
-      findMany: jest.fn().mockResolvedValue(overrides.vehicleSales ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.vehicleSales ?? []),
     },
     warrantyClaim: {
-      findMany: jest.fn().mockResolvedValue(overrides.warrantyClaims ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.warrantyClaims ?? []),
     },
     tyreSet: {
-      findMany: jest.fn().mockResolvedValue(overrides.tyreSets ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.tyreSets ?? []),
     },
     loanerBooking: {
       // Only the query for open costs carries an AND.
-      findMany: jest.fn(({ where }: { where: { AND?: unknown } }) =>
+      findMany: vi.fn(({ where }: { where: { AND?: unknown } }) =>
         Promise.resolve(
           (where.AND ? overrides.openLoanerFees : overrides.loanerBookings) ??
             [],
@@ -65,7 +66,7 @@ function createMockClient(
       ),
     },
     financeSettings: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         split_invoicing_enabled: overrides.splitInvoicing ?? false,
       }),
     },
@@ -609,11 +610,11 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
 
     await collectCustomerErasureBlockers(client, tenantId, customerId);
 
-    const workshopCalls = jest.mocked(client.workshopOrder.findMany).mock.calls;
+    const workshopCalls = vi.mocked(client.workshopOrder.findMany).mock.calls;
     expect(JSON.stringify(workshopCalls)).toContain(
       '"status":"COMPLETED","purpose":"CUSTOMER_REPAIR"}',
     );
-    const salesCalls = jest.mocked(client.salesOrder.findMany).mock.calls;
+    const salesCalls = vi.mocked(client.salesOrder.findMany).mock.calls;
     expect(JSON.stringify(salesCalls)).toContain(
       '"status":"COMPLETED","invoice":null',
     );
@@ -744,11 +745,11 @@ describe('erasure blockers with stored tyre sets and loaners (AUT-2819, AUT-4169
 
     await refusal(client);
 
-    const where = jest
+    const where = vi
       .mocked(client.loanerBooking.findMany)
       .mock.calls.map(([args]) => args?.where)
       .find((candidate) => candidate?.AND);
-    const salesWhere = jest.mocked(client.salesOrder.findMany).mock.calls[0][0]
+    const salesWhere = vi.mocked(client.salesOrder.findMany).mock.calls[0][0]
       ?.where;
     expect(where).toEqual({
       tenant_id: 'tenant-1',

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   FiscalReceiptState,
@@ -17,27 +18,27 @@ describe('Settlement cancellation failures', () => {
 
   function createService(provider: FiskalySignAtFixtureProvider) {
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
     } as unknown as TenantContextService;
     const siteContext = {
-      getSiteId: jest.fn().mockResolvedValue(siteId),
+      getSiteId: vi.fn().mockResolvedValue(siteId),
     } as unknown as SiteContextService;
-    const dashboardRealtime = { emitEntityUpdated: jest.fn() };
-    const prisma = { $transaction: jest.fn() } as unknown as PrismaService;
+    const dashboardRealtime = { emitEntityUpdated: vi.fn() };
+    const prisma = { $transaction: vi.fn() } as unknown as PrismaService;
     return new SettlementService(
       prisma,
       tenantContext,
       siteContext,
       dashboardRealtime as never,
       provider,
-      { resolveUser: jest.fn() } as never,
+      { resolveUser: vi.fn() } as never,
     );
   }
 
   it('markFiscalReceiptUnknown with touchPayment false does not update payment', async () => {
-    const paymentUpdate = jest.fn();
-    const fiscalUpdate = jest.fn();
+    const paymentUpdate = vi.fn();
+    const fiscalUpdate = vi.fn();
     const tx = {
       fiscalReceipt: { update: fiscalUpdate },
       payment: { update: paymentUpdate },
@@ -56,13 +57,13 @@ describe('Settlement cancellation failures', () => {
     const provider = new FiskalySignAtFixtureProvider();
     provider.contractServer.configure({ putBehavior: 'timeout' });
     const service = createService(provider);
-    const paymentUpdate = jest.fn();
-    const fiscalUpdate = jest.fn().mockResolvedValue({
+    const paymentUpdate = vi.fn();
+    const fiscalUpdate = vi.fn().mockResolvedValue({
       id: 'cancel-receipt',
       state: FiscalReceiptState.UNKNOWN,
       payment_id: 'payment-1',
     });
-    (service as unknown as { prisma: PrismaService }).prisma.$transaction = jest
+    (service as unknown as { prisma: PrismaService }).prisma.$transaction = vi
       .fn()
       .mockImplementation(async (callback: (tx: unknown) => Promise<void>) => {
         await callback({
@@ -98,7 +99,7 @@ describe('Settlement cancellation failures', () => {
     const provider = new FiskalySignAtFixtureProvider();
     const prisma = {
       fiscalReceipt: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce({
             id: 'normal-1',
@@ -139,7 +140,7 @@ describe('Settlement cancellation failures', () => {
           }),
       },
       legalEntity: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
       },
@@ -147,11 +148,11 @@ describe('Settlement cancellation failures', () => {
     const service = createService(provider);
     (service as unknown as { prisma: PrismaService }).prisma = prisma;
     Object.assign(service, {
-      assertSettlementAccess: jest
-        .fn<Promise<void>, [string, string]>()
+      assertSettlementAccess: vi
+        .fn<(...args: [string, string]) => Promise<void>>()
         .mockResolvedValue(undefined),
-      loadInvoiceForSite: jest
-        .fn<Promise<unknown>, [string, string, string]>()
+      loadInvoiceForSite: vi
+        .fn<(...args: [string, string, string]) => Promise<unknown>>()
         .mockResolvedValue({
           id: 'invoice-1',
           legal_entity_id: 'le-1',

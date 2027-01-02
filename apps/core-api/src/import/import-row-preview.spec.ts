@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -30,9 +31,9 @@ function mockPrisma(records: Record<string, object[]>) {
   return Object.fromEntries(
     models.map((model) => [
       model,
-      { findMany: jest.fn().mockResolvedValue(records[model] ?? []) },
+      { findMany: vi.fn().mockResolvedValue(records[model] ?? []) },
     ]),
-  ) as unknown as PrismaService & Record<string, { findMany: jest.Mock }>;
+  ) as unknown as PrismaService & Record<string, { findMany: Mock }>;
 }
 
 function row(

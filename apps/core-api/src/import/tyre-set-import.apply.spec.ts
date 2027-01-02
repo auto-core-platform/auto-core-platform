@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportRowAction, type Prisma } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { ApplyRowStaleError } from './import-apply.errors.js';

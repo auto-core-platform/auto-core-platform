@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   nextSalesOrderPayer,
   resolveSalesOrderPayer,
@@ -9,7 +9,7 @@ const TENANT = 'tenant-1';
 function db(options: { fallback?: string | null; parties?: unknown[] } = {}) {
   const prisma = {
     customer: {
-      findFirst: jest.fn(({ where }: { where: { id: string } }) =>
+      findFirst: vi.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve({
           id: where.id,
           default_bill_to_customer_id:
@@ -18,7 +18,7 @@ function db(options: { fallback?: string | null; parties?: unknown[] } = {}) {
       ),
     },
     vehicleParty: {
-      findMany: jest.fn(() => Promise.resolve(options.parties ?? [])),
+      findMany: vi.fn(() => Promise.resolve(options.parties ?? [])),
     },
   };
   return { prisma, db: prisma as never };

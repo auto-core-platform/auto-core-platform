@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildCreditNoteReversalSnapshot } from './credit-note-reversal.snapshot.js';
 import type { CreditNoteSnapshotV2 } from './credit-note-snapshot.js';
 

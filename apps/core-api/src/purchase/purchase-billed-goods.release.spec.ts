@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { Prisma } from '@prisma/client';
 
 import { missingQuantity } from './purchase-billed-goods.helpers.js';
@@ -15,17 +16,17 @@ function bill(credit: number, state: { released?: number } = {}) {
     released_quantity: d(state.released ?? 0),
     expected_credit: d(48),
   };
-  const lineUpdate = jest.fn().mockResolvedValue({ count: 1 });
-  const orderItemUpdate = jest.fn().mockResolvedValue({ count: 1 });
+  const lineUpdate = vi.fn().mockResolvedValue({ count: 1 });
+  const orderItemUpdate = vi.fn().mockResolvedValue({ count: 1 });
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     purchaseInvoiceLine: {
-      findMany: jest.fn().mockResolvedValue([line]),
+      findMany: vi.fn().mockResolvedValue([line]),
       updateMany: lineUpdate,
     },
     purchaseOrderItem: { updateMany: orderItemUpdate },
     purchaseInvoice: {
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         id: 'bill',
         lines: [line],
         vendorCreditNotes: credit ? [{ total_amount: d(credit) }] : [],
@@ -36,7 +37,7 @@ function bill(credit: number, state: { released?: number } = {}) {
   return { tx, lineUpdate, orderItemUpdate };
 }
 
-const released = (update: jest.Mock) =>
+const released = (update: Mock) =>
   update.mock.calls.map(([args]) => args.data.released_quantity.toString());
 
 describe('complained goods after the supplier credit (AUT-4594)', () => {

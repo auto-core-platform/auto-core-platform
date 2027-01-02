@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { memberRow } from '../permissions/member-row.spec.support.js';
 import type { LegacyRole } from '../permissions/operation-types.js';
@@ -11,7 +12,7 @@ function makeDb(
 ) {
   return {
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         target &&
           memberRow(target.role, {
             user: { firebaseUid: target.firebaseUid },
@@ -19,7 +20,7 @@ function makeDb(
       ),
     },
     siteMembership: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(usable.map((site_id) => ({ site_id }))),
     },

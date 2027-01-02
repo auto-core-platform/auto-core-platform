@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -56,13 +57,13 @@ function rowsFor(rows: Row[], where: Where): Row[] {
 
 function fakePrisma(rows: Row[] = []) {
   const customer = {
-    findMany: jest.fn(({ where }: { where: Where }) =>
+    findMany: vi.fn(({ where }: { where: Where }) =>
       Promise.resolve(rowsFor(rows, where)),
     ),
-    create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+    create: vi.fn().mockResolvedValue({ id: 'c-new' }),
   };
   const site = {
-    findFirst: jest
+    findFirst: vi
       .fn()
       .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
   };

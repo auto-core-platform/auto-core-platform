@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
@@ -18,11 +19,11 @@ const TENANT_ID = '00000000-0000-0000-0000-000000000001';
 const SOURCE = '00000000-0000-0000-0000-0000000000a1';
 
 const mockSettings = {
-  getSettingsForSite: jest.fn(),
-  getSettings: jest.fn(),
+  getSettingsForSite: vi.fn(),
+  getSettings: vi.fn(),
 };
 
-const hooks = { notify: jest.fn() };
+const hooks = { notify: vi.fn() };
 
 const NO_CHANGE = {
   recalculatedLeaves: 0,

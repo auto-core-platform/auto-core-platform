@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   exactNameWhere,
@@ -24,10 +25,10 @@ const input: PickerSearchInput = {
 };
 
 function prismaWith(total: number, ...pages: unknown[][]) {
-  const findMany = jest.fn();
+  const findMany = vi.fn();
   pages.forEach((page) => findMany.mockResolvedValueOnce(page));
   findMany.mockResolvedValue([]);
-  const count = jest.fn().mockResolvedValue(total);
+  const count = vi.fn().mockResolvedValue(total);
   return {
     findMany,
     prisma: { customer: { findMany, count } } as unknown as PrismaService,

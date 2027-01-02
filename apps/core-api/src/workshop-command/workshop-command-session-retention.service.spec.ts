@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { RequestContextService } from '../common/services/request-context.service.js';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import type { WorkshopCommandSessionService } from './workshop-command-session.service.js';
@@ -5,7 +6,7 @@ import { WorkshopCommandSessionRetentionService } from './workshop-command-sessi
 
 function createHarness(purgeResults: Record<string, number | Error> = {}) {
   const tenants = ['tenant-a', 'tenant-b'];
-  const purgeExpired = jest.fn(
+  const purgeExpired = vi.fn(
     async (tenantId: string): Promise<number> => {
       const result = purgeResults[tenantId];
       if (result instanceof Error) throw result;
@@ -13,12 +14,12 @@ function createHarness(purgeResults: Record<string, number | Error> = {}) {
     },
   );
   const sessions = { purgeExpired } as unknown as WorkshopCommandSessionService;
-  const runAsWorker = jest.fn(
+  const runAsWorker = vi.fn(
     async (_tenantId: string, fn: () => Promise<unknown>) => fn(),
   );
   const systemPrisma = {
-    tenant: { findMany: jest.fn().mockResolvedValue(tenants.map((id) => ({ id }))) },
-    withCronJobLock: jest.fn(
+    tenant: { findMany: vi.fn().mockResolvedValue(tenants.map((id) => ({ id }))) },
+    withCronJobLock: vi.fn(
       async (_name: string, fn: () => Promise<void>) => {
         await fn();
         return true;
@@ -45,7 +46,7 @@ describe('WorkshopCommandSessionRetentionService', () => {
 
   it('reports the advisory lock outcome so a second instance skips the sweep', async () => {
     const h = createHarness();
-    (h.systemPrisma as unknown as { withCronJobLock: jest.Mock }).withCronJobLock.mockResolvedValue(
+    (h.systemPrisma as unknown as { withCronJobLock: Mock }).withCronJobLock.mockResolvedValue(
       false,
     );
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
 import { projectPublicEstimate } from './public-estimate-approval.projection.js';
 

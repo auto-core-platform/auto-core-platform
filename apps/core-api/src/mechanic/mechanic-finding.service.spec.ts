@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ConflictException,
   NotFoundException,
@@ -35,13 +36,13 @@ const OPEN_TASK = {
 
 describe('MechanicFindingService', () => {
   const mockAgentProposals = {
-    persistPendingAction: jest.fn(),
+    persistPendingAction: vi.fn(),
   };
 
   let service: MechanicFindingService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service = new MechanicFindingService(
       mockPrisma,
       mockTenantContext,
@@ -52,7 +53,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects submit when mechanic notes are empty', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue({
       ...OPEN_TASK,
       mechanic_notes: '   ',
     });
@@ -63,7 +64,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects submit for a completed task', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue({
       ...OPEN_TASK,
       status: 'DONE',
     });
@@ -74,7 +75,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects submit when the order is at another site', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue({
       ...OPEN_TASK,
       workshop_order: { ...OPEN_TASK.workshop_order, site_id: 'site-other' },
     });
@@ -85,7 +86,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects submit when the task is not visible in the tenant', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(null);
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(null);
 
     await expect(
       service.submitFinding(MECHANIC_ID, TASK_ID, {}),
@@ -93,10 +94,10 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects foreign media ids for the task', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([
       {
         id: 'media-authorized',
         mime_type: 'image/jpeg',
@@ -112,10 +113,10 @@ describe('MechanicFindingService', () => {
   });
 
   it('creates a pending agent proposal with finding evidence', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
     mockAgentProposals.persistPendingAction.mockResolvedValue({
       id: 'proposal-1',
       trace_id: 'trace-1',
@@ -139,10 +140,10 @@ describe('MechanicFindingService', () => {
   });
 
   it('includes all authorized task media when no media_ids are sent', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([
       {
         id: 'media-1',
         mime_type: 'image/jpeg',
@@ -181,10 +182,10 @@ describe('MechanicFindingService', () => {
   });
 
   it('includes only the requested media_ids in the proposal payload', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([
       { id: 'media-1', mime_type: 'image/jpeg', caption: null },
       { id: 'media-2', mime_type: 'image/png', caption: null },
     ]);
@@ -213,10 +214,10 @@ describe('MechanicFindingService', () => {
   });
 
   it('attaches no media for an explicit empty media_ids list', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([
       { id: 'media-1', mime_type: 'image/jpeg', caption: null },
     ]);
     mockAgentProposals.persistPendingAction.mockResolvedValue({
@@ -242,10 +243,10 @@ describe('MechanicFindingService', () => {
   });
 
   it('emits WORKSHOP_TASK UPDATED with entityId and siteId only, no text or proposal id', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
     mockAgentProposals.persistPendingAction.mockResolvedValue({
       id: 'proposal-1',
       trace_id: 'trace-1',
@@ -258,10 +259,10 @@ describe('MechanicFindingService', () => {
 
     expect(mockRealtimeService.emitEntityUpdated).toHaveBeenCalledTimes(1);
     expect(
-      (mockRealtimeService.emitEntityUpdated as jest.Mock).mock.calls[0],
+      (mockRealtimeService.emitEntityUpdated as Mock).mock.calls[0],
     ).toHaveLength(2); // no techRecipients
     const [tenant, payload] = (
-      mockRealtimeService.emitEntityUpdated as jest.Mock
+      mockRealtimeService.emitEntityUpdated as Mock
     ).mock.calls[0] as [string, Record<string, unknown>];
     expect(tenant).toBe(TENANT_ID);
     expect(payload).toEqual({
@@ -276,10 +277,10 @@ describe('MechanicFindingService', () => {
   });
 
   it('emits no event when persisting the finding fails', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
     mockAgentProposals.persistPendingAction.mockRejectedValue(
       new Error('db down'),
     );
@@ -291,11 +292,11 @@ describe('MechanicFindingService', () => {
   });
 
   it('emits no event for an idempotent replay', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
       id: 'proposal-open',
       trace_id: 'trace-x',
       action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -309,11 +310,11 @@ describe('MechanicFindingService', () => {
   });
 
   it('replays the same proposal for duplicate command_id', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
       id: 'proposal-existing',
       trace_id: '51500000-0000-4000-8000-000000000538',
       action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -335,11 +336,11 @@ describe('MechanicFindingService', () => {
   });
 
   it('returns the open proposal for the same task and text instead of creating another', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
       id: 'proposal-open',
       trace_id: '51500000-0000-4000-8000-000000000999',
       action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -366,11 +367,11 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects duplicate command_id when the stored fingerprint differs', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+    (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
       OPEN_TASK,
     );
-    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
       id: 'proposal-existing',
       trace_id: '51500000-0000-4000-8000-000000000538',
       action_type: MECHANIC_FINDING_ACTION_TYPE,
@@ -403,11 +404,11 @@ describe('MechanicFindingService', () => {
     };
 
     beforeEach(() => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         OPEN_TASK,
       );
-      (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
-      (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.workshopMedia.findMany as Mock).mockResolvedValue([]);
+      (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue(null);
       mockAgentProposals.persistPendingAction.mockResolvedValue({
         ...PROPOSAL,
         created_at: '2026-12-08T08:41:00.000Z',
@@ -445,7 +446,7 @@ describe('MechanicFindingService', () => {
     });
 
     it('marks an already open finding with the same text', async () => {
-      (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+      (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
         ...PROPOSAL,
         createdAt: new Date(),
       });

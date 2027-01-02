@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { PDF_READ_LINK_MAX_TTL_SECONDS, PdfStorage } from './pdf-storage.js';
 
 describe('PdfStorage read links', () => {
@@ -5,24 +14,24 @@ describe('PdfStorage read links', () => {
   const FIFTEEN_MINUTES_MS = PDF_READ_LINK_MAX_TTL_SECONDS * 1000;
   const originalBucket = process.env.INVOICE_PDF_BUCKET;
   let service: PdfStorage;
-  let getSignedUrl: jest.Mock;
-  let bucket: jest.Mock;
+  let getSignedUrl: Mock;
+  let bucket: Mock;
 
   beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(NOW);
+    vi.useFakeTimers().setSystemTime(NOW);
     process.env.INVOICE_PDF_BUCKET = 'invoice-pdf-test';
-    getSignedUrl = jest
+    getSignedUrl = vi
       .fn()
       .mockResolvedValue(['https://storage.example.test/signed']);
-    bucket = jest.fn().mockReturnValue({
-      file: jest.fn().mockReturnValue({ getSignedUrl }),
+    bucket = vi.fn().mockReturnValue({
+      file: vi.fn().mockReturnValue({ getSignedUrl }),
     });
     service = new PdfStorage();
     Object.defineProperty(service, 'storage', { value: { bucket } });
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
     if (originalBucket === undefined) {
       delete process.env.INVOICE_PDF_BUCKET;
     } else {

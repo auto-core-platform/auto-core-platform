@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { customerPhoneWriteColumns } from './customer-phone-write.js';
 
 const stored = (phone: string | null, ...further: string[]) => ({

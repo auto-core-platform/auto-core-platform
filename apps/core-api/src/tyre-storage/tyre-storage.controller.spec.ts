@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'reflect-metadata';
 import { request as expressRequest } from 'express';
 import type { Request } from 'express';
@@ -46,7 +47,7 @@ describe('TyreStorageController mechanic access', () => {
 });
 
 describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {
-  const exportDueForSwapCsv = jest.fn().mockResolvedValue('csv');
+  const exportDueForSwapCsv = vi.fn().mockResolvedValue('csv');
   const controller = new TyreStorageController(
     { exportDueForSwapCsv } as unknown as TyreStorageService,
     {} as unknown as TyreSetCursorListService,

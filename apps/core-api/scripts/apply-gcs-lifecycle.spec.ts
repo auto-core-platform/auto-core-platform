@@ -1,16 +1,24 @@
-import { jest } from '@jest/globals';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
-const mockSetMetadata = jest
+const mockSetMetadata = vi
   .fn<(metadata: unknown) => Promise<unknown>>()
   .mockResolvedValue([{}]);
-const mockBucket = jest.fn().mockReturnValue({ setMetadata: mockSetMetadata });
-const mockStorage = jest.fn().mockImplementation(function () {
+const mockBucket = vi.fn().mockReturnValue({ setMetadata: mockSetMetadata });
+const mockStorage = vi.fn().mockImplementation(function () {
   return {
     bucket: mockBucket,
   };
 });
 
-jest.unstable_mockModule('@google-cloud/storage', () => ({
+vi.doMock('@google-cloud/storage', () => ({
   Storage: mockStorage,
 }));
 
@@ -22,14 +30,14 @@ const {
 
 describe('applyGcsLifecycle', () => {
   const originalEnv = process.env;
-  const mockExit = jest
+  const mockExit = vi
     .spyOn(process, 'exit')
     .mockImplementation((code?: string | number | null) => {
       throw new Error(`process.exit called with code ${code}`);
     });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     process.env = { ...originalEnv };
   });
 

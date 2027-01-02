@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeSignedTotals } from './accounting-export-candidates.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 import { DATEV_DATA_COLUMN_INDEX } from './datev-format.constants.js';

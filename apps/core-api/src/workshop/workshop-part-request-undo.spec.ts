@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -52,18 +53,18 @@ function slice(overrides: Record<string, unknown> = {}) {
 
 function makeTx() {
   return {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     auditLog: {
-      create: jest.fn(),
-      findFirst: jest.fn().mockResolvedValue({
+      create: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue({
         before,
         after: { catalog_item_id: 'c-1', core_line_ids: ['core-1'] },
       }),
     },
-    invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    invoiceItem: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopTaskLineItem: {
-      findFirst: jest.fn().mockResolvedValue({ workshop_task_id: 't-1' }),
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({ workshop_task_id: 't-1' }),
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         catalog_item_id: 'c-1',
         quantity: new Prisma.Decimal(1),
         part_execution_status: 'PENDING_PICK',
@@ -72,28 +73,28 @@ function makeTx() {
           workshop_order: { status: 'IN_PROGRESS' },
         },
       }),
-      findMany: jest.fn().mockResolvedValue([]),
-      deleteMany: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      deleteMany: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    workshopTask: { updateMany: jest.fn() },
-    catalogItem: { findFirst: jest.fn() },
+    workshopTask: { updateMany: vi.fn() },
+    catalogItem: { findFirst: vi.fn() },
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue([slice()]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([slice()]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     inventoryStock: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'stock-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'stock-1' }),
     },
   };
 }
 
-const atp = { releaseOnHand: jest.fn() };
+const atp = { releaseOnHand: vi.fn() };
 const undo = (tx: ReturnType<typeof makeTx>) =>
   undoPartRequestAssignment(tx as never, atp as never, scope);
 
 describe('undoPartRequestAssignment (AUT-4110)', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('restores the request, releases the reservation and removes the added core line', async () => {
     const tx = makeTx();

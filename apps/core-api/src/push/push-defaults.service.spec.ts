@@ -1,17 +1,18 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { PushDefaultsService } from './push-defaults.service.js';
 
 function setup() {
   const prisma = {
     pushRoleDefault: {
-      findMany: jest.fn().mockResolvedValue([]),
-      upsert: jest.fn().mockResolvedValue({}),
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({}),
     },
-    employee: { findMany: jest.fn().mockResolvedValue([]) },
-    pushPreference: { findMany: jest.fn().mockResolvedValue([]) },
-    pushDevice: { groupBy: jest.fn().mockResolvedValue([]) },
+    employee: { findMany: vi.fn().mockResolvedValue([]) },
+    pushPreference: { findMany: vi.fn().mockResolvedValue([]) },
+    pushDevice: { groupBy: vi.fn().mockResolvedValue([]) },
   };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue('t-1') };
   const service = new PushDefaultsService(
     prisma as never,
     tenantContext as never,

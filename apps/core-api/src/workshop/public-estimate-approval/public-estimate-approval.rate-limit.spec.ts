@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval.rate-limit.js';
 
 const WINDOW_MS = 10 * 60_000;

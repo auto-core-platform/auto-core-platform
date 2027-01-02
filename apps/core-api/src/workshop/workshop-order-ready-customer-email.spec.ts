@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildWorkshopOrderReadyCustomerEmail } from './workshop-order-ready-customer-email.js';
 
 const BASE = {

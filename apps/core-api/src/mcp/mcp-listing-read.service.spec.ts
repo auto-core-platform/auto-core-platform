@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { VehicleListingExportState } from '@prisma/client';
 import { McpListingReadService } from './mcp-listing-read.service.js';
@@ -9,15 +10,15 @@ describe('McpListingReadService', () => {
 
   const makeService = () => {
     const prisma = {
-      vehicle: { findFirst: jest.fn() },
-      vehiclePurchase: { findFirst: jest.fn() },
-      vehicleListing: { findFirst: jest.fn(), findMany: jest.fn() },
+      vehicle: { findFirst: vi.fn() },
+      vehiclePurchase: { findFirst: vi.fn() },
+      vehicleListing: { findFirst: vi.fn(), findMany: vi.fn() },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
     };
     const siteContext = {
-      getSiteId: jest.fn().mockResolvedValue(siteId),
+      getSiteId: vi.fn().mockResolvedValue(siteId),
     };
     const service = new McpListingReadService(
       prisma as never,

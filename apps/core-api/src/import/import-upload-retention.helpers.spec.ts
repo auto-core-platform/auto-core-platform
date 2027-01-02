@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus } from '@prisma/client';
 import {
   buildTerminalImportUploadRetentionWhere,
@@ -31,13 +32,13 @@ describe('import upload retention helpers', () => {
     const deleted: string[] = [];
     const prisma = {
       importJob: {
-        findMany: jest.fn(async () => [
+        findMany: vi.fn(async () => [
           {
             id: 'job-old-failed',
             options_json: { upload: { object_key: 'imports/failed.csv' } },
           },
         ]),
-        update: jest.fn(async () => ({})),
+        update: vi.fn(async () => ({})),
       },
     };
     const counts = await purgeStaleImportUploadsForTenant(

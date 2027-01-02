@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { isDirectRun } from './is-direct-run.mjs';
 import {
   parsePurgeTenantVehicleMediaArgv,
@@ -20,7 +21,7 @@ describe('purge-tenant-vehicle-media-objects script', () => {
 
   it('purges tenant prefix via injected storage', async () => {
     const storage = {
-      deleteTenantVehicleMediaPrefix: jest.fn().mockResolvedValue(undefined),
+      deleteTenantVehicleMediaPrefix: vi.fn().mockResolvedValue(undefined),
     };
     await purgeTenantVehicleMediaObjects('tenant-42', storage);
     expect(storage.deleteTenantVehicleMediaPrefix).toHaveBeenCalledWith('tenant-42');
@@ -28,7 +29,7 @@ describe('purge-tenant-vehicle-media-objects script', () => {
 
   it('runs CLI main path with injected storage', async () => {
     const storage = {
-      deleteTenantVehicleMediaPrefix: jest.fn().mockResolvedValue(undefined),
+      deleteTenantVehicleMediaPrefix: vi.fn().mockResolvedValue(undefined),
     };
     await runPurgeTenantVehicleMediaCli(
       ['node', 'purge-tenant-vehicle-media-objects.ts', 'tenant-99'],

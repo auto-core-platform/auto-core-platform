@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
@@ -9,8 +10,8 @@ const CUSTOMER_ID = '00000000-0000-4000-8000-0000000000c1';
 
 function buildContact(options: { role?: string; customerExists?: boolean }) {
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_A),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(TENANT_A),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: options.role ?? 'SALES',
       userId: 'firebase-uid',
       tenantId: TENANT_A,
@@ -18,7 +19,7 @@ function buildContact(options: { role?: string; customerExists?: boolean }) {
   };
   const prisma = {
     customer: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           options.customerExists === false ? null : { id: CUSTOMER_ID },
@@ -26,7 +27,7 @@ function buildContact(options: { role?: string; customerExists?: boolean }) {
     },
   };
   const customerConsent = {
-    evaluateCanContactForCustomer: jest.fn().mockResolvedValue({
+    evaluateCanContactForCustomer: vi.fn().mockResolvedValue({
       allowed: false,
       reason: 'MARKETING_PERMISSION_MISSING',
     }),

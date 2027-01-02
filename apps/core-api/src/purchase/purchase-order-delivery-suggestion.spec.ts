@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   suggestDeliveryDay,
   suggestedDeliveryData,
@@ -75,16 +76,16 @@ describe('suggestDeliveryDay (AUT-3723)', () => {
 describe('suggestedDeliveryData (AUT-3723)', () => {
   const order = { tenantId: 't-1', siteId: 's-1', vendorId: 'v-1' };
   const db = () => ({
-    vendor: { findFirst: jest.fn() },
-    site: { findFirst: jest.fn().mockResolvedValue({ timezone: timeZone }) },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    vendor: { findFirst: vi.fn() },
+    site: { findFirst: vi.fn().mockResolvedValue({ timezone: timeZone }) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
   });
   type Db = Parameters<typeof suggestedDeliveryData>[0];
 
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('reads supplier and holidays of the own tenant and returns the day', async () => {
-    jest.useFakeTimers().setSystemTime(at('2027-01-04', '09:00'));
+    vi.useFakeTimers().setSystemTime(at('2027-01-04', '09:00'));
     const prisma = db();
     prisma.vendor.findFirst.mockResolvedValue({
       delivery_lead_days: 1,

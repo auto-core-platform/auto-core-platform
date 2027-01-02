@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { ExpressionWrapper, Kysely, sql, TableNode } from 'kysely';
 import { TenantContextStorage } from '../../common/services/tenant-context.storage.js';
@@ -8,7 +9,7 @@ import { ReadQueryRefusedError } from './tenant-read-guard.js';
 type AnyDb = Kysely<any>;
 
 const fakeClient = (rows: unknown[] = []) => ({
-  $queryRawUnsafe: jest.fn().mockResolvedValue(rows),
+  $queryRawUnsafe: vi.fn().mockResolvedValue(rows),
 });
 
 function asTenant<T>(tenantId: string | undefined, run: () => T): T {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { mcpToolOutputSchemas as coreSchemas } from './mcp-tool-output-schemas.registry.js';
 import { mcpToolOutputSchemasWithWave2 } from './mcp-tool-output-schemas.merged.wave2.js';

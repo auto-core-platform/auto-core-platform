@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { deterministicImportWorkerTaskId } from './import-worker-task-identity.js';
 
 describe('deterministicImportWorkerTaskId', () => {

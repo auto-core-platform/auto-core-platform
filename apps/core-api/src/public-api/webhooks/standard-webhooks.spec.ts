@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { signWebhook, verifyWebhook } from './standard-webhooks.js';
 import { generateWebhookSecret } from './webhook-secret.js';
 

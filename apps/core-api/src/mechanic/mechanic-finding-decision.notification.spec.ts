@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { enqueueFindingDecisionPush } from './mechanic-finding-decision.notification.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from './mechanic-finding.constants.js';
 
@@ -15,14 +16,14 @@ const proposal = {
 function setup(userId: string | null = 'user-1') {
   const tx = {
     workshopTask: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         mechanic_id: null,
         workshop_order: { id: 'order-1', mechanic_id: null },
       }),
     },
-    employee: { findFirst: jest.fn().mockResolvedValue({ user_id: userId }) },
+    employee: { findFirst: vi.fn().mockResolvedValue({ user_id: userId }) },
   };
-  const push = { enqueueUserInTx: jest.fn().mockResolvedValue(['row-1']) };
+  const push = { enqueueUserInTx: vi.fn().mockResolvedValue(['row-1']) };
   return { tx, push };
 }
 

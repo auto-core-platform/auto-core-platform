@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BULK_EVENT_CAP } from './prisma-dashboard-realtime.targets.js';
 import {
   buildAllModelsHandlers,
@@ -117,14 +118,14 @@ const CASES: Case[] = [
 
 async function bulkUpdate(model: string, rows: unknown[]) {
   const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-  const findMany = jest.fn().mockResolvedValue(rows);
+  const findMany = vi.fn().mockResolvedValue(rows);
   await runWithTenant(() =>
     handlers.updateMany.call(
       { [delegateKey(model)]: { findMany } },
       {
         model,
         args: { where: {} },
-        query: jest.fn().mockResolvedValue({ count: rows.length }),
+        query: vi.fn().mockResolvedValue({ count: rows.length }),
       },
     ),
   );
@@ -159,13 +160,13 @@ describe('new realtime entity types (AUT-2508)', () => {
         handlers.create.call(
           {
             [delegateKey(model)]: {
-              findFirst: jest.fn().mockResolvedValue(row),
+              findFirst: vi.fn().mockResolvedValue(row),
             },
           },
           {
             model,
             args: { data: {} },
-            query: jest.fn().mockResolvedValue(created),
+            query: vi.fn().mockResolvedValue(created),
           },
         ),
       );
@@ -197,13 +198,13 @@ describe('new realtime entity types (AUT-2508)', () => {
 
     it.each(lockWrites)('%s lock write emits nothing', async (model, args) => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findMany = jest
+      const findMany = vi
         .fn()
         .mockResolvedValue([{ id: 'x', site_id: 's1' }]);
       await runWithTenant(() =>
         handlers.updateMany.call(
           { [delegateKey(model)]: { findMany } },
-          { model, args, query: jest.fn().mockResolvedValue({ count: 1 }) },
+          { model, args, query: vi.fn().mockResolvedValue({ count: 1 }) },
         ),
       );
       expect(emitEntityUpdated).not.toHaveBeenCalled();
@@ -215,11 +216,11 @@ describe('new realtime entity types (AUT-2508)', () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       await runWithTenant(() =>
         handlers.updateMany.call(
-          { site: { findMany: jest.fn().mockResolvedValue([{ id: 's1' }]) } },
+          { site: { findMany: vi.fn().mockResolvedValue([{ id: 's1' }]) } },
           {
             model: 'Site',
             args: { where: { id: 's1' }, data: { is_active: false } },
-            query: jest.fn().mockResolvedValue({ count: 1 }),
+            query: vi.fn().mockResolvedValue({ count: 1 }),
           },
         ),
       );
@@ -275,7 +276,7 @@ describe('new realtime entity types (AUT-2508)', () => {
               },
             ],
           },
-          query: jest.fn().mockResolvedValue({ count: 3 }),
+          query: vi.fn().mockResolvedValue({ count: 3 }),
         }),
       );
 
@@ -308,7 +309,7 @@ describe('new realtime entity types (AUT-2508)', () => {
         handlers.createMany.call(undefined, {
           model: 'InventoryStock',
           args: { data },
-          query: jest.fn().mockResolvedValue({ count: data.length }),
+          query: vi.fn().mockResolvedValue({ count: data.length }),
         }),
       );
 
@@ -331,7 +332,7 @@ describe('new realtime entity types (AUT-2508)', () => {
         handlers.createMany.call(undefined, {
           model: 'StorageLocation',
           args: { data: [{ site_id: 'site-a' }] },
-          query: jest.fn().mockResolvedValue({ count: 1 }),
+          query: vi.fn().mockResolvedValue({ count: 1 }),
         }),
       );
 
@@ -363,7 +364,7 @@ describe('new realtime entity types (AUT-2508)', () => {
         {
           model: 'Employee',
           args: { where: { id: 'emp-1' } },
-          query: jest.fn().mockResolvedValue({ id: 'emp-1', name: 'Gone' }),
+          query: vi.fn().mockResolvedValue({ id: 'emp-1', name: 'Gone' }),
         },
       ),
     );
@@ -382,11 +383,11 @@ describe('new realtime entity types (AUT-2508)', () => {
 
       await runWithTenant(() =>
         handlers[operation].call(
-          { workshopOrder: { findFirst: jest.fn() } },
+          { workshopOrder: { findFirst: vi.fn() } },
           {
             model: 'WorkshopOrder',
             args: { where: { id: 'wo-1' }, data: {} },
-            query: jest
+            query: vi
               .fn()
               .mockResolvedValue({ id: 'wo-1', site_id: 'site-a' }),
           },

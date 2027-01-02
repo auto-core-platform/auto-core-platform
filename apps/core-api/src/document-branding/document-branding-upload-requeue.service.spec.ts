@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingUploadRequeueService } from './document-branding-upload-requeue.service.js';
 import { DocumentBrandingUploadTaskService } from './document-branding-upload-task.service.js';
@@ -5,20 +6,20 @@ import { DocumentBrandingUploadTaskService } from './document-branding-upload-ta
 describe('DocumentBrandingUploadRequeueService', () => {
   const now = new Date('2026-10-01T12:00:00Z');
   let prisma: {
-    documentBrandAsset: { updateMany: jest.Mock; findMany: jest.Mock };
+    documentBrandAsset: { updateMany: Mock; findMany: Mock };
   };
-  let tasks: { enqueue: jest.Mock };
+  let tasks: { enqueue: Mock };
   let service: DocumentBrandingUploadRequeueService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma = {
       documentBrandAsset: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
-    tasks = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    tasks = { enqueue: vi.fn().mockResolvedValue(undefined) };
     service = new DocumentBrandingUploadRequeueService(
       prisma as unknown as PrismaService,
       tasks as unknown as DocumentBrandingUploadTaskService,

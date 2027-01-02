@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus, SalesOrderStatus } from '@prisma/client';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 import { overdueInvoiceDate, viennaDate, viennaDay } from './ui-audit-dates.js';
@@ -33,16 +34,16 @@ function buildContext(existing: {
     snapshot: { number: 'RE-1', date: viennaDate(0, NOW) },
   };
   const orders = {
-    create: jest.fn().mockResolvedValue({ id: 'order-new' }),
-    update: jest.fn().mockResolvedValue({}),
-    createInvoiceFromOrder: jest.fn().mockResolvedValue({ id: 'invoice-new' }),
+    create: vi.fn().mockResolvedValue({ id: 'order-new' }),
+    update: vi.fn().mockResolvedValue({}),
+    createInvoiceFromOrder: vi.fn().mockResolvedValue({ id: 'invoice-new' }),
   };
-  const sales = { finalize: jest.fn().mockResolvedValue({}) };
+  const sales = { finalize: vi.fn().mockResolvedValue({}) };
   const credits = {
-    createFromInvoice: jest
+    createFromInvoice: vi
       .fn()
       .mockResolvedValue({ id: 'note-new', version: 1 }),
-    finalize: jest.fn().mockResolvedValue({}),
+    finalize: vi.fn().mockResolvedValue({}),
   };
   const byName: Record<string, unknown> = {
     SalesOrderService: orders,
@@ -51,13 +52,13 @@ function buildContext(existing: {
   };
   const prisma = {
     salesOrder: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         ({ where }: { where: { notes?: { startsWith: string } } }) =>
           Promise.resolve(
             existing.orders?.[where.notes?.startsWith ?? ''] ?? null,
           ),
       ),
-      findFirstOrThrow: jest.fn(({ where }: { where: { id: string } }) =>
+      findFirstOrThrow: vi.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(
           Object.values(existing.orders ?? {}).find(
             (order) => order.id === where.id,
@@ -65,31 +66,31 @@ function buildContext(existing: {
         ),
       ),
     },
-    catalogItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    catalogItem: { findFirst: vi.fn().mockResolvedValue(null) },
     invoice: {
-      findFirst: jest.fn((args: { select: Record<string, unknown> }) =>
+      findFirst: vi.fn((args: { select: Record<string, unknown> }) =>
         Promise.resolve(
           'date_day' in args.select ? issuedRow : (existing.invoice ?? null),
         ),
       ),
-      findFirstOrThrow: jest
+      findFirstOrThrow: vi
         .fn()
         .mockResolvedValue(existing.invoice ?? { id: 'invoice-new' }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     creditNote: {
-      findFirst: jest.fn().mockResolvedValue(existing.note ?? null),
+      findFirst: vi.fn().mockResolvedValue(existing.note ?? null),
     },
   };
   const ctx = {
     app: {
-      get: jest.fn((token: { name: string }) => byName[token.name]),
+      get: vi.fn((token: { name: string }) => byName[token.name]),
     },
     prisma,
     tenantId: 'tenant-1',
     sites: { main: 'site-main', graz: 'site-graz' },
     admin: { firebaseUid: 'admin', email: 'admin@x', role: 'ADMIN' },
-    log: jest.fn(),
+    log: vi.fn(),
   } as unknown as UiAuditSeedContext;
   return { ctx, orders, sales, credits, prisma };
 }

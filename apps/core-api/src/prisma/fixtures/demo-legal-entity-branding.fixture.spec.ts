@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
   BUNDLED_DEMO_BRANDING_BUCKET,
@@ -17,14 +18,14 @@ describe('demo-legal-entity-branding.fixture', () => {
 
     const mockPrisma: any = {
       documentBrandAsset: {
-        create: jest.fn().mockImplementation(async ({ data }) => {
+        create: vi.fn().mockImplementation(async ({ data }) => {
           const row = { id: assetId, ...data };
           createdAssets.push(row);
           return row;
         }),
       },
       documentBrandProfile: {
-        upsert: jest.fn().mockImplementation(async ({ create }) => {
+        upsert: vi.fn().mockImplementation(async ({ create }) => {
           upsertedProfiles.push(create);
           return { id: 'profile-1', ...create };
         }),

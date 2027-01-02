@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { normalizeIdentifier } from './identifier-search.util.js';
 
 describe('normalizeIdentifier', () => {

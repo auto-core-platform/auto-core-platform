@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
@@ -16,6 +17,6 @@ describe('money rounding guard', () => {
       'money rounding check passed',
     );
     expect(result.status).toBe(0);
-    // Parsing the API sources on a loaded CI runner takes longer than Jest's 5 s default.
+    // Parsing the API sources on a loaded CI runner takes longer than Vitest's 5 s default.
   }, 60_000);
 });

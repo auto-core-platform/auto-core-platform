@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InternalServerErrorException } from '@nestjs/common';
 import { resolvePdfStorageBucket } from './pdf-bucket.js';
 

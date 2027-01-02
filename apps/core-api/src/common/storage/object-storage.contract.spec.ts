@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -69,7 +70,7 @@ describe.each([
     async () => {
       const root = await mkdtemp(join(tmpdir(), 'acp-storage-'));
       return {
-        port: new LocalObjectStorage(root) as ObjectStoragePort,
+        port: new LocalObjectStorage(root),
         cleanup: () => rm(root, { recursive: true, force: true }),
       };
     },

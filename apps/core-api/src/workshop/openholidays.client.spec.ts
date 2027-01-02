@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   OpenHolidaysTimeoutError,
   OpenHolidaysUnavailableError,
@@ -66,7 +67,7 @@ describe('OpenHolidays client', () => {
   });
 
   it('throws timeout when the vendor exceeds 3s', async () => {
-    const fetchMock = jest.fn().mockImplementation((_url: string, init?: RequestInit) => {
+    const fetchMock = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
       return new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => {
           const error = new Error('aborted');
@@ -76,7 +77,7 @@ describe('OpenHolidays client', () => {
       });
     });
 
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const pending = fetchPublicHolidays(
       {
         countryIsoCode: 'AT',
@@ -88,13 +89,13 @@ describe('OpenHolidays client', () => {
     const assertion = expect(pending).rejects.toBeInstanceOf(
       OpenHolidaysTimeoutError,
     );
-    await jest.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(3000);
     await assertion;
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('throws unavailable on a non-2xx response', async () => {
-    const fetchMock = jest.fn().mockResolvedValue({
+    const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       status: 503,
     });

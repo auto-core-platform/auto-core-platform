@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingAssetCleanupService } from './document-branding-asset-cleanup.service.js';
 import { DocumentBrandingAssetStorage } from './document-branding-asset-storage.js';
@@ -29,45 +30,45 @@ describe('DocumentBrandingAssetCleanupService', () => {
 
   let tx: Record<string, any>;
   let prisma: Record<string, any>;
-  let storage: { deleteGeneration: jest.Mock };
+  let storage: { deleteGeneration: Mock };
   let service: DocumentBrandingAssetCleanupService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx = {
       legalEntity: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'entity-1', is_active: true }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       documentBrandAsset: {
-        findFirst: jest.fn(async ({ where }) => {
+        findFirst: vi.fn(async ({ where }) => {
           if (where.source_asset_id) return null;
           return where.state === 'DELETING'
             ? { ...expiredRow, state: 'DELETING' }
             : expiredRow;
         }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
+      documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
       invoiceBrandAssetReference: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
-      dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
+      dunningNotice: { findFirst: vi.fn().mockResolvedValue(null) },
       documentBrandExtraction: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
     };
     prisma = {
       documentBrandAsset: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      $transaction: jest.fn(async (callback) => callback(tx)),
+      $transaction: vi.fn(async (callback) => callback(tx)),
     };
-    storage = { deleteGeneration: jest.fn().mockResolvedValue(undefined) };
+    storage = { deleteGeneration: vi.fn().mockResolvedValue(undefined) };
     service = new DocumentBrandingAssetCleanupService(
       prisma as unknown as PrismaService,
       storage as unknown as DocumentBrandingAssetStorage,

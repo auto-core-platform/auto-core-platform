@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 import { WorkshopOrderServiceAdvisorService } from './workshop-order-service-advisor.service.js';
 
@@ -15,27 +16,27 @@ const order = (id: string, overrides: Record<string, unknown> = {}) => ({
 function build(rows: Array<ReturnType<typeof order>>, activeTarget = true) {
   const locked: unknown[] = [];
   const tx = {
-    employee: { count: jest.fn().mockResolvedValue(activeTarget ? 1 : 0) },
-    $queryRaw: jest.fn((_sql: TemplateStringsArray, id: string) => {
+    employee: { count: vi.fn().mockResolvedValue(activeTarget ? 1 : 0) },
+    $queryRaw: vi.fn((_sql: TemplateStringsArray, id: string) => {
       locked.push(id);
       return Promise.resolve([{ id }]);
     }),
     workshopOrder: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValueOnce(
           rows.map(({ id }) => ({ id })).sort((a, b) => (a.id < b.id ? -1 : 1)),
         )
         .mockResolvedValueOnce(rows),
-      updateMany: jest.fn().mockResolvedValue({ count: rows.length }),
+      updateMany: vi.fn().mockResolvedValue({ count: rows.length }),
     },
   };
   const service = new WorkshopOrderServiceAdvisorService(
     {
-      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+      $transaction: vi.fn((work: (client: unknown) => unknown) => work(tx)),
     } as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
   );
   const assign = (ids: string[], expected: string | null = 'emp-old') =>
     service.assign({

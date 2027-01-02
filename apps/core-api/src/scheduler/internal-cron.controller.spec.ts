@@ -1,4 +1,12 @@
-import { jest } from '@jest/globals';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { INestApplication, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -9,8 +17,8 @@ import { HttpCronModeGuard } from './http-cron-mode.guard.js';
 
 describe('InternalCronController', () => {
   let app: INestApplication;
-  const run = jest.fn<CoreApiCronJobRegistryService['run']>();
-  const isKnownJobName = jest.fn<CoreApiCronJobRegistryService['isKnownJobName']>();
+  const run = vi.fn<CoreApiCronJobRegistryService['run']>();
+  const isKnownJobName = vi.fn<CoreApiCronJobRegistryService['isKnownJobName']>();
   const savedSchedulerMode = process.env.SCHEDULER_MODE;
 
   beforeAll(async () => {
@@ -104,7 +112,7 @@ describe('InternalCronController auth', () => {
         {
           provide: CoreApiCronJobRegistryService,
           useValue: {
-            run: jest.fn(),
+            run: vi.fn(),
             isKnownJobName: () => true,
           },
         },

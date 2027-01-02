@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 import { documentText } from '../../invoices/invoice-pdf.spec.support.js';
 import type { TypstDocument } from '../../pdf-typst/typst-document.js';
 import {

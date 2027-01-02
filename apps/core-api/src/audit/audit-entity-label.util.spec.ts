@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { deriveAuditEntityLabel } from './audit-entity-label.util.js';
 
 describe('deriveAuditEntityLabel', () => {

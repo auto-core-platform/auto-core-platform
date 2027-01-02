@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   BadGatewayException,
@@ -62,21 +63,21 @@ describe('MechanicVoiceNoteService', () => {
   let service: MechanicVoiceNoteService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     service = createVoiceNoteService();
-    (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
+    (mockTenantContext.getAuthenticatedUser as Mock).mockReturnValue({
       userId: 'user-1',
       email: 'tech@workshop.at',
       tenantId: TENANT_ID,
       role: 'TECH',
     });
-    (mockTenantContext.getTenantId as jest.Mock).mockResolvedValue(TENANT_ID);
+    (mockTenantContext.getTenantId as Mock).mockResolvedValue(TENANT_ID);
     (
-      mockVoiceTranslationService.getTargetLanguageCode as jest.Mock
+      mockVoiceTranslationService.getTargetLanguageCode as Mock
     ).mockResolvedValue('de');
     (
-      mockVoiceTranslationService.translateVoiceNote as jest.Mock
+      mockVoiceTranslationService.translateVoiceNote as Mock
     ).mockResolvedValue({
       originalText: 'Original text',
       translatedText: 'Translated text',
@@ -87,7 +88,7 @@ describe('MechanicVoiceNoteService', () => {
       model: 'chirp_2',
       durationSeconds: 5.2,
     });
-    (mockPrisma.workshopVoiceNoteDraft.create as jest.Mock).mockResolvedValue({
+    (mockPrisma.workshopVoiceNoteDraft.create as Mock).mockResolvedValue({
       id: 'draft-1',
     });
   });
@@ -155,7 +156,7 @@ describe('MechanicVoiceNoteService', () => {
     };
 
     it('throws NotFoundException when task does not exist', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(null);
 
       await expect(
         service.uploadVoiceNote(MECHANIC_ID, TASK_ID, makeFile()),
@@ -163,7 +164,7 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('throws NotFoundException (404) when task is not assigned to the mechanic', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask({
           mechanic_id: 'other-mechanic',
           workshop_order: {
@@ -180,7 +181,7 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('throws UnprocessableEntityException for an empty buffer', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
 
@@ -194,7 +195,7 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('throws UnprocessableEntityException when buffer is below minimum bytes (silent)', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
 
@@ -208,7 +209,7 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('throws UnprocessableEntityException for a disallowed MIME type', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
 
@@ -222,11 +223,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('throws UnprocessableEntityException before transcription when parseable duration exceeds the limit', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockResolvedValue({
         originalText: 'Long recording content',
         translatedText: 'Long recording content',
@@ -251,11 +252,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('throws UnprocessableEntityException when transcription text is empty (silent audio)', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockResolvedValue({
         originalText: '',
         translatedText: '',
@@ -272,11 +273,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('maps BadRequestException to UnprocessableEntityException', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockRejectedValue(
         new BadRequestException('Audio buffer must not be empty.'),
       );
@@ -287,11 +288,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('maps Error to BadGatewayException', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockRejectedValue(new Error('Audio processing failed.'));
 
       await expect(
@@ -300,11 +301,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('maps ServiceUnavailableException to ServiceUnavailableException', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockRejectedValue(
         new ServiceUnavailableException(
           'Google voice translation is not configured.',
@@ -317,11 +318,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('preserves non-mapped HttpException subclasses', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockRejectedValue(
         new InternalServerErrorException('Missing SECRET_ENCRYPTION_KEY'),
       );
@@ -332,7 +333,7 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('throws UnprocessableEntityException when buffer exceeds maximum bytes (25 MiB)', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       const largeBuffer = Buffer.alloc(25 * 1024 * 1024 + 1);
@@ -347,11 +348,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('returns a VoiceNoteDraftResponseDto for valid audio and successful transcription', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockResolvedValue({
         originalText: 'Clutch bearing worn.',
         translatedText: 'Clutch bearing worn — replace.',
@@ -377,11 +378,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('persists translated draft rows without mutating workshop task notes', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockResolvedValue({
         originalText: 'No oil pressure detected.',
         translatedText: 'No oil pressure detected.',
@@ -399,11 +400,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('passes tenant_id to the task lookup query', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockResolvedValue({
         originalText: 'Test note.',
         translatedText: 'Test note.',
@@ -423,11 +424,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('zeros out the audio buffer after successful transcription', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockResolvedValue({
         originalText: 'Some diagnostic note.',
         translatedText: 'Some diagnostic note.',
@@ -446,11 +447,11 @@ describe('MechanicVoiceNoteService', () => {
     });
 
     it('zeros out the audio buffer even when transcription throws', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
         makeTask(),
       );
       (
-        mockVoiceTranslationService.translateVoiceNote as jest.Mock
+        mockVoiceTranslationService.translateVoiceNote as Mock
       ).mockRejectedValue(new Error('Provider failure.'));
 
       const file = makeFile();
@@ -472,11 +473,11 @@ describe('MechanicVoiceNoteService', () => {
       try {
         const freshService = createVoiceNoteService();
 
-        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
           makeTask(),
         );
         (
-          mockVoiceTranslationService.translateVoiceNote as jest.Mock
+          mockVoiceTranslationService.translateVoiceNote as Mock
         ).mockResolvedValue({
           originalText: 'Note.',
           translatedText: 'Note.',
@@ -511,11 +512,11 @@ describe('MechanicVoiceNoteService', () => {
         const instanceA = createVoiceNoteService(sharedStore);
         const instanceB = createVoiceNoteService(sharedStore);
 
-        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
           makeTask(),
         );
         (
-          mockVoiceTranslationService.translateVoiceNote as jest.Mock
+          mockVoiceTranslationService.translateVoiceNote as Mock
         ).mockResolvedValue({
           originalText: 'Note.',
           translatedText: 'Note.',
@@ -548,11 +549,11 @@ describe('MechanicVoiceNoteService', () => {
           new InMemoryRateLimitStore(clock),
         );
 
-        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        (mockPrisma.workshopTask.findFirst as Mock).mockResolvedValue(
           makeTask(),
         );
         (
-          mockVoiceTranslationService.translateVoiceNote as jest.Mock
+          mockVoiceTranslationService.translateVoiceNote as Mock
         ).mockResolvedValue({
           originalText: 'Note.',
           translatedText: 'Note.',

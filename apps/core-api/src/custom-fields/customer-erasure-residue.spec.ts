@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   ERASED_BOOKING_EMAIL,
@@ -14,38 +15,38 @@ const MAX = { first_name: 'Max', last_name: 'Muster', company_name: null };
 
 function makeTx() {
   return {
-    site: { findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]) },
+    site: { findMany: vi.fn().mockResolvedValue([{ id: 'site-1' }]) },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'wo-1', online_booking_request_id: 'br-1' },
         { id: 'wo-2', online_booking_request_id: null },
       ]),
     },
     workshopBookingRequest: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'br-2', customer_name: 'Max Muster' },
         { id: 'br-1', customer_name: 'Max Muster' },
       ]),
-      updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     },
-    customer: { findMany: jest.fn().mockResolvedValue([]) },
+    customer: { findMany: vi.fn().mockResolvedValue([]) },
     importJob: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 'job-1', source_system: 'legacy-dms' }]),
     },
-    externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
+    externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
     importJobRow: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     },
   };
 }
 
 describe('customer erasure residue (AUT-2818)', () => {
   it('clears who picked up the deliveries of the customer and why goods came back (AUT-4530, AUT-4534)', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const updateReturns = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const updateReturns = vi.fn().mockResolvedValue({ count: 1 });
 
     await anonymizeSalesDeliveries(
       {
@@ -75,8 +76,8 @@ describe('customer erasure residue (AUT-2818)', () => {
   });
 
   it('deletes only unsigned repair order sheets and the waiver reason; signed ones stay (AUT-4909)', async () => {
-    const deleteMany = jest.fn((_args: object) => Promise.resolve({ count: 1 }));
-    const updateMany = jest.fn((_args: object) => Promise.resolve({ count: 1 }));
+    const deleteMany = vi.fn((_args: object) => Promise.resolve({ count: 1 }));
+    const updateMany = vi.fn((_args: object) => Promise.resolve({ count: 1 }));
     await clearUnsignedRepairOrders(
       {
         workshopRepairOrder: { deleteMany },
@@ -105,7 +106,7 @@ describe('customer erasure residue (AUT-2818)', () => {
   });
 
   it('clears callback number and intake snapshot of the customer’s orders (AUT-4905)', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 2 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 2 });
 
     await clearOrderCallbackPhones(
       { workshopOrder: { updateMany } } as never,

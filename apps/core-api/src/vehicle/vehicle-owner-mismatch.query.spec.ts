@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { findVehicleOwnerMismatches } from './vehicle-owner-mismatch.query.js';
 
 describe('findVehicleOwnerMismatches', () => {
@@ -13,7 +14,7 @@ describe('findVehicleOwnerMismatches', () => {
   });
 
   it('lists only vehicles whose active OWNER differs from customer_id', async () => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValue([
         row('veh-sync', 'cust-a', 'cust-a'),
@@ -48,8 +49,8 @@ describe('findVehicleOwnerMismatches', () => {
   });
 
   it('reads with the tenant on the vehicles and on the OWNER parties, and writes nothing', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const db = { vehicle: { findMany }, vehicleParty: { create: jest.fn() } };
+    const findMany = vi.fn().mockResolvedValue([]);
+    const db = { vehicle: { findMany }, vehicleParty: { create: vi.fn() } };
 
     await findVehicleOwnerMismatches(db as never, tenantId, '2026-11-01');
 

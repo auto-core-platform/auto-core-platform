@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { computeInvoiceBalance } from './invoice-balance.js';
 import {
@@ -8,17 +9,17 @@ import {
 const dec = (value: string) => new Prisma.Decimal(value);
 
 function reader() {
-  const payments = jest.fn().mockResolvedValue([
+  const payments = vi.fn().mockResolvedValue([
     { invoice_id: 'a', status: 'SETTLED', _sum: { amount: dec('30.00') } },
     { invoice_id: 'a', status: 'PENDING', _sum: { amount: dec('5.00') } },
     { invoice_id: 'b', status: 'UNKNOWN', _sum: { amount: dec('7.00') } },
   ]);
-  const creditNotes = jest
+  const creditNotes = vi
     .fn()
     .mockResolvedValue([
       { original_invoice_id: 'a', _sum: { total_gross: dec('20.00') } },
     ]);
-  const writeOffs = jest
+  const writeOffs = vi
     .fn()
     .mockResolvedValue([{ invoice_id: 'a', _sum: { amount: dec('1.50') } }]);
   const db: InvoiceSettlementReader = {

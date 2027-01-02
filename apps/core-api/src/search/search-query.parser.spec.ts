@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parseSearchQuery } from './search-query.parser.js';
 
 describe('parseSearchQuery', () => {
@@ -26,7 +27,7 @@ describe('parseSearchQuery', () => {
     ['Max Mustermann', 'name'],
     ['  Müller   GmbH ', 'name'],
     ['golf', 'name'],
-  ])('detects %p as %s', (input, kind) => {
+  ])('detects %o as %s', (input, kind) => {
     expect(parseSearchQuery(input).kind).toBe(kind);
   });
 
@@ -37,7 +38,7 @@ describe('parseSearchQuery', () => {
     ['Max Mustermann', null],
     ['WO-2026-1', null],
     ['Anna', null],
-  ])('reads %p as document prefix %p', (input, prefix) => {
+  ])('reads %o as document prefix %o', (input, prefix) => {
     const parsed = parseSearchQuery(input);
     expect(parsed.documentPrefix).toBe(prefix);
   });

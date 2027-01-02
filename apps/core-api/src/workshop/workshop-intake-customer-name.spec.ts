@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
@@ -50,7 +51,7 @@ describe('intake conflicts name a company first (AUT-3687)', () => {
 
   it('uses that name in the customer match conflict', async () => {
     const prisma = {
-      customer: { findMany: jest.fn().mockResolvedValue([company]) },
+      customer: { findMany: vi.fn().mockResolvedValue([company]) },
     } as unknown as PrismaService;
 
     const body = await conflictBody(
@@ -67,7 +68,7 @@ describe('intake conflicts name a company first (AUT-3687)', () => {
   });
 
   it('uses that name for the owner of an existing vehicle', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
+    const findFirst = vi.fn().mockResolvedValue({
       id: 'v-1',
       plate: 'W-1AB',
       make: 'VW',
@@ -76,7 +77,7 @@ describe('intake conflicts name a company first (AUT-3687)', () => {
       customer: company,
     });
     const prisma = {
-      vehicle: { findFirst, findMany: jest.fn().mockResolvedValue([]) },
+      vehicle: { findFirst, findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
 
     const body = await conflictBody(

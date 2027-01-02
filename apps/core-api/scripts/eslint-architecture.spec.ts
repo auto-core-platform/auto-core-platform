@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 import * as path from 'node:path';
 import { ESLint, Linter } from 'eslint';
 

@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 
-const forkMock = jest.fn();
-jest.unstable_mockModule('node:child_process', () => ({ fork: forkMock }));
+const forkMock = vi.fn();
+vi.doMock('node:child_process', () => ({ fork: forkMock }));
 
 const { DocumentBrandingPdfParser } =
   await import('./document-branding-pdf-parser.js');
@@ -10,8 +10,8 @@ const { DocumentBrandingPdfParser } =
 describe('DocumentBrandingPdfParser child process stdio', () => {
   it('does not leave worker stderr connected to an undrained pipe', async () => {
     const worker = Object.assign(new EventEmitter(), {
-      send: jest.fn(),
-      kill: jest.fn(),
+      send: vi.fn(),
+      kill: vi.fn(),
     });
     forkMock.mockReturnValue(worker);
     const parser = new DocumentBrandingPdfParser();

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { AttendanceEventType } from '@prisma/client';
 import { evaluateAttendanceHints } from './hr-attendance-hints.js';
 import {

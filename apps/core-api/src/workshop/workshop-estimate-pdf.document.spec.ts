@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomerType, WorkshopLineItemType } from '@prisma/client';
 import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language.js';
 import {

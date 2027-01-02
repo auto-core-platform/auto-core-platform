@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assessMatches, type MatchCandidate } from './bank-match-overview.js';
 import { BANK_MATCH_REASON, BANK_MATCH_WEIGHTS } from './bank-match-score.js';
 import type { ReasonCode } from './bank-match-score.js';

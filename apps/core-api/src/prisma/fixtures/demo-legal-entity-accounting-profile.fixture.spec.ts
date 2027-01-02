@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { resolveAccountingAllocation } from '../../finance/accounting-profile/accounting-profile.resolver.js';
 import {
   FIXED_SOURCE_CATEGORY_KEYS,
@@ -118,7 +119,7 @@ describe('demo-legal-entity-accounting-profile.fixture', () => {
     const mappingRules = buildDemoWorkshopAccountingMappingRules(
       liveUatRevenueGroups as never,
     );
-    const upsert = jest.fn().mockResolvedValue({
+    const upsert = vi.fn().mockResolvedValue({
       id: 'profile-1',
       is_enabled: false,
       mapping_rules: mappingRules,

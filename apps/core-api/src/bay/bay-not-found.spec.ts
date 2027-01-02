@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { bayNotFound } from './bay-not-found.js';
 
 describe('bayNotFound', () => {

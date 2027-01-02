@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { assertCheckInDamageMarkerContract } from './workshop-check-in-damage-marker-validation.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';

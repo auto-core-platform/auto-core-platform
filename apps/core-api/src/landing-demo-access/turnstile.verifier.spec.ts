@@ -4,17 +4,18 @@ import {
   describe,
   expect,
   it,
-  jest,
-} from '@jest/globals';
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { TurnstileVerifier } from './turnstile.verifier.js';
 
 describe('TurnstileVerifier (S14)', () => {
   const verifier = new TurnstileVerifier();
   const environment = process.env.NODE_ENV;
-  let fetchMock: jest.SpiedFunction<typeof fetch>;
+  let fetchMock: MockInstance<typeof fetch>;
 
   beforeEach(() => {
-    fetchMock = jest.spyOn(globalThis, 'fetch');
+    fetchMock = vi.spyOn(globalThis, 'fetch');
   });
 
   afterEach(() => {

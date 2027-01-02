@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -23,7 +23,7 @@ function handler(permissions: string[], result: unknown) {
       getTenantId: () => Promise.resolve('t1'),
     } as unknown as TenantContextService,
     {
-      resolve: jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      resolve: vi.fn<() => Promise<unknown>>().mockResolvedValue({
         permissions: new Set(permissions),
       }),
     } as unknown as PermissionResolver,

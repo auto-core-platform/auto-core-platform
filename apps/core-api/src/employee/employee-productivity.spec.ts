@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { EmployeeRole, type Prisma } from '@prisma/client';
 import {
   defaultProductivePercent,
@@ -27,11 +27,11 @@ function record(
 
 function txWith(records: ProductivityRecord[]) {
   const table = {
-    findMany: jest
+    findMany: vi
       .fn<(args: object) => Promise<ProductivityRecord[]>>()
       .mockResolvedValue(records),
-    create: jest.fn<(args: object) => Promise<object>>().mockResolvedValue({}),
-    updateMany: jest
+    create: vi.fn<(args: object) => Promise<object>>().mockResolvedValue({}),
+    updateMany: vi
       .fn<(args: object) => Promise<{ count: number }>>()
       .mockResolvedValue({ count: 0 }),
   };

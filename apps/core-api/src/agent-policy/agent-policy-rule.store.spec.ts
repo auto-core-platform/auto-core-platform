@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { AgentPolicyTier, AuditLogAction, Prisma } from '@prisma/client';
 import { AGENT_POLICY_ERROR_CODES } from './agent-policy.constants.js';
@@ -108,7 +109,7 @@ describe('agent-policy-rule.store createTenantRuleVersion', () => {
   function buildWritableDeps() {
     const tx = {
       agentPolicyRule: {
-        create: jest.fn(
+        create: vi.fn(
           async ({ data }: { data: Record<string, unknown> }) => ({
             id: NEW_ROW_ID,
             created_at: NOW,

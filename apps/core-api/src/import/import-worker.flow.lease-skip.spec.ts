@@ -1,5 +1,5 @@
 import { ImportJobStatus } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { requeueImportWorkerAfterLeaseSkip } from './import-worker.flow.js';
 import { importWorkerTaskIdForParams } from './import-worker-enqueue.js';
 import type { ImportWorkerTaskIdentity } from './import-worker-task-identity.js';
@@ -12,11 +12,11 @@ type EnqueueImportWorkerArgs = {
 describe('requeueImportWorkerAfterLeaseSkip', () => {
   it('enqueues duplicate lease-skips under the same successor task name', async () => {
     const leaseUntil = new Date(Date.now() + 30_000).toISOString();
-    const enqueueImportWorker = jest.fn(
+    const enqueueImportWorker = vi.fn(
       async (_args: EnqueueImportWorkerArgs) => undefined,
     );
-    const touchWorkerHandoff = jest.fn(async () => ({ count: 1 }));
-    const findJob = jest.fn(async () => ({
+    const touchWorkerHandoff = vi.fn(async () => ({ count: 1 }));
+    const findJob = vi.fn(async () => ({
       id: 'job-1',
       tenant_id: 'tenant-1',
       status: ImportJobStatus.APPLYING,
@@ -44,7 +44,7 @@ describe('requeueImportWorkerAfterLeaseSkip', () => {
       },
       targetBaseUrl: 'http://127.0.0.1:3000/api/',
       nodeEnv: 'test',
-      runInline: jest.fn(),
+      runInline: vi.fn(),
     };
 
     await requeueImportWorkerAfterLeaseSkip(deps as never, {
@@ -86,11 +86,11 @@ describe('requeueImportWorkerAfterLeaseSkip', () => {
   });
 
   it('enqueues immediately when the lease has expired (claim contention)', async () => {
-    const enqueueImportWorker = jest.fn(
+    const enqueueImportWorker = vi.fn(
       async (_args: EnqueueImportWorkerArgs) => undefined,
     );
-    const touchWorkerHandoff = jest.fn(async () => ({ count: 1 }));
-    const findJob = jest.fn(async () => ({
+    const touchWorkerHandoff = vi.fn(async () => ({ count: 1 }));
+    const findJob = vi.fn(async () => ({
       id: 'job-1',
       tenant_id: 'tenant-1',
       status: ImportJobStatus.APPLYING,
@@ -113,7 +113,7 @@ describe('requeueImportWorkerAfterLeaseSkip', () => {
       },
       cloudTasks: { isEnabled: () => true, enqueueImportWorker },
       targetBaseUrl: 'http://127.0.0.1:3000/api/',
-      runInline: jest.fn(),
+      runInline: vi.fn(),
     };
     await requeueImportWorkerAfterLeaseSkip(deps as never, {
       tenantId: 'tenant-1',
@@ -124,7 +124,7 @@ describe('requeueImportWorkerAfterLeaseSkip', () => {
   });
 
   it('does not enqueue for a terminal job', async () => {
-    const enqueueImportWorker = jest.fn(
+    const enqueueImportWorker = vi.fn(
       async (_args: EnqueueImportWorkerArgs) => undefined,
     );
     const deps = {
@@ -133,11 +133,11 @@ describe('requeueImportWorkerAfterLeaseSkip', () => {
           id: 'job-1',
           status: ImportJobStatus.APPLIED,
         }),
-        touchWorkerHandoff: jest.fn(),
+        touchWorkerHandoff: vi.fn(),
       },
       cloudTasks: { isEnabled: () => true, enqueueImportWorker },
       targetBaseUrl: 'http://127.0.0.1:3000/api/',
-      runInline: jest.fn(),
+      runInline: vi.fn(),
     };
     await requeueImportWorkerAfterLeaseSkip(deps as never, {
       tenantId: 'tenant-1',

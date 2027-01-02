@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyAuditDelete,
   applyAuditUpdate,
@@ -29,14 +30,14 @@ function run<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
-  const auditLogCreate = jest.fn().mockResolvedValue({});
-  const findFirst = jest.fn();
-  const findMany = jest.fn();
-  const auditLogCreateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const auditLogCreate = vi.fn().mockResolvedValue({});
+  const findFirst = vi.fn();
+  const findMany = vi.fn();
+  const auditLogCreateMany = vi.fn().mockResolvedValue({ count: 1 });
   let context: Record<string, unknown>;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     context = {
       auditLog: { create: auditLogCreate, createMany: auditLogCreateMany },
       leaveRequest: { findFirst },
@@ -66,7 +67,7 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
         context,
         'WorkshopOrder',
         { where: { customer_id: 'c-1' }, data: { callback_phone: null } },
-        jest.fn().mockResolvedValue({ count: 1 }),
+        vi.fn().mockResolvedValue({ count: 1 }),
       ),
     );
 
@@ -101,7 +102,7 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
           where: { id: 'lr-1' },
           data: { status: 'REJECTED', note: HEALTH_NOTE },
         },
-        jest.fn().mockResolvedValue(after),
+        vi.fn().mockResolvedValue(after),
       ),
     );
 
@@ -135,7 +136,7 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
         context,
         'LeaveRequest',
         { where: { id: 'lr-1' }, data: { note: HEALTH_NOTE } },
-        jest.fn().mockResolvedValue({ id: 'lr-1', note: HEALTH_NOTE }),
+        vi.fn().mockResolvedValue({ id: 'lr-1', note: HEALTH_NOTE }),
       ),
     );
 
@@ -151,7 +152,7 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
         context,
         'LeaveRequest',
         { where: { id: 'lr-2' }, create: {}, update: { note: HEALTH_NOTE } },
-        jest.fn().mockResolvedValue({ id: 'lr-2', note: HEALTH_NOTE }),
+        vi.fn().mockResolvedValue({ id: 'lr-2', note: HEALTH_NOTE }),
       ),
     );
     findFirst.mockResolvedValueOnce({ id: 'lr-2', note: HEALTH_NOTE });
@@ -161,7 +162,7 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
         context,
         'LeaveRequest',
         { where: { id: 'lr-2' } },
-        jest.fn().mockResolvedValue({ id: 'lr-2', note: HEALTH_NOTE }),
+        vi.fn().mockResolvedValue({ id: 'lr-2', note: HEALTH_NOTE }),
       ),
     );
 
@@ -187,7 +188,7 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
           context,
           model,
           { where: { id: 'x-1' }, data: { name: VENDOR_NAME } },
-          jest.fn().mockResolvedValue(row),
+          vi.fn().mockResolvedValue(row),
         ),
       );
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, SalesOrderStatus } from '@prisma/client';
 import { DownPaymentsService } from './down-payments.service.js';
 
@@ -38,7 +38,7 @@ describe('DownPaymentsService.create (AUT-3338)', () => {
   ])(
     'refuses a customer who needs an e-invoice (%s) before a number is allocated',
     async (_name, seller, code) => {
-      const invoiceCreate = jest.fn();
+      const invoiceCreate = vi.fn();
       const tx = {
         salesOrder: {
           findFirst: async () => ({
@@ -129,7 +129,7 @@ describe('DownPaymentsService.create rounding (AUT-4724)', () => {
       line_discount_type: null,
       line_discount_value: null,
     }));
-    const invoiceCreate = jest.fn(async (_args: unknown) => {
+    const invoiceCreate = vi.fn(async (_args: unknown) => {
       throw new Error('stop after the amount');
     });
     const tx = {

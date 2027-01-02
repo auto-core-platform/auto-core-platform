@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { collectOverwriteWarnings } from './vehicle-overwrite-warnings.js';
 import { buildLotStockPayload } from './vehicle-purchase.helpers.js';
 
@@ -16,15 +16,15 @@ function client(options: { parties?: unknown[]; orders?: unknown[] } = {}) {
   };
   return {
     vehicleParty: {
-      findMany: jest.fn(async () => options.parties ?? []),
+      findMany: vi.fn(async () => options.parties ?? []),
     },
     customer: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async ({ where }: { where: { id: string } }) => names[where.id],
       ),
     },
-    vendor: { findFirst: jest.fn(async () => ({ name: 'Demo Vendor' })) },
-    workshopOrder: { findMany: jest.fn(async () => options.orders ?? []) },
+    vendor: { findFirst: vi.fn(async () => ({ name: 'Demo Vendor' })) },
+    workshopOrder: { findMany: vi.fn(async () => options.orders ?? []) },
   } as any;
 }
 

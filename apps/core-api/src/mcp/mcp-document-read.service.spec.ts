@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { PdfStorage } from '../common/pdf/pdf-storage.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
@@ -19,12 +28,12 @@ const SALE_ID = '00000000-0000-4000-8000-0000000000a4';
 const CUSTOMER_ID = '00000000-0000-4000-8000-0000000000c1';
 const VEHICLE_ID = '00000000-0000-4000-8000-0000000000d1';
 
-type SourceModel = { findMany: jest.Mock; findFirst: jest.Mock };
+type SourceModel = { findMany: Mock; findFirst: Mock };
 
 function sourceModel(): SourceModel {
   return {
-    findMany: jest.fn().mockResolvedValue([]),
-    findFirst: jest.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
   };
 }
 
@@ -41,23 +50,23 @@ describe('McpDocumentReadService', () => {
   let vehicleSale: SourceModel;
   let eInvoiceDocument: SourceModel;
   let pdfStorage: {
-    createSignedReadUrl: jest.Mock;
-    readImmutableObjectGeneration: jest.Mock;
+    createSignedReadUrl: Mock;
+    readImmutableObjectGeneration: Mock;
   };
-  let capabilityGate: { assertAvailable: jest.Mock; isAvailable: jest.Mock };
+  let capabilityGate: { assertAvailable: Mock; isAvailable: Mock };
 
   beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(NOW);
+    vi.useFakeTimers().setSystemTime(NOW);
     invoice = sourceModel();
     creditNote = sourceModel();
     workshopOrder = sourceModel();
     vehicleSale = sourceModel();
     eInvoiceDocument = sourceModel();
     pdfStorage = {
-      readImmutableObjectGeneration: jest
+      readImmutableObjectGeneration: vi
         .fn()
         .mockResolvedValue({ body: Buffer.from('%PDF') }),
-      createSignedReadUrl: jest.fn(
+      createSignedReadUrl: vi.fn(
         async ({ ttlSeconds }: { ttlSeconds?: number }) => ({
           url: 'https://storage.example.test/signed-link',
           expiresAt: new Date(NOW.getTime() + (ttlSeconds ?? 900) * 1000),
@@ -65,8 +74,8 @@ describe('McpDocumentReadService', () => {
       ),
     };
     capabilityGate = {
-      assertAvailable: jest.fn().mockResolvedValue(undefined),
-      isAvailable: jest.fn().mockResolvedValue(true),
+      assertAvailable: vi.fn().mockResolvedValue(undefined),
+      isAvailable: vi.fn().mockResolvedValue(true),
     };
     service = new McpDocumentReadService(
       {
@@ -77,10 +86,10 @@ describe('McpDocumentReadService', () => {
         eInvoiceDocument,
       } as unknown as PrismaService,
       {
-        getSiteId: jest.fn().mockResolvedValue(SITE_ID),
+        getSiteId: vi.fn().mockResolvedValue(SITE_ID),
       } as unknown as SiteContextService,
       {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
       } as unknown as TenantContextService,
       pdfStorage as unknown as PdfStorage,
       capabilityGate as unknown as McpCapabilityGateService,
@@ -88,7 +97,7 @@ describe('McpDocumentReadService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('listDocuments', () => {

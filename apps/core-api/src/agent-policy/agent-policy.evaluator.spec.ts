@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { evaluateAgentPolicy } from './agent-policy.evaluator.js';
 import type { ResolvedAgentPolicyRule } from './agent-policy.types.js';

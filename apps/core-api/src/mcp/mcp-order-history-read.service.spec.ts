@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { CustomerService } from '../customer/customer.service.js';
@@ -23,10 +24,10 @@ const VEHICLE = {
   model: 'Modell T',
 };
 
-type OrderModel = { findMany: jest.Mock };
+type OrderModel = { findMany: Mock };
 
 function orderModel(): OrderModel {
-  return { findMany: jest.fn().mockResolvedValue([]) };
+  return { findMany: vi.fn().mockResolvedValue([]) };
 }
 
 function whereOf(model: OrderModel): Record<string, unknown> {
@@ -38,18 +39,18 @@ describe('McpOrderHistoryReadService', () => {
   let workshopOrder: OrderModel;
   let salesOrder: OrderModel;
   let invoice: OrderModel;
-  let vehicle: { findFirst: jest.Mock };
-  let customerService: { findOne: jest.Mock };
-  let documentReads: { listDocuments: jest.Mock };
-  let pickerlBarriers: { loadBarrierFlags: jest.Mock };
+  let vehicle: { findFirst: Mock };
+  let customerService: { findOne: Mock };
+  let documentReads: { listDocuments: Mock };
+  let pickerlBarriers: { loadBarrierFlags: Mock };
 
   beforeEach(() => {
     workshopOrder = orderModel();
     salesOrder = orderModel();
     invoice = orderModel();
-    vehicle = { findFirst: jest.fn().mockResolvedValue(null) };
+    vehicle = { findFirst: vi.fn().mockResolvedValue(null) };
     customerService = {
-      findOne: jest.fn().mockResolvedValue({
+      findOne: vi.fn().mockResolvedValue({
         id: CUSTOMER_ID,
         tenant_id: TENANT_ID,
         type: 'PRIVATE',
@@ -75,14 +76,14 @@ describe('McpOrderHistoryReadService', () => {
       }),
     };
     documentReads = {
-      listDocuments: jest.fn().mockResolvedValue({
+      listDocuments: vi.fn().mockResolvedValue({
         data: [],
         meta: { page_size: 10, next_cursor: null },
         truncated: false,
       }),
     };
     pickerlBarriers = {
-      loadBarrierFlags: jest.fn().mockResolvedValue({}),
+      loadBarrierFlags: vi.fn().mockResolvedValue({}),
     };
     service = new McpOrderHistoryReadService(
       {
@@ -92,10 +93,10 @@ describe('McpOrderHistoryReadService', () => {
         vehicle,
       } as unknown as PrismaService,
       {
-        getSiteId: jest.fn().mockResolvedValue(SITE_ID),
+        getSiteId: vi.fn().mockResolvedValue(SITE_ID),
       } as unknown as SiteContextService,
       {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
       } as unknown as TenantContextService,
       pickerlBarriers as never,
       customerService as unknown as CustomerService,
@@ -466,7 +467,7 @@ describe('McpOrderHistoryReadService', () => {
 
     it('AUT-3664 returns the annual due month and status of an annual vehicle', async () => {
       // First registered 12/2025: due 12/2026 when annual, 12/2028 as a normal car.
-      jest.useFakeTimers({ now: new Date('2026-12-10T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-10T12:00:00.000Z') });
       vehicle.findFirst.mockResolvedValue({
         id: VEHICLE_ID,
         make: 'Testmarke',
@@ -481,7 +482,7 @@ describe('McpOrderHistoryReadService', () => {
       const result = await service.getVehicleHistory({
         vehicle_id: VEHICLE_ID,
       });
-      jest.useRealTimers();
+      vi.useRealTimers();
 
       expect(vehicle.findFirst.mock.calls[0][0].select).toEqual(
         expect.objectContaining({ pickerl_annual: true }),

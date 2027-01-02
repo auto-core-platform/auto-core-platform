@@ -1,3 +1,13 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
 import { createHash } from 'node:crypto';
 import {
   BadRequestException,
@@ -30,29 +40,29 @@ describe('InvoicePdfService.requestGeneration', () => {
   };
 
   let service: InvoicePdfService;
-  let cloudTasks: jest.Mocked<
+  let cloudTasks: Mocked<
     Pick<CloudTasksService, 'isEnabled' | 'enqueuePdfGeneration'>
   >;
   let prisma: {
     client: {
       invoice: {
-        findFirst: jest.Mock;
-        updateMany: jest.Mock;
+        findFirst: Mock;
+        updateMany: Mock;
       };
     };
   };
 
   beforeEach(() => {
     cloudTasks = {
-      isEnabled: jest.fn(),
-      enqueuePdfGeneration: jest.fn(),
+      isEnabled: vi.fn(),
+      enqueuePdfGeneration: vi.fn(),
     };
 
     prisma = {
       client: {
         invoice: {
-          findFirst: jest.fn().mockResolvedValue(invoiceRow),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue(invoiceRow),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       },
     };
@@ -63,17 +73,17 @@ describe('InvoicePdfService.requestGeneration', () => {
       {} as PdfStorage,
       asFake<CloudTasksService>(cloudTasks),
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
       } as unknown as TenantContextService,
       undefined,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
     );
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete process.env.NODE_ENV;
     delete process.env.CLOUD_TASKS_ENABLED;
   });
@@ -82,7 +92,7 @@ describe('InvoicePdfService.requestGeneration', () => {
     process.env.NODE_ENV = 'production';
     cloudTasks.isEnabled.mockReturnValue(false);
 
-    const generateNowSpy = jest.spyOn(service, 'generateNow');
+    const generateNowSpy = vi.spyOn(service, 'generateNow');
 
     await expect(
       service.requestGeneration(invoiceId, { targetBaseUrl }),
@@ -97,7 +107,7 @@ describe('InvoicePdfService.requestGeneration', () => {
     cloudTasks.isEnabled.mockReturnValue(true);
     cloudTasks.enqueuePdfGeneration.mockResolvedValue({ taskId: 'task-1' });
 
-    const generateNowSpy = jest.spyOn(service, 'generateNow');
+    const generateNowSpy = vi.spyOn(service, 'generateNow');
 
     await expect(
       service.requestGeneration(invoiceId, { targetBaseUrl }),
@@ -124,7 +134,7 @@ describe('InvoicePdfService.requestGeneration', () => {
     cloudTasks.isEnabled.mockReturnValue(false);
 
     const generatedAt = new Date('2026-04-01T00:00:00.000Z');
-    jest.spyOn(service, 'generateNow').mockResolvedValue({
+    vi.spyOn(service, 'generateNow').mockResolvedValue({
       invoiceId,
       bucket: 'bucket',
       key: 'invoices/invoice-1.pdf',
@@ -187,23 +197,23 @@ describe('InvoicePdfService.generateNow', () => {
   };
 
   let service: InvoicePdfService;
-  let renderer: jest.Mocked<Pick<InvoicePdfRenderer, 'render'>>;
-  let storage: jest.Mocked<Pick<PdfStorage, 'uploadPdf'>>;
+  let renderer: Mocked<Pick<InvoicePdfRenderer, 'render'>>;
+  let storage: Mocked<Pick<PdfStorage, 'uploadPdf'>>;
   let prisma: {
     client: {
       invoice: {
-        findFirst: jest.Mock;
-        updateMany: jest.Mock;
+        findFirst: Mock;
+        updateMany: Mock;
       };
     };
   };
 
   beforeEach(() => {
     renderer = {
-      render: jest.fn().mockResolvedValue(Buffer.from('pdf')),
+      render: vi.fn().mockResolvedValue(Buffer.from('pdf')),
     };
     storage = {
-      uploadPdf: jest.fn().mockResolvedValue({
+      uploadPdf: vi.fn().mockResolvedValue({
         bucket: 'bucket',
         key: 'invoices/invoice-1.pdf',
         etag: 'etag-1',
@@ -212,7 +222,7 @@ describe('InvoicePdfService.generateNow', () => {
     prisma = {
       client: {
         invoice: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: invoiceId,
             status: InvoiceStatus.ISSUED,
             snapshot: validSnapshot,
@@ -222,7 +232,7 @@ describe('InvoicePdfService.generateNow', () => {
             customer_id: 'customer-1',
             workshop_order_id: null,
           }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       },
     };
@@ -233,11 +243,11 @@ describe('InvoicePdfService.generateNow', () => {
       asFake<PdfStorage>(storage),
       {} as CloudTasksService,
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
       } as unknown as TenantContextService,
       undefined,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
     );
   });
@@ -321,34 +331,34 @@ describe('InvoicePdfService.getPdf', () => {
   const invoiceId = 'invoice-1';
 
   let service: InvoicePdfService;
-  let storage: jest.Mocked<
+  let storage: Mocked<
     Pick<PdfStorage, 'getPdfStream' | 'readImmutablePdfGeneration'>
   >;
   let prisma: {
     client: {
       invoice: {
-        findFirst: jest.Mock;
-        updateMany: jest.Mock;
+        findFirst: Mock;
+        updateMany: Mock;
       };
     };
   };
 
   beforeEach(() => {
     storage = {
-      getPdfStream: jest.fn().mockResolvedValue({
+      getPdfStream: vi.fn().mockResolvedValue({
         bucket: 'bucket',
         key: 'invoices/invoice-1.pdf',
         stream: {} as never,
         contentType: 'application/pdf',
         contentLength: 100,
       }),
-      readImmutablePdfGeneration: jest.fn(),
+      readImmutablePdfGeneration: vi.fn(),
     };
     prisma = {
       client: {
         invoice: {
-          findFirst: jest.fn(),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn(),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       },
     };
@@ -359,11 +369,11 @@ describe('InvoicePdfService.getPdf', () => {
       asFake<PdfStorage>(storage),
       {} as CloudTasksService,
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
       } as unknown as TenantContextService,
       undefined,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
     );
   });
@@ -530,28 +540,28 @@ describe('InvoicePdfService branded archive publication', () => {
   });
 
   function createArchiveGenerator(
-    storage: Record<string, jest.Mock>,
+    storage: Record<string, Mock>,
     invoice: {
-      updateMany: jest.Mock;
-      findFirst?: jest.Mock;
+      updateMany: Mock;
+      findFirst?: Mock;
     },
   ) {
     const service = new InvoicePdfService(
       {
         client: {
           invoice,
-          invoiceBrandAssetReference: { findFirst: jest.fn() },
+          invoiceBrandAssetReference: { findFirst: vi.fn() },
         },
       } as never,
       {
-        render: jest.fn().mockResolvedValue(Buffer.from('rendered pdf')),
+        render: vi.fn().mockResolvedValue(Buffer.from('rendered pdf')),
       } as never,
       storage as never,
       {} as never,
       {} as never,
       undefined,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
     );
     const generateBrandedArchive = (
@@ -621,7 +631,7 @@ describe('InvoicePdfService branded archive publication', () => {
   it('renders and publishes exact frozen logo bytes with deterministic archive identity', async () => {
     process.env.INVOICE_PDF_BUCKET = 'invoice-bucket';
     const renderer = {
-      render: jest.fn().mockResolvedValue(Buffer.from('pdf')),
+      render: vi.fn().mockResolvedValue(Buffer.from('pdf')),
     };
     const archive = {
       bucket: 'invoice-bucket',
@@ -637,15 +647,15 @@ describe('InvoicePdfService branded archive publication', () => {
       },
     };
     const storage = {
-      publishImmutablePdf: jest.fn().mockResolvedValue(archive),
+      publishImmutablePdf: vi.fn().mockResolvedValue(archive),
     };
     const prisma = {
       client: {
         invoice: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         invoiceBrandAssetReference: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             asset: {
               bucket: 'brand-bucket',
               object_key: 'logos/logo.png',
@@ -660,7 +670,7 @@ describe('InvoicePdfService branded archive publication', () => {
       },
     };
     const brandingStorage = {
-      readGeneration: jest.fn().mockResolvedValue(logoBytes),
+      readGeneration: vi.fn().mockResolvedValue(logoBytes),
     };
     const service = new InvoicePdfService(
       prisma as never,
@@ -670,7 +680,7 @@ describe('InvoicePdfService branded archive publication', () => {
       {} as never,
       brandingStorage as never,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
     );
     const invoice = {
@@ -737,7 +747,7 @@ describe('InvoicePdfService branded archive publication', () => {
       committed_snapshot_marker: 'original-v2-snapshot',
     };
     const storage = {
-      publishImmutablePdf: jest.fn().mockResolvedValue({
+      publishImmutablePdf: vi.fn().mockResolvedValue({
         bucket: 'invoice-bucket',
         key: 'archive-key.pdf',
         generation: '43',
@@ -751,7 +761,7 @@ describe('InvoicePdfService branded archive publication', () => {
       }),
     };
     const generate = createArchiveGenerator(storage, {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     });
 
     await generate(
@@ -799,26 +809,26 @@ describe('InvoicePdfService branded archive publication', () => {
       code: 412,
     });
     const storage = {
-      publishImmutablePdf: jest.fn().mockRejectedValue(precondition),
-      readImmutablePdfByKey: jest.fn().mockResolvedValue(archive),
+      publishImmutablePdf: vi.fn().mockRejectedValue(precondition),
+      readImmutablePdfByKey: vi.fn().mockResolvedValue(archive),
     };
     const prisma = {
       client: {
-        invoice: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-        invoiceBrandAssetReference: { findFirst: jest.fn() },
+        invoice: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        invoiceBrandAssetReference: { findFirst: vi.fn() },
       },
     };
     const service = new InvoicePdfService(
       prisma as never,
       {
-        render: jest.fn().mockResolvedValue(Buffer.from('losing pdf')),
+        render: vi.fn().mockResolvedValue(Buffer.from('losing pdf')),
       } as never,
       storage as never,
       {} as never,
       {} as never,
       undefined,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
     );
     const generate = (
@@ -878,19 +888,19 @@ describe('InvoicePdfService branded archive publication', () => {
       code: 412,
     });
     const storage = {
-      publishImmutablePdf: jest
+      publishImmutablePdf: vi
         .fn()
         .mockResolvedValueOnce(archive)
         .mockRejectedValueOnce(precondition),
-      readImmutablePdfByKey: jest.fn().mockResolvedValue(archive),
+      readImmutablePdfByKey: vi.fn().mockResolvedValue(archive),
     };
-    const metadataWrite = jest
+    const metadataWrite = vi
       .fn()
       .mockRejectedValueOnce(new Error('database unavailable'))
       .mockResolvedValueOnce({ count: 1 });
     const generate = createArchiveGenerator(storage, {
       updateMany: metadataWrite,
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     });
     const invoice = {
       id: 'invoice-1',
@@ -942,12 +952,12 @@ describe('InvoicePdfService branded archive publication', () => {
       code: 412,
     });
     const storage = {
-      publishImmutablePdf: jest.fn().mockRejectedValue(conflict),
-      readImmutablePdfByKey: jest.fn().mockResolvedValue(archive),
+      publishImmutablePdf: vi.fn().mockRejectedValue(conflict),
+      readImmutablePdfByKey: vi.fn().mockResolvedValue(archive),
     };
     const invoice = {
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-      findFirst: jest.fn().mockResolvedValue({
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      findFirst: vi.fn().mockResolvedValue({
         pdf_archive_bucket: archive.bucket,
         pdf_archive_key: archive.key,
         pdf_archive_generation: archive.generation,
@@ -981,12 +991,12 @@ describe('InvoicePdfService branded archive publication', () => {
       code: 412,
     });
     const storage = {
-      publishImmutablePdf: jest.fn().mockRejectedValue(conflict),
-      readImmutablePdfByKey: jest.fn().mockResolvedValue(archive),
+      publishImmutablePdf: vi.fn().mockRejectedValue(conflict),
+      readImmutablePdfByKey: vi.fn().mockResolvedValue(archive),
     };
     const generate = createArchiveGenerator(storage, {
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-      findFirst: jest.fn().mockResolvedValue({
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      findFirst: vi.fn().mockResolvedValue({
         pdf_archive_bucket: archive.bucket,
         pdf_archive_key: archive.key,
         pdf_archive_generation: 'older-generation',
@@ -1022,20 +1032,20 @@ describe('InvoicePdfService branded archive publication', () => {
     });
     let publishAttempts = 0;
     const storage = {
-      publishImmutablePdf: jest.fn().mockImplementation(async () => {
+      publishImmutablePdf: vi.fn().mockImplementation(async () => {
         publishAttempts += 1;
         if (publishAttempts === 1) return archive;
         throw conflict;
       }),
-      readImmutablePdfByKey: jest.fn().mockResolvedValue(archive),
+      readImmutablePdfByKey: vi.fn().mockResolvedValue(archive),
     };
-    const metadataWrite = jest
+    const metadataWrite = vi
       .fn()
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });
     const invoice = {
       updateMany: metadataWrite,
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         pdf_archive_bucket: archive.bucket,
         pdf_archive_key: archive.key,
         pdf_archive_generation: archive.generation,
@@ -1083,17 +1093,17 @@ describe('InvoicePdfService branded archive publication', () => {
       code: 412,
     });
     const storage = {
-      publishImmutablePdf: jest.fn().mockRejectedValue(conflict),
-      readImmutablePdfByKey: jest
+      publishImmutablePdf: vi.fn().mockRejectedValue(conflict),
+      readImmutablePdfByKey: vi
         .fn()
         .mockRejectedValue(
           new InternalServerErrorException('identity mismatch'),
         ),
     };
-    const metadataWrite = jest.fn();
+    const metadataWrite = vi.fn();
     const generate = createArchiveGenerator(storage, {
       updateMany: metadataWrite,
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     });
 
     await expect(

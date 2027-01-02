@@ -1,9 +1,9 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { TypstRenderError } from '../pdf-typst/typst-render.error.js';
 import { PdfWorkerController } from './pdf-worker.controller.js';
 
 describe('PdfWorkerController render errors', () => {
-  const generateNow = jest.fn<() => Promise<unknown>>();
+  const generateNow = vi.fn<() => Promise<unknown>>();
   const service = { generateNow } as never;
   const controller = new PdfWorkerController(
     service,

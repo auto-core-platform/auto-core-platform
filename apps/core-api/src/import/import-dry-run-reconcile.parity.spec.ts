@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { parseCsvFile, serializeCsv } from './csv-parse.util.js';
 import { planCustomerDryRun } from './customer-import.dry-run.js';
@@ -91,50 +92,50 @@ async function replanUnit(
 }
 
 type ParityTestPrisma = {
-  auditLog: { findMany: jest.Mock };
-  externalIdMapping: { findMany: jest.Mock };
-  customer: { findMany: jest.Mock };
-  vehicle: { findMany: jest.Mock };
-  vehicleParty: { findMany: jest.Mock };
-  laborOperation: { findMany: jest.Mock };
-  laborCategory: { findMany: jest.Mock };
-  marginRule: { findMany: jest.Mock };
-  revenueGroup: { findMany: jest.Mock };
-  brand: { findMany: jest.Mock };
-  vehicleMakeAlias: { findMany: jest.Mock };
-  catalogProviderSettings: { findFirst: jest.Mock };
-  catalogOemConcernMake: { findMany: jest.Mock };
-  financeSettings: { findFirst: jest.Mock };
-  catalogItem: { findMany: jest.Mock };
-  vendorArticle: { findMany: jest.Mock };
-  vehicleInspectionRecord: { findMany: jest.Mock };
-  vehicleNotice: { findMany: jest.Mock };
+  auditLog: { findMany: Mock };
+  externalIdMapping: { findMany: Mock };
+  customer: { findMany: Mock };
+  vehicle: { findMany: Mock };
+  vehicleParty: { findMany: Mock };
+  laborOperation: { findMany: Mock };
+  laborCategory: { findMany: Mock };
+  marginRule: { findMany: Mock };
+  revenueGroup: { findMany: Mock };
+  brand: { findMany: Mock };
+  vehicleMakeAlias: { findMany: Mock };
+  catalogProviderSettings: { findFirst: Mock };
+  catalogOemConcernMake: { findMany: Mock };
+  financeSettings: { findFirst: Mock };
+  catalogItem: { findMany: Mock };
+  vendorArticle: { findMany: Mock };
+  vehicleInspectionRecord: { findMany: Mock };
+  vehicleNotice: { findMany: Mock };
 };
 
 function emptyParityPrisma(): ParityTestPrisma {
   return {
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
-    customer: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
-    laborOperation: { findMany: jest.fn().mockResolvedValue([]) },
-    laborCategory: { findMany: jest.fn().mockResolvedValue([]) },
-    marginRule: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
+    customer: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicle: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
+    laborOperation: { findMany: vi.fn().mockResolvedValue([]) },
+    laborCategory: { findMany: vi.fn().mockResolvedValue([]) },
+    marginRule: { findMany: vi.fn().mockResolvedValue([]) },
     revenueGroup: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 1, tax_rate: 0, is_default: true }]),
     },
-    brand: { findMany: jest.fn().mockResolvedValue([]) },
-    catalogProviderSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    catalogOemConcernMake: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
-    vendorArticle: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleInspectionRecord: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    brand: { findMany: vi.fn().mockResolvedValue([]) },
+    catalogProviderSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    catalogOemConcernMake: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: vi.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
+    vendorArticle: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleInspectionRecord: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleNotice: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 
@@ -319,7 +320,7 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
   });
 
   it('vehicle party duplicate external_id across batches matches sync after replanning', async () => {
-    prisma.externalIdMapping.findMany = jest.fn().mockResolvedValue([
+    prisma.externalIdMapping.findMany = vi.fn().mockResolvedValue([
       {
         entity_type: ImportEntityType.VEHICLE,
         external_id: 'VEH-1',
@@ -528,7 +529,7 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
 
   it('vehicle due-date duplicate natural key across batches matches sync after windowed replan', async () => {
     prisma.externalIdMapping = {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           entity_type: ImportEntityType.VEHICLE,
           external_id: 'VEHICLE-001',
@@ -592,7 +593,7 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
 
   it('vehicle party overlap group larger than one reconcile window matches sync', async () => {
     prisma.externalIdMapping = {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           entity_type: ImportEntityType.VEHICLE,
           external_id: 'VEHICLE-001',
@@ -673,7 +674,7 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
 
   it('vehicle due-date overlap group larger than one reconcile window matches sync', async () => {
     prisma.externalIdMapping = {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           entity_type: ImportEntityType.VEHICLE,
           external_id: 'VEHICLE-001',

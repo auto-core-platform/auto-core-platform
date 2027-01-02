@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   advanceVehicleMileage,
   findLastKnownOdometer,
@@ -11,18 +12,18 @@ function makeTx(
 ) {
   return {
     vehicleMileageEntry: {
-      findFirst: jest.fn().mockResolvedValue(manualEntry),
+      findFirst: vi.fn().mockResolvedValue(manualEntry),
     },
     workshopOrder: {
-      findFirst: jest.fn((args: { where: object }) =>
+      findFirst: vi.fn((args: { where: object }) =>
         Promise.resolve(
           'odometer_recorded_at' in args.where ? orderAfterEntry : order,
         ),
       ),
     },
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue(vehicle),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(vehicle),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }

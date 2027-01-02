@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import type { StockMoveService } from '../inventory/stock-move.service.js';
@@ -7,29 +7,29 @@ import type { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-
 import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 function asyncMock() {
-  return jest.fn<(args: unknown) => Promise<unknown>>();
+  return vi.fn<(args: unknown) => Promise<unknown>>();
 }
 
-const mockStartSpan = jest.fn();
-const mockGetClient = jest.fn();
+const mockStartSpan = vi.fn();
+const mockGetClient = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   startSpan: mockStartSpan,
   getClient: mockGetClient,
-  getActiveSpan: jest.fn(),
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
-  getTraceData: jest.fn(),
+  getActiveSpan: vi.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
+  getTraceData: vi.fn(),
 }));
 
 const { InvoiceFinalizationService } =
   await import('./invoice-finalization.service.js');
 
 describe('InvoiceFinalizationService span', () => {
-  const span = { setAttribute: jest.fn(), setAttributes: jest.fn() };
+  const span = { setAttribute: vi.fn(), setAttributes: vi.fn() };
 
   const atpService = {
-    calculateAtp: jest.fn(
+    calculateAtp: vi.fn(
       (stock: {
         quantity_on_hand: Prisma.Decimal | number;
         quantity_reserved: Prisma.Decimal | number;
@@ -39,57 +39,57 @@ describe('InvoiceFinalizationService span', () => {
         ),
       }),
     ),
-    deductOnHandForSale: jest.fn(),
+    deductOnHandForSale: vi.fn(),
   } as unknown as AtpService;
 
   const stockMoveService = {
-    moveWithinSite: jest.fn(),
+    moveWithinSite: vi.fn(),
   } as unknown as StockMoveService;
   const snapshotCommit = {
-    prepareV2Snapshot: jest.fn(async () => ({
+    prepareV2Snapshot: vi.fn(async () => ({
       snapshot: { schema_version: 2 },
       ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
       dueDate: new Date(),
       supplyFrom: new Date(),
       supplyTo: new Date(),
     })),
-    persistV2Snapshot: jest.fn(async () => undefined),
-    lockCommitmentContext: jest.fn(async () => ({})),
-    lockInvoiceRow: jest.fn(async () => undefined),
+    persistV2Snapshot: vi.fn(async () => undefined),
+    lockCommitmentContext: vi.fn(async () => ({})),
+    lockInvoiceRow: vi.fn(async () => undefined),
   } as unknown as InvoiceSnapshotCommitService;
 
   const tx = {
-    $queryRaw: jest.fn(async () => []),
+    $queryRaw: vi.fn(async () => []),
     ...invoiceNumberTableMocks(),
-    financeSettings: { updateMany: jest.fn() },
-    invoiceSequence: { upsert: jest.fn(async () => ({ current: 1 })) },
+    financeSettings: { updateMany: vi.fn() },
+    invoiceSequence: { upsert: vi.fn(async () => ({ current: 1 })) },
     inventoryStock: {
-      findMany: jest.fn(async () => []),
-      updateMany: jest.fn(),
-      findFirst: jest.fn(),
+      findMany: vi.fn(async () => []),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
     },
-    inventoryTransaction: { createMany: jest.fn() },
-    invoiceDownPayment: { findMany: jest.fn(async () => []) },
+    inventoryTransaction: { createMany: vi.fn() },
+    invoiceDownPayment: { findMany: vi.fn(async () => []) },
     invoice: {
-      count: jest.fn(async () => 0),
+      count: vi.fn(async () => 0),
       updateMany: asyncMock(),
       findFirst: asyncMock(),
     },
     salesOrder: {
       findFirst: asyncMock(),
-      findMany: jest.fn(async () => []),
+      findMany: vi.fn(async () => []),
       updateMany: asyncMock(),
     },
     salesOrderItem: {
-      findMany: jest.fn(async () => []),
-      updateMany: jest.fn(),
+      findMany: vi.fn(async () => []),
+      updateMany: vi.fn(),
     },
     salesOrderItemReservation: {
-      findMany: jest.fn(async () => []),
+      findMany: vi.fn(async () => []),
     },
     salesOrderItemPick: {
-      findMany: jest.fn(async () => []),
-      updateMany: jest.fn(),
+      findMany: vi.fn(async () => []),
+      updateMany: vi.fn(),
     },
   };
 
@@ -121,10 +121,10 @@ describe('InvoiceFinalizationService span', () => {
   });
 
   const inventoryValuationService = {
-    lockForCostDecision: jest.fn(async () => undefined),
-    prepareAndLockBatch: jest.fn(async () => ({
+    lockForCostDecision: vi.fn(async () => undefined),
+    prepareAndLockBatch: vi.fn(async () => ({
       stampedCostBasisByIndex: [],
-      commit: jest.fn(async () => undefined),
+      commit: vi.fn(async () => undefined),
     })),
   } as never;
 
@@ -146,7 +146,7 @@ describe('InvoiceFinalizationService span', () => {
       snapshotCommit,
       inventoryValuationService,
       stockMoveService,
-      { recordTenantMutation: jest.fn() } as never,
+      { recordTenantMutation: vi.fn() } as never,
     );
 
     await service.finalizeInTransaction(
@@ -176,7 +176,7 @@ describe('InvoiceFinalizationService span', () => {
       snapshotCommit,
       inventoryValuationService,
       stockMoveService,
-      { recordTenantMutation: jest.fn() } as never,
+      { recordTenantMutation: vi.fn() } as never,
     );
 
     await expect(
@@ -196,7 +196,7 @@ describe('InvoiceFinalizationService span', () => {
       snapshotCommit,
       inventoryValuationService,
       stockMoveService,
-      { recordTenantMutation: jest.fn() } as never,
+      { recordTenantMutation: vi.fn() } as never,
     );
 
     await expect(

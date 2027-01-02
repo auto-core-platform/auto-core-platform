@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import {
   isMcpToolAllowed,

@@ -1,4 +1,4 @@
-import { describe, it, expect, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AppObservabilityModule,
@@ -56,7 +56,7 @@ describe('AppObservabilityModule', () => {
   });
 
   it('excludes the approval route from HTTP tracing, so its token never reaches the APM', () => {
-    const forRoot = jest.spyOn(ObserveModule, 'forRoot');
+    const forRoot = vi.spyOn(ObserveModule, 'forRoot');
     const token = 'A'.repeat(43);
 
     try {

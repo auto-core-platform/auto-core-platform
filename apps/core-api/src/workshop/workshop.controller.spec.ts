@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -49,7 +50,7 @@ describe('WorkshopOrdersController', () => {
   let controller: WorkshopOrdersController;
 
   const mockIntakeService = {
-    findAll: jest.fn(),
+    findAll: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -66,7 +67,7 @@ describe('WorkshopOrdersController', () => {
     }).compile();
 
     controller = module.get(WorkshopOrdersController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('delegates findAll to intake service with parsed pagination', () => {
@@ -137,7 +138,7 @@ describe('WorkshopOrdersController', () => {
 describe('WorkshopOrderPdfController', () => {
   let controller: WorkshopOrderPdfController;
   const mockPdfService = {
-    requestGeneration: jest.fn(),
+    requestGeneration: vi.fn(),
   };
   const originalTargetBaseUrl = process.env.CLOUD_TASKS_TARGET_BASE_URL;
 
@@ -149,17 +150,17 @@ describe('WorkshopOrderPdfController', () => {
         { provide: WorkshopPdfService, useValue: mockPdfService },
         {
           provide: TenantContextService,
-          useValue: { setTenantIdForWorker: jest.fn() },
+          useValue: { setTenantIdForWorker: vi.fn() },
         },
         {
           provide: PermissionResolver,
-          useValue: { resolveUser: jest.fn().mockResolvedValue(null) },
+          useValue: { resolveUser: vi.fn().mockResolvedValue(null) },
         },
       ],
     }).compile();
 
     controller = module.get(WorkshopOrderPdfController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
@@ -327,11 +328,11 @@ describe('workshop pagination helpers', () => {
 describe('WorkshopHolidayController', () => {
   let controller: WorkshopHolidayController;
   const mockHolidayService = {
-    listHolidays: jest.fn(),
-    createHoliday: jest.fn(),
-    importPublicHolidays: jest.fn(),
-    updateHoliday: jest.fn(),
-    deleteHoliday: jest.fn(),
+    listHolidays: vi.fn(),
+    createHoliday: vi.fn(),
+    importPublicHolidays: vi.fn(),
+    updateHoliday: vi.fn(),
+    deleteHoliday: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -350,7 +351,7 @@ describe('WorkshopHolidayController', () => {
       .compile();
 
     controller = module.get(WorkshopHolidayController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('delegates listHolidays, create, import, update, and delete', async () => {
@@ -392,8 +393,8 @@ describe('WorkshopHolidayController', () => {
 describe('WorkshopSettingsController', () => {
   let controller: WorkshopSettingsController;
   const mockSettingsService = {
-    getSettings: jest.fn(),
-    updateSettings: jest.fn(),
+    getSettings: vi.fn(),
+    updateSettings: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -411,7 +412,7 @@ describe('WorkshopSettingsController', () => {
       .compile();
 
     controller = module.get(WorkshopSettingsController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('delegates getSettings and updateSettings', async () => {
@@ -428,8 +429,8 @@ describe('WorkshopSettingsController', () => {
 describe('WorkshopPlannerController', () => {
   let controller: WorkshopPlannerController;
   const mockPlannerService = {
-    getPlanner: jest.fn(),
-    findNextSlots: jest.fn(),
+    getPlanner: vi.fn(),
+    findNextSlots: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -446,7 +447,7 @@ describe('WorkshopPlannerController', () => {
       .compile();
 
     controller = module.get(WorkshopPlannerController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('delegates getPlanner', async () => {

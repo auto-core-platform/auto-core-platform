@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { createIdempotencyKeyStore } from './http-idempotency-key.spec.support.js';
@@ -5,14 +6,14 @@ import { CustomerCreateIdempotencyService } from './customer-create-idempotency.
 
 function setup() {
   const { rows, prisma } = createIdempotencyKeyStore();
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue('t-1') };
   const service = new CustomerCreateIdempotencyService(
     prisma as never,
     tenantContext as never,
   );
   const idOf = (r: { id: string }) => r.id;
   const store = new Map<string, { id: string }>();
-  const load = jest.fn((id: string) => {
+  const load = vi.fn((id: string) => {
     const found = store.get(id);
     return found
       ? Promise.resolve(found)
@@ -40,7 +41,7 @@ function setup() {
 describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
   it('runs the create on every call when no key is sent (no error, no name uniqueness)', async () => {
     const { service, prisma } = setup();
-    const create = jest.fn().mockResolvedValue({ id: 'c-1' });
+    const create = vi.fn().mockResolvedValue({ id: 'c-1' });
     await service.run(undefined, { first_name: 'A' }, create);
     await service.run(undefined, { first_name: 'A' }, create);
     expect(create).toHaveBeenCalledTimes(2);
@@ -49,7 +50,7 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
 
   it('returns the stored response for the same key and body, creating one customer', async () => {
     const { service } = setup();
-    const create = jest.fn().mockResolvedValue({ id: 'c-1' });
+    const create = vi.fn().mockResolvedValue({ id: 'c-1' });
     const first = await service.run('key-1', { a: 1, b: 2 }, create);
     const second = await service.run('key-1', { b: 2, a: 1 }, create);
     expect(first).toEqual({ id: 'c-1' });
@@ -59,7 +60,7 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
 
   it('refuses the same key with another body (422 IDEMPOTENCY_KEY_REUSED)', async () => {
     const { service } = setup();
-    const create = jest.fn().mockResolvedValue({ id: 'c-1' });
+    const create = vi.fn().mockResolvedValue({ id: 'c-1' });
     await service.run('key-1', { first_name: 'A' }, create);
     await expect(
       service.run('key-1', { first_name: 'B' }, create),
@@ -73,13 +74,13 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
   it('answers 409 while the first request with the key is still running', async () => {
     const { service } = setup();
     let release: (v: { id: string }) => void = () => undefined;
-    const slow = jest.fn(
+    const slow = vi.fn(
       () => new Promise<{ id: string }>((resolve) => (release = resolve)),
     );
     const first = service.run('key-1', { x: 1 }, slow);
     await new Promise((r) => setImmediate(r));
     await expect(
-      service.run('key-1', { x: 1 }, jest.fn()),
+      service.run('key-1', { x: 1 }, vi.fn()),
     ).rejects.toMatchObject({
       status: 409,
       response: { code: 'IDEMPOTENCY_KEY_IN_PROGRESS' },
@@ -94,7 +95,7 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
       service.run('key-1', { x: 1 }, () => Promise.reject(new Error('boom'))),
     ).rejects.toThrow('boom');
     expect(rows.size).toBe(0);
-    const create = jest.fn().mockResolvedValue({ id: 'c-2' });
+    const create = vi.fn().mockResolvedValue({ id: 'c-2' });
     await expect(service.run('key-1', { x: 1 }, create)).resolves.toEqual({
       id: 'c-2',
     });
@@ -102,7 +103,7 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
 
   it('answers 404 when the customer was deleted after the first request (no stored personal data)', async () => {
     const { service, store, rows } = setup();
-    const create = jest.fn().mockResolvedValue({ id: 'c-1' });
+    const create = vi.fn().mockResolvedValue({ id: 'c-1' });
     await service.run('key-1', { x: 1 }, create);
     expect([...rows.values()][0]).toEqual(
       expect.not.objectContaining({ response_body: expect.anything() }),
@@ -116,7 +117,7 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
 
   it('skips the store during a dry run', async () => {
     const { service, prisma } = setup();
-    const create = jest.fn().mockResolvedValue({ id: 'c-1' });
+    const create = vi.fn().mockResolvedValue({ id: 'c-1' });
     await DryRunStorage.run({ isDryRun: true }, () =>
       service.run('key-1', { x: 1 }, create),
     );
@@ -128,7 +129,7 @@ describe('CustomerCreateIdempotencyService (AUT-2621)', () => {
     'rejects the invalid key %j with 400 IDEMPOTENCY_KEY_INVALID',
     async (key) => {
       const { service } = setup();
-      await expect(service.run(key, {}, jest.fn())).rejects.toMatchObject({
+      await expect(service.run(key, {}, vi.fn())).rejects.toMatchObject({
         status: 400,
         response: { code: 'IDEMPOTENCY_KEY_INVALID' },
       });

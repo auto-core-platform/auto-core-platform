@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   dtoRejection as rejection,
   runDto as check,

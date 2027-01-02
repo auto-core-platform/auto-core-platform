@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeMigrationStockValue } from './migration-stock-value.util.js';
 import {
   headerOnlyCanonicalCsvBytes,

@@ -1,4 +1,4 @@
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { TenantContextMiddleware } from './tenant-context.middleware.js';
@@ -38,7 +38,7 @@ function buildRequest(
 function buildResponse(): { res: Response; headers: Record<string, string> } {
   const headers: Record<string, string> = {};
   const res = {
-    setHeader: jest
+    setHeader: vi
       .fn<(name: string, value: string) => void>()
       .mockImplementation((name: string, value: string) => {
         headers[name] = value;
@@ -182,7 +182,7 @@ describe('TenantContextMiddleware', () => {
     it('rejects a non-UUID x-trace-id before calling next', () => {
       const req = buildRequest({ 'x-trace-id': 'client-trace-id-abc' });
       const { res, headers } = buildResponse();
-      const next = jest.fn();
+      const next = vi.fn();
 
       expect(() => middleware.use(req, res, next)).toThrow(BadRequestException);
       expect(next).not.toHaveBeenCalled();

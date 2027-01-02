@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmployeeRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
@@ -7,26 +8,26 @@ describe('EmployeeLeaveService', () => {
   let service: EmployeeLeaveService;
   const mockPrisma = {
     site: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     employeeLeaveBalance: {
-      findMany: jest.fn(),
-      upsert: jest.fn(),
+      findMany: vi.fn(),
+      upsert: vi.fn(),
     },
     tenantMember: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     leaveRequest: {
-      groupBy: jest.fn(),
+      groupBy: vi.fn(),
     },
     employeeWorkSchedule: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
   };
 
   const mockScheduleService = {
-    seedInitialSchedule: jest.fn(),
-    defaultAnnualLeaveMinutes: jest.fn(),
+    seedInitialSchedule: vi.fn(),
+    defaultAnnualLeaveMinutes: vi.fn(),
   };
 
   const baseEmployee = {
@@ -44,7 +45,7 @@ describe('EmployeeLeaveService', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.site.findFirst.mockResolvedValue({
       timezone: 'Europe/Vienna',
     });
@@ -321,7 +322,7 @@ describe('EmployeeLeaveService', () => {
   it('upserts current year leave balance', async () => {
     const tx = {
       employeeLeaveBalance: {
-        upsert: jest.fn().mockResolvedValue({}),
+        upsert: vi.fn().mockResolvedValue({}),
       },
     } as any;
 

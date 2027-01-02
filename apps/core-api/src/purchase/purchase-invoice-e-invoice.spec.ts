@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 
@@ -68,10 +69,10 @@ describe('carryOverEInvoiceLines (AUT-4302)', () => {
 });
 
 describe('claimReceiptForNewBill (AUT-4302)', () => {
-  const findBill = jest.fn();
-  const findReceipt = jest.fn();
-  const executeRaw = jest.fn();
-  const queryRaw = jest.fn();
+  const findBill = vi.fn();
+  const findReceipt = vi.fn();
+  const executeRaw = vi.fn();
+  const queryRaw = vi.fn();
   const tx = {
     $executeRaw: executeRaw,
     $queryRaw: queryRaw,
@@ -91,7 +92,7 @@ describe('claimReceiptForNewBill (AUT-4302)', () => {
     );
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     findBill.mockResolvedValue(null);
     findReceipt.mockResolvedValue({
       id: 'r-1',
@@ -221,21 +222,21 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
 
   beforeEach(() => {
     prisma = {
-      $transaction: jest.fn((run: (tx: unknown) => unknown) => run(prisma)),
-      $executeRaw: jest.fn(),
-      $queryRaw: jest.fn().mockResolvedValue([]),
-      vendor: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
-      accountingExport: { findFirst: jest.fn().mockResolvedValue(null) },
+      $transaction: vi.fn((run: (tx: unknown) => unknown) => run(prisma)),
+      $executeRaw: vi.fn(),
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      vendor: { findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }) },
+      accountingExport: { findFirst: vi.fn().mockResolvedValue(null) },
       legalEntity: {
-        findFirst: jest.fn(({ where }: { where: { id: string } }) =>
+        findFirst: vi.fn(({ where }: { where: { id: string } }) =>
           Promise.resolve({ id: where.id, country_iso: 'AT' }),
         ),
       },
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             { legal_entity_id: 'le-1' },
@@ -243,30 +244,30 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
           ]),
       },
       purchaseOrderItem: {
-        count: jest.fn().mockResolvedValue(0),
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn(),
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn(),
       },
       purchaseInvoice: {
-        findFirst: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       purchaseInvoiceLine: {
-        count: jest.fn().mockResolvedValue(0),
-        createMany: jest.fn(),
-        deleteMany: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+        createMany: vi.fn(),
+        deleteMany: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      purchaseReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      purchaseReceipt: { findMany: vi.fn().mockResolvedValue([]) },
     };
     service = new PurchaseInvoiceService(
       prisma,
-      { getTenantId: jest.fn().mockResolvedValue('t-1') } as any,
+      { getTenantId: vi.fn().mockResolvedValue('t-1') } as any,
       new PurchaseInvoiceLifecycleService(prisma, {} as any),
       {} as any,
       {
-        getSiteId: jest.fn().mockResolvedValue('site-1'),
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        getSiteId: vi.fn().mockResolvedValue('site-1'),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as any,
     );
   });
@@ -359,7 +360,7 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
   });
 
   it('copyAsDraft claims the e-invoice again for the company that received it', async () => {
-    const create = jest
+    const create = vi
       .spyOn(service, 'create')
       .mockResolvedValue({ id: 'inv-2' } as any);
     const source = bill({

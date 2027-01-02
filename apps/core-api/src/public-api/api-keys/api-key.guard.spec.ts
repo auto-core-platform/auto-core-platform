@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ForbiddenException,
   HttpException,
@@ -45,7 +46,7 @@ function createContext(
     path: '/api/public/v1/customers',
   },
 ) {
-  const response = { setHeader: jest.fn() };
+  const response = { setHeader: vi.fn() };
   const request: Record<string, unknown> = {
     headers,
     method: 'GET',
@@ -72,22 +73,22 @@ const INTERNAL_TARGET = {
 
 describe('ApiKeyAuthGuard', () => {
   let authenticator: {
-    verifyToken: jest.Mock;
-    consumeRateLimit: jest.Mock;
-    touchLastUsed: jest.Mock;
+    verifyToken: Mock;
+    consumeRateLimit: Mock;
+    touchLastUsed: Mock;
   };
-  let tenantContext: { setAuthenticatedUser: jest.Mock };
-  let audit: { record: jest.Mock };
+  let tenantContext: { setAuthenticatedUser: Mock };
+  let audit: { record: Mock };
   let guard: ApiKeyAuthGuard;
 
   beforeEach(() => {
     authenticator = {
-      verifyToken: jest.fn().mockResolvedValue(PRINCIPAL),
-      consumeRateLimit: jest.fn().mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
-      touchLastUsed: jest.fn().mockResolvedValue(undefined),
+      verifyToken: vi.fn().mockResolvedValue(PRINCIPAL),
+      consumeRateLimit: vi.fn().mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
+      touchLastUsed: vi.fn().mockResolvedValue(undefined),
     };
-    tenantContext = { setAuthenticatedUser: jest.fn() };
-    audit = { record: jest.fn().mockResolvedValue(undefined) };
+    tenantContext = { setAuthenticatedUser: vi.fn() };
+    audit = { record: vi.fn().mockResolvedValue(undefined) };
     guard = new ApiKeyAuthGuard(
       new Reflector(),
       authenticator as never,

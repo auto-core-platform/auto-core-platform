@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   largePhoto,
   runWhilePhotosWaitTwice,
@@ -8,17 +9,17 @@ type Deps = ConstructorParameters<typeof WorkshopCheckInAddendumService>;
 
 describe('WorkshopCheckInAddendumService', () => {
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('gives all photos together one wait limit and removes the stored ones', async () => {
-    const insert = jest.fn();
+    const insert = vi.fn();
     const storage = {
-      uploadCheckInPhoto: jest.fn(async () => ({
+      uploadCheckInPhoto: vi.fn(async () => ({
         storageBucket: 'bucket',
         storageKey: 'first-photo',
       })),
-      deleteObjectIfExists: jest.fn(async () => undefined),
+      deleteObjectIfExists: vi.fn(async () => undefined),
     };
     const service = new WorkshopCheckInAddendumService(
       {
@@ -54,7 +55,7 @@ describe('WorkshopCheckInAddendumService', () => {
       mimetype: 'image/jpeg',
     } as Express.Multer.File;
 
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
     await expect(
       runWhilePhotosWaitTwice(
         () =>
@@ -67,7 +68,7 @@ describe('WorkshopCheckInAddendumService', () => {
             },
             { photos: [photo, photo] },
           ),
-        (ms) => jest.advanceTimersByTime(ms),
+        (ms) => vi.advanceTimersByTime(ms),
       ),
     ).rejects.toMatchObject({
       status: 503,

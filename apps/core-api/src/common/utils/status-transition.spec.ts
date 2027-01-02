@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   STALE_STATUS_CONFLICT_MESSAGE,
@@ -6,7 +7,7 @@ import {
 
 describe('guardedStatusUpdate', () => {
   it('updates with id, tenant, and expected-from status', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
 
     await guardedStatusUpdate(updateMany, {
       id: 'po-1',
@@ -22,7 +23,7 @@ describe('guardedStatusUpdate', () => {
   });
 
   it('throws ConflictException when no row matches the expected status', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
 
     await expect(
       guardedStatusUpdate(updateMany, {
@@ -44,7 +45,7 @@ describe('guardedStatusUpdate', () => {
   });
 
   it('merges extra where and data without dropping the status guard', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
 
     await guardedStatusUpdate(updateMany, {
       id: 'task-1',

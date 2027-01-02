@@ -1,7 +1,7 @@
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { ordinaryEInvoiceIssuance } from '../e-invoice/e-invoice-issuance.spec.support.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { jest as esmJest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -18,7 +18,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
-esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
+vi.doMock('./invoice-draft-staleness.helpers.js', () => ({
   loadLockedOrderForDraft: async () => ({ id: 'wo-1', status: 'COMPLETED' }),
   assertDraftMatchesOrder: async () => undefined,
   executeRegenerateDraftInvoice: async () => undefined,
@@ -36,42 +36,42 @@ describe('InvoicesService', () => {
   let service: InstanceType<typeof InvoicesService>;
 
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
     invoice: {
-      count: jest.fn().mockResolvedValue(0),
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      count: vi.fn().mockResolvedValue(0),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
     financeSettings: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn(),
     },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
     ...invoiceNumberTableMocks(),
     invoiceItem: {
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
     },
     workshopOrder: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
     workshopEstimate: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     // AUT-4624: a blocked payer is looked up for an exception recorded on the order.
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
     site: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     invoiceSequence: {
-      upsert: jest.fn(),
+      upsert: vi.fn(),
     },
   };
 
   const mockPrisma = {
-    $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) =>
+    $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) =>
       callback(tx),
     ),
   };
@@ -82,22 +82,22 @@ describe('InvoicesService', () => {
         InvoicesService,
         {
           provide: DomainEventStoreService,
-          useValue: { appendInTx: jest.fn() },
+          useValue: { appendInTx: vi.fn() },
         },
         { provide: PrismaService, useValue: mockPrisma },
         {
           provide: FinanceService,
-          useValue: { validateTransactionDate: jest.fn() },
+          useValue: { validateTransactionDate: vi.fn() },
         },
         {
           provide: AuditService,
-          useValue: { recordTenantMutation: jest.fn() },
+          useValue: { recordTenantMutation: vi.fn() },
         },
         {
           provide: TenantContextService,
           useValue: {
-            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-            getAuthenticatedUser: jest
+            getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: vi
               .fn()
               .mockReturnValue({ userId: 'user-1' }),
           },
@@ -105,8 +105,8 @@ describe('InvoicesService', () => {
         {
           provide: SiteContextService,
           useValue: {
-            getSiteId: jest.fn().mockResolvedValue('site-1'),
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+            getSiteId: vi.fn().mockResolvedValue('site-1'),
+            listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
           },
         },
         {
@@ -116,26 +116,26 @@ describe('InvoicesService', () => {
         {
           provide: InvoiceSnapshotCommitService,
           useValue: {
-            lockCommitmentContext: jest.fn().mockResolvedValue({
+            lockCommitmentContext: vi.fn().mockResolvedValue({
               tenantId: 'tenant-1',
               ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
             }),
-            lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
-            prepareV2Snapshot: jest.fn().mockResolvedValue({
+            lockInvoiceRow: vi.fn().mockResolvedValue(undefined),
+            prepareV2Snapshot: vi.fn().mockResolvedValue({
               snapshot: { schema_version: 2 },
               ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
               dueDate: new Date('2026-04-15'),
               supplyFrom: new Date('2026-04-01'),
               supplyTo: new Date('2026-04-01'),
             }),
-            persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
+            persistV2Snapshot: vi.fn().mockResolvedValue(undefined),
           },
         },
       ],
     }).compile();
 
     service = module.get(InvoicesService);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   const draftInvoice = {

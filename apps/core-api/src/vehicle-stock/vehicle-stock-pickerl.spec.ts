@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { withStockPickerl } from './vehicle-stock-pickerl.js';
 
 const NOW = new Date('2026-05-10T12:00:00.000Z');

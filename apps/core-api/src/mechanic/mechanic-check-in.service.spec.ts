@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { MechanicCheckInService } from './mechanic-check-in.service.js';
 
@@ -8,7 +9,7 @@ function build(
 ) {
   const prisma = {
     workshopTask: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'task-1',
         mechanic_id: overrides.mechanicId ?? MECHANIC_ID,
         bay_id: null,
@@ -23,14 +24,14 @@ function build(
       }),
     },
     workshopCheckIn: {
-      findFirst: jest.fn().mockResolvedValue(overrides.checkIn ?? null),
+      findFirst: vi.fn().mockResolvedValue(overrides.checkIn ?? null),
     },
     workshopMedia: {
-      findMany: jest.fn().mockResolvedValue(overrides.media ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.media ?? []),
     },
   };
   const storage = {
-    generateSignedReadUrl: jest.fn((_bucket: string, key: string) =>
+    generateSignedReadUrl: vi.fn((_bucket: string, key: string) =>
       Promise.resolve(`https://signed/${key}`),
     ),
   };

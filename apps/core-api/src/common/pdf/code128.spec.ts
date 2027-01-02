@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { code128Bars, code128Svg, code128Symbols } from './code128.js';
 
 describe('code128', () => {

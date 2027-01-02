@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { encodeMcpCursor } from './mcp-output.util.js';
 import {
   getLegalEntityInputSchema,

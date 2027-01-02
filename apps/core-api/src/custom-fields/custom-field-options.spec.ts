@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CustomFieldEntity, CustomFieldType } from '@prisma/client';
 import {
   applyOptionChange,
@@ -22,15 +23,15 @@ function fakeTx(rows: Row[]) {
           row.custom_fields.card === custom_fields.equals),
     );
   const customer = {
-    findMany: jest.fn(async (args: { where: Where; take?: number }) =>
+    findMany: vi.fn(async (args: { where: Where; take?: number }) =>
       matching(args.where)
         .slice(0, args.take)
         .map((row) => ({ ...row })),
     ),
-    count: jest.fn(
+    count: vi.fn(
       async (args: { where: Where }) => matching(args.where).length,
     ),
-    updateMany: jest.fn(
+    updateMany: vi.fn(
       async (args: {
         where: Where;
         data: { custom_fields?: Record<string, string> };

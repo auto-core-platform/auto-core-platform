@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildInvoiceListWhere,
   findInvoiceIdsByCompactNumber,
@@ -75,7 +76,7 @@ describe('invoice list cursor helpers', () => {
   });
 
   it.each(['abc', '0', '-5', '1.5'])(
-    'WHEN limit is %p THEN 400 INVALID_PAGINATION, never a silent correction (AUT-2538)',
+    'WHEN limit is %o THEN 400 INVALID_PAGINATION, never a silent correction (AUT-2538)',
     (limit) => {
       expect(() => resolveInvoiceCursorLimit(limit)).toThrow(
         expect.objectContaining({
@@ -411,7 +412,7 @@ describe('withUnsentFlag (AUT-3332)', () => {
 
 describe('findInvoiceIdsByCompactNumber (AUT-3333)', () => {
   it('WHEN only the hidden order of a free invoice holds the number THEN the invoice is not found', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'free',
         invoice_number: 'RE-2026-0001',
@@ -438,7 +439,7 @@ describe('findInvoiceIdsByCompactNumber (AUT-3333)', () => {
       order_number,
       invoice_only: false,
     });
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([
         { id: 'own', invoice_number: 'RE-26-7', draft_number: null },

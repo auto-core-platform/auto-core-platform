@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { proposeEstimateSendInputSchema } from './workshop-estimate-send-propose.schema.js';
 
 describe('proposeEstimateSendInputSchema', () => {

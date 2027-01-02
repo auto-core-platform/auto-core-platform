@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import sharp from 'sharp';
 import { UnsupportedMediaTypeException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -11,64 +12,64 @@ describe('DocumentBrandingUploadService', () => {
   const tenantId = 'tenant-1';
   const legalEntityId = 'entity-1';
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ role: 'OWNER', userId: 'firebase-1' }),
   } as unknown as TenantContextService;
-  const createAsset = jest.fn(
+  const createAsset = vi.fn(
     async ({ data }: { data: Record<string, unknown> }) => ({
       ...data,
       createdAt: new Date('2026-09-27T12:00:00.000Z'),
     }),
   );
-  const quotaCount = jest.fn().mockResolvedValue(0);
+  const quotaCount = vi.fn().mockResolvedValue(0);
   const prisma = {
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
     },
     legalEntity: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: legalEntityId, is_active: true }),
     },
-    $transaction: jest.fn(async (callback: (tx: unknown) => unknown) =>
+    $transaction: vi.fn(async (callback: (tx: unknown) => unknown) =>
       callback({
         legalEntity: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest.fn().mockResolvedValue({ id: legalEntityId }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue({ id: legalEntityId }),
         },
         documentBrandAsset: { create: createAsset },
         documentBrandQuotaEvent: {
-          deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+          deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
           count: quotaCount,
-          create: jest.fn().mockResolvedValue({ id: 'quota-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'quota-1' }),
         },
         documentBrandQuotaLock: {
-          upsert: jest.fn().mockResolvedValue({ id: 'lock-1' }),
+          upsert: vi.fn().mockResolvedValue({ id: 'lock-1' }),
         },
       }),
     ),
     documentBrandAsset: {
       create: createAsset,
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   } as unknown as PrismaService;
   const storage = {
-    storeImmutable: jest.fn(async () => ({
+    storeImmutable: vi.fn(async () => ({
       bucket: 'private-branding',
       generation: '123',
     })),
-    readGeneration: jest.fn(),
+    readGeneration: vi.fn(),
   } as unknown as DocumentBrandingAssetStorage;
-  const tasks = { enqueue: jest.fn().mockResolvedValue(undefined) };
+  const tasks = { enqueue: vi.fn().mockResolvedValue(undefined) };
   const UPLOAD_TRACE_ID = '2f1c2b5e-6a1f-4f5e-9d3a-0c1b2a3d4e5f';
   let service: DocumentBrandingUploadService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    (prisma.legalEntity.findFirst as jest.Mock).mockResolvedValue({
+    vi.clearAllMocks();
+    (prisma.legalEntity.findFirst as Mock).mockResolvedValue({
       id: legalEntityId,
       is_active: true,
     });
@@ -76,7 +77,7 @@ describe('DocumentBrandingUploadService', () => {
       ...data,
       createdAt: new Date('2026-09-27T12:00:00.000Z'),
     }));
-    (storage.storeImmutable as jest.Mock).mockResolvedValue({
+    (storage.storeImmutable as Mock).mockResolvedValue({
       bucket: 'private-branding',
       generation: '123',
     });
@@ -147,7 +148,7 @@ describe('DocumentBrandingUploadService', () => {
   });
 
   it('returns a validation error when the legal entity is inactive', async () => {
-    (prisma.legalEntity.findFirst as jest.Mock).mockResolvedValue({
+    (prisma.legalEntity.findFirst as Mock).mockResolvedValue({
       id: legalEntityId,
       is_active: false,
     });

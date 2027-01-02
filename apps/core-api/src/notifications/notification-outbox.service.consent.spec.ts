@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   AuditLogAction,
   NotificationChannel,
@@ -28,32 +29,32 @@ const customerEmailInput: EnqueueNotificationInput = {
 function makeTx(overrides: { contactEmailOk?: boolean; events?: unknown[] }) {
   return {
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'controller-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'controller-1' }),
     },
-    workshopOrder: { findFirst: jest.fn() },
+    workshopOrder: { findFirst: vi.fn() },
     customer: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         contact_email_ok: overrides.contactEmailOk ?? true,
       }),
     },
     customerCommunicationState: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     customerConsent: {
-      findMany: jest.fn().mockResolvedValue(overrides.events ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.events ?? []),
     },
     notificationOutbox: {
-      createMany: jest.fn(),
-      findFirst: jest.fn(),
+      createMany: vi.fn(),
+      findFirst: vi.fn(),
     },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
 }
 
 describe('NotificationOutboxService consent guard (AUT-610)', () => {
   const marketingUnsubscribe = {
-    mintTokenForMarketingMessage: jest.fn(),
-    buildUnsubscribePostUrl: jest.fn(),
+    mintTokenForMarketingMessage: vi.fn(),
+    buildUnsubscribePostUrl: vi.fn(),
   };
   const service = new NotificationOutboxService(
     marketingUnsubscribe as never,

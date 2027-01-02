@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { ExtraWorkState } from './workshop-estimate-extra-work.js';
 import {
@@ -26,9 +26,9 @@ describe('issued extra parts and billed lines', () => {
   } as unknown as ExtraWorkState;
 
   function scope(billedLineIds: string[], invoices: unknown[]) {
-    const update = jest.fn<() => Promise<{ count: number }>>();
+    const update = vi.fn<() => Promise<{ count: number }>>();
     update.mockResolvedValue({ count: 1 });
-    const findTask = jest.fn<() => Promise<unknown>>();
+    const findTask = vi.fn<() => Promise<unknown>>();
     findTask
       .mockResolvedValueOnce({ line_items_version: 1 })
       .mockResolvedValueOnce({ cost_bearer: 'CUSTOMER', line_items: [line] })

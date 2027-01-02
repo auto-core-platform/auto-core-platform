@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { DiscountType, Prisma } from '@prisma/client';
 import {
@@ -11,10 +12,10 @@ import { fakePrisma } from './prisma-fake.spec.support.js';
 describe('invoice-line-items.helpers', () => {
   const prisma = {
     catalogItem: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     workshopTaskLineItem: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
   };
   const scoped =
@@ -23,7 +24,7 @@ describe('invoice-line-items.helpers', () => {
     );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
   });
 

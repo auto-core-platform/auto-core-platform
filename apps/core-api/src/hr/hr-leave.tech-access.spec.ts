@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { HrIdentityService } from './hr-identity.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
@@ -8,7 +9,7 @@ describe('HR leave for TECH', () => {
   function build() {
     const prisma = {
       leaveRequest: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'leave-1',
           tenant_id: 't1',
           employee_id: 'emp-other',
@@ -16,14 +17,14 @@ describe('HR leave for TECH', () => {
           start_on: new Date('2099-01-01'),
           employee: { id: 'emp-other' },
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      employee: { findFirst: jest.fn() },
-      $transaction: jest.fn(),
+      employee: { findFirst: vi.fn() },
+      $transaction: vi.fn(),
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('t1'),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue('t1'),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue({ userId: 'fb-tech', role: 'TECH' }),
     };
@@ -31,7 +32,7 @@ describe('HR leave for TECH', () => {
       prisma as never,
       tenantContext as never,
     );
-    jest.spyOn(identity, 'resolveMe').mockResolvedValue({
+    vi.spyOn(identity, 'resolveMe').mockResolvedValue({
       id: 'emp-me',
       name: 'Mechaniker',
       role: 'TECH' as never,

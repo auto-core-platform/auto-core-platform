@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { WorkshopLineItemType } from '@prisma/client';
 import {
   computeWorkshopLaborSummary,

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { HttpException } from '@nestjs/common';
 import {
   LANDING_DEMO_SIGN_IN_GRANT_INVALID_CODE,
@@ -9,20 +9,20 @@ import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
 describe('LandingDemoSignInGrantService', () => {
   it('consumes a valid grant on first demo sign-in', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue({
         id: 'grant-1',
         consumed_at: null,
         expires_at: new Date(Date.now() + 60_000),
       });
-    const updateMany = jest
+    const updateMany = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue({ count: 1 });
 
     const systemPrisma = {
       landingDemoSignInGrant: { findFirst, updateMany },
-      tenantMember: { count: jest.fn() },
+      tenantMember: { count: vi.fn() },
     } as unknown as SystemPrismaService;
 
     const service = new LandingDemoSignInGrantService(systemPrisma);
@@ -33,7 +33,7 @@ describe('LandingDemoSignInGrantService', () => {
   });
 
   it('allows subsequent sessions after the grant was consumed', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue({
         id: 'grant-1',
@@ -44,9 +44,9 @@ describe('LandingDemoSignInGrantService', () => {
     const systemPrisma = {
       landingDemoSignInGrant: {
         findFirst,
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
-      tenantMember: { count: jest.fn() },
+      tenantMember: { count: vi.fn() },
     } as unknown as SystemPrismaService;
 
     const service = new LandingDemoSignInGrantService(systemPrisma);
@@ -56,16 +56,16 @@ describe('LandingDemoSignInGrantService', () => {
   });
 
   it('rejects sign-in when no valid grant exists', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue(null);
 
     const systemPrisma = {
       landingDemoSignInGrant: {
         findFirst,
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
-      tenantMember: { count: jest.fn() },
+      tenantMember: { count: vi.fn() },
     } as unknown as SystemPrismaService;
 
     const service = new LandingDemoSignInGrantService(systemPrisma);
@@ -83,7 +83,7 @@ describe('LandingDemoSignInGrantService', () => {
   });
 
   it('detects non-demo active memberships', async () => {
-    const count = jest
+    const count = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue(2);
     const systemPrisma = {
@@ -105,10 +105,10 @@ describe('LandingDemoSignInGrantService', () => {
   });
 
   it('protects accounts with any PlatformAdmin row or any non-demo membership, active or not', async () => {
-    const memberCount = jest
+    const memberCount = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue(1);
-    const adminCount = jest
+    const adminCount = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue(0);
     const systemPrisma = {
@@ -136,7 +136,7 @@ describe('LandingDemoSignInGrantService', () => {
   });
 
   it('reports the demo cleanup marker only for DEMO memberships', async () => {
-    const count = jest
+    const count = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue(1);
     const systemPrisma = {

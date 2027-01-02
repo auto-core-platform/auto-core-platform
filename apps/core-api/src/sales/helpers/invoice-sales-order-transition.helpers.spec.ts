@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SalesOrderStatus } from '@prisma/client';
 import {
@@ -12,8 +13,8 @@ describe('invoice-sales-order-transition.helpers', () => {
 
   const createTx = (status: SalesOrderStatus) => {
     const salesOrder = {
-      findFirst: jest.fn().mockResolvedValue({ status }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ status }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
     return { salesOrder };
   };
@@ -60,7 +61,7 @@ describe('invoice-sales-order-transition.helpers', () => {
     it('throws when sales order is missing', async () => {
       const tx = {
         salesOrder: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       };
 

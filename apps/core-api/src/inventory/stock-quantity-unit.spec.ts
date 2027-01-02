@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertStockQuantityValid } from './stock-quantity-unit.js';
 
 const NOT_WHOLE = {

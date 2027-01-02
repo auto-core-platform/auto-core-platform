@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { lintPrismaTenantSchema } from './lint-prisma-tenant.js';
 import {
   lintPrismaSiteScopeQueries,

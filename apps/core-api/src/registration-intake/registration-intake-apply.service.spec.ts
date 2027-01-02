@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { RegistrationIntakeApplyService } from './registration-intake-apply.service.js';
 
@@ -33,20 +34,20 @@ const ownerRow = {
 function buildTx(updateCount = 1) {
   return {
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue(vehicle),
-      updateMany: jest.fn().mockResolvedValue({ count: updateCount }),
+      findFirst: vi.fn().mockResolvedValue(vehicle),
+      updateMany: vi.fn().mockResolvedValue({ count: updateCount }),
     },
-    customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-new' }) },
-    customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    customer: { findFirst: vi.fn().mockResolvedValue({ id: 'cust-new' }) },
+    customFieldDefinition: { findMany: vi.fn().mockResolvedValue([]) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
     vehicleParty: {
       // The second read sees the ended OWNER, as it does in the database.
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValueOnce([ownerRow])
         .mockResolvedValue([{ ...ownerRow, valid_to: new Date() }]),
-      update: jest.fn().mockResolvedValue({}),
-      create: jest
+      update: vi.fn().mockResolvedValue({}),
+      create: vi
         .fn()
         .mockImplementation(({ data }) => ({ id: 'party-new', ...data })),
     },
@@ -203,21 +204,21 @@ function holderEvidence(holder: { firstName: string; lastName: string }) {
 function buildApplyService(holder: { firstName: string; lastName: string }) {
   const tx = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'DE' } }),
     },
     registrationDocumentIntake: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    customer: { create: jest.fn().mockResolvedValue({ id: 'cust-new' }) },
+    customer: { create: vi.fn().mockResolvedValue({ id: 'cust-new' }) },
     vehicle: {
-      create: jest.fn().mockRejectedValue(new Error('stop after customer')),
+      create: vi.fn().mockRejectedValue(new Error('stop after customer')),
     },
   };
   const prisma = {
     registrationDocumentIntake: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'intake-1',
         state: 'AWAITING_REVIEW',
         site_id: 'site-1',
@@ -225,9 +226,9 @@ function buildApplyService(holder: { firstName: string; lastName: string }) {
         match_snapshot: { cases: [], customers: [], vehicles: [] },
       }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm-1' }) },
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const service = new RegistrationIntakeApplyService(
     prisma as never,

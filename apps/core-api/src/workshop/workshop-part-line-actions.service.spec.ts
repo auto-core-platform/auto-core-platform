@@ -3,10 +3,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const consume = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-jest.unstable_mockModule(
+const consume = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+vi.doMock(
   '../parts-requisition/parts-requisition-lifecycle.helpers.js',
   () => ({ executeConsumeReservation: consume }),
 );
@@ -15,30 +15,30 @@ const { WorkshopPartLineActionsService } =
 
 describe('WorkshopPartLineActionsService.issue', () => {
   const tx = {
-    invoiceItem: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    invoiceItem: { findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>() },
     workshopTaskLineItem: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     partsReservation: {
-      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
-    auditLog: { create: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    auditLog: { create: vi.fn<(...args: unknown[]) => Promise<unknown>>() },
   };
   const prisma = {
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const tenantContext = {
-    getTenantId: jest.fn<() => Promise<string>>().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn(),
+    getTenantId: vi.fn<() => Promise<string>>().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn(),
   };
   const siteContext = {
-    getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue('site-1'),
+    getSiteId: vi.fn<() => Promise<string>>().mockResolvedValue('site-1'),
   };
   const ledger = {};
   let service: InstanceType<typeof WorkshopPartLineActionsService>;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'SALES' });
     service = new WorkshopPartLineActionsService(
       prisma as never,

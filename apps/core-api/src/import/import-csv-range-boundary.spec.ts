@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { readCsvDataRowSliceFromPull } from './csv-incremental.parser.js';
 import { readWorkerCsvBatchFromRanges } from './import-csv-stream.util.js';

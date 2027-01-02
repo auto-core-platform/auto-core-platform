@@ -1,18 +1,18 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { applyStagedReturnBins } from './workshop-parts-return-location.helpers.js';
 
 describe('applyStagedReturnBins (AUT-3125)', () => {
   const defaultLocations = {
-    resolveWarehouseRootId: jest
+    resolveWarehouseRootId: vi
       .fn<(...args: unknown[]) => Promise<string | null>>()
       .mockResolvedValue('wh-1'),
-    lookup: jest
+    lookup: vi
       .fn<(...args: unknown[]) => Promise<string | null>>()
       .mockResolvedValue('bin-default'),
   };
 
   it('replaces an unusable origin with the default bin, like the order cancel', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'bin-default', code: 'B-1', name: 'Fach' });

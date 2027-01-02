@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   MAX_STOCK_QUANTITY_PER_BOOKING,

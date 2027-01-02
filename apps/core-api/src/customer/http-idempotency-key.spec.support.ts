@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 
 type KeyWhere = { tenant_id: string; scope: string; key: string };
@@ -9,7 +10,7 @@ export function createIdempotencyKeyStore() {
   const keyOf = (w: KeyWhere) => [w.tenant_id, w.scope, w.key].join('|');
   const prisma = {
     httpIdempotencyKey: {
-      create: jest.fn(
+      create: vi.fn(
         ({
           data,
         }: {
@@ -28,11 +29,11 @@ export function createIdempotencyKeyStore() {
           return Promise.resolve();
         },
       ),
-      updateMany: jest.fn(({ where, data }: { where: KeyWhere; data: Row }) => {
+      updateMany: vi.fn(({ where, data }: { where: KeyWhere; data: Row }) => {
         rows.get(keyOf(where))!.resource_id = data.resource_id;
         return Promise.resolve();
       }),
-      deleteMany: jest.fn(
+      deleteMany: vi.fn(
         ({ where }: { where: Partial<KeyWhere> & { tenant_id: string } }) => {
           if (where.key !== undefined) {
             rows.delete(keyOf(where as KeyWhere));
@@ -40,7 +41,7 @@ export function createIdempotencyKeyStore() {
           return Promise.resolve();
         },
       ),
-      findFirst: jest.fn(({ where }: { where: KeyWhere }) =>
+      findFirst: vi.fn(({ where }: { where: KeyWhere }) =>
         Promise.resolve(rows.get(keyOf(where)) ?? null),
       ),
     },

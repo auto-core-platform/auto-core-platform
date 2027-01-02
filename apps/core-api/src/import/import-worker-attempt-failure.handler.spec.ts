@@ -1,5 +1,5 @@
 import { BadRequestException, Logger } from '@nestjs/common';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus } from '@prisma/client';
 import { ImportApplyRetryExhaustedError } from './import-apply.errors.js';
 import { handleImportWorkerAttemptFailure } from './import-worker-attempt-failure.handler.js';
@@ -8,11 +8,11 @@ import type { ImportJobStore } from './import-job.store.js';
 
 describe('handleImportWorkerAttemptFailure retry_exhausted', () => {
   it('logs import.job.failed when marking the job failed for a worker error', async () => {
-    const errorLog = jest
+    const errorLog = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
-    const markFailedIfApplying = jest.fn(async () => ({ count: 1 }));
-    const findJob = jest.fn(async () => ({
+    const markFailedIfApplying = vi.fn(async () => ({ count: 1 }));
+    const findJob = vi.fn(async () => ({
       attempts_without_progress: 2,
     }));
     await handleImportWorkerAttemptFailure(
@@ -38,11 +38,11 @@ describe('handleImportWorkerAttemptFailure retry_exhausted', () => {
   });
 
   it('logs import.job.failed when the job is already FAILED', async () => {
-    const errorLog = jest
+    const errorLog = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
     const jobStore = {
-      findJob: jest.fn(async () => ({
+      findJob: vi.fn(async () => ({
         status: ImportJobStatus.FAILED,
         attempts_without_progress: 2,
         options_json: { apply_failure_reason: 'retry_exhausted' },
@@ -65,8 +65,8 @@ describe('handleImportWorkerAttemptFailure retry_exhausted', () => {
 
 describe('handleImportWorkerAttemptFailure error detail', () => {
   function failedJobStore() {
-    const markFailedIfApplying = jest.fn(async () => ({ count: 1 }));
-    const findJob = jest.fn(async () => ({ attempts_without_progress: 0 }));
+    const markFailedIfApplying = vi.fn(async () => ({ count: 1 }));
+    const findJob = vi.fn(async () => ({ attempts_without_progress: 0 }));
     return {
       markFailedIfApplying,
       findJob,
@@ -104,7 +104,7 @@ describe('handleImportWorkerAttemptFailure error detail', () => {
   });
 
   it('logs the error code next to the failure reason', async () => {
-    const errorLog = jest
+    const errorLog = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
     await failWith(

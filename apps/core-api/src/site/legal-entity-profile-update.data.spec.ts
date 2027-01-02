@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildLegalEntityProfileUpdateData } from './legal-entity-profile-update.data.js';
 
 type Args = Parameters<typeof buildLegalEntityProfileUpdateData>;

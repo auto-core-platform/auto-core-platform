@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { DocumentBrandingUploadWorkerController } from './document-branding-upload-worker.controller.js';
 

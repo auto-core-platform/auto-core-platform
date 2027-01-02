@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { InternalServerErrorException } from '@nestjs/common';
 import type { SignatureRequest } from '@prisma/client';
 import { EstimateSignatureHandler } from './estimate-signature.handler.js';
@@ -20,9 +21,9 @@ const ARCHIVE = {
 };
 
 function create(version: Record<string, unknown> | null) {
-  const findFirst = jest.fn().mockResolvedValue(version);
-  const readImmutableObjectGeneration = jest.fn();
-  const register = jest.fn();
+  const findFirst = vi.fn().mockResolvedValue(version);
+  const readImmutableObjectGeneration = vi.fn();
+  const register = vi.fn();
   const handler = new EstimateSignatureHandler(
     { workshopEstimateVersion: { findFirst } } as never,
     { readImmutableObjectGeneration } as never,

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   PartsReservationKind,
   PartsReservationStatus,
@@ -20,9 +21,9 @@ function buildTx(params: {
   reservations?: Row[];
 }) {
   return {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     inventoryStock: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         params.freeStock
           ? [
               {
@@ -34,15 +35,15 @@ function buildTx(params: {
             ]
           : [],
       ),
-      findFirst: jest.fn().mockResolvedValue({ id: 'stock-a' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'stock-a' }),
     },
-    catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogItemDefaultLocation: { findMany: vi.fn().mockResolvedValue([]) },
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue(params.reservations ?? []),
-      create: jest.fn(({ data }: { data: Row }) =>
+      findMany: vi.fn().mockResolvedValue(params.reservations ?? []),
+      create: vi.fn(({ data }: { data: Row }) =>
         Promise.resolve({ id: 'new-reservation', ...data }),
       ),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }
@@ -73,20 +74,20 @@ const partLine = (overrides: Row = {}) => ({
 });
 
 describe('workshop line reservations (AUT-2038)', () => {
-  const lockRows = jest.fn().mockResolvedValue(undefined);
-  let atp: { reserveOnHand: jest.Mock; releaseOnHand: jest.Mock };
+  const lockRows = vi.fn().mockResolvedValue(undefined);
+  let atp: { reserveOnHand: Mock; releaseOnHand: Mock };
 
   beforeEach(() => {
     atp = {
-      reserveOnHand: jest.fn().mockResolvedValue(undefined),
-      releaseOnHand: jest.fn().mockResolvedValue(undefined),
+      reserveOnHand: vi.fn().mockResolvedValue(undefined),
+      releaseOnHand: vi.fn().mockResolvedValue(undefined),
     };
   });
 
   describe('whole pieces (AUT-4057)', () => {
     const withUnit = (unit: string, freeStock?: number) => ({
       ...buildTx({ freeStock }),
-      catalogItem: { findFirst: jest.fn().mockResolvedValue({ unit }) },
+      catalogItem: { findFirst: vi.fn().mockResolvedValue({ unit }) },
     });
 
     it.each([

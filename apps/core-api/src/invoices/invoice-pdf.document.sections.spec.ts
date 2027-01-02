@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language.js';
 import {
   CustomerType,
@@ -217,7 +218,7 @@ describe('invoice document sections', () => {
     ['', 'USt-IdNr.'],
     [undefined, 'USt-IdNr.'],
     [null, 'USt-IdNr.'],
-  ])('labels seller and customer VAT ids for country %p', (country, label) => {
+  ])('labels seller and customer VAT ids for country %o', (country, label) => {
     const snapshot = createV2Snapshot();
     snapshot.seller!.country_iso = country as never;
 

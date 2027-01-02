@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -49,29 +50,29 @@ describe('getVehicleContextInputSchema', () => {
 
 describe('McpVehicleContextReadService', () => {
   let service: McpVehicleContextReadService;
-  let vehicle: { findFirst: jest.Mock };
-  let workshopOrder: { findMany: jest.Mock; count: jest.Mock };
+  let vehicle: { findFirst: Mock };
+  let workshopOrder: { findMany: Mock; count: Mock };
   let vehicleInspectionRecord: {
-    findMany: jest.Mock;
-    findFirst: jest.Mock;
-    count: jest.Mock;
+    findMany: Mock;
+    findFirst: Mock;
+    count: Mock;
   };
-  let warrantyClaim: { findMany: jest.Mock; count: jest.Mock };
-  let vehicleSale: { findMany: jest.Mock; count: jest.Mock };
-  let vehicleParty: { findMany: jest.Mock };
-  let vehicleNotice: { findMany: jest.Mock; count: jest.Mock };
-  let invoice: { count: jest.Mock };
-  let creditNote: { count: jest.Mock };
-  let siteContext: { findSiteId: jest.Mock; getSiteId: jest.Mock };
+  let warrantyClaim: { findMany: Mock; count: Mock };
+  let vehicleSale: { findMany: Mock; count: Mock };
+  let vehicleParty: { findMany: Mock };
+  let vehicleNotice: { findMany: Mock; count: Mock };
+  let invoice: { count: Mock };
+  let creditNote: { count: Mock };
+  let siteContext: { findSiteId: Mock; getSiteId: Mock };
   let documentReads: {
-    listDocuments: jest.Mock;
-    isKaufvertragAtAvailableForMcp: jest.Mock;
+    listDocuments: Mock;
+    isKaufvertragAtAvailableForMcp: Mock;
   };
-  let pickerlBarriers: { loadBarrierFlags: jest.Mock };
+  let pickerlBarriers: { loadBarrierFlags: Mock };
 
   beforeEach(() => {
     vehicle = {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: VEHICLE_ID,
         make: 'Testmarke',
         model: 'Modell T',
@@ -83,43 +84,43 @@ describe('McpVehicleContextReadService', () => {
       }),
     };
     workshopOrder = {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     };
     vehicleInspectionRecord = {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue(null),
-      count: jest.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      count: vi.fn().mockResolvedValue(0),
     };
     warrantyClaim = {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     };
     vehicleSale = {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     };
-    vehicleParty = { findMany: jest.fn().mockResolvedValue([]) };
+    vehicleParty = { findMany: vi.fn().mockResolvedValue([]) };
     vehicleNotice = {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     };
-    invoice = { count: jest.fn().mockResolvedValue(0) };
-    creditNote = { count: jest.fn().mockResolvedValue(0) };
+    invoice = { count: vi.fn().mockResolvedValue(0) };
+    creditNote = { count: vi.fn().mockResolvedValue(0) };
     siteContext = {
-      findSiteId: jest.fn().mockResolvedValue(SITE_ID),
-      getSiteId: jest.fn().mockResolvedValue(SITE_ID),
+      findSiteId: vi.fn().mockResolvedValue(SITE_ID),
+      getSiteId: vi.fn().mockResolvedValue(SITE_ID),
     };
     documentReads = {
-      listDocuments: jest.fn().mockResolvedValue({
+      listDocuments: vi.fn().mockResolvedValue({
         data: [],
         meta: { page_size: 10, next_cursor: null },
         truncated: false,
       }),
-      isKaufvertragAtAvailableForMcp: jest.fn().mockResolvedValue(true),
+      isKaufvertragAtAvailableForMcp: vi.fn().mockResolvedValue(true),
     };
     pickerlBarriers = {
-      loadBarrierFlags: jest.fn().mockResolvedValue({}),
+      loadBarrierFlags: vi.fn().mockResolvedValue({}),
     };
 
     service = new McpVehicleContextReadService(
@@ -135,7 +136,7 @@ describe('McpVehicleContextReadService', () => {
         creditNote,
       } as unknown as PrismaService,
       {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
       } as unknown as TenantContextService,
       siteContext as unknown as SiteContextService,
       documentReads as unknown as McpDocumentReadService,
@@ -527,7 +528,7 @@ describe('McpVehicleContextReadService', () => {
 
   it('includes Pickerl rule bounds on inspection rows', async () => {
     const asOf = new Date('2026-06-15T12:00:00.000Z');
-    jest.useFakeTimers({ now: asOf });
+    vi.useFakeTimers({ now: asOf });
     const ruleSet = resolvePickerlRuleSet(asOf);
 
     vehicleInspectionRecord.findMany.mockResolvedValue([
@@ -547,7 +548,7 @@ describe('McpVehicleContextReadService', () => {
       sections: ['inspections'],
     });
 
-    jest.useRealTimers();
+    vi.useRealTimers();
 
     const inspections = result.sections.inspections;
     expect(inspections?.state).toBe('ok');
@@ -568,7 +569,7 @@ describe('McpVehicleContextReadService', () => {
   });
 
   it('AUT-3664 returns the annual due month and limits for an annual vehicle', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-10T12:00:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-10T12:00:00.000Z') });
     vehicle.findFirst.mockResolvedValue({
       id: VEHICLE_ID,
       make: 'Testmarke',
@@ -595,7 +596,7 @@ describe('McpVehicleContextReadService', () => {
       vehicle_id: VEHICLE_ID,
       sections: ['identity', 'due_dates', 'inspections'],
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
 
     expect(vehicle.findFirst.mock.calls[0][0].select).toEqual(
       expect.objectContaining({ pickerl_annual: true }),

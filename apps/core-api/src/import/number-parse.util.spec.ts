@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parseGermanNumber, parseVehicleMileage } from './number-parse.util.js';
 
 describe('parseGermanNumber', () => {

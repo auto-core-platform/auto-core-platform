@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { RegistrationIntakeMatchService } from './registration-intake-match.service.js';
 import type { RegistrationFieldEvidence } from './registration-document-extraction.types.js';
@@ -14,8 +15,8 @@ type CustomerRow = {
 
 function buildPrisma(rows: CustomerRow[]) {
   return {
-    customer: { findMany: jest.fn().mockResolvedValue(rows) },
-    vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+    customer: { findMany: vi.fn().mockResolvedValue(rows) },
+    vehicle: { findMany: vi.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
 }
 
@@ -171,8 +172,8 @@ function buildPrismaWithVehicles(
   vehicles: VehicleRow[],
 ) {
   return {
-    customer: { findMany: jest.fn().mockResolvedValue(customers) },
-    vehicle: { findMany: jest.fn().mockResolvedValue(vehicles) },
+    customer: { findMany: vi.fn().mockResolvedValue(customers) },
+    vehicle: { findMany: vi.fn().mockResolvedValue(vehicles) },
   } as unknown as PrismaService;
 }
 

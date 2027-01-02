@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { InternalServerErrorException } from '@nestjs/common';
 import { CloudTasksClient } from '@google-cloud/tasks';
 import { DomainEventConsumerCloudTasksService } from './domain-event-consumer-cloud-tasks.service.js';
@@ -30,7 +39,7 @@ describe('DomainEventConsumerCloudTasksService', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
@@ -38,15 +47,15 @@ describe('DomainEventConsumerCloudTasksService', () => {
   });
 
   function createService() {
-    const createTask = jest.spyOn(
+    const createTask = vi.spyOn(
       CloudTasksClient.prototype,
       'createTask',
-    ) as unknown as jest.Mock;
+    ) as unknown as Mock;
     createTask.mockResolvedValue([{ name: 'task' }]);
-    const getProjectId = jest.spyOn(
+    const getProjectId = vi.spyOn(
       CloudTasksClient.prototype,
       'getProjectId',
-    ) as unknown as jest.Mock;
+    ) as unknown as Mock;
     getProjectId.mockResolvedValue('auto-core-platform-test');
     return {
       service: new DomainEventConsumerCloudTasksService(),

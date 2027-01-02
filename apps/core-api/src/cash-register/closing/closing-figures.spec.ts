@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CashBusinessCase, CashMovementState, Prisma } from '@prisma/client';
 import { businessDay, countRunning, CLOSING_LOCK_MS } from '../cash-day.js';
 import {

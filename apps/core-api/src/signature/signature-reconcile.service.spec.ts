@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignatureEvidenceService } from './signature-evidence.service.js';
 import { SignatureFolderRefreshService } from './signature-folder-refresh.service.js';
 import { SignatureObservationService } from './signature-observation.service.js';
@@ -53,16 +54,16 @@ function setup(
   const storage = createFakePdfStorage();
   const handler: SignatureSubjectHandler = {
     kind: 'WORKSHOP_ESTIMATE',
-    buildDocument: jest.fn(),
-    applySigned: jest.fn().mockResolvedValue(undefined),
-    afterRefresh: jest
+    buildDocument: vi.fn(),
+    applySigned: vi.fn().mockResolvedValue(undefined),
+    afterRefresh: vi
       .fn()
       .mockResolvedValue(options.decision ?? { action: 'KEEP' }),
   };
   const registry = new SignatureSubjectHandlerRegistry();
   registry.register(handler);
   const { transitions } = createTransitionHarness(SignatureTransitionService);
-  const telemetry = { metric: jest.fn(), alert: jest.fn() };
+  const telemetry = { metric: vi.fn(), alert: vi.fn() };
   const observations = new SignatureObservationService(
     db.prisma as never,
     provider,
@@ -74,7 +75,7 @@ function setup(
   const requests = new SignatureRequestService(
     db.prisma as never,
     transitions,
-    { enqueue: jest.fn() } as never,
+    { enqueue: vi.fn() } as never,
     registry,
   );
   const refresher = new SignatureFolderRefreshService(
@@ -85,12 +86,12 @@ function setup(
     requests,
   );
   const credentials = {
-    resolve: jest
+    resolve: vi
       .fn()
       .mockReturnValue({ baseUrl: 'b', userId: 'u', apiKey: 'k' }),
   };
   const health = {
-    recordProviderFailure: jest.fn().mockResolvedValue(undefined),
+    recordProviderFailure: vi.fn().mockResolvedValue(undefined),
   };
   const service = new SignatureReconcileService(
     db.prisma as never,
@@ -107,7 +108,7 @@ function setup(
 
 describe('SignatureReconcileService', () => {
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('WHEN a folder is signed but never appeared in the pending list THEN the reconcile applies it', async () => {
     const { db, provider, handler, run } = setup();

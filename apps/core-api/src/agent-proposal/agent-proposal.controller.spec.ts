@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentProposalAuthorization } from './agent-proposal.authorization.js';
 import { AgentProposalController } from './agent-proposal.controller.js';
 import type { AgentProposalService } from './agent-proposal.service.js';
@@ -10,21 +11,21 @@ describe('AgentProposalController', () => {
 
   beforeEach(() => {
     mockService = {
-      listProposals: jest.fn().mockResolvedValue({ data: [] }),
-      approveProposal: jest.fn().mockResolvedValue({ id: 'p-1', status: 'EXECUTED' }),
-      rejectProposal: jest.fn().mockResolvedValue({ id: 'p-1', status: 'REJECTED' }),
-      createProposal: jest.fn().mockResolvedValue({ id: 'p-1', status: 'PENDING' }),
-      completeProposalManually: jest.fn().mockResolvedValue({ id: 'p-1', status: 'EXECUTED' }),
-      submitPendingAction: jest.fn().mockResolvedValue({ id: 'p-1', status: 'PENDING' }),
-      batchApplyProposals: jest.fn().mockResolvedValue({ results: [] }),
+      listProposals: vi.fn().mockResolvedValue({ data: [] }),
+      approveProposal: vi.fn().mockResolvedValue({ id: 'p-1', status: 'EXECUTED' }),
+      rejectProposal: vi.fn().mockResolvedValue({ id: 'p-1', status: 'REJECTED' }),
+      createProposal: vi.fn().mockResolvedValue({ id: 'p-1', status: 'PENDING' }),
+      completeProposalManually: vi.fn().mockResolvedValue({ id: 'p-1', status: 'EXECUTED' }),
+      submitPendingAction: vi.fn().mockResolvedValue({ id: 'p-1', status: 'PENDING' }),
+      batchApplyProposals: vi.fn().mockResolvedValue({ results: [] }),
     };
 
     mockAuth = {
-      assertSupervisor: jest.fn(),
+      assertSupervisor: vi.fn(),
     };
 
     mockResubmissions = {
-      resubmitProposal: jest.fn().mockResolvedValue({ id: 'p-2', status: 'PENDING' }),
+      resubmitProposal: vi.fn().mockResolvedValue({ id: 'p-2', status: 'PENDING' }),
     };
 
     controller = new AgentProposalController(mockService, mockAuth, mockResubmissions);

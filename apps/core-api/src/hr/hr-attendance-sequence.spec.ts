@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { AttendanceEventType as T } from '@prisma/client';
 import {
   assertNotInFuture,

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeSellerReadiness } from '../../site/legal-entity-readiness.js';
 import { DEFAULT_WORKSHOP_DEMO_SELLER_FIELDS } from './demo-legal-entity-seller.fixture.js';
 

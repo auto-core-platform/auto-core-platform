@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Controller, Get, Module, Post, UseGuards } from '@nestjs/common';
 import { AllowPlatformAdmin } from '../common/decorators/allow-platform-admin.decorator.js';
 import { Public } from '../common/decorators/public.decorator.js';

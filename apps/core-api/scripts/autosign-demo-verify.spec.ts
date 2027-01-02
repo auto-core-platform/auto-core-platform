@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   readConfig,
   runCli,
@@ -145,7 +145,7 @@ describe('readConfig', () => {
 describe('runVerification', () => {
   it('sends no network call and exits 2 when the secret is missing', async () => {
     const { network, requests } = fakeDemo();
-    const resolve = jest.spyOn(network, 'resolve');
+    const resolve = vi.spyOn(network, 'resolve');
     const stderr: string[] = [];
     const stdout: string[] = [];
     const code = await runCli({

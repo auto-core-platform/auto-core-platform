@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -17,31 +18,31 @@ describe('VehicleStockReportsService MCP scope', () => {
   let service: VehicleStockReportsService;
   const prisma = {
     vehicle: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-      aggregate: jest.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      aggregate: vi.fn(),
     },
     vehicleSale: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-      aggregate: jest.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      aggregate: vi.fn(),
     },
-    invoice: { aggregate: jest.fn() },
-    creditNote: { findMany: jest.fn() },
-    vehicleLedgerEntry: { findMany: jest.fn() },
-    legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-    site: { findMany: jest.fn().mockResolvedValue([]) },
+    invoice: { aggregate: vi.fn() },
+    creditNote: { findMany: vi.fn() },
+    vehicleLedgerEntry: { findMany: vi.fn() },
+    legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+    site: { findMany: vi.fn().mockResolvedValue([]) },
   };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue(TENANT_A) };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE),
-    listAuthorizedSiteIds: jest
+    getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE),
+    listAuthorizedSiteIds: vi
       .fn()
       .mockResolvedValue([SITE_ACTIVE, SITE_OTHER]),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma.vehicle.findMany.mockResolvedValue([]);
     prisma.vehicle.count.mockResolvedValue(0);
     prisma.vehicle.aggregate.mockResolvedValue({

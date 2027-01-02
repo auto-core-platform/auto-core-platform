@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -6,14 +7,14 @@ import { InventoryValueService } from './inventory-value.service.js';
 
 /** The caller works at site-a; `otherSiteActive` says whether site-b of the same company is open. */
 function setup(otherSiteActive: boolean) {
-  const groupBy = jest
+  const groupBy = vi
     .fn()
     .mockResolvedValue([
       { item_id: 'item-1', _sum: { quantity: new Prisma.Decimal(5) } },
     ]);
   const prisma = {
     site: {
-      findMany: jest.fn().mockImplementation(async ({ where }) =>
+      findMany: vi.fn().mockImplementation(async ({ where }) =>
         where.id?.in
           ? [
               {
@@ -31,7 +32,7 @@ function setup(otherSiteActive: boolean) {
     },
     inventoryTransaction: { groupBy },
     inventoryValuation: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           catalog_item_id: 'item-1',
           average_unit_cost: new Prisma.Decimal(10),
@@ -39,16 +40,16 @@ function setup(otherSiteActive: boolean) {
         },
       ]),
     },
-    catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
   const service = new InventoryValueService(
     prisma,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService,
     {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-a']),
-      resolveSiteId: jest.fn().mockResolvedValue('site-a'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-a']),
+      resolveSiteId: vi.fn().mockResolvedValue('site-a'),
     } as unknown as SiteContextService,
   );
   return { groupBy, service };

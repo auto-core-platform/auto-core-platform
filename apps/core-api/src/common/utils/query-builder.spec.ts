@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { QueryBuilder } from './query-builder.js';
 
 describe('QueryBuilder', () => {

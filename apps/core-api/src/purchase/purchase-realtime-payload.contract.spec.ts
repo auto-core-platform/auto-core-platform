@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildAllModelsHandlers,
   runWithTenant,
@@ -30,20 +31,20 @@ describe('purchase realtime payloads carry only ids, status and siteId (AUT-2508
       handlers.create.call(undefined, {
         model,
         args: { data: {} },
-        query: jest.fn().mockResolvedValue(SENSITIVE_ROW),
+        query: vi.fn().mockResolvedValue(SENSITIVE_ROW),
       }),
     );
     await runWithTenant(() =>
       handlers.updateMany.call(
         {
           [model.charAt(0).toLowerCase() + model.slice(1)]: {
-            findMany: jest.fn().mockResolvedValue([{ id: 'row-2' }]),
+            findMany: vi.fn().mockResolvedValue([{ id: 'row-2' }]),
           },
         },
         {
           model,
           args: { where: { id: 'row-2' } },
-          query: jest.fn().mockResolvedValue({ count: 1 }),
+          query: vi.fn().mockResolvedValue({ count: 1 }),
         },
       ),
     );

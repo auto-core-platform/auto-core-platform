@@ -1,16 +1,16 @@
 import type { ArgumentsHost } from '@nestjs/common';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter.js';
 import { TypstRenderError } from './typst-render.error.js';
 import { assertPdfRenderableText } from './typst-snapshot.js';
 
 /** What a client gets for `error` in production, where only client-safe codes pass. */
 function answer(error: unknown) {
-  const json = jest.fn();
+  const json = vi.fn();
   const response = {
-    status: jest.fn(() => ({ json })),
+    status: vi.fn(() => ({ json })),
     getHeader: () => undefined,
-    setHeader: jest.fn(),
+    setHeader: vi.fn(),
     headersSent: false,
   };
   const host = {

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { TransactionType } from '@prisma/client';
 import { loadSiteCutoverDays } from './site-cutover-day.js';
 
@@ -15,7 +16,7 @@ function setup({ openings = [], firstBooking, firstIssue }: Booked) {
     instant
       ? [{ site_id: SITE.id, _min: { createdAt: new Date(instant) } }]
       : [];
-  const groupBy = jest.fn(
+  const groupBy = vi.fn(
     ({ where }: { where: { type?: TransactionType | object } }) => {
       if (where.type === TransactionType.INITIAL_BALANCE) {
         return Promise.resolve(

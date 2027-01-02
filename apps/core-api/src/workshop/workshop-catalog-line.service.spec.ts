@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -74,58 +75,58 @@ function createLaborToken(overrides: Record<string, unknown> = {}): string {
 describe('WorkshopCatalogLineService', () => {
   let service: WorkshopCatalogLineService;
   const mockPrisma = {
-    $transaction: jest.fn(),
-    $queryRaw: jest.fn(),
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
     invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
-      create: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
+      create: vi.fn(),
     },
-    standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
+    standardFee: { findFirst: vi.fn().mockResolvedValue(null) },
     revenueGroup: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     catalogItem: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
     },
     brand: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
     },
     catalogProviderSettings: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     workshopOrder: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
-    vehicle: { findFirst: jest.fn() },
-    catalogOemConcernMake: { findFirst: jest.fn() },
+    vehicle: { findFirst: vi.fn() },
+    catalogOemConcernMake: { findFirst: vi.fn() },
     laborCategory: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
-    partsReservation: { findMany: jest.fn(), create: jest.fn() },
-    inventoryStock: { findMany: jest.fn(), findFirst: jest.fn() },
-    inventoryTransaction: { findFirst: jest.fn() },
-    stockTransferLine: { findFirst: jest.fn() },
-    purchaseOrderItem: { findFirst: jest.fn() },
-    catalogItemDefaultLocation: { findMany: jest.fn() },
+    partsReservation: { findMany: vi.fn(), create: vi.fn() },
+    inventoryStock: { findMany: vi.fn(), findFirst: vi.fn() },
+    inventoryTransaction: { findFirst: vi.fn() },
+    stockTransferLine: { findFirst: vi.fn() },
+    purchaseOrderItem: { findFirst: vi.fn() },
+    catalogItemDefaultLocation: { findMany: vi.fn() },
   };
-  const mockAtp = { reserveOnHand: jest.fn() };
+  const mockAtp = { reserveOnHand: vi.fn() };
   const mockTenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: 'ADMIN',
       tenantId: TENANT_ID,
       userId: 'user-1',
@@ -140,14 +141,14 @@ describe('WorkshopCatalogLineService', () => {
         { provide: TenantContextService, useValue: mockTenantContext },
         {
           provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+          useValue: { getSiteId: vi.fn().mockResolvedValue('site-1') },
         },
         { provide: AtpService, useValue: mockAtp },
       ],
     }).compile();
 
     service = module.get(WorkshopCatalogLineService);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.$transaction.mockImplementation(
       (callback: (tx: typeof mockPrisma) => unknown) => callback(mockPrisma),
     );

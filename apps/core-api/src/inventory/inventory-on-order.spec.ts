@@ -1,11 +1,12 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 
 const dec = (value: number) => new Prisma.Decimal(value);
 
 function makeDb(poLines: unknown[], transferLines: unknown[]) {
-  const poFindMany = jest.fn().mockResolvedValue(poLines);
-  const trFindMany = jest.fn().mockResolvedValue(transferLines);
+  const poFindMany = vi.fn().mockResolvedValue(poLines);
+  const trFindMany = vi.fn().mockResolvedValue(transferLines);
   const db = {
     purchaseOrderItem: { findMany: poFindMany },
     stockTransferLine: { findMany: trFindMany },

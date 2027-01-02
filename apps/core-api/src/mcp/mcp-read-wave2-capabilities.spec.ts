@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { appendWave2ReadCapabilities } from './mcp-read-wave2-capabilities.js';
 import type { McpCapability } from './mcp-capabilities.service.js';
 

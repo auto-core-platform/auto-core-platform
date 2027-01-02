@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { orderAlreadyDelivered } from '../helpers/sales-order-cancel.helpers.js';
@@ -28,11 +29,11 @@ const deadlock = () =>
 /** `$transaction` stands for the whole handover; its body is covered by sales-delivery.e2e-spec.ts. */
 function setup() {
   const prisma = {
-    $transaction: jest.fn().mockResolvedValue(stored),
-    salesDelivery: { findFirst: jest.fn().mockResolvedValue(null) },
-    user: { findFirst: jest.fn(), findUnique: jest.fn() },
+    $transaction: vi.fn().mockResolvedValue(stored),
+    salesDelivery: { findFirst: vi.fn().mockResolvedValue(null) },
+    user: { findFirst: vi.fn(), findUnique: vi.fn() },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ user_id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ user_id: 'user-1' }),
     },
   };
   const user = { userId: 'firebase-1', tenantId: 't-1', role: 'SALES' };
@@ -41,10 +42,10 @@ function setup() {
   const service = new SalesDeliveryService(
     prisma as any,
     {
-      getTenantId: jest.fn().mockResolvedValue('t-1'),
+      getTenantId: vi.fn().mockResolvedValue('t-1'),
       getAuthenticatedUser: () => user,
     } as any,
-    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as any,
+    { listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']) } as any,
     {} as any,
     {} as any,
     {} as any,

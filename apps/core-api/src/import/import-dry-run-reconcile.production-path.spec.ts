@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType } from '@prisma/client';
 import { serializeCsv, parseCsvFile } from './csv-parse.util.js';
 import { planCustomerDryRun } from './customer-import.dry-run.js';
@@ -125,11 +126,11 @@ describe('dry-run reconcile production paths', () => {
         ),
       );
       const prisma = {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-        externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
-        customer: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+        externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
+        customer: { findMany: vi.fn().mockResolvedValue([]) },
         importJobRow: {
-          findMany: jest.fn().mockResolvedValue(
+          findMany: vi.fn().mockResolvedValue(
             [1, 501].map((rowNo) => ({
               row_no: rowNo,
               external_id: 'DUPLICATE',
@@ -206,9 +207,9 @@ describe('dry-run reconcile production paths', () => {
       Buffer.from(serializeCsv(Object.values(mapping), dataRows), 'utf8'),
     );
     const prisma = {
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
       externalIdMapping: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             entity_type: ImportEntityType.VEHICLE,
             external_id: 'VEH-SAME',
@@ -221,14 +222,14 @@ describe('dry-run reconcile production paths', () => {
           },
         ]),
       },
-      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
       vehicle: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ id: 'veh-1', customer_id: 'cust-1' }]),
       },
       importJobRow: {
-        findMany: jest.fn().mockResolvedValue(
+        findMany: vi.fn().mockResolvedValue(
           dataRows.map((row, index) => ({
             row_no: index + 1,
             external_id: row[0],
@@ -309,10 +310,10 @@ describe('dry-run reconcile production paths', () => {
       normalized_json: {},
     }));
     const prisma = {
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
-      customer: { findMany: jest.fn().mockResolvedValue([]) },
-      importJobRow: { findMany: jest.fn().mockResolvedValue(jobRows) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
+      customer: { findMany: vi.fn().mockResolvedValue([]) },
+      importJobRow: { findMany: vi.fn().mockResolvedValue(jobRows) },
     };
     const units = await computeImportDryRunReconcileUnits(prisma as never, {
       tenantId: 't',

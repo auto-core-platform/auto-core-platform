@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
 
 const storedDay = (isoDay: string) => new Date(`${isoDay}T00:00:00.000Z`);

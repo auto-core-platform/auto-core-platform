@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   type HttpException,
@@ -49,7 +50,7 @@ function thrownResponse(fn: () => unknown): unknown {
 
 describe('workshop-pick-allocation.helpers', () => {
   const mockTx = mockPrisma as unknown as Prisma.TransactionClient;
-  const mockLockRows = jest.fn().mockResolvedValue(undefined);
+  const mockLockRows = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
     resetWorkshopMocks();

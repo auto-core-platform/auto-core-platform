@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { resolveCountryPack } from '../common/country-pack/country-pack.registry.js';
 import {

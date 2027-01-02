@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import 'reflect-metadata';
 import { HrAttendanceSchedulerService } from '../hr/hr-attendance-scheduler.service.js';
 import { MechanicSchedulerService } from '../mechanic/mechanic-scheduler.service.js';

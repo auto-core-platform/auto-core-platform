@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InternalServerErrorException } from '@nestjs/common';
 import {
   resolvePdfGenerationDispatch,
@@ -60,21 +61,21 @@ describe('enqueueOrGeneratePdf', () => {
     tenantId: 'tenant-1',
     targetBaseUrl: 'https://worker.example.com/api',
     cloudTasks: {
-      isEnabled: jest.fn(),
-      enqueuePdfGeneration: jest.fn(),
+      isEnabled: vi.fn(),
+      enqueuePdfGeneration: vi.fn(),
     },
     logger: {
-      warn: jest.fn(),
-      error: jest.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     },
-    clearError: jest.fn().mockResolvedValue(undefined),
-    generateInline: jest.fn().mockResolvedValue({ generated: true }),
-    storeEnqueueError: jest.fn().mockResolvedValue(undefined),
-    onEnqueueError: jest.fn(),
+    clearError: vi.fn().mockResolvedValue(undefined),
+    generateInline: vi.fn().mockResolvedValue({ generated: true }),
+    storeEnqueueError: vi.fn().mockResolvedValue(undefined),
+    onEnqueueError: vi.fn(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('generates inline directly when dispatch resolves to inline', async () => {

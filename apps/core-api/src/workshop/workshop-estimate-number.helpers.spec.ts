@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import {
   calendarYearInVienna,
@@ -15,7 +16,7 @@ describe('workshop estimate numbering', () => {
   });
 
   it('issues KV-YYYY-XXXX from the tenant and year counter', async () => {
-    const upsert = jest.fn().mockResolvedValue({ current: 7 });
+    const upsert = vi.fn().mockResolvedValue({ current: 7 });
     const tx = {
       workshopEstimateSequence: { upsert },
     } as unknown as Prisma.TransactionClient;

@@ -93,7 +93,7 @@ Do **not** merge raw Dependabot major bumps of `typescript` to 7.x without this 
 ### Positive
 
 - TS 7 native compiler speed and language semantics for `tsc` builds in both apps.
-- ESLint and Jest keep working via the TS 6 shim without forking parser config.
+- ESLint and Jest (since AUT-4971 only the backend E2E specs) keep working via the TS 6 shim without forking parser config.
 - OpenAPI generation and Prisma seeding remain stable on `ts-node`.
 
 ### Negative

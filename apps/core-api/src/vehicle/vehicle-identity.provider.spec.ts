@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'vitest';
 import { SandboxVehicleIdentityProvider } from './vehicle-identity.provider.js';
 
 describe('SandboxVehicleIdentityProvider availability', () => {

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   type ExecutionContext,
@@ -19,40 +20,40 @@ const tenantId = 'tenant-1';
 
 const mockPrisma = {
   catalogProviderSettings: {
-    findFirst: jest.fn(),
-    findFirstOrThrow: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
+    findFirst: vi.fn(),
+    findFirstOrThrow: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
   catalogOemConcern: {
-    updateMany: jest.fn(),
-    upsert: jest.fn(),
-    findMany: jest.fn(),
-    findFirst: jest.fn(),
+    updateMany: vi.fn(),
+    upsert: vi.fn(),
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
   },
   catalogOemConcernMake: {
-    findMany: jest.fn(),
-    deleteMany: jest.fn(),
-    upsert: jest.fn(),
+    findMany: vi.fn(),
+    deleteMany: vi.fn(),
+    upsert: vi.fn(),
   },
   laborCategory: {
-    findFirst: jest.fn(),
+    findFirst: vi.fn(),
   },
   brand: {
-    findMany: jest.fn(),
+    findMany: vi.fn(),
   },
-  $transaction: jest.fn(),
+  $transaction: vi.fn(),
 };
 
 const mockTenantContext = {
-  getTenantId: jest.fn().mockResolvedValue(tenantId),
+  getTenantId: vi.fn().mockResolvedValue(tenantId),
 };
 
 describe('CatalogProviderSettingsService', () => {
   let service: CatalogProviderSettingsService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockTenantContext.getTenantId.mockResolvedValue(tenantId);
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
@@ -425,7 +426,7 @@ describe('CatalogProviderSettingsService adapter ids (AUT-2603)', () => {
   };
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockTenantContext.getTenantId.mockResolvedValue(tenantId);
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
@@ -505,7 +506,7 @@ describe('CatalogProviderSettingsService.testConnection', () => {
   );
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockTenantContext.getTenantId.mockResolvedValue(tenantId);
   });
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isInvoiceSnapshot, parseInvoiceSnapshot } from './invoice-snapshot.validation.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 

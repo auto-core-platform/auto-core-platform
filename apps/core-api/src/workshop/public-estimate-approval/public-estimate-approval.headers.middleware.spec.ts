@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import { PublicEstimateApprovalHeadersMiddleware } from './public-estimate-approval.headers.middleware.js';
 
 function runMiddleware(url: string) {
-  const setHeader = jest.fn();
-  const next = jest.fn();
+  const setHeader = vi.fn();
+  const next = vi.fn();
   new PublicEstimateApprovalHeadersMiddleware().use(
     { originalUrl: url, url } as Request,
     { setHeader } as unknown as Response,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -440,7 +441,7 @@ describe('vehicle-purchase.helpers', () => {
     it('throws ConflictException when updateMany affects 0 rows', async () => {
       const tx = {
         vehiclePurchase: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as any;
 
@@ -458,8 +459,8 @@ describe('vehicle-purchase.helpers', () => {
     it('returns linked purchase on success', async () => {
       const tx = {
         vehiclePurchase: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'p1', vehicle_id: 'v1' }),
         },
@@ -479,8 +480,8 @@ describe('vehicle-purchase.helpers', () => {
   /** A known vehicle without owner, parties or open orders. */
   function noWarnings() {
     return {
-      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
     };
   }
 
@@ -488,10 +489,10 @@ describe('vehicle-purchase.helpers', () => {
     it('throws ConflictException when updateMany returns count 0', async () => {
       const tx = {
         ...noWarnings(),
-        brand: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+        brand: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
         vehicle: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as any;
 
@@ -540,7 +541,7 @@ describe('vehicle-purchase.helpers', () => {
     it('rejects a differing year without the explicit flag and writes nothing', async () => {
       const tx = {
         ...noWarnings(),
-        vehicle: { updateMany: jest.fn() },
+        vehicle: { updateMany: vi.fn() },
       } as any;
 
       await expect(
@@ -587,9 +588,9 @@ describe('vehicle-purchase.helpers', () => {
 
     it('overwrites with the flag, scoped by tenant_id', async () => {
       const tx = {
-        brand: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+        brand: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicle: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       } as any;
 
       await expect(
@@ -619,9 +620,9 @@ describe('vehicle-purchase.helpers', () => {
   describe('updateExistingStockVehicleHelper make brand (AUT-2148)', () => {
     it('re-resolves make_brand_id from the purchase make', async () => {
       const tx = {
-        brand: { findFirst: jest.fn().mockResolvedValue({ id: 9 }) },
-        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+        brand: { findFirst: vi.fn().mockResolvedValue({ id: 9 }) },
+        vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicle: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       } as any;
 
       await expect(
@@ -656,16 +657,16 @@ describe('vehicle-purchase.helpers', () => {
   describe('createNewStockVehicleHelper', () => {
     it('maps a P2002 race to the VIN-in-stock code without querying the aborted transaction', async () => {
       const tx = {
-        brand: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+        brand: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
         vehicle: {
-          create: jest.fn().mockRejectedValue(
+          create: vi.fn().mockRejectedValue(
             new Prisma.PrismaClientKnownRequestError('duplicate', {
               code: 'P2002',
               clientVersion: '7.0.0',
             }),
           ),
-          findFirst: jest.fn(),
+          findFirst: vi.fn(),
         },
       } as any;
 
@@ -681,7 +682,7 @@ describe('vehicle-purchase.helpers', () => {
   describe('findStockVehicleIdByVin / assertVinNotInStock', () => {
     const clientWith = (found: { id: string } | null) =>
       ({
-        vehicle: { findFirst: jest.fn().mockResolvedValue(found) },
+        vehicle: { findFirst: vi.fn().mockResolvedValue(found) },
       }) as unknown as Parameters<typeof findStockVehicleIdByVin>[0];
 
     it('looks up the normalized (upper-cased) VIN, scoped by tenant_id and active stock', async () => {

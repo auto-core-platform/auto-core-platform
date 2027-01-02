@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { ValidationError, validate } from 'class-validator';
 import { INSPECTION_NOTES_MAX_LENGTH } from '../../workshop/workshop-inspection-limits.js';

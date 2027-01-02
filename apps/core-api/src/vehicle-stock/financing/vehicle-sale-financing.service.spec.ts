@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { assertBuyerIsNotDriver } from './vehicle-sale-financing.errors.js';
 import { VehicleSaleFinancingService } from './vehicle-sale-financing.service.js';
@@ -15,24 +15,24 @@ const leasing = {
 function invoicedLeasing() {
   const tx = {
     vehicleSale: {
-      updateMany: jest.fn(async (_args: unknown) => ({ count: 1 })),
+      updateMany: vi.fn(async (_args: unknown) => ({ count: 1 })),
     },
-    vehicleSaleFinancing: { upsert: jest.fn(async (_args: unknown) => ({})) },
+    vehicleSaleFinancing: { upsert: vi.fn(async (_args: unknown) => ({})) },
     vehicleParty: {
-      deleteMany: jest.fn(async () => ({ count: 0 })),
-      updateMany: jest.fn(async () => ({ count: 0 })),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+      updateMany: vi.fn(async () => ({ count: 0 })),
     },
-    user: { findFirst: jest.fn(async () => null) },
+    user: { findFirst: vi.fn(async () => null) },
   };
   const sales = {
-    assertSellable: jest.fn(async () => {
+    assertSellable: vi.fn(async () => {
       throw new Error('the car is not in stock');
     }),
-    findOne: jest.fn(async () => ({ id: 'sale' })),
+    findOne: vi.fn(async () => ({ id: 'sale' })),
   };
   const prisma = {
     vehicleSale: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         id: 'sale',
         status: 'INVOICED',
         site_id: null,
@@ -54,7 +54,7 @@ function invoicedLeasing() {
     } as never,
     { listAuthorizedSiteIds: async () => ['site'] } as never,
     sales as never,
-    { recordTenantMutation: jest.fn(async () => undefined) } as never,
+    { recordTenantMutation: vi.fn(async () => undefined) } as never,
     { getSource: () => 'API' } as never,
   );
   return { service, sales, tx };

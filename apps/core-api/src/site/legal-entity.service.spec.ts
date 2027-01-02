@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { RksvMode } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -7,18 +8,18 @@ import { LegalEntityService } from './legal-entity.service.js';
 
 describe('LegalEntityService document-branding retention', () => {
   it('blocks hard deletion while a branding profile retains the entity', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
+    const findFirst = vi.fn().mockResolvedValue({
       id: 'entity-1',
       documentBrandProfile: { id: 'profile-1' },
       _count: { sites: 0, documentBrandAssets: 0 },
     });
-    const deleteEntity = jest.fn();
+    const deleteEntity = vi.fn();
     const prisma = {
       legalEntity: { findFirst, delete: deleteEntity },
     } as unknown as PrismaService;
     const tenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService;
     const service = new LegalEntityService(prisma, tenantContext);
 
@@ -58,22 +59,22 @@ describe('LegalEntityService rksvMode guard (AUT-1071)', () => {
   };
 
   function createService(updatedMode: RksvMode = RksvMode.OFF) {
-    const update = jest.fn().mockResolvedValue({
+    const update = vi.fn().mockResolvedValue({
       ...existingEntity,
       rksv_mode: updatedMode,
     });
     const prisma = {
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue(existingEntity),
+        findFirst: vi.fn().mockResolvedValue(existingEntity),
       },
-      $transaction: jest.fn(
+      $transaction: vi.fn(
         async (cb: (tx: unknown) => Promise<unknown>) =>
           cb({ legalEntity: { update } }),
       ),
     } as unknown as PrismaService;
     const tenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService;
     return { service: new LegalEntityService(prisma, tenantContext), update };
   }
@@ -118,22 +119,22 @@ describe('LegalEntityService rksvMode guard (AUT-1071)', () => {
       ...existingEntity,
       rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
     };
-    const update = jest.fn().mockResolvedValue({
+    const update = vi.fn().mockResolvedValue({
       ...alreadyAcpEntity,
       address_street: 'Neuer Weg 2',
     });
     const prisma = {
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue(alreadyAcpEntity),
+        findFirst: vi.fn().mockResolvedValue(alreadyAcpEntity),
       },
-      $transaction: jest.fn(
+      $transaction: vi.fn(
         async (cb: (tx: unknown) => Promise<unknown>) =>
           cb({ legalEntity: { update } }),
       ),
     } as unknown as PrismaService;
     const tenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService;
     const service = new LegalEntityService(prisma, tenantContext);
 
@@ -158,12 +159,12 @@ describe('LegalEntityService rksvMode guard (AUT-1071)', () => {
 
 describe('LegalEntityService conflict codes (AUT-1649)', () => {
   const tenantContext = {
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   } as unknown as TenantContextService;
 
   it('rejects a duplicate name on rename with LEGAL_ENTITY_NAME_TAKEN in the tenant scope', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn()
       .mockResolvedValueOnce({ id: 'entity-1', name: 'A', is_active: true })
       .mockResolvedValueOnce({ id: 'entity-2' });
@@ -184,16 +185,16 @@ describe('LegalEntityService conflict codes (AUT-1649)', () => {
 
   it('rejects deactivation with LEGAL_ENTITY_HAS_ACTIVE_SITES while a site is active', async () => {
     const tx = {
-      legalEntity: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
+      legalEntity: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      site: { findFirst: vi.fn().mockResolvedValue({ id: 'site-1' }) },
     };
     const prisma = {
       legalEntity: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'entity-1', name: 'A', is_active: true }),
       },
-      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
     } as unknown as PrismaService;
     const service = new LegalEntityService(prisma, tenantContext);
 

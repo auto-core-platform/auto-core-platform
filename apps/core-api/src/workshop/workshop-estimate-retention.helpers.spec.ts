@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import {
   endOfDecemberRetention,
@@ -31,16 +32,16 @@ describe('workshop estimate retention', () => {
   ])(
     'extends sent versions of an invoiced order (%s) by %i years and never shortens them',
     async (country, years) => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 2 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 2 });
       const tx = {
         workshopEstimate: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'estimate-1',
             site: { legal_entity: { country_iso: country } },
           }),
         },
         workshopEstimateVersion: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             { id: 'v1', sent_at: new Date('2026-06-01T10:00:00.000Z') },
             { id: 'v2', sent_at: new Date('2026-09-01T10:00:00.000Z') },
           ]),
@@ -71,17 +72,17 @@ describe('workshop estimate retention', () => {
   );
 
   it('counts a never sent, frozen version by the day it was frozen (AUT-4737)', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'by-phone',
         sent_at: null,
         valid_from: new Date('2026-06-01T10:00:00.000Z'),
       },
     ]);
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
       workshopEstimate: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'estimate-1',
           site: { legal_entity: { country_iso: 'AT' } },
         }),
@@ -101,10 +102,10 @@ describe('workshop estimate retention', () => {
   });
 
   it('does nothing when the order has no estimate', async () => {
-    const updateMany = jest.fn();
+    const updateMany = vi.fn();
     const tx = {
-      workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
-      workshopEstimateVersion: { findMany: jest.fn(), updateMany },
+      workshopEstimate: { findFirst: vi.fn().mockResolvedValue(null) },
+      workshopEstimateVersion: { findMany: vi.fn(), updateMany },
     } as unknown as Prisma.TransactionClient;
 
     await expect(

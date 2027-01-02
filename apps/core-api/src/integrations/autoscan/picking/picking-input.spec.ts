@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parsePickInput, readListNumber } from './picking-input.js';
 
 const request = (fields: Record<string, string>) => ({
@@ -17,7 +18,7 @@ describe('PickLineItem input (AUT-2443)', () => {
   });
 
   it.each(['0', '2', '0.5', '', 'abc'])(
-    'refuses the quantity %p: only one whole set is picked',
+    'refuses the quantity %o: only one whole set is picked',
     (PickedQuantity) => {
       expect(() => parsePickInput(request({ PickedQuantity }))).toThrow(
         expect.objectContaining({ soapStatusCode: 'A10604' }),

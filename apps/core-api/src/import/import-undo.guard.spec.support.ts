@@ -1,3 +1,4 @@
+import { vi, type Mock } from 'vitest';
 import type { UndoGuardPrismaClient } from './import-undo.types.js';
 
 export const GUARD_MODELS = [
@@ -43,13 +44,13 @@ export const GUARD_MODELS = [
 
 export type GuardModel = (typeof GUARD_MODELS)[number];
 
-export type MockDelegate = { findMany: jest.Mock };
+export type MockDelegate = { findMany: Mock };
 
 /** Doubles every model the undo guard reads; each delegate starts empty. */
 export function createMockClient(): UndoGuardPrismaClient {
   const client: Record<string, MockDelegate> = {};
   for (const model of GUARD_MODELS) {
-    client[model] = { findMany: jest.fn().mockResolvedValue([]) };
+    client[model] = { findMany: vi.fn().mockResolvedValue([]) };
   }
   return client as unknown as UndoGuardPrismaClient;
 }

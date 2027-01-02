@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
@@ -7,26 +8,26 @@ const VEHICLE = '22222222-2222-4222-8222-222222222222';
 
 function build(role: string | null = 'ADMIN') {
   const prisma = {
-    workshopOrder: { findFirst: jest.fn(), findFirstOrThrow: jest.fn() },
+    workshopOrder: { findFirst: vi.fn(), findFirstOrThrow: vi.fn() },
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue({ customer_id: CUSTOMER }),
+      findFirst: vi.fn().mockResolvedValue({ customer_id: CUSTOMER }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const tenantContext = {
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role, userId: 'u-1' }),
-    getTenantId: jest.fn().mockResolvedValue('t1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role, userId: 'u-1' }),
+    getTenantId: vi.fn().mockResolvedValue('t1'),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('s1') };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue('s1') };
   const intake = {
-    createForEstimate: jest
+    createForEstimate: vi
       .fn()
       .mockResolvedValue({ id: 'o1', order_number: 'WO-1' }),
   };
   const estimates = {
-    createForOrder: jest.fn().mockResolvedValue({
+    createForOrder: vi.fn().mockResolvedValue({
       id: 'e1',
       estimate_number: 'KV-2026-0001',
       versions: [{ id: 'v1', version: 1 }],

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 
@@ -15,27 +16,27 @@ function createMockTx(options: {
     credit_note_prefix: options.prefix ?? 'GS-{YYYY}-',
     lock_date: null,
   };
-  const upsert = jest
+  const upsert = vi
     .fn()
     .mockResolvedValue({ current: options.sequenceCurrent ?? 1 });
   const issued = options.issued ?? [];
   const tx = {
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         timezone: options.siteTimezone ?? 'Europe/Vienna',
       }),
     },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue(settings),
-      update: jest.fn().mockResolvedValue(settings),
+      findFirst: vi.fn().mockResolvedValue(settings),
+      update: vi.fn().mockResolvedValue(settings),
     },
     creditNoteSequence: { upsert },
     creditNote: {
-      count: jest.fn(
+      count: vi.fn(
         ({ where }: { where: { credit_number: string } }) =>
           issued.filter((number) => number === where.credit_number).length,
       ),
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(issued.map((credit_number) => ({ credit_number }))),
     },

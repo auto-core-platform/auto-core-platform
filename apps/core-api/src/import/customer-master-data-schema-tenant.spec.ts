@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   callTenantIsolatedQuery,
   MASTER_DATA_SCHEMA_TENANT_ID,
@@ -6,7 +7,7 @@ import {
 
 describe('customer master data schema (tenant isolation)', () => {
   it('scopes LaborPriceGroup queries by tenant_id', async () => {
-    const query = jest.fn().mockResolvedValue([]);
+    const query = vi.fn().mockResolvedValue([]);
 
     await runMasterDataSchemaWithTenant(() =>
       callTenantIsolatedQuery('LaborPriceGroup', 'findMany', { where: {} }, query),

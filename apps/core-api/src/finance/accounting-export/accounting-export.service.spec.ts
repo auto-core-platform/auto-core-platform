@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -7,22 +7,22 @@ import {
 import { Prisma } from '@prisma/client';
 
 const SMALL_LIMITS = { maxCsvBytes: 100, maxDocumentsPerRun: 2 };
-const mockSerialize = jest.fn<(input: unknown) => unknown>();
-const mockFlatten = jest.fn<(candidates: unknown[]) => unknown[]>();
-const mockCollectBlockers = jest.fn<(candidates: unknown[]) => unknown[]>();
+const mockSerialize = vi.fn<(input: unknown) => unknown>();
+const mockFlatten = vi.fn<(candidates: unknown[]) => unknown[]>();
+const mockCollectBlockers = vi.fn<(candidates: unknown[]) => unknown[]>();
 const mockLoadCandidates =
-  jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
+  vi.fn<(...args: unknown[]) => Promise<unknown[]>>();
 
-jest.unstable_mockModule('../../site/site.authorization.js', () => ({
+vi.doMock('../../site/site.authorization.js', () => ({
   requireActiveCurrentUser: async () => ({ id: 'user-1' }),
 }));
 const mockAssertCompleteScope =
-  jest.fn<(...args: unknown[]) => Promise<void>>();
-jest.unstable_mockModule('./accounting-export-scope.js', () => ({
+  vi.fn<(...args: unknown[]) => Promise<void>>();
+vi.doMock('./accounting-export-scope.js', () => ({
   listAccountingExportSites: async () => [{ id: 'site-1' }],
   assertCompleteAccountingExportScope: mockAssertCompleteScope,
 }));
-jest.unstable_mockModule('./accounting-export-period.js', () => ({
+vi.doMock('./accounting-export-period.js', () => ({
   assertValidExportDateRange: (from: string, to: string) => ({
     dateFrom: new Date(from),
     dateTo: new Date(to),
@@ -32,12 +32,12 @@ jest.unstable_mockModule('./accounting-export-period.js', () => ({
   buildExportDocumentDateFilter: () => ({}),
   buildExportInstantFilter: () => ({}),
 }));
-jest.unstable_mockModule('./accounting-export-hash.js', () => ({
+vi.doMock('./accounting-export-hash.js', () => ({
   hashAccountingExportRequest: () => 'request-hash',
   computePreviewHash: () => 'preview-hash',
   computeSnapshotHash: () => 'snapshot-hash',
 }));
-jest.unstable_mockModule('./accounting-export-candidates.js', () => ({
+vi.doMock('./accounting-export-candidates.js', () => ({
   loadAccountingExportCandidates: mockLoadCandidates,
   loadTenantOwnershipBlockers: async () => [],
   flattenBookingRows: mockFlatten,
@@ -46,7 +46,7 @@ jest.unstable_mockModule('./accounting-export-candidates.js', () => ({
   computeSignedTotals: () => ({}),
 }));
 const filenameInputs: unknown[] = [];
-jest.unstable_mockModule('./accounting-export-serializer.registry.js', () => ({
+vi.doMock('./accounting-export-serializer.registry.js', () => ({
   exportProfileCanGenerate: () => true,
   buildAccountingExportFilenameForRun: () => 'run.csv',
   resolveAccountingExportSerializer: () => ({
@@ -112,8 +112,8 @@ type Fn = (...args: unknown[]) => Promise<unknown>;
 
 function buildService(createImpl: Fn = async () => existingRow) {
   const accountingExport = {
-    findFirst: jest.fn<Fn>(),
-    findMany: jest.fn<Fn>(async () => []),
+    findFirst: vi.fn<Fn>(),
+    findMany: vi.fn<Fn>(async () => []),
   };
   const tx = {
     financeSettings: { findFirst: async () => ({ lock_date: null }) },
@@ -123,12 +123,12 @@ function buildService(createImpl: Fn = async () => existingRow) {
     legalEntityAccountingProfile: { findFirst: async () => profile },
     legalEntity: { findFirst: async () => ({ name: 'Müller & Söhne GmbH' }) },
     accountingExport: {
-      create: jest.fn<Fn>(createImpl),
-      aggregate: jest.fn<Fn>(async () => ({ _max: { file_sequence: 1 } })),
-      findMany: jest.fn<Fn>(async () => []),
+      create: vi.fn<Fn>(createImpl),
+      aggregate: vi.fn<Fn>(async () => ({ _max: { file_sequence: 1 } })),
+      findMany: vi.fn<Fn>(async () => []),
     },
-    $queryRaw: jest.fn<Fn>(async () => []),
-    auditLog: { create: jest.fn<Fn>(async () => ({})) },
+    $queryRaw: vi.fn<Fn>(async () => []),
+    auditLog: { create: vi.fn<Fn>(async () => ({})) },
   };
   const prisma = {
     legalEntity: { findFirst: async () => ({ id: 'le-1' }) },
@@ -146,7 +146,7 @@ function buildService(createImpl: Fn = async () => existingRow) {
     },
     siteMembership: { findMany: async () => [{ site_id: 'site-1' }] },
     accountingExport,
-    auditLog: { create: jest.fn<Fn>(async () => ({})) },
+    auditLog: { create: vi.fn<Fn>(async () => ({})) },
     $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
   };
   const tenantContext = {
@@ -162,7 +162,7 @@ function buildService(createImpl: Fn = async () => existingRow) {
 
 describe('AccountingExportService.generate (characterisation)', () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockCollectBlockers.mockReturnValue([]);
     mockLoadCandidates.mockResolvedValue([{ blockers: [] }]);
     mockFlatten.mockReturnValue([{}]);
@@ -371,11 +371,11 @@ describe('AccountingExportService.list (characterisation)', () => {
   ];
 
   const prisma = {
-    accountingExport: { findMany: jest.fn<() => Promise<unknown>>() },
-    site: { findMany: jest.fn<() => Promise<unknown>>() },
-    siteMembership: { findMany: jest.fn<() => Promise<unknown>>() },
+    accountingExport: { findMany: vi.fn<() => Promise<unknown>>() },
+    site: { findMany: vi.fn<() => Promise<unknown>>() },
+    siteMembership: { findMany: vi.fn<() => Promise<unknown>>() },
     legalEntityAccountingProfile: { findMany: async () => [] },
-    tenantMember: { findMany: jest.fn<() => Promise<unknown>>() },
+    tenantMember: { findMany: vi.fn<() => Promise<unknown>>() },
   };
 
   beforeEach(() => {
@@ -474,7 +474,7 @@ describe('AUT-2226: unwritable booking text blocks preview and generate', () => 
   };
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     // A candidate the real loader blocked: no rows, one blocker.
     mockLoadCandidates.mockResolvedValue([
       { id: 'tx-1', kind: 'STOCK_ADJUSTMENT', rows: [], blockers: [blocker] },
@@ -528,7 +528,7 @@ describe('AUT-2885: preview names the bills with an assumed export tax rate', ()
   });
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockCollectBlockers.mockReturnValue([]);
     mockFlatten.mockReturnValue([]);
   });

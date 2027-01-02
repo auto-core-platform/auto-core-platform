@@ -1,8 +1,8 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { SiteDeactivationGuardService } from './site-deactivation-guard.service.js';
 
 const none = () => ({
-  count: jest.fn<(args: object) => Promise<number>>().mockResolvedValue(0),
+  count: vi.fn<(args: object) => Promise<number>>().mockResolvedValue(0),
 });
 
 describe('SiteDeactivationGuardService', () => {

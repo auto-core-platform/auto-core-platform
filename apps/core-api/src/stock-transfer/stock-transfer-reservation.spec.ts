@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   releaseReservations,
@@ -36,16 +37,16 @@ const heldBy = (location: string) => ({
 function setup(stocks: unknown[], others: unknown[] = []) {
   const tx = {
     // The row lock returns the locked rows with their quantities.
-    $queryRaw: jest.fn().mockResolvedValue(stocks),
-    inventoryStock: { findMany: jest.fn().mockResolvedValue(stocks) },
+    $queryRaw: vi.fn().mockResolvedValue(stocks),
+    inventoryStock: { findMany: vi.fn().mockResolvedValue(stocks) },
     stockTransferReservation: {
-      findMany: jest.fn().mockResolvedValue(others),
-      createMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue(others),
+      createMany: vi.fn(),
       // No expired holds unless a test says otherwise.
-      updateManyAndReturn: jest.fn().mockResolvedValue([]),
+      updateManyAndReturn: vi.fn().mockResolvedValue([]),
     },
   };
-  const atp = { changeReservedMany: jest.fn() };
+  const atp = { changeReservedMany: vi.fn() };
   return { tx, atp, client: tx as never, atpService: atp as never };
 }
 

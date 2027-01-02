@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { LegalEntityAccountingProfile } from '@prisma/client';
 import { resolveAccountingAllocation } from './accounting-profile.resolver.js';
 

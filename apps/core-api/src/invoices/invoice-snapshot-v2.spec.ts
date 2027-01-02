@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CustomerType,
   DiscountType,
@@ -1275,7 +1275,7 @@ describe('down payments on the snapshot (AUT-3338)', () => {
       expect.objectContaining({ net: '0.00', tax: '0.00', gross: '0.00' }),
     ]);
 
-    const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }));
+    const updateMany = vi.fn(async (_args: unknown) => ({ count: 1 }));
     await new InvoiceSnapshotCommitService({} as never).persistV2Snapshot(
       { invoice: { updateMany }, invoiceItem: { updateMany } } as never,
       'tenant-1',
@@ -1341,7 +1341,7 @@ describe('down payments on the snapshot (AUT-3338)', () => {
     ['89.90', 6, '-134.88'],
     ['89.97', 2, '-44.98'],
   ])(
-    'leaves an exact 100 %% down payment as it is with quarter hours at %s, %i lines (AUT-4724)',
+    'leaves an exact 100 % down payment as it is with quarter hours at %s, %i lines (AUT-4724)',
     (hourlyRate, count, deducted) => {
       const order = Array.from({ length: count }, (_, index) =>
         buildLineAllocation({

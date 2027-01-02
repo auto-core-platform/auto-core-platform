@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   CustomerType,
   InvoiceStatus,
@@ -180,22 +181,22 @@ function setup(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en' = 'de') {
       row.status === InvoiceStatus.DRAFT ? null : snapshotFor(row, locale),
   };
   const tx = {
-    invoice: { findFirst: jest.fn().mockResolvedValue(row) },
+    invoice: { findFirst: vi.fn().mockResolvedValue(row) },
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
+      findFirst: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
     },
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
     },
   };
   const prisma = {
-    client: { invoice: { findFirst: jest.fn().mockResolvedValue(header) } },
-    $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    client: { invoice: { findFirst: vi.fn().mockResolvedValue(header) } },
+    $transaction: vi.fn((cb: (t: unknown) => unknown) => cb(tx)),
   };
   const snapshotCommit = {
-    prepareV2Snapshot: jest
+    prepareV2Snapshot: vi
       .fn()
       .mockImplementation(() =>
         Promise.resolve({ snapshot: snapshotFor(row, locale) }),
@@ -207,10 +208,10 @@ function setup(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en' = 'de') {
     typst.renderer,
     snapshotCommit as unknown as InvoiceSnapshotCommitService,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService,
     {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     } as unknown as SiteContextService,
     noLogoStorage,
   );
@@ -326,7 +327,7 @@ describe('InvoicePreviewService', () => {
     const prisma = {
       client: {
         invoice: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: row.id,
             status: row.status,
             invoice_number: null,
@@ -334,20 +335,20 @@ describe('InvoicePreviewService', () => {
           }),
         },
       },
-      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+      $transaction: vi.fn((cb: (t: unknown) => unknown) => cb(tx)),
     };
     const typst = fakeRenderer();
     const service = new InvoicePreviewService(
       prisma as unknown as PrismaService,
       typst.renderer,
       new RealCommitService({
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as unknown as SiteContextService),
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
       } as unknown as TenantContextService,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as unknown as SiteContextService,
       noLogoStorage,
     );

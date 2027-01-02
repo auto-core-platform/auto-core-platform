@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
@@ -15,8 +16,8 @@ describe('mechanic-diagnostics.helpers', () => {
     it('throws NotFoundException when pending draft does not exist', async () => {
       const mockTx = {
         workshopVoiceNoteDraft: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          updateMany: jest.fn(),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn(),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -28,11 +29,11 @@ describe('mechanic-diagnostics.helpers', () => {
     it('throws NotFoundException when draft update count is 0', async () => {
       const mockTx = {
         workshopVoiceNoteDraft: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'draft-1',
             translated_text: 'Inspection done',
           }),
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -44,11 +45,11 @@ describe('mechanic-diagnostics.helpers', () => {
     it('returns translated text upon successful acceptance', async () => {
       const mockTx = {
         workshopVoiceNoteDraft: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'draft-1',
             translated_text: 'Inspection done',
           }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -68,7 +69,7 @@ describe('mechanic-diagnostics.helpers', () => {
     it('throws NotFoundException if task was not updated', async () => {
       const mockTx = {
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -80,7 +81,7 @@ describe('mechanic-diagnostics.helpers', () => {
     it('updates task notes successfully', async () => {
       const mockTx = {
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -94,7 +95,7 @@ describe('mechanic-diagnostics.helpers', () => {
     it('throws NotFoundException when inspection not found', async () => {
       const mockTx = {
         workshopInspection: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -108,10 +109,10 @@ describe('mechanic-diagnostics.helpers', () => {
     it('throws NotFoundException when any inspection item update returns count 0', async () => {
       const mockTx = {
         workshopInspection: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'insp-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'insp-1' }),
         },
         workshopInspectionItem: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -125,10 +126,10 @@ describe('mechanic-diagnostics.helpers', () => {
     it('updates inspection items successfully', async () => {
       const mockTx = {
         workshopInspection: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'insp-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'insp-1' }),
         },
         workshopInspectionItem: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as unknown as Prisma.TransactionClient;
 

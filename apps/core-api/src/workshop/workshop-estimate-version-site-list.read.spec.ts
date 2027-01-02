@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { effectiveEstimateStatus } from './workshop-estimate-version-expiry.js';

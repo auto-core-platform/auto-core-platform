@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isMcpToolAllowed, legacyAccess } from './permission-resolver.js';
 
 /** AUT-1714: the MCP margin report is cost data like the REST margin report. */

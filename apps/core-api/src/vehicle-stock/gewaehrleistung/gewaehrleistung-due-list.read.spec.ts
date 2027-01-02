@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { SiteContextService } from '../../site/site-context.service.js';
 import type { TenantContextService } from '../../common/services/tenant-context.service.js';
@@ -5,21 +6,21 @@ import { GewaehrleistungDueListReadService } from './gewaehrleistung-due-list.re
 
 describe('GewaehrleistungDueListReadService', () => {
   const prisma = {
-    vehicleSale: { findMany: jest.fn() },
+    vehicleSale: { findMany: vi.fn() },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-a'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-a'),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue('site-a'),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-a', 'site-b']),
+    getSiteId: vi.fn().mockResolvedValue('site-a'),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-a', 'site-b']),
   };
   let service: GewaehrleistungDueListReadService;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-10-08T16:30:00.000Z'));
-    jest.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-08T16:30:00.000Z'));
+    vi.clearAllMocks();
     prisma.vehicleSale.findMany.mockResolvedValue([]);
     service = new GewaehrleistungDueListReadService(
       prisma as unknown as PrismaService,
@@ -29,7 +30,7 @@ describe('GewaehrleistungDueListReadService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it.each([30, 60, 90] as const)(
@@ -89,7 +90,7 @@ describe('GewaehrleistungDueListReadService', () => {
   });
 
   it('windows on the Vienna day once Vienna midnight has passed while UTC is still the day before', async () => {
-    jest.setSystemTime(new Date('2026-10-14T22:30:00.000Z'));
+    vi.setSystemTime(new Date('2026-10-14T22:30:00.000Z'));
 
     await service.list({ endsWithinDays: 30 });
 

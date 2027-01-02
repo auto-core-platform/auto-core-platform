@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { loadDeliveryCosts } from './gross-profit.delivery-cost.js';
 import { buildEntries } from './gross-profit.entries.js';
 import { sumRows, toFigures } from './gross-profit.figures.js';
@@ -15,7 +15,7 @@ const booked = (quantity: number, cost: string | null) => ({
 
 const prismaWith = (bookings: object[], delivered = 4) => ({
   invoiceDeliveryLine: {
-    findMany: jest.fn(async (_args: unknown) => [
+    findMany: vi.fn(async (_args: unknown) => [
       {
         invoice_item_id: 'item-1',
         quantity: d(3),

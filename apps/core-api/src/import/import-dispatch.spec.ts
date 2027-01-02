@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import {
   enqueueOrRunImportWorker,
@@ -30,24 +31,24 @@ function scheduleInline(runInline: () => Promise<void>, delaySeconds = 2) {
 
 describe('enqueueOrRunImportWorker', () => {
   it('runs a delayed inline retry after the delay, not on the current call', async () => {
-    jest.useFakeTimers();
-    const runInline = jest.fn(async () => undefined);
+    vi.useFakeTimers();
+    const runInline = vi.fn(async () => undefined);
     const result = await scheduleInline(runInline);
 
     expect(result.mode).toBe('inline');
     expect(runInline).not.toHaveBeenCalled();
-    jest.advanceTimersByTime(1999);
+    vi.advanceTimersByTime(1999);
     expect(runInline).not.toHaveBeenCalled();
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     await Promise.resolve();
     expect(runInline).toHaveBeenCalledTimes(1);
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('stops scheduled retries and waits for the running one', async () => {
     let finish = () => undefined as void;
     let done = false;
-    const late = jest.fn(async () => undefined);
+    const late = vi.fn(async () => undefined);
     await scheduleInline(async () => {
       await new Promise<void>((resolve) => (finish = resolve));
       done = true;
@@ -65,10 +66,10 @@ describe('enqueueOrRunImportWorker', () => {
   });
 
   it('settles after a retry that schedules another one and logs a failure', async () => {
-    const error = jest
+    const error = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
-    const last = jest.fn(async () => {
+    const last = vi.fn(async () => {
       throw new Error('boom');
     });
     await scheduleInline(async () => {

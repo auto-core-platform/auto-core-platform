@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { LoanerVehicleStatus } from '@prisma/client';
 import { encodeMcpPositionCursor } from './mcp-output.util.js';

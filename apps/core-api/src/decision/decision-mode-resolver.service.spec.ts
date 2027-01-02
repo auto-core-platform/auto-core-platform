@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { Logger } from '@nestjs/common';
 import { DecisionModeResolver } from './decision-mode-resolver.service.js';
 
@@ -9,7 +18,7 @@ function buildResolver(
     decision_apply_mode: null,
   },
 ) {
-  const findUnique = jest.fn();
+  const findUnique = vi.fn();
   if (tenantRow instanceof Error) {
     findUnique.mockRejectedValue(tenantRow);
   } else {
@@ -23,7 +32,7 @@ function buildResolver(
 }
 
 describe('DecisionModeResolver', () => {
-  let warn: jest.SpyInstance;
+  let warn: MockInstance;
 
   beforeEach(() => {
     process.env = {
@@ -32,13 +41,13 @@ describe('DecisionModeResolver', () => {
       DECISION_APPLY_MODE: 'live',
     };
     delete process.env.DECISION_LIVE_OPT_IN;
-    warn = jest
+    warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     process.env = ORIGINAL_ENV;
   });
 

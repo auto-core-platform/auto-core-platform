@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
@@ -25,30 +26,30 @@ describe('McpToolHandlerService AUT-605 compliance reads', () => {
   const context = HANDLER_SPEC_CONTEXT;
 
   let handler: McpToolHandlerComplianceWrapper;
-  let agentActionLog: { record: jest.Mock };
+  let agentActionLog: { record: Mock };
   let complianceReads: {
-    checkContactPermission: jest.Mock;
-    listGewaehrleistungDue: jest.Mock;
-    listTyreSets: jest.Mock;
-    listWarrantyClaims: jest.Mock;
+    checkContactPermission: Mock;
+    listGewaehrleistungDue: Mock;
+    listTyreSets: Mock;
+    listWarrantyClaims: Mock;
   };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     complianceReads = {
-      checkContactPermission: jest.fn().mockResolvedValue({
+      checkContactPermission: vi.fn().mockResolvedValue({
         customer_id: CUSTOMER_ID,
         purpose: 'ORDER_COMMUNICATION',
         channel: 'EMAIL',
         allowed: true,
         reason: 'ALLOWED',
       }),
-      listGewaehrleistungDue: jest.fn().mockResolvedValue({
+      listGewaehrleistungDue: vi.fn().mockResolvedValue({
         within_days: 30,
         ...EMPTY_PAGE,
       }),
-      listTyreSets: jest.fn().mockResolvedValue(EMPTY_PAGE),
-      listWarrantyClaims: jest.fn().mockResolvedValue(EMPTY_PAGE),
+      listTyreSets: vi.fn().mockResolvedValue(EMPTY_PAGE),
+      listWarrantyClaims: vi.fn().mockResolvedValue(EMPTY_PAGE),
     };
     const unused = {} as never;
 

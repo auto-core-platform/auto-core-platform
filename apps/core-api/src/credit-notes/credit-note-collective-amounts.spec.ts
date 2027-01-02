@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { collectiveLine } from '../invoices/collective/collective-invoice.spec.support.js';
 import type { CollectiveInvoiceLine } from '../invoices/collective/collective-invoice.types.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../invoices/invoice-snapshot-v2.js';

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { createUtf8CsvStreamValidator } from './import-csv-encoding.util.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';

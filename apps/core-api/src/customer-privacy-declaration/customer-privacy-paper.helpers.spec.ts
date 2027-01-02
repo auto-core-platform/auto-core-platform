@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { signingDay } from './customer-privacy-paper.helpers.js';
 
 describe('signingDay (Vienna calendar day)', () => {

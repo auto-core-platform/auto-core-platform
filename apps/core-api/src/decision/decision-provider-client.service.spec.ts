@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import type { DecisionProvider } from './decision-provider.js';
 import {
   DecisionProviderClient,
@@ -22,7 +31,7 @@ function result(choice: string): DecisionResult {
   };
 }
 
-function buildClient(decide: jest.Mock) {
+function buildClient(decide: Mock) {
   const provider = {
     providerId: 'openrouter-jev',
     decide,
@@ -41,11 +50,11 @@ describe('DecisionProviderClient', () => {
   });
 
   it('exposes the provider id of the wrapped provider', () => {
-    expect(buildClient(jest.fn()).providerId).toBe('openrouter-jev');
+    expect(buildClient(vi.fn()).providerId).toBe('openrouter-jev');
   });
 
   it('returns budget_exceeded without calling the provider when the deadline has passed', async () => {
-    const decide = jest.fn();
+    const decide = vi.fn();
     const client = buildClient(decide);
 
     await expect(client.ask(INPUT, Date.now() - 1)).resolves.toEqual({
@@ -57,7 +66,7 @@ describe('DecisionProviderClient', () => {
   });
 
   it('returns the suggestion when its choice is in the allowed list', async () => {
-    const client = buildClient(jest.fn().mockResolvedValue(result('choice_2')));
+    const client = buildClient(vi.fn().mockResolvedValue(result('choice_2')));
 
     await expect(client.ask(INPUT, Date.now() + 5_000)).resolves.toEqual({
       ok: true,
@@ -66,7 +75,7 @@ describe('DecisionProviderClient', () => {
   });
 
   it('returns invalid_choice for a choice outside the allowed list', async () => {
-    const client = buildClient(jest.fn().mockResolvedValue(result('choice_9')));
+    const client = buildClient(vi.fn().mockResolvedValue(result('choice_9')));
 
     await expect(client.ask(INPUT, Date.now() + 5_000)).resolves.toEqual({
       ok: false,
@@ -76,7 +85,7 @@ describe('DecisionProviderClient', () => {
   });
 
   it('returns no_suggestion when the provider has no answer', async () => {
-    const client = buildClient(jest.fn().mockResolvedValue(null));
+    const client = buildClient(vi.fn().mockResolvedValue(null));
 
     await expect(client.ask(INPUT, Date.now() + 5_000)).resolves.toEqual({
       ok: false,
@@ -88,7 +97,7 @@ describe('DecisionProviderClient', () => {
   it('returns timeout when the provider does not answer within the bound', async () => {
     process.env.DECISION_HTTP_TIMEOUT_MS = '20';
     const client = buildClient(
-      jest.fn(() => new Promise<never>(() => undefined)),
+      vi.fn(() => new Promise<never>(() => undefined)),
     );
 
     await expect(client.ask(INPUT, Date.now() + 5_000)).resolves.toEqual({
@@ -102,7 +111,7 @@ describe('DecisionProviderClient', () => {
     process.env.DECISION_HTTP_TIMEOUT_MS = '20';
     let received: AbortSignal | undefined;
     const client = buildClient(
-      jest.fn(
+      vi.fn(
         (_input: DecisionChoiceInput, options?: { signal?: AbortSignal }) => {
           received = options?.signal;
           return new Promise<never>(() => undefined);
@@ -118,7 +127,7 @@ describe('DecisionProviderClient', () => {
 
   it('bounds the call by the remaining budget when that is shorter than the env timeout', async () => {
     const client = buildClient(
-      jest.fn(() => new Promise<never>(() => undefined)),
+      vi.fn(() => new Promise<never>(() => undefined)),
     );
     const started = Date.now();
 
@@ -130,7 +139,7 @@ describe('DecisionProviderClient', () => {
 
   it('returns provider_error without the provider message', async () => {
     const client = buildClient(
-      jest.fn().mockRejectedValue(new Error('upstream secret detail')),
+      vi.fn().mockRejectedValue(new Error('upstream secret detail')),
     );
 
     const call = await client.ask(INPUT, Date.now() + 5_000);

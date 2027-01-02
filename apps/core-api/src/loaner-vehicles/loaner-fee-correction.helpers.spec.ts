@@ -1,17 +1,18 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, type Prisma } from '@prisma/client';
 import { applyLoanerFeeCorrection } from './loaner-fee-correction.helpers.js';
 
 const at = (day: number) => new Date(Date.UTC(2030, 0, day, 8));
 
 function setup(options: { rate: number | null; billedLine?: boolean }) {
-  const bookingUpdate = jest.fn().mockResolvedValue({ count: 1 });
-  const lineUpdate = jest.fn().mockResolvedValue({ count: 1 });
-  const taskUpdate = jest.fn().mockResolvedValue({ count: 1 });
+  const bookingUpdate = vi.fn().mockResolvedValue({ count: 1 });
+  const lineUpdate = vi.fn().mockResolvedValue({ count: 1 });
+  const taskUpdate = vi.fn().mockResolvedValue({ count: 1 });
   const tx = {
     workshopTask: { updateMany: taskUpdate },
     loanerBooking: { updateMany: bookingUpdate },
     workshopTaskLineItem: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'line-1',
         quantity: 3,
         workshop_task_id: 'task-1',
@@ -22,7 +23,7 @@ function setup(options: { rate: number | null; billedLine?: boolean }) {
       updateMany: lineUpdate,
     },
     invoiceItem: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(
           options.billedLine ? [{ workshop_task_line_item_id: 'line-1' }] : [],
@@ -30,9 +31,9 @@ function setup(options: { rate: number | null; billedLine?: boolean }) {
     },
     // No invoice of the order's current billing round.
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({ billing_round: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ billing_round: 1 }),
     },
-    invoice: { findMany: jest.fn().mockResolvedValue([]) },
+    invoice: { findMany: vi.fn().mockResolvedValue([]) },
   };
   return { tx, rate: options.rate, bookingUpdate, lineUpdate, taskUpdate };
 }

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { McpPurchasingReadService } from './mcp-purchasing-read.service.js';
@@ -21,19 +22,19 @@ describe('McpToolHandlerService purchasing reads', () => {
   const emptyPage = HANDLER_SPEC_EMPTY_PAGE;
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
+  let agentActionLog: { record: Mock };
   let purchasingReads: {
-    listPurchaseOrders: jest.Mock;
-    getPurchaseOrder: jest.Mock;
-    listVendors: jest.Mock;
+    listPurchaseOrders: Mock;
+    getPurchaseOrder: Mock;
+    listVendors: Mock;
   };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     purchasingReads = {
-      listPurchaseOrders: jest.fn().mockResolvedValue(emptyPage),
-      listVendors: jest.fn().mockResolvedValue(emptyPage),
-      getPurchaseOrder: jest.fn().mockResolvedValue({ id: ORDER_ID }),
+      listPurchaseOrders: vi.fn().mockResolvedValue(emptyPage),
+      listVendors: vi.fn().mockResolvedValue(emptyPage),
+      getPurchaseOrder: vi.fn().mockResolvedValue({ id: ORDER_ID }),
     };
     const unused = {} as never;
 

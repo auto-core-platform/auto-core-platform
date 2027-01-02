@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmployeeService } from '../employee/employee.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleLeaveConversion } from './hr-work-schedule.leave-conversion.js';
@@ -56,19 +57,19 @@ function setup(input: {
   const prisma = {
     $transaction: (run: (tx: unknown) => unknown) => run(prisma),
     site: {
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     employee: {
-      findFirst: jest.fn(() => Promise.resolve({ ...employee })),
-      findFirstOrThrow: jest.fn(() => Promise.resolve({ ...employee })),
-      updateMany: jest.fn(({ data }: { data: object }) => {
+      findFirst: vi.fn(() => Promise.resolve({ ...employee })),
+      findFirstOrThrow: vi.fn(() => Promise.resolve({ ...employee })),
+      updateMany: vi.fn(({ data }: { data: object }) => {
         Object.assign(employee, data);
         return Promise.resolve({ count: 1 });
       }),
     },
     employeeWorkSchedule: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn(
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn(
         ({ where }: { where: { effective_from?: { gt?: Date } } }) =>
           Promise.resolve(
             where.effective_from && !where.effective_from.gt
@@ -78,25 +79,25 @@ function setup(input: {
       ),
     },
     employeeLeaveCarryover: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
     employeeLeaveForfeiture: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
     employeeLeaveBalance: {
-      findFirst: jest.fn(({ where }: { where: { year: number } }) =>
+      findFirst: vi.fn(({ where }: { where: { year: number } }) =>
         Promise.resolve(balances.get(where.year) ?? null),
       ),
-      findMany: jest.fn(({ where }: { where: { year: unknown } }) =>
+      findMany: vi.fn(({ where }: { where: { year: unknown } }) =>
         Promise.resolve(
           typeof where.year === 'number' && balances.has(where.year)
             ? [{ employee_id: EMPLOYEE, ...balances.get(where.year) }]
             : [],
         ),
       ),
-      upsert: jest.fn(
+      upsert: vi.fn(
         ({
           where,
           create,
@@ -125,12 +126,12 @@ function setup(input: {
       ),
     },
     leaveRequest: {
-      findMany: jest.fn(({ where }: { where: { start_on: { gte: Date } } }) =>
+      findMany: vi.fn(({ where }: { where: { start_on: { gte: Date } } }) =>
         Promise.resolve(
           where.start_on.gte.getUTCFullYear() === 2026 ? [{ ...summer }] : [],
         ),
       ),
-      groupBy: jest.fn(() =>
+      groupBy: vi.fn(() =>
         Promise.resolve([
           {
             employee_id: EMPLOYEE,
@@ -138,7 +139,7 @@ function setup(input: {
           },
         ]),
       ),
-      aggregate: jest.fn(({ where }: { where: { start_on: { gte: Date } } }) =>
+      aggregate: vi.fn(({ where }: { where: { start_on: { gte: Date } } }) =>
         Promise.resolve({
           _sum: {
             minutes_charged:
@@ -152,8 +153,8 @@ function setup(input: {
   };
 
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+    getTenantId: vi.fn().mockResolvedValue(TENANT),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
   };
   const employees = new EmployeeService(
     prisma as never,
@@ -164,9 +165,9 @@ function setup(input: {
   const leave = new HrLeaveService(
     prisma as never,
     tenantContext as never,
-    { assertOwnerAdmin: jest.fn() } as never,
+    { assertOwnerAdmin: vi.fn() } as never,
     {
-      loadTenantCalendar: jest
+      loadTenantCalendar: vi
         .fn()
         .mockResolvedValue({ timezone: 'Europe/Vienna' }),
     } as never,
@@ -202,9 +203,9 @@ function setup(input: {
 
 describe('leave allowance edit', () => {
   beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-09-15T10:00:00.000Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2026-09-15T10:00:00.000Z'));
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   describe.each(['employeePatch', 'balancePatch'] as const)(
     'through %s',

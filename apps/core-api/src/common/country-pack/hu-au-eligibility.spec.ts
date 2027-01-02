@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { isHuAuSite, loadHuAuEligibility } from './hu-au-eligibility.js';
 
 function db(
@@ -7,10 +7,10 @@ function db(
 ) {
   return {
     legalEntity: {
-      findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(entities),
+      findMany: vi.fn<() => Promise<unknown>>().mockResolvedValue(entities),
     },
     site: {
-      findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(sites),
+      findMany: vi.fn<() => Promise<unknown>>().mockResolvedValue(sites),
     },
   };
 }

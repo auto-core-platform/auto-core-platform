@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { TenantMemberRole } from '@prisma/client';
 import { mapTenantMember } from './tenant-member.mapper.js';
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma, CreditNoteStatus } from '@prisma/client';
 import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
 import { buildCreditRows } from '../finance/accounting-export/accounting-export-booking-rows.js';

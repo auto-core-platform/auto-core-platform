@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   buildConsentServiceMocks,
@@ -42,13 +43,13 @@ describe('CustomerConsentService.recordCommunicationEvent P2002 replay', () => {
     transactionError: unknown,
     replayRow: typeof existingRow | null,
   ) {
-    const consentFindFirst = jest
+    const consentFindFirst = vi
       .fn()
       // idempotency pre-check: no row yet (parallel insert wins the race later)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(replayRow);
     const { service, prisma, stateUpsert } = buildConsentServiceMocks({
-      transaction: jest.fn().mockRejectedValue(transactionError),
+      transaction: vi.fn().mockRejectedValue(transactionError),
       customerConsent: { findFirst: consentFindFirst },
     });
     return { service, prisma, consentFindFirst, stateUpsert };

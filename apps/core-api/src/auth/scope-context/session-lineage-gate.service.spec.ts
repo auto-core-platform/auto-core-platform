@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import type { EndedSessionLineageService } from './ended-session-lineage.service.js';
 import {
@@ -15,7 +8,7 @@ import {
 
 describe('SessionLineageGate (AUT-2746)', () => {
   const lookup =
-    jest.fn<EndedSessionLineageService['isLineageEndedForAuthentication']>();
+    vi.fn<EndedSessionLineageService['isLineageEndedForAuthentication']>();
   let gate: SessionLineageGate;
   let previousSecret: string | undefined;
 
@@ -30,7 +23,7 @@ describe('SessionLineageGate (AUT-2746)', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
     if (previousSecret === undefined) {
       delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
     } else {
@@ -61,9 +54,9 @@ describe('SessionLineageGate (AUT-2746)', () => {
   });
 
   it('reads again after the active result expires', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     await gate.assertNotEnded('t1', 'u1', 100);
-    jest.advanceTimersByTime(SESSION_LINEAGE_ACTIVE_TTL_MS + 1);
+    vi.advanceTimersByTime(SESSION_LINEAGE_ACTIVE_TTL_MS + 1);
     await gate.assertNotEnded('t1', 'u1', 100);
     expect(lookup).toHaveBeenCalledTimes(2);
   });

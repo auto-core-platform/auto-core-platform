@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   CostBearer,
@@ -42,12 +43,12 @@ function fakeTx(unitPrices: string[]) {
     ],
   };
   return {
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(order) },
-    site: { findFirst: jest.fn().mockResolvedValue(null) },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    workshopEstimateVersion: { updateMany: jest.fn(), update: jest.fn() },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(order) },
+    site: { findFirst: vi.fn().mockResolvedValue(null) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    workshopEstimateVersion: { updateMany: vi.fn(), update: vi.fn() },
   };
 }
 

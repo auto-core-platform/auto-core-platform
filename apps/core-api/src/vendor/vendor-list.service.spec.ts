@@ -1,8 +1,9 @@
+import { describe, expect, it, vi } from 'vitest';
 import { VendorListService } from './vendor-list.service.js';
 
 describe('VendorListService linked records (AUT-1836)', () => {
   it('counts links tenant-wide and exposes one total instead of the raw _count', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'v-1',
         name: 'Hella',
@@ -29,7 +30,7 @@ describe('VendorListService linked records (AUT-1836)', () => {
       },
     ]);
     const scopeContext = {
-      read: jest.fn((_header, _meta, fn) =>
+      read: vi.fn((_header, _meta, fn) =>
         fn({
           tx: { vendor: { findMany } },
           tenantId: 'tenant-1',

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { OPERATION_TABLE } from './operation-table.js';
 
 function legacyRoles(handler: string): readonly string[] {

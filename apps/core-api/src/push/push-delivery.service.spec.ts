@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotificationEventType } from '@prisma/client';
 import {
   PushDeliveryService,
@@ -38,43 +39,43 @@ class FakeGateway extends PushMessagingGateway {
 function setup() {
   const prisma = {
     workshopOrder: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ order_number: 'WO-2026-0007', site_id: 'site-1' }),
     },
     pushPreference: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         enabled_events: [NotificationEventType.CUSTOMER_ESTIMATE_DECIDED],
         quiet_start_min: null,
         quiet_end_min: null,
       }),
     },
     employee: {
-      findFirst: jest.fn().mockResolvedValue({ role: 'SERVICE_ADVISOR' }),
+      findFirst: vi.fn().mockResolvedValue({ role: 'SERVICE_ADVISOR' }),
     },
-    pushRoleDefault: { findFirst: jest.fn().mockResolvedValue(null) },
+    pushRoleDefault: { findFirst: vi.fn().mockResolvedValue(null) },
     pushDevice: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'device-1', fcm_token: 'token-1' },
         { id: 'device-2', fcm_token: 'token-2' },
       ]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const systemPrisma = {
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
     },
     siteMembership: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([
           { site: { id: 'site-1', timezone: 'Europe/Vienna' } },
         ]),
     },
-    user: { findFirst: jest.fn().mockResolvedValue({ locale: null }) },
+    user: { findFirst: vi.fn().mockResolvedValue({ locale: null }) },
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
     },
   };
   const gateway = new FakeGateway();
@@ -147,7 +148,7 @@ describe('PushDeliveryService', () => {
         quiet_start_min: null,
         quiet_end_min: null,
       });
-      const findFirst = jest.fn().mockResolvedValue(membership);
+      const findFirst = vi.fn().mockResolvedValue(membership);
       Object.assign(context.systemPrisma.siteMembership, { findFirst });
       return { ...context, findFirst };
     }
@@ -607,13 +608,13 @@ describe('PushDeliveryService', () => {
     function setupDigest(rows: ReturnType<typeof held>[]) {
       const base = setup();
       const notificationOutbox = {
-        updateMany: jest.fn().mockResolvedValue({ count: rows.length }),
-        findMany: jest.fn().mockResolvedValue(rows),
+        updateMany: vi.fn().mockResolvedValue({ count: rows.length }),
+        findMany: vi.fn().mockResolvedValue(rows),
       };
       Object.assign(base.prisma, {
         notificationOutbox,
         workshopTask: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ status: 'WAITING_CUSTOMER' }),
         },

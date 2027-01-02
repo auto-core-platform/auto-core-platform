@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { WorkshopAppointmentConfirmationPreviewService } from './workshop-appointment-confirmation-preview.service.js';
 
@@ -23,7 +24,7 @@ const DTO = {
 function build(options: { role?: string; vehicle?: object | null } = {}) {
   const tx = {
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         options.vehicle === undefined
           ? {
               make: 'Opel',
@@ -35,7 +36,7 @@ function build(options: { role?: string; vehicle?: object | null } = {}) {
       ),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         timezone: 'Europe/Vienna',
         address_street: 'Hauptstraße 1',
         address_zip: '1010',
@@ -45,28 +46,28 @@ function build(options: { role?: string; vehicle?: object | null } = {}) {
       }),
     },
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
     },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const prisma = {
-    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+    $transaction: vi.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    site: { findFirst: jest.fn().mockResolvedValue({ id: SITE }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    site: { findFirst: vi.fn().mockResolvedValue({ id: SITE }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({
       userId: 'fb-1',
       role: options.role ?? 'OWNER',
     }),
-    getTenantId: jest.fn().mockResolvedValue(TENANT),
+    getTenantId: vi.fn().mockResolvedValue(TENANT),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE) };
   const service = new WorkshopAppointmentConfirmationPreviewService(
     prisma as never,
     tenantContext as never,

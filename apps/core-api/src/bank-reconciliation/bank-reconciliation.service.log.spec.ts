@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { Logger } from '@nestjs/common';
 
 import { BankPayableService } from './bank-payable.service.js';
@@ -21,12 +30,12 @@ function faultyStatement(entryInner: string) {
 
 describe('camt.053 import log (AUT-2546 Security Watch)', () => {
   const previousSecret = process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET;
-  let warn: jest.SpyInstance;
+  let warn: MockInstance;
   let service: BankReconciliationService;
 
   beforeEach(() => {
     process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET = 'unit-test-secret';
-    warn = jest
+    warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const tenantContext = {

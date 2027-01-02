@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -18,7 +19,7 @@ describe('legacy apply resume', () => {
         lease_token: string;
       } | null;
     } = { worker: null };
-    const updateMany = jest.fn(
+    const updateMany = vi.fn(
       async (args: {
         data: { options_json: { worker: NonNullable<typeof saved.worker> } };
       }) => {
@@ -88,7 +89,7 @@ describe('legacy apply resume', () => {
               : null,
         },
         importJob: {
-          update: jest.fn(
+          update: vi.fn(
             async ({ data }: { data: { totals_json: unknown } }) => ({
               id: 'job-1',
               status: ImportJobStatus.APPLIED,
@@ -107,7 +108,7 @@ describe('legacy apply resume', () => {
         },
         importJobRow: {
           findFirst: async () => null,
-          update: jest.fn(),
+          update: vi.fn(),
         },
       },
       { expectedRows: 2, actionsByRow: actions },
@@ -122,7 +123,7 @@ describe('legacy apply resume', () => {
     const serialized: SerializedImportJob[] = [];
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) => {
         const view = {
           id: job.id,

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { leaveMinutesByEmployeeDate } from './workshop-kpi-schedule.js';
 
 describe('leaveMinutesByEmployeeDate', () => {

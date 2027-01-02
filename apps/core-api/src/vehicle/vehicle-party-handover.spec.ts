@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { VehiclePartyRole, VehicleRecordSource } from '@prisma/client';
 import { pickStoredPayer } from '../invoices/payer/order-payer.js';
 import { setOwnerInTx, toPartyInterval } from './vehicle-party.writer.js';
@@ -44,29 +44,29 @@ function car(initial: Row[], holder: string | null, inStock = false) {
   let created = 0;
   const tx = {
     vehicle: {
-      updateMany: jest.fn(
+      updateMany: vi.fn(
         async ({ data }: { data: { customer_id?: string | null } }) => {
           if (data.customer_id !== undefined) customerId = data.customer_id;
           return { count: 1 };
         },
       ),
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         customer_id: customerId,
         inventory_role: inStock ? 'USED' : 'CUSTOMER',
         stock_status: inStock ? 'IN_STOCK' : null,
       })),
     },
-    customer: { findFirst: jest.fn(async () => ({ id: 'x' })) },
-    auditLog: { create: jest.fn(async () => ({})) },
-    customFieldDefinition: { findMany: jest.fn(async () => []) },
+    customer: { findFirst: vi.fn(async () => ({ id: 'x' })) },
+    auditLog: { create: vi.fn(async () => ({})) },
+    customFieldDefinition: { findMany: vi.fn(async () => []) },
     vehicleParty: {
-      findMany: jest.fn(async () => rows.map((entry) => ({ ...entry }))),
-      create: jest.fn(async ({ data }: { data: Omit<Row, 'id'> }) => {
+      findMany: vi.fn(async () => rows.map((entry) => ({ ...entry }))),
+      create: vi.fn(async ({ data }: { data: Omit<Row, 'id'> }) => {
         const next = { ...data, id: `new-${++created}` };
         rows.push(next);
         return next;
       }),
-      update: jest.fn(
+      update: vi.fn(
         async (args: {
           where: { tenant_id_id: { id: string } };
           data: Partial<Row>;
@@ -76,10 +76,10 @@ function car(initial: Row[], holder: string | null, inStock = false) {
           return found;
         },
       ),
-      deleteMany: jest.fn(async (args: { where: { id: string } }) => {
+      deleteMany: vi.fn(async (args: { where: { id: string } }) => {
         rows = rows.filter((r) => r.id !== args.where.id);
       }),
-      delete: jest.fn(
+      delete: vi.fn(
         async (args: { where: { tenant_id_id: { id: string } } }) => {
           rows = rows.filter((r) => r.id !== args.where.tenant_id_id.id);
         },

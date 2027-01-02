@@ -3,22 +3,22 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { createCipheriv, randomBytes } from 'node:crypto';
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 const mockLongRunningRecognize =
-  jest.fn<(...args: unknown[]) => Promise<unknown>>();
-const mockTranslateText = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+  vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockTranslateText = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const PRIVATE_KEY =
   '-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n';
-const mockSpeechClientCtor = jest.fn();
-const mockSpeechClose = jest.fn<() => Promise<void>>();
-const mockTranslationClose = jest.fn<() => Promise<void>>();
-const mockTranslationClientCtor = jest.fn();
+const mockSpeechClientCtor = vi.fn();
+const mockSpeechClose = vi.fn<() => Promise<void>>();
+const mockTranslationClose = vi.fn<() => Promise<void>>();
+const mockTranslationClientCtor = vi.fn();
 
-jest.unstable_mockModule('@google-cloud/speech', () => ({
-  SpeechClient: jest.fn().mockImplementation(function (options: unknown) {
+vi.doMock('@google-cloud/speech', () => ({
+  SpeechClient: vi.fn().mockImplementation(function (options: unknown) {
     mockSpeechClientCtor(options);
     return {
       longRunningRecognize: mockLongRunningRecognize,
@@ -27,8 +27,8 @@ jest.unstable_mockModule('@google-cloud/speech', () => ({
   }),
 }));
 
-jest.unstable_mockModule('@google-cloud/translate', () => ({
-  TranslationServiceClient: jest.fn().mockImplementation(function (
+vi.doMock('@google-cloud/translate', () => ({
+  TranslationServiceClient: vi.fn().mockImplementation(function (
     options: unknown,
   ) {
     mockTranslationClientCtor(options);
@@ -46,9 +46,9 @@ describe('VoiceTranslationService', () => {
   const tenantId = 'tenant-1';
   const key = Buffer.alloc(32, 7).toString('base64');
 
-  const mockFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+  const mockFindFirst = vi.fn<(...args: unknown[]) => Promise<unknown>>();
   const mockUpsert =
-    jest.fn<
+    vi.fn<
       (args: {
         create: Record<string, unknown>;
         update: Record<string, unknown>;
@@ -63,7 +63,7 @@ describe('VoiceTranslationService', () => {
   } as unknown as PrismaService;
 
   const mockTenantContext = {
-    getTenantId: jest
+    getTenantId: vi
       .fn<TenantContextService['getTenantId']>()
       .mockResolvedValue(tenantId),
   } as unknown as TenantContextService;
@@ -85,7 +85,7 @@ describe('VoiceTranslationService', () => {
   let service: InstanceType<typeof VoiceTranslationService>;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSpeechClose.mockResolvedValue(undefined);
     mockTranslationClose.mockResolvedValue(undefined);
     process.env.SECRET_ENCRYPTION_KEY = key;

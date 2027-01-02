@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { Prisma } from '@prisma/client';
@@ -14,7 +14,7 @@ import type { SubmittedLineItem } from './workshop-task-line-items.helpers.js';
 const account = { id: 7, name: 'Deductions', tax_rate: new Prisma.Decimal(19) };
 
 function transaction(accounts: unknown[] = [account]) {
-  const findMany = jest.fn<() => Promise<unknown[]>>();
+  const findMany = vi.fn<() => Promise<unknown[]>>();
   findMany.mockResolvedValue(accounts);
   return {
     findMany,

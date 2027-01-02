@@ -1,11 +1,4 @@
-import {
-  describe,
-  expect,
-  it,
-  jest,
-  beforeEach,
-  afterEach,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { ImportPurgeWorkerService } from './import-purge-worker.service.js';
 import {
@@ -33,26 +26,26 @@ describe('ImportPurgeWorkerService', () => {
   beforeEach(() => {
     mockSystemPrisma = {
       tenant: {
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
     };
     mockPrisma = {
       importJob: {
-        findMany: jest.fn<() => Promise<any>>().mockResolvedValue([]),
+        findMany: vi.fn<() => Promise<any>>().mockResolvedValue([]),
       },
     };
     mockScheduledJobService = {
-      getJobRun: jest.fn(),
-      markJobRunCompleted: jest.fn(),
+      getJobRun: vi.fn(),
+      markJobRunCompleted: vi.fn(),
     };
     mockCloudTasks = {
-      isEnabled: jest.fn().mockReturnValue(true),
-      enqueueImportPurgeWorker: jest
+      isEnabled: vi.fn().mockReturnValue(true),
+      enqueueImportPurgeWorker: vi
         .fn<() => Promise<any>>()
         .mockResolvedValue(undefined),
     };
     mockRequestContext = {
-      runAsWorker: jest.fn(async (_tenantId: string, fn: () => Promise<any>) =>
+      runAsWorker: vi.fn(async (_tenantId: string, fn: () => Promise<any>) =>
         fn(),
       ),
     };
@@ -68,7 +61,7 @@ describe('ImportPurgeWorkerService', () => {
 
   afterEach(() => {
     delete process.env.IMPORT_JOB_ROW_RETENTION_DRY_RUN;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('skips (no-op) when task payload has a stale or unowned runId', async () => {
@@ -117,7 +110,7 @@ describe('ImportPurgeWorkerService', () => {
       .mockResolvedValueOnce([]);
 
     // Tenant 1 reached rowBudget (e.g. 20,000 rows)
-    const purgeSpy = jest.spyOn(service, 'purgeForTenant').mockResolvedValue({
+    const purgeSpy = vi.spyOn(service, 'purgeForTenant').mockResolvedValue({
       jobs_scanned: 1,
       rows_deleted: 20000,
       dry_run: false,
@@ -154,7 +147,7 @@ describe('ImportPurgeWorkerService', () => {
       .mockResolvedValueOnce([]);
 
     // Tenant 1 had 5 rows, all deleted (< 20000) and only 1 job scanned (< 25)
-    jest.spyOn(service, 'purgeForTenant').mockResolvedValue({
+    vi.spyOn(service, 'purgeForTenant').mockResolvedValue({
       jobs_scanned: 1,
       rows_deleted: 5,
       dry_run: false,
@@ -183,7 +176,7 @@ describe('ImportPurgeWorkerService', () => {
       mockSystemPrisma.tenant.findMany
         .mockResolvedValueOnce([{ id: 'tenant-1' }])
         .mockResolvedValueOnce([]);
-      jest.spyOn(service, 'purgeForTenant').mockResolvedValue({
+      vi.spyOn(service, 'purgeForTenant').mockResolvedValue({
         jobs_scanned: 1,
         rows_deleted: readImportJobRowPurgeRowBudget(),
         dry_run: process.env.IMPORT_JOB_ROW_RETENTION_DRY_RUN === 'true',
@@ -211,7 +204,7 @@ describe('ImportPurgeWorkerService', () => {
       process.env.IMPORT_JOB_ROW_RETENTION_DRY_RUN = 'true';
       mockCloudTasks.isEnabled.mockReturnValue(false);
       givenTenantWithWorkRemaining();
-      const dispatchSpy = jest.spyOn(service, 'dispatchPurgeTask');
+      const dispatchSpy = vi.spyOn(service, 'dispatchPurgeTask');
 
       const result = await service.processPurgeBatch({
         runId,
@@ -227,7 +220,7 @@ describe('ImportPurgeWorkerService', () => {
     it('stops the chain at MAX_PURGE_SEQUENCE with a warning instead of enqueuing (unbounded re-enqueue chain)', async () => {
       const maxSequence = readImportJobRowPurgeMaxSequence();
       givenTenantWithWorkRemaining();
-      const warnSpy = jest
+      const warnSpy = vi
         .spyOn(service['logger'], 'warn')
         .mockImplementation(() => {});
 

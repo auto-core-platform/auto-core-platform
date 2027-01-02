@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -12,20 +13,20 @@ const receipt = (cost: number, reference: string | null) => ({
 
 describe('InventoryCostSummaryService', () => {
   const prisma = {
-    site: { findFirst: jest.fn(), findMany: jest.fn() },
-    inventoryValuation: { findFirst: jest.fn() },
-    inventoryTransaction: { findMany: jest.fn() },
-    creditNote: { findMany: jest.fn() },
+    site: { findFirst: vi.fn(), findMany: vi.fn() },
+    inventoryValuation: { findFirst: vi.fn() },
+    inventoryTransaction: { findMany: vi.fn() },
+    creditNote: { findMany: vi.fn() },
   };
   const tenantContext = {
-    getAuthenticatedUser: jest.fn(),
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn(),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
   const service = new InventoryCostSummaryService(
     prisma as unknown as PrismaService,
     tenantContext as unknown as TenantContextService,
     {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
     } as unknown as SiteContextService,
   );
 

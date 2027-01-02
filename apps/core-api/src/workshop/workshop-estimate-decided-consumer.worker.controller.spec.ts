@@ -1,4 +1,12 @@
-import { jest } from '@jest/globals';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -23,7 +31,7 @@ const VALID_TASK = signDomainEventConsumerTaskPayload(CLAIMS, WORKER_SECRET);
 describe('WorkshopEstimateDecidedConsumerWorkerController', () => {
   let app: INestApplication;
   const processTenantBatch =
-    jest.fn<WorkshopEstimateDecidedConsumerService['processTenantBatch']>();
+    vi.fn<WorkshopEstimateDecidedConsumerService['processTenantBatch']>();
   const originalWorkerSecret = process.env.CLOUD_TASKS_WORKER_SECRET;
 
   beforeAll(async () => {
@@ -35,7 +43,7 @@ describe('WorkshopEstimateDecidedConsumerWorkerController', () => {
         DomainEventConsumerTaskGuard,
         {
           provide: TenantContextService,
-          useValue: { setTenantIdForWorker: jest.fn() },
+          useValue: { setTenantIdForWorker: vi.fn() },
         },
         {
           provide: WorkshopEstimateDecidedConsumerService,

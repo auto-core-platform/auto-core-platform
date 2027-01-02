@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus } from '@prisma/client';
 import { CreditNotesService } from './credit-notes.service.js';
 
@@ -51,15 +51,15 @@ function preview(original: object, dto: object) {
     {} as never,
   );
   const internals = service as unknown as Record<string, () => unknown>;
-  jest.spyOn(internals, 'loadOriginalInvoice').mockImplementation(async () => ({
+  vi.spyOn(internals, 'loadOriginalInvoice').mockImplementation(async () => ({
     id: 'inv-1',
     status: InvoiceStatus.PAID,
     snapshot: original,
     items: [{ id: 'engine' }, { id: 'deducted' }],
   }));
-  jest.spyOn(internals, 'assertEligibleOriginal').mockReturnValue(undefined);
-  jest.spyOn(internals, 'loadPriorCredits').mockImplementation(async () => []);
-  jest
+  vi.spyOn(internals, 'assertEligibleOriginal').mockReturnValue(undefined);
+  vi.spyOn(internals, 'loadPriorCredits').mockImplementation(async () => []);
+  vi
     .spyOn(internals, 'loadPriorCreditTaxBuckets')
     .mockImplementation(async () => []);
   return service.previewDraft('tenant-1', 'inv-1', dto as never);

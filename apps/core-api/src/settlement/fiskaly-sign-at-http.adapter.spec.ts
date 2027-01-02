@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { FiskalySignAtHttpAdapter } from './fiskaly-sign-at-http.adapter.js';
 import {
@@ -114,7 +115,7 @@ describe('FiskalySignAtHttpAdapter (AUT-4497)', () => {
 
   it('keeps keys and tokens out of errors and logs when authentication fails', async () => {
     const logged = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
-      jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
+      vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
     );
     const fetchImpl = (() =>
       Promise.resolve(

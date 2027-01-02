@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parseLegacyTreadJson } from './tyre-measurement-backfill.js';
 import { worstTyreStatus } from './tyre-evaluation.js';
 

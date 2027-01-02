@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   assertReceiptInput,
@@ -52,13 +53,13 @@ describe('assertReceiptInput (AUT-2574 A9, A10)', () => {
 });
 
 describe('toReceivedOnDate (AUT-4469)', () => {
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it.each([
     ['winter, first of the month', '2026-01-31T23:30:00.000Z', '2026-02-01'],
     ['summer, first of the month', '2026-06-30T22:30:00.000Z', '2026-07-01'],
   ])('defaults to the local day at 00:30 in %s', (_name, at, day) => {
-    jest.useFakeTimers({ now: new Date(at) });
+    vi.useFakeTimers({ now: new Date(at) });
     expect(toReceivedOnDate(undefined)).toEqual(
       new Date(`${day}T00:00:00.000Z`),
     );

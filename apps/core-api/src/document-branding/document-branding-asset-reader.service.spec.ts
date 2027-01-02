@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -11,8 +12,8 @@ describe('DocumentBrandingAssetReaderService', () => {
   const tenantId = 'tenant-1';
   const legalEntityId = 'entity-1';
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: 'ADMIN',
       userId: 'firebase-user-1',
     }),
@@ -40,20 +41,20 @@ describe('DocumentBrandingAssetReaderService', () => {
   };
 
   let prisma: Record<string, any>;
-  let storage: { readGeneration: jest.Mock };
+  let storage: { readGeneration: Mock };
   let service: DocumentBrandingAssetReaderService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma = {
-      documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(null) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
     };
     storage = {
-      readGeneration: jest.fn().mockResolvedValue(Buffer.from('png-bytes')),
+      readGeneration: vi.fn().mockResolvedValue(Buffer.from('png-bytes')),
     };
     service = new DocumentBrandingAssetReaderService(
       prisma as unknown as PrismaService,

@@ -1,11 +1,11 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { ArgumentsHost } from '@nestjs/common';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter.js';
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
 
 /** What the client receives: the production filter drops every code and field the catalog does not list. */
 function clientBody(error: unknown): Record<string, unknown> {
-  const json = jest.fn<(body: Record<string, unknown>) => void>();
+  const json = vi.fn<(body: Record<string, unknown>) => void>();
   const host = {
     switchToHttp: () => ({
       getResponse: () => ({
@@ -24,25 +24,25 @@ function clientBody(error: unknown): Record<string, unknown> {
 function noticeService(currentTotal: string): WorkshopOverrunNoticeService {
   const prisma = {
     workshopOrder: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<{ status: string }>>()
         .mockResolvedValue({ status: 'IN_PROGRESS' }),
     },
     user: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<{ id: string }>>()
         .mockResolvedValue({ id: 'user-1' }),
-      findUnique: jest
+      findUnique: vi
         .fn<() => Promise<{ id: string }>>()
         .mockResolvedValue({ id: 'user-1' }),
     },
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<{ id: string }>>()
         .mockResolvedValue({ id: 'tm-1' }),
     },
     siteMembership: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<{ id: string }>>()
         .mockResolvedValue({ id: 'sm-1' }),
     },

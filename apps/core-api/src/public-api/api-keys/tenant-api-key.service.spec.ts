@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ArgumentsHost,
   BadRequestException,
@@ -64,54 +65,54 @@ function createHarness(
   { writeEnabled = true, memberSites = ['site-a', 'site-b'] } = {},
 ) {
   const tenantApiKey = {
-    create: jest.fn(),
-    findMany: jest.fn().mockResolvedValue([]),
-    findFirst: jest.fn(),
-    findFirstOrThrow: jest.fn(),
-    updateMany: jest.fn(),
+    create: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+    findFirstOrThrow: vi.fn(),
+    updateMany: vi.fn(),
   };
   const transactionClient = { tenantApiKey };
   const agentActionLog = {
-    findMany: jest.fn().mockResolvedValue([]),
-    count: jest.fn().mockResolvedValue(0),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
   };
   const prisma = {
     tenantApiKey,
     agentActionLog,
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           effectiveRole ? memberRow(effectiveRole as LegacyRole) : null,
         ),
     },
-    user: { findFirst: jest.fn().mockResolvedValue({ id: DB_USER_ID }) },
+    user: { findFirst: vi.fn().mockResolvedValue({ id: DB_USER_ID }) },
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ public_api_write_enabled: writeEnabled }),
     },
     site: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 'site-a' }, { id: 'site-b' }]),
     },
     siteMembership: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(memberSites.map((id) => ({ site_id: id }))),
     },
-    $transaction: jest.fn(
+    $transaction: vi.fn(
       async (callback: (client: typeof transactionClient) => unknown) =>
         callback(transactionClient),
     ),
   };
   const tenantContext = {
-    getAuthenticatedUser: jest.fn(() => user),
-    getTenantId: jest.fn(async () => TENANT_ID),
+    getAuthenticatedUser: vi.fn(() => user),
+    getTenantId: vi.fn(async () => TENANT_ID),
   };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const service = new TenantApiKeyService(
     prisma as never,
@@ -853,24 +854,24 @@ function restoreEnv(
 
 /** Runs an error through the global filter, so the assertion sees the body a production client receives. */
 function productionClientResponse(error: unknown) {
-  const json = jest.fn();
-  const status = jest.fn().mockReturnValue({ json });
+  const json = vi.fn();
+  const status = vi.fn().mockReturnValue({ json });
   const host = {
     switchToHttp: () => ({
       getRequest: () => ({}),
       getResponse: () => ({
         status,
         getHeader: () => undefined,
-        setHeader: jest.fn(),
+        setHeader: vi.fn(),
         headersSent: false,
       }),
     }),
   } as unknown as ArgumentsHost;
   const filter = new GlobalExceptionFilter();
-  jest
+  vi
     .spyOn((filter as any).logger, 'error')
     .mockImplementation(() => undefined);
-  jest
+  vi
     .spyOn((filter as any).logger, 'warn')
     .mockImplementation(() => undefined);
 

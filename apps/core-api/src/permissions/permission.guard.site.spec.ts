@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { InvoicesController } from '../invoices/invoices.controller.js';
 import { FinanceController } from '../finance/finance.controller.js';
@@ -47,7 +47,7 @@ function siteMember(
 function database(member: ReturnType<typeof siteMember>) {
   return {
     tenantMember: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async (args: { select: { roleAssignments: { where?: unknown } } }) =>
           args.select.roleAssignments.where
             ? {

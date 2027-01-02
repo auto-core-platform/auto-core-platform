@@ -1,43 +1,44 @@
+import { describe, expect, it, vi } from 'vitest';
 import { HttpException } from '@nestjs/common';
 import { PushService } from './push.service.js';
 
 function setup() {
   const prisma: Record<string, any> = {
     user: {
-      findUnique: jest.fn().mockResolvedValue({
+      findUnique: vi.fn().mockResolvedValue({
         id: 'user-1',
         firebaseUid: 'uid-1',
         active_site_id: null,
       }),
     },
-    employee: { findFirst: jest.fn().mockResolvedValue(null) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
+    employee: { findFirst: vi.fn().mockResolvedValue(null) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm-1' }) },
     pushDevice: {
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(1),
-      upsert: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(1),
+      upsert: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     pushPreference: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      upsert: jest.fn().mockResolvedValue({}),
-      createMany: jest.fn().mockResolvedValue({ count: 0 }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({}),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    pushRoleDefault: { findFirst: jest.fn().mockResolvedValue(null) },
-    notificationOutbox: { count: jest.fn().mockResolvedValue(0) },
-    $transaction: jest.fn((run: (tx: unknown) => unknown) => run(prisma)),
+    pushRoleDefault: { findFirst: vi.fn().mockResolvedValue(null) },
+    notificationOutbox: { count: vi.fn().mockResolvedValue(0) },
+    $transaction: vi.fn((run: (tx: unknown) => unknown) => run(prisma)),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'uid-1' }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'uid-1' }),
   };
   const outbox = {
-    enqueueInTx: jest
+    enqueueInTx: vi
       .fn()
       .mockResolvedValue({ blocked: false, id: 'outbox-1', created: true }),
   };
-  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
   const service = new PushService(
     prisma as never,
     tenantContext as never,

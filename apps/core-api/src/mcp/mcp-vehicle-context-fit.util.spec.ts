@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MCP_TOOL_RESULT_MAX_BYTES } from './mcp.constants.js';
 import { encodeMcpVehicleContextCursor } from './mcp-vehicle-context.mapper.js';
 import { fitVehicleContextPayloadToCap } from './mcp-vehicle-context-fit.util.js';

@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 import { listCapabilitiesForRole } from '../mcp/mcp-capabilities.service.spec.support.js';
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from '../mcp/mcp-read-wave2-catalog.js';
 import type { LegacyRole } from './operation-types.js';

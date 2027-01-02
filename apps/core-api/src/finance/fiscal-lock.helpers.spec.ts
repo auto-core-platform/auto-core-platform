@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { asMember } from './closing-permission.spec.support.js';
@@ -34,20 +35,20 @@ describe('isInLockedFiscalPeriod (AUT-2225)', () => {
 
 describe('lockFinanceSettingsAndAssertOpen', () => {
   const tx = {
-    $queryRaw: jest.fn(),
+    $queryRaw: vi.fn(),
     financeSettings: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     legalEntity: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx.$queryRaw.mockResolvedValue([]);
   });
 
@@ -192,14 +193,14 @@ describe('a month in closing (AUT-4900)', () => {
     closing_date: day('2026-12-31'),
   };
   const database = (row: object, primary: string | null = 'le-1') => ({
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     financeSettings: {
-      findFirst: jest.fn().mockResolvedValue({ lock_date: both.lock_date }),
+      findFirst: vi.fn().mockResolvedValue({ lock_date: both.lock_date }),
     },
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue(primary && { id: primary }),
+      findFirst: vi.fn().mockResolvedValue(primary && { id: primary }),
     },
-    legalEntityFinanceSettings: { findFirst: jest.fn().mockResolvedValue(row) },
+    legalEntityFinanceSettings: { findFirst: vi.fn().mockResolvedValue(row) },
   });
   const book = (row: object, iso: string, entity: string | null = 'le-1') =>
     lockFinanceSettingsAndAssertOpen(

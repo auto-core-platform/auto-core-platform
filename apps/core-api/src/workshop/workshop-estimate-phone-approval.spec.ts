@@ -1,16 +1,16 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 
-jest.unstable_mockModule('./workshop-estimate-order-closed.js', () => ({
-  assertOrderOpenForDecision: jest.fn(),
+vi.doMock('./workshop-estimate-order-closed.js', () => ({
+  assertOrderOpenForDecision: vi.fn(),
 }));
-jest.unstable_mockModule('./workshop-estimate-send.transaction.js', () => ({
-  commitSendVersionInTx: jest.fn(),
+vi.doMock('./workshop-estimate-send.transaction.js', () => ({
+  commitSendVersionInTx: vi.fn(),
 }));
-jest.unstable_mockModule('./workshop-estimate-decision.helpers.js', () => ({
-  appendEstimateDecisionDomainEvent: jest.fn(),
-  buildAdvisorApprovalData: jest.fn(() => ({})),
-  resolveAdvisorDecidedAt: jest.fn(() => new Date('2026-10-12T08:00:00.000Z')),
+vi.doMock('./workshop-estimate-decision.helpers.js', () => ({
+  appendEstimateDecisionDomainEvent: vi.fn(),
+  buildAdvisorApprovalData: vi.fn(() => ({})),
+  resolveAdvisorDecidedAt: vi.fn(() => new Date('2026-10-12T08:00:00.000Z')),
 }));
 
 const { freezeAndApproveByPhoneInTx } =
@@ -20,8 +20,8 @@ describe('freezeAndApproveByPhoneInTx', () => {
   it('AUT-3886: opens declined work again, as the yes covers every task', async () => {
     const tx = {
       workshopEstimateVersion: {
-        findFirst: jest.fn(async () => ({ id: 'v-2', status: 'DRAFT' })),
-        findFirstOrThrow: jest.fn(async () => ({
+        findFirst: vi.fn(async () => ({ id: 'v-2', status: 'DRAFT' })),
+        findFirstOrThrow: vi.fn(async () => ({
           total_gross: new Prisma.Decimal('120.00'),
           snapshot: {
             lines: [{ task_id: 'brakes' }, { task_id: 'oil' }],
@@ -29,13 +29,13 @@ describe('freezeAndApproveByPhoneInTx', () => {
           },
         })),
       },
-      workshopOrder: { findFirst: jest.fn(async () => null) },
-      workshopEstimateApproval: { create: jest.fn(async () => ({ id: 'a' })) },
+      workshopOrder: { findFirst: vi.fn(async () => null) },
+      workshopEstimateApproval: { create: vi.fn(async () => ({ id: 'a' })) },
     };
-    const applyInTx = jest.fn(async () => undefined);
+    const applyInTx = vi.fn(async () => undefined);
     const deps = {
-      audit: { recordTenantMutation: jest.fn() },
-      confirmations: { queueInTx: jest.fn(async () => null) },
+      audit: { recordTenantMutation: vi.fn() },
+      confirmations: { queueInTx: vi.fn(async () => null) },
       partialApprovals: { applyInTx },
     };
 

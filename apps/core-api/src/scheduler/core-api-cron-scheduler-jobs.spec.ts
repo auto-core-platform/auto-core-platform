@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CORE_API_CRON_JOB_NAMES } from './core-api-cron-job-names.js';
 import {
   CORE_API_CRON_SCHEDULER_PENDING_ON_QA,

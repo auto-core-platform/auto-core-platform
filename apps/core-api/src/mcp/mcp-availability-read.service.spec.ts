@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   NotFoundException,
@@ -18,20 +19,20 @@ const VALID_WINDOW = {
 };
 
 describe('McpAvailabilityReadService', () => {
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ID) };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_ID) };
-  const workshopPlanner = { listAvailableSlots: jest.fn() };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ID) };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue(TENANT_ID) };
+  const workshopPlanner = { listAvailableSlots: vi.fn() };
   const workshopSettings = {
-    getSettingsForSite: jest.fn().mockResolvedValue({
+    getSettingsForSite: vi.fn().mockResolvedValue({
       timezone: 'Europe/Vienna',
     }),
   };
-  const loanerVehicles = { getAvailability: jest.fn() };
+  const loanerVehicles = { getAvailability: vi.fn() };
 
   let service: McpAvailabilityReadService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     siteContext.getSiteId.mockResolvedValue(SITE_ID);
     service = new McpAvailabilityReadService(
       tenantContext as never,

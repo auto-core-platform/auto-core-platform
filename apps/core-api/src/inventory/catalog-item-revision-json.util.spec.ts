@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { catalogItemRevisionToJsonInteger } from './catalog-item-revision-json.util.js';
 
 describe('catalogItemRevisionToJsonInteger', () => {

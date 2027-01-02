@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -33,28 +34,28 @@ function setup(
   proposal: ReturnType<typeof expired> | null,
   { role = 'OWNER', successor = null as { id: string } | null, visible = true } = {},
 ) {
-  const findFirst = jest
+  const findFirst = vi
     .fn()
     .mockImplementation(({ where }: { where: { command_id?: string } }) =>
       Promise.resolve(where.command_id ? successor : proposal),
     );
   const prisma = {
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }) },
-    agentProposal: { findFirst, updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
+    agentProposal: { findFirst, updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('t-1'),
+    getTenantId: vi.fn().mockResolvedValue('t-1'),
     getAuthenticatedUser: () => ({ userId: 'u', tenantId: 't-1', role }),
   };
   const submissions = {
-    submitPendingAction: jest.fn().mockResolvedValue({ id: 'new-1', status: 'PENDING' }),
+    submitPendingAction: vi.fn().mockResolvedValue({ id: 'new-1', status: 'PENDING' }),
   };
   const service = new AgentProposalResubmitService(
     prisma as any,
     tenantContext as any,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as any,
-    { siteScope: { isVisible: jest.fn().mockResolvedValue(visible) } } as any,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as any,
+    { siteScope: { isVisible: vi.fn().mockResolvedValue(visible) } } as any,
     submissions as any,
   );
   return { service, submissions, prisma };

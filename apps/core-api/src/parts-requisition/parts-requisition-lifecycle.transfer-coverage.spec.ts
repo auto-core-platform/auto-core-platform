@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, StockTransferStatus } from '@prisma/client';
 import { AtpService } from '../inventory/atp.service.js';
 import {
@@ -56,9 +56,9 @@ function client(
   lines: unknown[],
 ): TransferCoverageClient {
   return {
-    site: { findMany: jest.fn(() => Promise.resolve(sites)) },
-    inventoryStock: { findMany: jest.fn(() => Promise.resolve(stocks)) },
-    stockTransferLine: { findMany: jest.fn(() => Promise.resolve(lines)) },
+    site: { findMany: vi.fn(() => Promise.resolve(sites)) },
+    inventoryStock: { findMany: vi.fn(() => Promise.resolve(stocks)) },
+    stockTransferLine: { findMany: vi.fn(() => Promise.resolve(lines)) },
   } as unknown as TransferCoverageClient;
 }
 

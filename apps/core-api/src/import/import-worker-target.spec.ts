@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { resolveImportWorkerTargetBaseUrl } from './import-worker-target.js';
 
 describe('resolveImportWorkerTargetBaseUrl', () => {

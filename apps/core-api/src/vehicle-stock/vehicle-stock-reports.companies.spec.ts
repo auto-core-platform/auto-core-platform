@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { VehicleStockReportsService } from './vehicle-stock-reports.service.js';
 import { omitVehicleCost } from './vehicle-cost-visibility.js';
@@ -20,7 +21,7 @@ const entityRows = (entities: Entity[]) =>
   }));
 
 function companiesOf(entities: Entity[]) {
-  const findMany = jest.fn().mockResolvedValue(entityRows(entities));
+  const findMany = vi.fn().mockResolvedValue(entityRows(entities));
   const load = loadReportCompanies(
     { legalEntity: { findMany } } as never,
     TENANT,
@@ -156,42 +157,42 @@ describe('vehicle stock reports: companies of the selected scope', () => {
     const empty = { _sum: {}, _count: { id: 0, _all: 0 } };
     const prisma = {
       legalEntity: {
-        findMany: jest.fn().mockResolvedValue(entityRows(entities)),
+        findMany: vi.fn().mockResolvedValue(entityRows(entities)),
       },
       vehicle: {
-        findMany: jest.fn().mockResolvedValue([]),
-        count: jest.fn().mockResolvedValue(0),
-        aggregate: jest.fn().mockResolvedValue(empty),
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+        aggregate: vi.fn().mockResolvedValue(empty),
       },
       vehicleSale: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ ...sale, invoice: invoice(invoiceCompany) }]),
-        count: jest.fn().mockResolvedValue(1),
-        aggregate: jest.fn().mockResolvedValue(empty),
+        count: vi.fn().mockResolvedValue(1),
+        aggregate: vi.fn().mockResolvedValue(empty),
       },
       invoice: {
-        aggregate: jest.fn().mockResolvedValue(empty),
-        groupBy: jest
+        aggregate: vi.fn().mockResolvedValue(empty),
+        groupBy: vi
           .fn()
           .mockResolvedValue([
             { legal_entity_id: invoiceCompany, site_id: 'graz' },
           ]),
       },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      creditNote: { findMany: vi.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue(invoiceCompany === 'a' ? [bill] : []),
       },
-      site: { findMany: jest.fn().mockResolvedValue([]) },
+      site: { findMany: vi.fn().mockResolvedValue([]) },
     };
     return new VehicleStockReportsService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue(TENANT) } as never,
+      { getTenantId: vi.fn().mockResolvedValue(TENANT) } as never,
       {
-        getSiteId: jest.fn().mockResolvedValue('graz'),
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['wien', 'graz']),
+        getSiteId: vi.fn().mockResolvedValue('graz'),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['wien', 'graz']),
       } as never,
     );
   }

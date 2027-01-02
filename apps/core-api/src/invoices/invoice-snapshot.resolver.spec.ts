@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveInvoiceSnapshot } from './invoice-snapshot.resolver.js';
 
 const branding = {
@@ -72,10 +73,10 @@ const snapshot = {
 
 describe('resolveInvoiceSnapshot branded snapshots', () => {
   const prisma = {
-    client: { invoice: { findFirst: jest.fn() } },
+    client: { invoice: { findFirst: vi.fn() } },
   };
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('preserves branding and the template version for rendering', async () => {
     const resolved = await resolveInvoiceSnapshot(

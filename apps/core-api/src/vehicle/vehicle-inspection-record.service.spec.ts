@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { VehicleInspectionRecordSource } from '@prisma/client';
 import { VehicleInspectionRecordService } from './vehicle-inspection-record.service.js';
@@ -14,16 +15,16 @@ describe('VehicleInspectionRecordService immutability', () => {
 
   function build(source: VehicleInspectionRecordSource) {
     const prisma = {
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'veh-1' }) },
+      vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'veh-1' }) },
       vehicleInspectionRecord: {
-        findFirst: jest.fn().mockResolvedValue(record(source)),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(record(source)),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     const service = new VehicleInspectionRecordService(
       prisma as never,
@@ -67,15 +68,15 @@ describe('VehicleInspectionRecordService create with workshop task (AUT-1808)', 
 
   function build(task: { id: string } | null) {
     const prisma = {
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'veh-1' }) },
-      workshopTask: { findFirst: jest.fn().mockResolvedValue(task) },
+      vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'veh-1' }) },
+      workshopTask: { findFirst: vi.fn().mockResolvedValue(task) },
       vehicleInspectionRecord: {
-        create: jest.fn().mockResolvedValue({ id: 'rec-1' }),
+        create: vi.fn().mockResolvedValue({ id: 'rec-1' }),
       },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue({ role: 'SALES', userId: 'user-1' }),
     };

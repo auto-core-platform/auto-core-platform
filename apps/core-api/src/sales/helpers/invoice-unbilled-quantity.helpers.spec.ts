@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { findUnbilledLines } from './invoice-unbilled-quantity.helpers.js';
 
 const part = (quantity: number, id = 'part-1') => ({

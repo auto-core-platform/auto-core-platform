@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ImportEntityType } from '@prisma/client';
@@ -117,7 +118,7 @@ describe('import entity type registry', () => {
   });
 
   describe('controller parsing', () => {
-    const importService = { getTemplate: jest.fn((type: string) => type) };
+    const importService = { getTemplate: vi.fn((type: string) => type) };
     const controller = new ImportController(
       importService as never,
       {} as never,

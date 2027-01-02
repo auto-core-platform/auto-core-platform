@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { transformInventoryListItem } from '../inventory/inventory-item.transform.js';
@@ -79,7 +80,7 @@ function provider(
 }
 import { STOCK_SEARCH_VALUES_LIMIT } from '../vehicle-stock/vehicle-stock-search.js';
 
-const NO_CUSTOM_FIELDS = { findMany: jest.fn().mockResolvedValue([]) };
+const NO_CUSTOM_FIELDS = { findMany: vi.fn().mockResolvedValue([]) };
 
 const REPO_ROOT = fs.existsSync(path.resolve(process.cwd(), 'locales'))
   ? process.cwd()
@@ -859,7 +860,7 @@ describe('createSearchProviders (registry guards)', () => {
 describe('estimate provider (AUT-2451)', () => {
   const { row } = PROVIDER_FIXTURES.estimate;
   async function run(versions: { version: number }[]) {
-    const findMany = jest.fn().mockResolvedValue([{ ...row, versions }]);
+    const findMany = vi.fn().mockResolvedValue([{ ...row, versions }]);
     const providers = createSearchProviders({
       workshopEstimate: { findMany },
     } as never);
@@ -905,7 +906,7 @@ describe('result mapping and ranking', () => {
       phone: null,
     };
     const other = { ...row, id: 'c2' };
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([row]) // exact
       .mockResolvedValueOnce([row, other]) // prefix
@@ -941,7 +942,7 @@ describe('customer provider phonetic search (AUT-1250)', () => {
   };
 
   it('finds Mayer for "Meier" by phonetic code, tenant-scoped, as a "Meinten Sie" hit', async () => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockImplementation((args) =>
         Promise.resolve(
@@ -979,7 +980,7 @@ describe('customer provider phonetic search (AUT-1250)', () => {
   });
 
   it('returns nothing when no row shares the code', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const results = await provider(
       createSearchProviders({
         customer: { findMany },
@@ -991,7 +992,7 @@ describe('customer provider phonetic search (AUT-1250)', () => {
   });
 
   it('matches ß/ö-spelled names through the folded search key in the contains tier', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         customer: { findMany },
@@ -1019,7 +1020,7 @@ describe.each([
       email: null,
       user: null,
     };
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockImplementation((args) =>
         Promise.resolve(
@@ -1046,7 +1047,7 @@ describe.each([
 
 describe('customer provider and the TECH restriction', () => {
   it('selects no email or phone for TECH and returns name only', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'c1',
         first_name: 'Max',
@@ -1076,7 +1077,7 @@ describe('customer provider and the TECH restriction', () => {
   it.each(['max@example.com', '+43 664 1234567'])(
     'does not let TECH probe contact data with %s',
     async (q) => {
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
       await provider(
         createSearchProviders({
           customer: { findMany },
@@ -1089,7 +1090,7 @@ describe('customer provider and the TECH restriction', () => {
   );
 
   it('shows email or phone as subtitle for non-TECH roles', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'c1',
         first_name: 'Max',
@@ -1110,7 +1111,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it('shows the vendor phone in the subtitle (AUT-1830)', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'v1',
         name: 'Bosch Parts Direct',
@@ -1127,7 +1128,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it('looks an email up exact and as prefix, never as contains', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         customer: { findMany },
@@ -1142,7 +1143,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it('finds a vendor by part of its e-mail domain from 4 chars (AUT-1848)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ vendor: { findMany } } as never),
       'vendor',
@@ -1160,7 +1161,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it('does not search the vendor e-mail as contains below 4 chars (AUT-1848)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ vendor: { findMany } } as never),
       'vendor',
@@ -1174,7 +1175,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   const vendorRows = (rows: { id: string; is_active: boolean }[]) =>
-    jest
+    vi
       .fn()
       .mockImplementation((args) =>
         Promise.resolve(
@@ -1184,7 +1185,7 @@ describe('customer provider and the TECH restriction', () => {
         ),
       );
 
-  const searchVendors = (findMany: jest.Mock, lang: 'de' | 'en' = 'de') =>
+  const searchVendors = (findMany: Mock, lang: 'de' | 'en' = 'de') =>
     provider(
       createSearchProviders({ vendor: { findMany } } as never),
       'vendor',
@@ -1221,7 +1222,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it('also searches names for plate-shaped input such as A1', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         customer: { findMany },
@@ -1233,7 +1234,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it('matches every name word in any order', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         customer: { findMany },
@@ -1246,7 +1247,7 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it('matches phone input on phone_digits, exact and prefix only', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         customer: { findMany },
@@ -1275,9 +1276,9 @@ describe('customer provider and the TECH restriction', () => {
   });
 
   it.each(['+43 664 1234567', '0664/1234567', '0664-123 45 67', '06641234567'])(
-    'normalises full phone search %p to the same phone_digits key',
+    'normalises full phone search %o to the same phone_digits key',
     async (q) => {
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
       await provider(
         createSearchProviders({
           customer: { findMany },
@@ -1296,7 +1297,7 @@ describe('customer provider and the TECH restriction', () => {
   );
 
   it('matches a typed phone prefix on phone_digits', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         customer: { findMany },
@@ -1316,8 +1317,8 @@ describe('customer provider and the TECH restriction', () => {
 
 describe('vehicle providers and the shared plate normaliser', () => {
   it('AUT-2191: scopes the definition lookup to tenant, VEHICLE and searchable fields and matches their values', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const definitionFindMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([]);
+    const definitionFindMany = vi.fn().mockResolvedValue([
       {
         key: 'schluessel',
         type: 'TEXT',
@@ -1357,7 +1358,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('AUT-2191: adds no custom field clause when no field is searchable', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany },
@@ -1373,7 +1374,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('ranks a plate typed with separators by exact and prefix on plate_normalized and adds the list search', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany },
@@ -1408,7 +1409,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('AUT-2491: matches the part after the district code as exact and prefix, never contains', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany },
@@ -1429,7 +1430,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('matches a VIN fragment of 6+ characters as prefix and suffix', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany },
@@ -1451,7 +1452,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('does not search the VIN for fragments shorter than 3 characters (AUT-3640)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany },
@@ -1465,7 +1466,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('also searches make and model for plate-shaped input such as X5', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany },
@@ -1487,8 +1488,8 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('keeps customer vehicles apart from dealer stock', async () => {
-    const vehicleFind = jest.fn().mockResolvedValue([]);
-    const stockFind = jest.fn().mockResolvedValue([]);
+    const vehicleFind = vi.fn().mockResolvedValue([]);
+    const stockFind = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany: vehicleFind },
@@ -1509,7 +1510,7 @@ describe('vehicle providers and the shared plate normaliser', () => {
   });
 
   it('returns no dealer stock without an authorized active site', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
     const providers = createSearchProviders({
       vehicle: { findMany },
       customFieldDefinition: NO_CUSTOM_FIELDS,
@@ -1538,7 +1539,7 @@ describe('site-aware providers', () => {
   ] as const)(
     '%s queries the active site and the other authorized sites separately, never an unlisted site',
     async (type, model, q) => {
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
       await provider(
         createSearchProviders({ [model]: { findMany } } as never),
         type,
@@ -1559,7 +1560,7 @@ describe('site-aware providers', () => {
       customer: null,
       vehicle: { make: 'VW', model: 'Golf', plate: 'W1A' },
     });
-    const findMany = jest.fn(({ where }: any) =>
+    const findMany = vi.fn(({ where }: any) =>
       Promise.resolve(
         where.site_id.in[0] === 'site-a'
           ? [row('a', 'site-a')]
@@ -1577,7 +1578,7 @@ describe('site-aware providers', () => {
   });
 
   it('queries nothing without authorized sites', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
     const results = await provider(
       createSearchProviders({ workshopOrder: { findMany } } as never),
       'workshop_order',
@@ -1593,7 +1594,7 @@ describe('workshop order provider and the TECH restriction', () => {
   it.each(['max@example.com', '+43 664 1234567'])(
     'does not let TECH probe customer contact data through orders with %s',
     async (q) => {
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
       await provider(
         createSearchProviders({ workshopOrder: { findMany } } as never),
         'workshop_order',
@@ -1603,7 +1604,7 @@ describe('workshop order provider and the TECH restriction', () => {
   );
 
   it('still lets non-TECH roles find orders by customer email', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ workshopOrder: { findMany } } as never),
       'workshop_order',
@@ -1612,7 +1613,7 @@ describe('workshop order provider and the TECH restriction', () => {
   });
 
   it('scopes the nested customer and vehicle filters to the tenant', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ workshopOrder: { findMany } } as never),
       'workshop_order',
@@ -1627,7 +1628,7 @@ describe('workshop order provider and the TECH restriction', () => {
   });
 
   it('WHEN a key tag is typed THEN orders are found by it (AUT-4041)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ workshopOrder: { findMany } } as never),
       'workshop_order',
@@ -1638,7 +1639,7 @@ describe('workshop order provider and the TECH restriction', () => {
   });
 
   it('WHEN office types "WO" THEN orders starting with WO- match (AUT-2610)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ workshopOrder: { findMany } } as never),
       'workshop_order',
@@ -1658,7 +1659,7 @@ describe('invoice and part providers', () => {
       ean: null,
       oem_normalized: [],
     });
-    const findMany = jest.fn(async ({ where }) => {
+    const findMany = vi.fn(async ({ where }) => {
       if (JSON.stringify(where).includes('search_key')) {
         return [part('p-2', 'größer'), part('p-1', 'groesser')];
       }
@@ -1670,9 +1671,9 @@ describe('invoice and part providers', () => {
     const results = await provider(
       createSearchProviders({
         catalogItem: { findMany },
-        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: vi.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('groesser'));
@@ -1708,7 +1709,7 @@ describe('invoice and part providers', () => {
   });
 
   it('WHEN office types "RE" THEN invoice and draft numbers starting with RE- match (AUT-2610)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ invoice: { findMany } } as never),
       'invoice',
@@ -1725,7 +1726,7 @@ describe('invoice and part providers', () => {
   });
 
   it('matches partial invoice numbers and draft numbers without excluding drafts', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ invoice: { findMany } } as never),
       'invoice',
@@ -1747,7 +1748,7 @@ describe('invoice and part providers', () => {
   });
 
   it('finds invoices by plate via the invoice or its workshop order vehicle', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ invoice: { findMany } } as never),
       'invoice',
@@ -1779,7 +1780,7 @@ describe('invoice and part providers', () => {
   });
 
   it('skips the query for an email address', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const part = provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
       'part',
@@ -1789,7 +1790,7 @@ describe('invoice and part providers', () => {
   });
 
   it('matches VIN-shaped scanner input by EAN/OEM only (exact tier)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const part = provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
       'part',
@@ -1804,9 +1805,9 @@ describe('invoice and part providers', () => {
   });
 
   it.each(['0 986 494 123', '0986494123', '0986-494-123', '04009026100071'])(
-    'matches phone-shaped input %p on SKU, sku_search and EAN/OEM with tenant scope',
+    'matches phone-shaped input %o on SKU, sku_search and EAN/OEM with tenant scope',
     async (input) => {
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
       const part = provider(
         createSearchProviders({ catalogItem: { findMany } } as never),
         'part',
@@ -1834,7 +1835,7 @@ describe('invoice and part providers', () => {
   );
 
   it('matches a part SKU on its separator-free form and keeps the tenant scope', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
       'part',
@@ -1848,7 +1849,7 @@ describe('invoice and part providers', () => {
   });
 
   it('links a part to its ledger with an encoded SKU and no siteId', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'p1',
         sku: 'BP 1/2',
@@ -1860,9 +1861,9 @@ describe('invoice and part providers', () => {
     const [result] = await provider(
       createSearchProviders({
         catalogItem: { findMany },
-        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: vi.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('brake'));
@@ -1878,8 +1879,8 @@ describe('invoice and part providers', () => {
   describe('part stock of the active site', () => {
     const dec = (n: number) => new Prisma.Decimal(n);
     function partProvider(stocks: unknown[], poLines: unknown[] = []) {
-      const stockFindMany = jest.fn().mockResolvedValue(stocks);
-      const catalogFindMany = jest.fn().mockResolvedValue([
+      const stockFindMany = vi.fn().mockResolvedValue(stocks);
+      const catalogFindMany = vi.fn().mockResolvedValue([
         {
           id: 'p1',
           sku: 'OF-1007',
@@ -1899,8 +1900,8 @@ describe('invoice and part providers', () => {
         createSearchProviders({
           catalogItem: { findMany: catalogFindMany },
           inventoryStock: { findMany: stockFindMany },
-          purchaseOrderItem: { findMany: jest.fn().mockResolvedValue(poLines) },
-          stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+          purchaseOrderItem: { findMany: vi.fn().mockResolvedValue(poLines) },
+          stockTransferLine: { findMany: vi.fn().mockResolvedValue([]) },
         } as never),
         'part',
       );
@@ -2058,11 +2059,11 @@ describe('invoice and part providers', () => {
 
 describe('external id (incadea) matching and new providers', () => {
   it('matches customers and vehicles by external_id on exact/prefix tiers only', async () => {
-    const extFindMany = jest
+    const extFindMany = vi
       .fn()
       .mockResolvedValueOnce([{ entity_id: 'c1' }])
       .mockResolvedValueOnce([]);
-    const custFindMany = jest.fn().mockResolvedValue([
+    const custFindMany = vi.fn().mockResolvedValue([
       {
         id: 'c1',
         first_name: 'Max',
@@ -2089,11 +2090,11 @@ describe('external id (incadea) matching and new providers', () => {
       external_id: { equals: '00123', mode: 'insensitive' },
     });
 
-    const vehExtFindMany = jest
+    const vehExtFindMany = vi
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ entity_id: 'v1' }]);
-    const vehFindMany = jest
+    const vehFindMany = vi
       .fn()
       .mockResolvedValue([])
       // The contains tier asks first (it has no external id to resolve), then exact, then prefix.
@@ -2122,7 +2123,7 @@ describe('external id (incadea) matching and new providers', () => {
   });
 
   it('shows the appointment start as TT.MM.JJJJ, HH:mm and never with a two-digit year', async () => {
-    const findMany = jest.fn().mockResolvedValue([APPOINTMENT_ROW]);
+    const findMany = vi.fn().mockResolvedValue([APPOINTMENT_ROW]);
     const providers = createSearchProviders({
       workshopOrder: { findMany },
     } as never);
@@ -2143,7 +2144,7 @@ describe('external id (incadea) matching and new providers', () => {
   });
 
   it('filters appointments to scheduled orders and redacts TECH customer contact', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ workshopOrder: { findMany } } as never),
       'appointment',
@@ -2157,7 +2158,7 @@ describe('external id (incadea) matching and new providers', () => {
       scheduled_start_at: { not: null },
     });
 
-    const emailCalls = jest.fn().mockResolvedValue([]);
+    const emailCalls = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         workshopOrder: { findMany: emailCalls },
@@ -2168,7 +2169,7 @@ describe('external id (incadea) matching and new providers', () => {
   });
 
   it('searches finalized credit notes only and restricts HR/company providers to OWNER/ADMIN', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const providers = createSearchProviders({
       creditNote: { findMany },
     } as never);
@@ -2224,7 +2225,7 @@ describe('tyre set provider', () => {
         company_name: null,
       },
     };
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([row])
       .mockResolvedValue([]);
@@ -2262,7 +2263,7 @@ describe('tyre set provider', () => {
         company_name: null,
       },
     };
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([row])
       .mockResolvedValue([]);
@@ -2275,7 +2276,7 @@ describe('tyre set provider', () => {
   });
 
   it('WHEN searching "TS-000042" THEN the set number is matched', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ tyreSet: { findMany } } as never),
       'tyre_set',
@@ -2288,7 +2289,7 @@ describe('tyre set provider', () => {
   });
 
   it('WHEN searching the code printed on the label THEN the set id start is matched within the tenant', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ tyreSet: { findMany } } as never),
       'tyre_set',
@@ -2305,7 +2306,7 @@ describe('tyre set provider', () => {
   });
 
   it('scopes nested vehicle and customer filters to tenant_id and fails closed without sites', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ tyreSet: { findMany } } as never),
       'tyre_set',
@@ -2317,7 +2318,7 @@ describe('tyre set provider', () => {
     expect(vehicleClause.vehicle.tenant_id).toBe('tenant-a');
     expect(customerClause.customer.tenant_id).toBe('tenant-a');
 
-    const emptyFind = jest.fn();
+    const emptyFind = vi.fn();
     const emptyHits = await provider(
       createSearchProviders({ tyreSet: { findMany: emptyFind } } as never),
       'tyre_set',
@@ -2333,7 +2334,7 @@ describe('inventory count provider', () => {
   const row = PROVIDER_FIXTURES.inventory_count.row;
 
   it('WHEN searching "IV-2026-0002" THEN the stocktake is a hit that opens its detail page', async () => {
-    const findMany = jest.fn().mockResolvedValue([row]);
+    const findMany = vi.fn().mockResolvedValue([row]);
     const hits = await provider(
       createSearchProviders({ inventoryCount: { findMany } } as never),
       'inventory_count',
@@ -2353,7 +2354,7 @@ describe('inventory count provider', () => {
   });
 
   it('WHEN the query is a name THEN the count description is matched', async () => {
-    const findMany = jest.fn().mockResolvedValue([row]);
+    const findMany = vi.fn().mockResolvedValue([row]);
     await provider(
       createSearchProviders({ inventoryCount: { findMany } } as never),
       'inventory_count',
@@ -2377,7 +2378,7 @@ describe('stock transfer provider', () => {
   const row = PROVIDER_FIXTURES.stock_transfer.row;
 
   it('WHEN searching "TR-2026-0006" THEN the transfer is a hit with status and direction', async () => {
-    const findMany = jest.fn().mockResolvedValue([row]);
+    const findMany = vi.fn().mockResolvedValue([row]);
     const hits = await provider(
       createSearchProviders({ stockTransfer: { findMany } } as never),
       'stock_transfer',
@@ -2393,7 +2394,7 @@ describe('stock transfer provider', () => {
   });
 
   it('matches the partial number "0006" by contains', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ stockTransfer: { findMany } } as never),
       'stock_transfer',
@@ -2406,7 +2407,7 @@ describe('stock transfer provider', () => {
   });
 
   it('scopes to tenant_id and to transfers touching a member site, and fails closed without sites', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ stockTransfer: { findMany } } as never),
       'stock_transfer',
@@ -2419,7 +2420,7 @@ describe('stock transfer provider', () => {
       { to_site_id: { in: ['site-a'] } },
     ]);
 
-    const emptyFind = jest.fn();
+    const emptyFind = vi.fn();
     const emptyHits = await provider(
       createSearchProviders({
         stockTransfer: { findMany: emptyFind },
@@ -2433,7 +2434,7 @@ describe('stock transfer provider', () => {
   });
 
   it('returns a transfer between two member sites once', async () => {
-    const findMany = jest.fn().mockResolvedValue([row]);
+    const findMany = vi.fn().mockResolvedValue([row]);
     const hits = await provider(
       createSearchProviders({ stockTransfer: { findMany } } as never),
       'stock_transfer',
@@ -2447,7 +2448,7 @@ describe('stock transfer provider', () => {
   });
 
   it('ranks an incoming transfer by the active destination site', async () => {
-    const findMany = jest.fn().mockResolvedValue([row]);
+    const findMany = vi.fn().mockResolvedValue([row]);
     const hits = await provider(
       createSearchProviders({ stockTransfer: { findMany } } as never),
       'stock_transfer',
@@ -2460,7 +2461,7 @@ describe('stock transfer provider', () => {
   });
 
   it('matches a site name on either end of the transfer, scoped to the tenant', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ stockTransfer: { findMany } } as never),
       'stock_transfer',
@@ -2497,7 +2498,7 @@ describe('legacy open item provider', () => {
   const row = PROVIDER_FIXTURES.legacy_open_item.row;
 
   it('scopes to tenant and the current snapshot and matches doc_no exact and prefix only', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ legacyDocument: { findMany } } as never),
       'legacy_open_item',
@@ -2519,7 +2520,7 @@ describe('legacy open item provider', () => {
   });
 
   it('shows number, customer and remaining amount and opens the list filtered on the item', async () => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([row])
       .mockResolvedValue([]);
@@ -2540,7 +2541,7 @@ describe('legacy open item provider', () => {
   });
 
   it('is empty for input that is no document number (email, phone) and without a hit', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const p = provider(
       createSearchProviders({ legacyDocument: { findMany } } as never),
       'legacy_open_item',
@@ -2562,7 +2563,7 @@ describe('legacy open item provider', () => {
   });
 
   it('finds a part by EAN and shows how it matched', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'p9',
         sku: 'OF-1',
@@ -2574,9 +2575,9 @@ describe('legacy open item provider', () => {
     const [result] = await provider(
       createSearchProviders({
         catalogItem: { findMany },
-        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: vi.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('4009026100071'));
@@ -2588,7 +2589,7 @@ describe('legacy open item provider', () => {
   });
 
   it('finds a part by OEM number with separators and labels the hit', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'p9',
         sku: 'OF-1',
@@ -2600,9 +2601,9 @@ describe('legacy open item provider', () => {
     const [result] = await provider(
       createSearchProviders({
         catalogItem: { findMany },
-        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: vi.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('04E-115 561'));
@@ -2644,7 +2645,7 @@ describe('fuzzy matching (AUT-1248)', () => {
    * provider's order. Queries that are not fragment candidate queries (exact, prefix, contains tiers) find nothing.
    */
   function candidateOnlyMock(field: string, rows: Record<string, unknown>[]) {
-    return jest.fn().mockImplementation((args: any) => {
+    return vi.fn().mockImplementation((args: any) => {
       const fragmentQuery = args.where.OR?.some(
         (c: any) => c[field]?.contains || c.AND?.some((a: any) => a[field]),
       );
@@ -2735,9 +2736,9 @@ describe('fuzzy matching (AUT-1248)', () => {
     const results = await provider(
       createSearchProviders({
         catalogItem: { findMany },
-        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: vi.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('Bremsbelg'));
@@ -2759,13 +2760,13 @@ describe('fuzzy matching (AUT-1248)', () => {
   });
 
   it('does not run similarity for a document number with a typo', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const results = await provider(
       createSearchProviders({ workshopOrder: { findMany } } as never),
       'workshop_order',
     ).search(ctx('WO-2026-0002'));
     expect(results).toEqual([]);
-    const customer = jest.fn().mockResolvedValue([]);
+    const customer = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         customer: { findMany: customer },
@@ -2778,7 +2779,7 @@ describe('fuzzy matching (AUT-1248)', () => {
 
   it('skips the similarity query when there are enough exact hits', async () => {
     const rows = ['1', '2', '3'].map((id) => ({ ...CUSTOMER, id }));
-    const findMany = jest.fn().mockResolvedValue(rows);
+    const findMany = vi.fn().mockResolvedValue(rows);
     const results = await provider(
       createSearchProviders({
         customer: { findMany },
@@ -2813,7 +2814,7 @@ describe('fuzzy matching (AUT-1248)', () => {
   ])('wires the $type name', async ({ type, model, q, row }) => {
     const candidates = candidateOnlyMock('name', [row]);
     // The mock row is an active record: the vendor query for deactivated ones finds nothing.
-    const findMany = jest.fn((args: { where: { is_active?: boolean } }) =>
+    const findMany = vi.fn((args: { where: { is_active?: boolean } }) =>
       args.where.is_active === false ? Promise.resolve([]) : candidates(args),
     );
     const found = await provider(
@@ -2870,7 +2871,7 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
       role: 'TECH',
       siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
     });
-  const build = (findMany: jest.Mock) =>
+  const build = (findMany: Mock) =>
     provider(
       createSearchProviders({ workshopTask: { findMany } } as never),
       'mechanic_task',
@@ -2884,7 +2885,7 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
   });
 
   it('opens the mechanic task for a plate hit, scoped to tenant, mechanic and open tasks', async () => {
-    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const findMany = vi.fn().mockResolvedValue([taskRow]);
     const hits = await build(findMany).search(techCtx('W-90UA'));
 
     expect(hits[0]).toMatchObject({
@@ -2914,7 +2915,7 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
   });
 
   it('finds tasks by title and by order number', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await build(findMany).search(techCtx('Bremsbeläge'));
     expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
       title: { equals: 'Bremsbeläge', mode: 'insensitive' },
@@ -2929,7 +2930,7 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
   });
 
   it('WHEN a mechanic types "WO" THEN tasks of orders starting with WO- match (AUT-2610)', async () => {
-    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const findMany = vi.fn().mockResolvedValue([taskRow]);
     const hits = await build(findMany).search(techCtx('WO'));
 
     expect(hits).toHaveLength(1);
@@ -2941,7 +2942,7 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
   });
 
   it('returns nothing without a signed-in user and never queries tasks', async () => {
-    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const findMany = vi.fn().mockResolvedValue([taskRow]);
     const noUser = { ...techCtx('W-90UA'), authUser: null };
     expect(await build(findMany).search(noUser)).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
@@ -2950,14 +2951,14 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
 
 describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   const row = PROVIDER_FIXTURES.vehicle_notice.row;
-  const search = (findMany: jest.Mock, q: string) =>
+  const search = (findMany: Mock, q: string) =>
     provider(
       createSearchProviders({ vehicleNotice: { findMany } } as never),
       'vehicle_notice',
     ).search(ctx(q));
 
   it('WHEN searching "uia-rc-77" THEN the code is one hit that opens the filtered list', async () => {
-    const findMany = jest.fn().mockResolvedValue([row]);
+    const findMany = vi.fn().mockResolvedValue([row]);
     const hits = await search(findMany, 'uia-rc-77');
 
     expect(hits).toHaveLength(1);
@@ -2971,7 +2972,7 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   });
 
   it('matches a code fragment case-insensitively and only open campaigns and recalls of the tenant', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await search(findMany, 'rc-77');
 
     const wheres = findMany.mock.calls.map(([args]) => args.where);
@@ -2992,7 +2993,7 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
       title: 'Airbag',
     });
     const crowded = Array.from({ length: 5 }, () => notice('BMW-77-A'));
-    const findMany = jest.fn(({ where }) => {
+    const findMany = vi.fn(({ where }) => {
       const excluded: string[] = where.external_ref.notIn ?? [];
       if (excluded.length === 0) return Promise.resolve(crowded);
       return Promise.resolve(
@@ -3010,7 +3011,7 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   });
 
   it('returns no hit for a notice without a code and issues no query for a uuid', async () => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValue([{ external_ref: null, type: 'RECALL', title: 'x' }]);
     expect(await search(findMany, 'UIA-RC-77')).toEqual([]);
@@ -3163,7 +3164,7 @@ describe('document numbers without prefix (AUT-2679)', () => {
       id: `o-num-${i}`,
       order_number: `GR-2026-00${i}12`,
     }));
-    const findMany = jest.fn((args: { where: unknown }) => {
+    const findMany = vi.fn((args: { where: unknown }) => {
       const where = JSON.stringify(args.where);
       if (where.includes('"contains"')) return Promise.resolve(numberHits);
       if (where.includes('"equals"')) return Promise.resolve([plateHit]);
@@ -3312,7 +3313,7 @@ describe('vehicle hits for typos and owner names (AUT-3640)', () => {
     customer: { first_name: 'Anna', last_name: 'Huber', company_name: null },
   };
   const vehicleSearch = async (q: string, role = 'SERVICE_ADVISOR') => {
-    const findMany = jest.fn(async (args: { select: object }) =>
+    const findMany = vi.fn(async (args: { select: object }) =>
       'customer' in args.select ? [golf] : [],
     );
     const hits = await provider(
@@ -3350,12 +3351,12 @@ describe('vehicle hits for typos and owner names (AUT-3640)', () => {
 
 describe('stock vehicle hits spell like the vehicle list (AUT-3640)', () => {
   it('WHEN "Škoda" is typed THEN the lot query of the active site searches the folded make', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({
         vehicle: { findMany },
-        vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-        customer: { findMany: jest.fn().mockResolvedValue([]) },
+        vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+        customer: { findMany: vi.fn().mockResolvedValue([]) },
         customFieldDefinition: NO_CUSTOM_FIELDS,
       } as never),
       'stock_vehicle',

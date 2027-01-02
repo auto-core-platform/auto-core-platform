@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   MARGIN_SCHEME_LEGAL_NOTES,
@@ -26,7 +27,7 @@ describe('margin-scheme-legal-notes', () => {
   });
 
   it.each([undefined, null, '', 'CH', 'US', 'at', ' DE '])(
-    'preserves the error payload for %p',
+    'preserves the error payload for %o',
     (country) => {
       expect(() => resolveMarginSchemeLegalNote(country)).toThrow(
         UnprocessableEntityException,

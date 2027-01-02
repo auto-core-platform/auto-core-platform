@@ -1,16 +1,17 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedFinance } from './finance.fixture.js';
 
 function buildPrisma(existing: Array<Record<string, unknown>>) {
   return {
     revenueGroup: {
-      findMany: jest.fn().mockResolvedValue(existing),
-      create: jest.fn().mockImplementation(({ data }) => ({
+      findMany: vi.fn().mockResolvedValue(existing),
+      create: vi.fn().mockImplementation(({ data }) => ({
         id: data.account_number === '4000' ? 1 : 2,
         ...data,
       })),
     },
     financeSettings: {
-      upsert: jest.fn().mockImplementation(({ create }) => ({
+      upsert: vi.fn().mockImplementation(({ create }) => ({
         id: 'fs-1',
         ...create,
       })),

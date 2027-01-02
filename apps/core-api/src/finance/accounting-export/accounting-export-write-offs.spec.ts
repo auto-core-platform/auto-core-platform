@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import {
@@ -51,7 +51,7 @@ function writeOff(overrides: {
 
 async function entries(row: ReturnType<typeof writeOff>) {
   const prisma = {
-    invoiceWriteOff: { findMany: jest.fn(() => Promise.resolve([row])) },
+    invoiceWriteOff: { findMany: vi.fn(() => Promise.resolve([row])) },
   } as unknown as Parameters<typeof loadWriteOffExportEntries>[0];
   return loadWriteOffExportEntries(prisma, 't', 'e', day(-20), day(0));
 }

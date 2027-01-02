@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   collectSlotProposals,
   pickSlotProposals,
@@ -98,7 +99,7 @@ describe('collectSlotProposals', () => {
       '2026-12-14T07:00:00.000Z',
     ]);
 
-    const loadWeek = jest.fn(daily);
+    const loadWeek = vi.fn(daily);
     const next = await collectSlotProposals({
       ...base,
       limit: 3,
@@ -114,7 +115,7 @@ describe('collectSlotProposals', () => {
   });
 
   it('stops after eight weeks and reports no more', async () => {
-    const loadWeek = jest.fn(daily);
+    const loadWeek = vi.fn(daily);
     const result = await collectSlotProposals({
       ...base,
       limit: 100,

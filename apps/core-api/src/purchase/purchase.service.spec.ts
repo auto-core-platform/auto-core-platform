@@ -1,3 +1,12 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PurchaseService } from './purchase.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
@@ -45,45 +54,45 @@ describe('PurchaseService', () => {
   });
 
   const mockPrismaService = {
-    $transaction: jest
+    $transaction: vi
       .fn()
       .mockImplementation((cb: (tx: any) => any) => cb(mockPrismaService)),
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
     site: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]),
+      findMany: vi.fn().mockResolvedValue([{ id: 'site-1' }]),
     },
     vendor: {
-      create: jest.fn(),
-      findUnique: jest.fn(),
-      findFirst: jest.fn(),
+      create: vi.fn(),
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
-    purchaseInvoiceLine: { findMany: jest.fn().mockResolvedValue([]) },
+    purchaseInvoiceLine: { findMany: vi.fn().mockResolvedValue([]) },
     purchaseOrder: {
-      create: jest.fn(),
-      findUnique: jest.fn(),
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      update: jest.fn(),
-      updateMany: jest.fn(),
-      delete: jest.fn(),
-      deleteMany: jest.fn(),
-      count: jest.fn(),
+      create: vi.fn(),
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      delete: vi.fn(),
+      deleteMany: vi.fn(),
+      count: vi.fn(),
     },
     purchaseInvoice: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     purchaseOrderSequence: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'seq-1', current: 0 }),
-      create: jest.fn().mockResolvedValue({}),
-      upsert: jest.fn().mockResolvedValue({ current: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'seq-1', current: 0 }),
+      create: vi.fn().mockResolvedValue({}),
+      upsert: vi.fn().mockResolvedValue({ current: 1 }),
     },
     purchaseOrderItem: {
-      findFirst: jest.fn(),
-      deleteMany: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([
+      findFirst: vi.fn(),
+      deleteMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'poi1',
           quantity: 10,
@@ -94,57 +103,57 @@ describe('PurchaseService', () => {
       ]),
     },
     catalogItem: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     vendorArticle: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      createMany: jest.fn(),
-      findFirst: jest.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      createMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     partsReservation: {
-      findMany: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
     },
     partsRequisition: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
     storageLocation: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     purchaseReceiptLine: {
-      createMany: jest.fn(),
+      createMany: vi.fn(),
     },
     purchaseReceipt: {
-      create: jest.fn().mockResolvedValue({ id: 'receipt-1' }),
-      findMany: jest.fn(),
+      create: vi.fn().mockResolvedValue({ id: 'receipt-1' }),
+      findMany: vi.fn(),
     },
     user: {
-      findUnique: jest.fn(),
+      findUnique: vi.fn(),
     },
     tenantMember: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     siteMembership: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
   };
 
   const mockLedgerService = {
-    recordTransaction: jest.fn(),
-    recordTransactions: jest.fn().mockResolvedValue([]),
+    recordTransaction: vi.fn(),
+    recordTransactions: vi.fn().mockResolvedValue([]),
   };
 
   const mockTenantContextService = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-user-1' }),
   };
 
   const mockSiteContextService = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   };
 
   beforeEach(async () => {
@@ -154,35 +163,35 @@ describe('PurchaseService', () => {
         PurchaseReceiptService,
         {
           provide: SupplierReturnReceiptService,
-          useValue: { record: jest.fn() },
+          useValue: { record: vi.fn() },
         },
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: LedgerService, useValue: mockLedgerService },
         { provide: TenantContextService, useValue: mockTenantContextService },
         { provide: SiteContextService, useValue: mockSiteContextService },
-        { provide: AtpService, useValue: { reserveOnHand: jest.fn() } },
+        { provide: AtpService, useValue: { reserveOnHand: vi.fn() } },
         {
           provide: SalesPickService,
           useValue: {
-            reserveReceivedInTx: jest.fn(),
-            lockForReceipt: jest.fn(),
+            reserveReceivedInTx: vi.fn(),
+            lockForReceipt: vi.fn(),
           },
         },
         {
           provide: PushNotifierService,
-          useValue: { enqueueInTx: jest.fn(), wakeUp: jest.fn() },
+          useValue: { enqueueInTx: vi.fn(), wakeUp: vi.fn() },
         },
         {
           provide: SiteService,
           useValue: {
-            resolveDefaultSiteId: jest.fn().mockResolvedValue('site-1'),
+            resolveDefaultSiteId: vi.fn().mockResolvedValue('site-1'),
           },
         },
         {
           provide: PurchaseProposeDraftService,
           useValue: {
-            applyDraft: jest.fn(),
-            buildExecutionContext: jest.fn(),
+            applyDraft: vi.fn(),
+            buildExecutionContext: vi.fn(),
           },
         },
       ],
@@ -190,7 +199,7 @@ describe('PurchaseService', () => {
 
     service = module.get<PurchaseService>(PurchaseService);
 
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrismaService.purchaseOrder.findFirst.mockReset();
   });
 
@@ -325,7 +334,7 @@ describe('PurchaseService', () => {
         status: PurchaseOrderStatus.DRAFT,
       });
 
-      const mathRandomSpy = jest.spyOn(Math, 'random');
+      const mathRandomSpy = vi.spyOn(Math, 'random');
 
       await service.createPurchaseOrder('v1', [
         { catalogItemId: 'item1', quantity: 1, unitCost: 10 },

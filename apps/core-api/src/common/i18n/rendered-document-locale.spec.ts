@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { documentLocaleFrozenForCurrentRenderers } from './rendered-document-locale.js';
 
 describe('documentLocaleFrozenForCurrentRenderers', () => {

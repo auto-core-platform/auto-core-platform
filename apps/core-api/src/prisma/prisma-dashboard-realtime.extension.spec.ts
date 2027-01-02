@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import {
@@ -24,7 +25,7 @@ function runWithTenant<T>(tenantId: string, fn: () => Promise<T> | T) {
 
 describe('emitRealtimeForOperation', () => {
   it('emits using tenant id from ALS context, not args/result tenant_id', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
 
     await runWithTenant('tenant-from-context', async () => {
       emitRealtimeForOperation(
@@ -48,7 +49,7 @@ describe('emitRealtimeForOperation', () => {
   });
 
   it('does not emit when there is no tenant in ALS context', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
     emitRealtimeForOperation(
       {
         emitEntityUpdated,
@@ -62,7 +63,7 @@ describe('emitRealtimeForOperation', () => {
   });
 
   it('does not emit for unsupported models', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
 
     await runWithTenant('tenant-from-context', async () => {
       emitRealtimeForOperation(
@@ -84,7 +85,7 @@ describe('emitRealtimeForOperation', () => {
   ])(
     'emits INVOICE on invoice %s so open invoice lists learn about newly issued invoices',
     async (operation, action) => {
-      const emitEntityUpdated = jest.fn();
+      const emitEntityUpdated = vi.fn();
 
       await runWithTenant('tenant-1', async () => {
         emitRealtimeForOperation({ emitEntityUpdated }, 'Invoice', operation, {
@@ -101,7 +102,7 @@ describe('emitRealtimeForOperation', () => {
   );
 
   it('emits employee work schedule changes', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
 
     await runWithTenant('tenant-from-context', async () => {
       emitRealtimeForOperation(
@@ -122,7 +123,7 @@ describe('emitRealtimeForOperation', () => {
 
 describe('runWithDeferredDashboardRealtimeEmits', () => {
   it('buffers writes inside the transaction and flushes deduplicated emits after commit', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
 
     await runWithTenant('tenant-1', async () => {
       await runWithDeferredDashboardRealtimeEmits(async () => {
@@ -160,7 +161,7 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
   });
 
   it('drops buffered emits on rollback', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
 
     await expect(
       runWithTenant('tenant-1', () =>
@@ -182,7 +183,7 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
   });
 
   it('drops emits during dry-run even when wrapped in deferred emits', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
 
     await DryRunStorage.run({ isDryRun: true }, () =>
       runWithTenant('tenant-1', () =>
@@ -206,7 +207,7 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
 describe('bulk write events (AUT-2508 regression)', () => {
   it('WORKSHOP_ORDER updateMany event carries the order id', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-    const findMany = jest.fn().mockResolvedValue([{ id: 'wo-1' }]);
+    const findMany = vi.fn().mockResolvedValue([{ id: 'wo-1' }]);
 
     await runWithTenantFromSupport(() =>
       handlers.updateMany.call(
@@ -214,7 +215,7 @@ describe('bulk write events (AUT-2508 regression)', () => {
         {
           model: 'WorkshopOrder',
           args: { where: { id: 'wo-1' } },
-          query: jest.fn().mockResolvedValue({ count: 1 }),
+          query: vi.fn().mockResolvedValue({ count: 1 }),
         },
       ),
     );
@@ -233,7 +234,7 @@ describe('bulk write events (AUT-2508 regression)', () => {
     '%s updateMany event names the row and its site and never carries amounts (AUT-2663)',
     async (type, model, id) => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findMany = jest.fn().mockResolvedValue([{ id, site_id: 'site-1' }]);
+      const findMany = vi.fn().mockResolvedValue([{ id, site_id: 'site-1' }]);
       const delegateKey = model.charAt(0).toLowerCase() + model.slice(1);
 
       await runWithTenantFromSupport(() =>
@@ -242,7 +243,7 @@ describe('bulk write events (AUT-2508 regression)', () => {
           {
             model,
             args: { where: { id }, data: { total_gross: 120, amount: 120 } },
-            query: jest.fn().mockResolvedValue({ count: 1 }),
+            query: vi.fn().mockResolvedValue({ count: 1 }),
           },
         ),
       );

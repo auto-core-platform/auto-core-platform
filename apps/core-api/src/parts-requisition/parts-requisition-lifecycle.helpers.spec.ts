@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -458,7 +459,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('validates supported brand and returns catalog item map', async () => {
       const tx = {
         catalogItem: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'cat-1',
               brand_id: 5,
@@ -506,7 +507,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('throws BadRequestException if vendor does not support catalog brand', async () => {
       const tx = {
         catalogItem: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'cat-1',
               sku: 'BP-1020-DEN',
@@ -565,12 +566,12 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('validates return location and records transfer transactions in ledger', async () => {
       const tx = {
         storageLocation: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'loc-return' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'loc-return' }),
         },
       } as any;
 
       const ledgerService = {
-        recordTransactions: jest.fn().mockResolvedValue([]),
+        recordTransactions: vi.fn().mockResolvedValue([]),
       } as any;
 
       const line = {
@@ -646,9 +647,9 @@ describe('parts-requisition-lifecycle.helpers', () => {
       };
       const tx = {
         partsReservation: {
-          findFirst: jest.fn().mockResolvedValue(mockReservation),
+          findFirst: vi.fn().mockResolvedValue(mockReservation),
         },
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: vi.fn().mockResolvedValue([]),
       } as any;
 
       const result = await loadAndLockReservationForRelease(
@@ -665,7 +666,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('throws UnprocessableEntityException when reservation is fulfilled', async () => {
       const tx = {
         partsReservation: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce({
@@ -682,7 +683,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('throws NotFoundException when reservation does not exist', async () => {
       const tx = {
         partsReservation: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       } as any;
 
@@ -701,11 +702,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('delegates to handleToteReturnStock when staged quantity is positive', async () => {
       const tx = {
         storageLocation: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'loc-return' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'loc-return' }),
         },
       } as any;
       const ledgerService = {
-        recordTransactions: jest.fn().mockResolvedValue([]),
+        recordTransactions: vi.fn().mockResolvedValue([]),
       } as any;
       const line = {
         catalog_item_id: 'cat-1',
@@ -733,9 +734,9 @@ describe('parts-requisition-lifecycle.helpers', () => {
 
     it('no-ops when staged quantity is zero', async () => {
       const tx = {
-        storageLocation: { findFirst: jest.fn() },
+        storageLocation: { findFirst: vi.fn() },
       } as any;
-      const ledgerService = { recordTransactions: jest.fn() } as any;
+      const ledgerService = { recordTransactions: vi.fn() } as any;
 
       await releaseStagedReservationStock(tx, {
         tenantId,
@@ -756,12 +757,12 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('releases on-hand commitment when reservation is OPEN and ON_HAND', async () => {
       const tx = {
         inventoryStock: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'stock-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'stock-1' }),
         },
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: vi.fn().mockResolvedValue([]),
       } as any;
       const atpService = {
-        releaseOnHand: jest.fn().mockResolvedValue(undefined),
+        releaseOnHand: vi.fn().mockResolvedValue(undefined),
       } as any;
 
       const line = { catalog_item_id: 'cat-1' };
@@ -804,8 +805,8 @@ describe('parts-requisition-lifecycle.helpers', () => {
     });
 
     it('does nothing when reservation is not ON_HAND', async () => {
-      const tx = { inventoryStock: { findFirst: jest.fn() } } as any;
-      const atpService = { releaseOnHand: jest.fn() } as any;
+      const tx = { inventoryStock: { findFirst: vi.fn() } } as any;
+      const atpService = { releaseOnHand: vi.fn() } as any;
 
       await releaseOnHandReservationCommitment(tx, {
         tenantId,
@@ -832,7 +833,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('updates reservation status to CANCELLED and increments returned qty', async () => {
       const tx = {
         partsReservation: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
 
@@ -870,7 +871,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('throws ConflictException when concurrent update occurs', async () => {
       const tx = {
         partsReservation: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as any;
 
@@ -890,7 +891,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('sets line status to CONSUMED when no active slices remain and consumed > 0', async () => {
       const tx = {
         partsReservation: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               status: PartsReservationStatus.CANCELLED,
               quantity: new Prisma.Decimal(2),
@@ -902,12 +903,12 @@ describe('parts-requisition-lifecycle.helpers', () => {
         },
         workshopTaskLineItem: {
           // No EUR discount on the line.
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([]),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
 
@@ -929,7 +930,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('sets line status to CANCELLED when no active slices remain and consumed is 0', async () => {
       const tx = {
         partsReservation: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               status: PartsReservationStatus.CANCELLED,
               quantity: new Prisma.Decimal(2),
@@ -940,11 +941,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
           ]),
         },
         workshopTaskLineItem: {
-          findMany: jest.fn().mockResolvedValue([]),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
 
@@ -962,7 +963,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('sets line status to STAGED when active staged slices remain', async () => {
       const tx = {
         partsReservation: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               status: PartsReservationStatus.STAGED,
               quantity: new Prisma.Decimal(2),
@@ -973,11 +974,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
           ]),
         },
         workshopTaskLineItem: {
-          findMany: jest.fn().mockResolvedValue([]),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
 
@@ -996,7 +997,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     it('triggers status recompute when requisitionId is provided', async () => {
       const tx = {
         partsRequisition: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       } as any;
 
@@ -1008,7 +1009,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
     });
 
     it('does nothing when requisitionId is not provided', async () => {
-      const tx = { partsRequisition: { findFirst: jest.fn() } } as any;
+      const tx = { partsRequisition: { findFirst: vi.fn() } } as any;
       await syncRequisitionAfterRelease(tx, tenantId, null);
       expect(tx.partsRequisition.findFirst).not.toHaveBeenCalled();
     });
@@ -1048,30 +1049,30 @@ describe('parts-requisition-lifecycle.helpers', () => {
       };
 
       const tx = {
-        invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
+        invoiceItem: { findFirst: vi.fn().mockResolvedValue(null) },
         partsReservation: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValueOnce(mockReservation)
             .mockResolvedValueOnce(finalReservation),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findMany: jest.fn().mockResolvedValue([finalReservation]),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findMany: vi.fn().mockResolvedValue([finalReservation]),
         },
         workshopTaskLineItem: {
-          findMany: jest.fn().mockResolvedValue([]),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         partsRequisition: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: vi.fn().mockResolvedValue([]),
       } as any;
 
-      const atpService = { releaseOnHand: jest.fn() } as any;
-      const ledgerService = { recordTransactions: jest.fn() } as any;
+      const atpService = { releaseOnHand: vi.fn() } as any;
+      const ledgerService = { recordTransactions: vi.fn() } as any;
 
       const result = await executeReleaseReservation(
         tx,

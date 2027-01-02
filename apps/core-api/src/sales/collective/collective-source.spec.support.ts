@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { CollectiveScope } from './collective-invoice-source.js';
 
@@ -74,7 +74,7 @@ export const siteRow = (overrides: object = {}) => ({
   ...overrides,
 });
 
-const reads = <T>(value: T) => jest.fn(async (_args: unknown) => value);
+const reads = <T>(value: T) => vi.fn(async (_args: unknown) => value);
 
 /** The three reads of the source. */
 export function sourceDb(
@@ -125,7 +125,7 @@ export function overviewDb(options: {
     customer: { findMany: reads(recipients) },
     salesDelivery: {
       groupBy: reads(countedGroups(deliveries)),
-      findMany: jest.fn(async ({ where }: { where: { OR: GroupKey[] } }) =>
+      findMany: vi.fn(async ({ where }: { where: { OR: GroupKey[] } }) =>
         deliveries.filter((row) =>
           where.OR.some((group) => sameGroup(row, group)),
         ),

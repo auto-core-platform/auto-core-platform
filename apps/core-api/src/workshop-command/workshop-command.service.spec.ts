@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import type { Site } from '@prisma/client';
 import type { AgentProposalService } from '../agent-proposal/agent-proposal.service.js';
@@ -123,15 +124,15 @@ function createHarness(userOverride?: { role?: string } | null) {
         now,
         'Europe/Vienna',
       ),
-    resolveParsed: jest.fn(),
+    resolveParsed: vi.fn(),
   };
   const store = {
-    purgeExpired: jest.fn(async () => undefined),
-    find: jest.fn(
+    purgeExpired: vi.fn(async () => undefined),
+    find: vi.fn(
       async (tenantId: string, commandId: string) =>
         sessions.get(sessionKey(tenantId, commandId)) ?? null,
     ),
-    save: jest.fn(
+    save: vi.fn(
       async (input: Parameters<WorkshopCommandSessionService['save']>[0]) => {
         sessions.set(sessionKey(input.tenantId, input.commandId), {
           id: 'session-1',
@@ -144,7 +145,7 @@ function createHarness(userOverride?: { role?: string } | null) {
         });
       },
     ),
-    freezeForProposal: jest.fn(
+    freezeForProposal: vi.fn(
       async (
         input: Parameters<WorkshopCommandSessionService['freezeForProposal']>[0],
       ) => {
@@ -158,7 +159,7 @@ function createHarness(userOverride?: { role?: string } | null) {
     ),
   };
   const submissions = {
-    submitPendingAction: jest.fn(
+    submitPendingAction: vi.fn(
       async (
         data: Parameters<AgentProposalService['submitPendingAction']>[0],
         options?: Parameters<AgentProposalService['submitPendingAction']>[1],
@@ -177,7 +178,7 @@ function createHarness(userOverride?: { role?: string } | null) {
   };
   const prisma = {
     agentProposal: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async ({ where }: { where: { command_id: string } }) =>
           proposals.get(where.command_id) ?? null,
       ),

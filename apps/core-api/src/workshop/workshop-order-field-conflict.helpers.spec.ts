@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertOrderFieldsNotStale,
   expectedFieldsWhere,
@@ -6,7 +7,7 @@ import {
 const scope = { id: 'wo-1', tenantId: 'tenant-1', siteId: 'site-1' };
 
 function client(...found: unknown[]) {
-  const findFirst = jest.fn();
+  const findFirst = vi.fn();
   for (const row of found) findFirst.mockResolvedValueOnce(row);
   return { workshopOrder: { findFirst } } as never;
 }

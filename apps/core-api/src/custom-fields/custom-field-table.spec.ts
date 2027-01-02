@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomFieldEntity } from '@prisma/client';
 import { customFieldTable } from './custom-field-table.js';
 

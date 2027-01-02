@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction, Prisma } from '@prisma/client';
 import { canOfferUndo, writtenRowsFilter } from './import-undo.helpers.js';
 
@@ -40,7 +41,7 @@ describe('canOfferUndo (AUT-3479)', () => {
     ['TYRE_SET', false],
   ])('%s: %s', async (entityType, expected) => {
     const client = {
-      $queryRaw: jest.fn().mockResolvedValue([{ import_job_id: 'job-1' }]),
+      $queryRaw: vi.fn().mockResolvedValue([{ import_job_id: 'job-1' }]),
     };
     await expect(
       canOfferUndo(client, 'tenant-1', {

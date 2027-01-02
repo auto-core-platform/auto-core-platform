@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MODULE_METADATA, PATH_METADATA } from '@nestjs/common/constants';
@@ -164,7 +165,7 @@ describe('PDF worker bootstrap module graph and lazy Sentry (AUT-1038)', () => {
 
   it('WHEN DecisionDocumentSortApplier persists a PROPOSE-tier suggestion THEN PdfWorkerModule provides AgentProposalService.persistPendingAction', async () => {
     const now = new Date('2026-01-01T00:00:00.000Z');
-    const createProposal = jest.fn().mockResolvedValue({
+    const createProposal = vi.fn().mockResolvedValue({
       id: 'prop-1',
       tenant_id: 'tenant-1',
       trace_id: 'trace-1',
@@ -195,7 +196,7 @@ describe('PDF worker bootstrap module graph and lazy Sentry (AUT-1038)', () => {
       .overrideProvider(PrismaService)
       .useValue({ agentProposal: { create: createProposal } })
       .overrideProvider(TenantContextService)
-      .useValue({ getTenantId: jest.fn().mockResolvedValue('tenant-1') })
+      .useValue({ getTenantId: vi.fn().mockResolvedValue('tenant-1') })
       .compile();
 
     const agentProposals = moduleRef.get(AgentProposalService);

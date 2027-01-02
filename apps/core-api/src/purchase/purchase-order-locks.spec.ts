@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { lockPurchaseOrderForChange } from './purchase-order-locks.js';
@@ -9,12 +10,12 @@ function createTx(before: Item[], after: Item[]) {
   const locked: string[] = [];
   const tx = {
     purchaseOrderItem: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValueOnce(before)
         .mockResolvedValueOnce(after),
     },
-    $queryRaw: jest.fn((_sql: TemplateStringsArray, table: Prisma.Sql) => {
+    $queryRaw: vi.fn((_sql: TemplateStringsArray, table: Prisma.Sql) => {
       locked.push(table.sql);
       return Promise.resolve([]);
     }),

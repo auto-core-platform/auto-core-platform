@@ -1,15 +1,16 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkshopDayWindow } from './workshop-order-day-filter.js';
 
 describe('resolveWorkshopDayWindow (AUT-2872)', () => {
   // 19 Dec 2026, 20:00 in Vienna; already 20 Dec, 08:00 in Tongatapu (UTC+13).
   const NOW = new Date('2026-12-19T19:00:00.000Z');
 
-  beforeEach(() => jest.useFakeTimers({ now: NOW }));
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => vi.useFakeTimers({ now: NOW }));
+  afterEach(() => vi.useRealTimers());
 
   const resolve = (timezone: string, workshopDay: string | undefined) =>
     resolveWorkshopDayWindow(
-      { site: { findMany: jest.fn().mockResolvedValue([{ timezone }]) } },
+      { site: { findMany: vi.fn().mockResolvedValue([{ timezone }]) } },
       'tenant-1',
       'site-1',
       workshopDay,

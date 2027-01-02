@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { PlatformAdminRole } from '@prisma/client';
 import { EmployeeRole, TenantMemberRole } from '@prisma/client';
 import {
@@ -67,21 +68,21 @@ describe('pickPreferredActiveSite', () => {
 function prismaWithScopeEpochTransaction<T extends Record<string, unknown>>(
   base: T,
 ): T & {
-  $transaction: jest.Mock;
-  tenantMember: { updateMany: jest.Mock };
+  $transaction: Mock;
+  tenantMember: { updateMany: Mock };
 } {
   const enriched: any = {
     ...base,
-    $executeRaw: jest.fn().mockResolvedValue(1),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     tenantMember: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest.fn().mockResolvedValue(null),
-      findUnique: jest.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findUnique: vi.fn().mockResolvedValue(null),
       ...(typeof base.tenantMember === 'object' && base.tenantMember !== null
         ? base.tenantMember
         : {}),
     },
-    $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) =>
       callback(enriched),
     ),
   };
@@ -92,22 +93,22 @@ describe('grantTenantSiteMemberships', () => {
   it('sets active_site_id to MAIN when the user has no active site', async () => {
     const prisma = prismaWithScopeEpochTransaction({
       site: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { id: 'site-grz', code: 'GRZ' },
           { id: 'site-main', code: 'MAIN' },
         ]),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue({ id: 'sm-1' }),
-        update: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 'sm-1' }),
+        update: vi.fn(),
       },
       user: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           active_tenant_id: 'tenant-1',
           active_site_id: null,
         }),
-        update: jest.fn().mockResolvedValue({}),
+        update: vi.fn().mockResolvedValue({}),
       },
     });
 
@@ -136,14 +137,14 @@ describe('grantTechnicianEmployeeLink', () => {
   it('links an existing unlinked Grok Bot mechanic employee', async () => {
     const prisma = {
       employee: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce(null)
           .mockResolvedValueOnce({ id: 'employee-grok' }),
-        update: jest.fn().mockResolvedValue({ id: 'employee-grok' }),
-        create: jest.fn(),
+        update: vi.fn().mockResolvedValue({ id: 'employee-grok' }),
+        create: vi.fn(),
       },
-      employeeWorkSchedule: { create: jest.fn() },
+      employeeWorkSchedule: { create: vi.fn() },
       employeeWorkScheduleDay: {},
     };
 
@@ -168,12 +169,12 @@ describe('grantTechnicianEmployeeLink', () => {
   it('creates a mechanic employee with a default work schedule when none exists', async () => {
     const prisma = {
       employee: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        update: jest.fn(),
-        create: jest.fn().mockResolvedValue({ id: 'employee-new' }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        update: vi.fn(),
+        create: vi.fn().mockResolvedValue({ id: 'employee-new' }),
       },
       employeeWorkSchedule: {
-        create: jest.fn().mockResolvedValue({ id: 'schedule-1' }),
+        create: vi.fn().mockResolvedValue({ id: 'schedule-1' }),
       },
       employeeWorkScheduleDay: {},
     };
@@ -208,25 +209,25 @@ describe('seedTenantMember', () => {
   it('creates membership and syncs claims for an existing user', async () => {
     const prisma = prismaWithScopeEpochTransaction({
       tenant: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'tenant-1',
           slug: 'uitz',
           is_active: true,
         }),
       },
       user: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'user-1',
           active_tenant_id: 'tenant-legacy',
         }),
-        create: jest.fn(),
-        update: jest.fn().mockResolvedValue({
+        create: vi.fn(),
+        update: vi.fn().mockResolvedValue({
           id: 'user-1',
           active_tenant_id: 'tenant-legacy',
         }),
       },
       tenantMember: {
-        upsert: jest.fn().mockResolvedValue({
+        upsert: vi.fn().mockResolvedValue({
           id: 'membership-1',
           tenant_id: 'tenant-1',
           user_id: 'user-1',
@@ -234,7 +235,7 @@ describe('seedTenantMember', () => {
           is_active: true,
         }),
       },
-      userAccessProjection: jest
+      userAccessProjection: vi
         .fn()
         .mockResolvedValueOnce({
           id: 'user-1',
@@ -274,16 +275,16 @@ describe('seedTenantMember', () => {
         }),
     });
     const firebaseAuth = {
-      getUserByEmail: jest.fn().mockResolvedValue({
+      getUserByEmail: vi.fn().mockResolvedValue({
         uid: 'firebase-uid-1',
         email: 'testauto@auto.core.at',
       }),
-      createUser: jest.fn(),
-      getUser: jest.fn().mockResolvedValue({
+      createUser: vi.fn(),
+      getUser: vi.fn().mockResolvedValue({
         uid: 'firebase-uid-1',
         customClaims: { supportTier: 'gold' },
       }),
-      setCustomUserClaims: jest.fn().mockResolvedValue(undefined),
+      setCustomUserClaims: vi.fn().mockResolvedValue(undefined),
     };
 
     const result = await seedTenantMember(
@@ -344,22 +345,22 @@ describe('seedTenantMember', () => {
   it('links a mechanic employee when seeding a TECH tenant member', async () => {
     const prisma = prismaWithScopeEpochTransaction({
       tenant: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'tenant-1',
           slug: 'default-workshop',
           is_active: true,
         }),
       },
       user: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({
           id: 'user-tech',
           active_tenant_id: 'tenant-1',
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
       tenantMember: {
-        upsert: jest.fn().mockResolvedValue({
+        upsert: vi.fn().mockResolvedValue({
           id: 'membership-tech',
           tenant_id: 'tenant-1',
           user_id: 'user-tech',
@@ -367,7 +368,7 @@ describe('seedTenantMember', () => {
           is_active: true,
         }),
       },
-      userAccessProjection: jest
+      userAccessProjection: vi
         .fn()
         .mockResolvedValueOnce({
           id: 'user-tech',
@@ -401,18 +402,18 @@ describe('seedTenantMember', () => {
         }),
     });
     const firebaseAuth = {
-      getUserByEmail: jest.fn().mockResolvedValue({
+      getUserByEmail: vi.fn().mockResolvedValue({
         uid: 'firebase-tech',
         email: 'grok-bot-tech@auto.core.at',
       }),
-      createUser: jest.fn(),
-      getUser: jest.fn().mockResolvedValue({
+      createUser: vi.fn(),
+      getUser: vi.fn().mockResolvedValue({
         uid: 'firebase-tech',
         customClaims: {},
       }),
-      setCustomUserClaims: jest.fn().mockResolvedValue(undefined),
+      setCustomUserClaims: vi.fn().mockResolvedValue(undefined),
     };
-    const grantTechnicianEmployeeLink = jest.fn().mockResolvedValue({
+    const grantTechnicianEmployeeLink = vi.fn().mockResolvedValue({
       employeeId: 'employee-grok',
       created: true,
       linkedExisting: false,

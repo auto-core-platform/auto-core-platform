@@ -1,8 +1,9 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PendingActionExecutorService } from './pending-action-executor.service.js';
 
 describe('PendingActionExecutorService workshop.media_upload_slot', () => {
   const mockWorkshopMediaUploadMcp = {
-    createUploadSlot: jest.fn().mockResolvedValue({
+    createUploadSlot: vi.fn().mockResolvedValue({
       id: 'media-1',
       entityId: 'media-1',
       media_id: 'media-1',
@@ -16,9 +17,9 @@ describe('PendingActionExecutorService workshop.media_upload_slot', () => {
 
   beforeEach(() => {
     service = new PendingActionExecutorService(
-      { site: { updateMany: jest.fn() } } as never,
-      { getTenantId: jest.fn() } as never,
-      { getSiteId: jest.fn() } as never,
+      { site: { updateMany: vi.fn() } } as never,
+      { getTenantId: vi.fn() } as never,
+      { getSiteId: vi.fn() } as never,
       {} as never,
       {} as never,
       {} as never,

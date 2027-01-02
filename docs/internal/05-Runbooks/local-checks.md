@@ -115,6 +115,17 @@ One run each on the same computer (4 cores, 16 GB), so compare only the two colu
 
 The reservation of `api-lint` stays at 4608 MB: it covers the native backend up to about 150 files, and two such checks still fit next to each other on 16 GB.
 
+### Backend unit tests on Jest and Vitest, 2027-01-02
+
+Three runs each on the same computer (4 cores, 16 GB), so compare only the two columns with each other. First run, then the median of the later ones:
+
+| Scenario | Jest | Vitest |
+|---|---:|---:|
+| Three backend guard specs | 5.6 s, 5.0 s, 948 MB | 5.7 s, 5.7 s, 618 MB |
+| Three ESLint architecture specs | 2.8 s, 2.8 s, 1136 MB | 2.1 s, 2.1 s, 935 MB |
+
+The older rows for these specs above are from Jest. `api-test-related` reserves 6656 MB: its four workers took 5.2 to 6.6 GB, with 26 test files as well as with 737.
+
 What follows from it:
 
 - Type-aware ESLint with the classic backend loads the whole backend program even for one file. That is 4 GB and most of the 18 seconds. The native backend saves most of the time, but memory only for a single file.

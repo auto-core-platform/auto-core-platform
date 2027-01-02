@@ -1,11 +1,12 @@
+import { describe, expect, it, vi } from 'vitest';
 import { purgeExpiredConsentProofRows } from './customer-consent-retention-purge.helpers.js';
 
 describe('purgeExpiredConsentProofRows', () => {
   it('skips purging any row in a chain that has legal_hold', async () => {
-    const deleteMany = jest.fn().mockResolvedValue({ count: 0 });
+    const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
     const prisma = {
       customerConsent: {
-        groupBy: jest.fn().mockResolvedValue([
+        groupBy: vi.fn().mockResolvedValue([
           {
             controller_legal_entity_id: 'ctrl-1',
             customer_id: 'cust-1',

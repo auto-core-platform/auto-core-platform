@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType } from '@prisma/client';
 import { computeImportDryRunReconcileRanges } from './import-dry-run-reconcile.groups.js';
 
@@ -14,7 +15,7 @@ describe('computeImportDryRunReconcileRanges', () => {
   ) {
     return {
       importJobRow: {
-        findMany: jest.fn().mockResolvedValue(rows),
+        findMany: vi.fn().mockResolvedValue(rows),
       },
     } as never;
   }
@@ -101,8 +102,8 @@ describe('finalizeBackgroundDryRunReconcileIfComplete', () => {
       skip: 0,
       error: 1,
     };
-    const finalize = jest.fn().mockResolvedValue({ totals });
-    const completeDryRun = jest.fn().mockResolvedValue(undefined);
+    const finalize = vi.fn().mockResolvedValue({ totals });
+    const completeDryRun = vi.fn().mockResolvedValue(undefined);
 
     const done = await finalizeBackgroundDryRunReconcileIfComplete({
       jobStore: { finalizeBackgroundDryRunReconcile: finalize } as never,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -318,10 +319,10 @@ describe('workshop-intake.helpers', () => {
       ).toMatchObject({ is_walk_in: false });
     });
 
-    it.each([undefined, ''])('does not throw for %p', (query) => {
+    it.each([undefined, ''])('does not throw for %o', (query) => {
       const where = buildWorkshopCustomerSearchWhere(
         'tenant-1',
-        query as string | undefined,
+        query,
       );
       expect(where.tenant_id).toBe('tenant-1');
     });
@@ -632,15 +633,15 @@ describe('workshop-intake.helpers', () => {
 
   describe('assertOrderRetargetingPrerequisites', () => {
     const mockTenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-user-1' }),
     } as any;
 
     it('throws UnprocessableEntityException if order status is not SCHEDULED', async () => {
       const prisma = {
-        user: { findUnique: jest.fn() },
-        tenantMember: { findFirst: jest.fn() },
-        siteMembership: { findFirst: jest.fn() },
-        bay: { findFirst: jest.fn() },
+        user: { findUnique: vi.fn() },
+        tenantMember: { findFirst: vi.fn() },
+        siteMembership: { findFirst: vi.fn() },
+        bay: { findFirst: vi.fn() },
       } as any;
 
       await expect(
@@ -656,14 +657,14 @@ describe('workshop-intake.helpers', () => {
 
     it('throws UnprocessableEntityException if bayId is missing', async () => {
       const prisma = {
-        user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+        user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }) },
         tenantMember: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }),
         },
         siteMembership: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
         },
-        bay: { findFirst: jest.fn() },
+        bay: { findFirst: vi.fn() },
       } as any;
 
       await expect(
@@ -679,14 +680,14 @@ describe('workshop-intake.helpers', () => {
 
     it('throws UnprocessableEntityException if target bay does not exist on site', async () => {
       const prisma = {
-        user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+        user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }) },
         tenantMember: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }),
         },
         siteMembership: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
         },
-        bay: { findFirst: jest.fn().mockResolvedValue(null) },
+        bay: { findFirst: vi.fn().mockResolvedValue(null) },
       } as any;
 
       await expect(
@@ -702,14 +703,14 @@ describe('workshop-intake.helpers', () => {
 
     it('passes when order is SCHEDULED and target bay exists', async () => {
       const prisma = {
-        user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+        user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }) },
         tenantMember: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }),
         },
         siteMembership: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
         },
-        bay: { findFirst: jest.fn().mockResolvedValue({ id: 'bay-1' }) },
+        bay: { findFirst: vi.fn().mockResolvedValue({ id: 'bay-1' }) },
       } as any;
 
       await expect(
@@ -728,12 +729,12 @@ describe('workshop-intake.helpers', () => {
     it('creates an order via insertWorkshopOrder', async () => {
       const tx = {
         workshopOrder: {
-          create: jest
+          create: vi
             .fn()
             .mockResolvedValue({ id: 'wo-1', order_number: 'WO-1' }),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue(null) },
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 1000 }) },
+        customer: { findFirst: vi.fn().mockResolvedValue(null) },
+        vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage: 1000 }) },
       } as any;
 
       const result = await insertWorkshopOrder({
@@ -769,34 +770,34 @@ describe('workshop-intake.helpers', () => {
 
     it('executes create order context and calls scheduleService when scheduled', async () => {
       const tx = {
-        $queryRaw: jest
+        $queryRaw: vi
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
-        site: { findFirst: jest.fn().mockResolvedValue(null) },
-        workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-        customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        site: { findFirst: vi.fn().mockResolvedValue(null) },
+        workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+        customer: { findFirst: vi.fn().mockResolvedValue(null) },
         vehicle: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ mileage: null, owner_change_count: 2 }),
         },
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({ id: 'wo-scheduled' }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi.fn().mockResolvedValue({ id: 'wo-scheduled' }),
         },
       } as any;
       const scheduleService = {
-        assertCanBook: jest.fn().mockResolvedValue({
+        assertCanBook: vi.fn().mockResolvedValue({
           bayId: 'bay-1',
           mechanicId: 'mech-1',
           start: new Date(),
           end: new Date(),
         }),
       };
-      const generateOrderNumber = jest.fn().mockResolvedValue('WO-2026-0005');
+      const generateOrderNumber = vi.fn().mockResolvedValue('WO-2026-0005');
 
-      const domainEventStore = { appendInTx: jest.fn() };
+      const domainEventStore = { appendInTx: vi.fn() };
       const result = await executeCreateOrder({
         tx,
         serviceAdvisorId: null,
@@ -825,24 +826,24 @@ describe('workshop-intake.helpers', () => {
     describe('a planned order without a bay (AUT-2836)', () => {
       const buildTx = () =>
         ({
-          $queryRaw: jest
+          $queryRaw: vi
             .fn()
             .mockResolvedValue([{ id: 'site-1', is_active: true }]),
-          site: { findFirst: jest.fn().mockResolvedValue(null) },
-          workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-          customer: { findFirst: jest.fn().mockResolvedValue(null) },
-          vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+          site: { findFirst: vi.fn().mockResolvedValue(null) },
+          workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+          customer: { findFirst: vi.fn().mockResolvedValue(null) },
+          vehicle: { findFirst: vi.fn().mockResolvedValue(null) },
           workshopOrder: {
-            findFirst: jest.fn().mockResolvedValue(null),
-            findMany: jest.fn().mockResolvedValue([]),
-            create: jest.fn().mockResolvedValue({ id: 'wo-phone' }),
+            findFirst: vi.fn().mockResolvedValue(null),
+            findMany: vi.fn().mockResolvedValue([]),
+            create: vi.fn().mockResolvedValue({ id: 'wo-phone' }),
           },
         }) as any;
 
       const create = (tx: any, startOffsetMs: number) => {
         const start = new Date(Date.now() + startOffsetMs);
-        const scheduleService = { assertCanBook: jest.fn() };
-        const domainEventStore = { appendInTx: jest.fn() };
+        const scheduleService = { assertCanBook: vi.fn() };
+        const domainEventStore = { appendInTx: vi.fn() };
         const result = executeCreateOrder({
           tx,
           serviceAdvisorId: null,
@@ -859,7 +860,7 @@ describe('workshop-intake.helpers', () => {
           vehicleId: 'v-1',
           isScheduled: true,
           scheduleService,
-          generateOrderNumber: jest.fn().mockResolvedValue('WO-2026-0006'),
+          generateOrderNumber: vi.fn().mockResolvedValue('WO-2026-0006'),
           domainEventStore,
         });
         return { result, start, scheduleService, domainEventStore };
@@ -901,25 +902,25 @@ describe('workshop-intake.helpers', () => {
     it('promotes scheduled order if not scheduled and scheduled order exists', async () => {
       const scheduledDate = new Date();
       const tx = {
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 100 }) },
-        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
-        workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
-        $queryRaw: jest
+        vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage: 100 }) },
+        workshopTaskLineItem: { findMany: vi.fn().mockResolvedValue([]) },
+        workshopTask: { findMany: vi.fn().mockResolvedValue([]) },
+        $queryRaw: vi
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
         site: {
-          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+          findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
         },
         workshopOrder: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'target-1',
               order_number: 'WO-1',
               scheduled_start_at: scheduledDate,
             },
           ]),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest.fn().mockResolvedValue({
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'target-1',
             status: WorkshopOrderStatus.INTAKE,
           }),
@@ -935,9 +936,9 @@ describe('workshop-intake.helpers', () => {
         purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
         vehicleId: 'v-1',
         isScheduled: false,
-        scheduleService: { assertCanBook: jest.fn() },
-        generateOrderNumber: jest.fn(),
-        domainEventStore: { appendInTx: jest.fn() },
+        scheduleService: { assertCanBook: vi.fn() },
+        generateOrderNumber: vi.fn(),
+        domainEventStore: { appendInTx: vi.fn() },
       });
 
       expect(result.id).toBe('target-1');
@@ -945,12 +946,12 @@ describe('workshop-intake.helpers', () => {
 
     it('throws ConflictException if vehicle already has active order', async () => {
       const tx = {
-        $queryRaw: jest
+        $queryRaw: vi
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
         workshopOrder: {
-          findMany: jest.fn().mockResolvedValue([]),
-          findFirst: jest
+          findMany: vi.fn().mockResolvedValue([]),
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'live-1', order_number: 'WO-ACTIVE' }),
         },
@@ -965,9 +966,9 @@ describe('workshop-intake.helpers', () => {
         purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
         vehicleId: 'v-1',
         isScheduled: false,
-        scheduleService: { assertCanBook: jest.fn() },
-        generateOrderNumber: jest.fn(),
-        domainEventStore: { appendInTx: jest.fn() },
+        scheduleService: { assertCanBook: vi.fn() },
+        generateOrderNumber: vi.fn(),
+        domainEventStore: { appendInTx: vi.fn() },
       }).catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(ConflictException);
@@ -984,7 +985,7 @@ describe('workshop-intake.helpers', () => {
     it('updates stock status to IN_PREP when in stock', async () => {
       const tx = {
         vehicle: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
 
@@ -1006,7 +1007,7 @@ describe('workshop-intake.helpers', () => {
     it('throws ConflictException when vehicle cannot be updated', async () => {
       const tx = {
         vehicle: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as any;
 
@@ -1019,7 +1020,7 @@ describe('workshop-intake.helpers', () => {
   describe('validateCreatePrerequisites', () => {
     it('throws NotFoundException when vehicle does not exist', async () => {
       const prisma = {
-        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: { findFirst: vi.fn().mockResolvedValue(null) },
       } as any;
 
       await expect(
@@ -1034,7 +1035,7 @@ describe('workshop-intake.helpers', () => {
 
     it('throws BadRequestException when CUSTOMER_REPAIR has no customerId', async () => {
       const prisma = {
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
+        vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }) },
       } as any;
 
       await expect(
@@ -1049,8 +1050,8 @@ describe('workshop-intake.helpers', () => {
 
     it('throws NotFoundException when CUSTOMER_REPAIR customer does not exist', async () => {
       const prisma = {
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
-        customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }) },
+        customer: { findFirst: vi.fn().mockResolvedValue(null) },
       } as any;
 
       await expect(
@@ -1065,9 +1066,9 @@ describe('workshop-intake.helpers', () => {
 
     it('returns vehicle when customer is valid', async () => {
       const prisma = {
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
+        vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }) },
         customer: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'c-1',
             type: 'PRIVATE',
             first_name: 'Pilot',
@@ -1093,11 +1094,11 @@ describe('workshop-intake.helpers', () => {
     it('returns customerId when customer exists', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c-1' }) },
       } as any;
 
       const id = await computeCustomerId(
@@ -1111,7 +1112,7 @@ describe('workshop-intake.helpers', () => {
     it('refuses to register a vehicle for the walk-in customer (AUT-3368)', async () => {
       const prisma = {
         customer: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'walk-in', is_walk_in: true }),
         },
@@ -1131,11 +1132,11 @@ describe('workshop-intake.helpers', () => {
     it('throws NotFoundException when customerId does not exist', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        customer: { findFirst: vi.fn().mockResolvedValue(null) },
       } as any;
 
       await expect(
@@ -1152,14 +1153,14 @@ describe('workshop-intake.helpers', () => {
       async (names) => {
         const prisma = {
           site: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
           },
           customer: {
-            findFirst: jest.fn().mockResolvedValue(null),
-            findMany: jest.fn().mockResolvedValue([]),
-            create: jest.fn(),
+            findFirst: vi.fn().mockResolvedValue(null),
+            findMany: vi.fn().mockResolvedValue([]),
+            create: vi.fn(),
           },
         } as any;
 
@@ -1179,14 +1180,14 @@ describe('workshop-intake.helpers', () => {
     it('creates the customer with trimmed names when one name is present (AUT-2229)', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
 
@@ -1219,11 +1220,11 @@ describe('workshop-intake.helpers', () => {
     it('returns existing customer id when email and name match', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
-        customer: { findMany: jest.fn().mockResolvedValue([emailOwner]) },
+        customer: { findMany: vi.fn().mockResolvedValue([emailOwner]) },
       } as any;
 
       const id = await computeCustomerId(
@@ -1249,13 +1250,13 @@ describe('workshop-intake.helpers', () => {
     it('409 with candidate when the email belongs to another name', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findMany: jest.fn().mockResolvedValue([emailOwner]),
-          create: jest.fn(),
+          findMany: vi.fn().mockResolvedValue([emailOwner]),
+          create: vi.fn(),
         },
       } as any;
 
@@ -1283,14 +1284,14 @@ describe('workshop-intake.helpers', () => {
     it('createNewCustomer keeps the shared email (AUT-4311)', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
 
@@ -1315,14 +1316,14 @@ describe('workshop-intake.helpers', () => {
     it('createNewCustomer keeps a free email', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
 
@@ -1347,7 +1348,7 @@ describe('workshop-intake.helpers', () => {
     ];
     const sharedPrisma = () =>
       ({
-        customer: { findMany: jest.fn().mockResolvedValue(family) },
+        customer: { findMany: vi.fn().mockResolvedValue(family) },
       }) as any;
 
     it('AUT-4311: takes the one holder of a shared address with the same name', async () => {
@@ -1389,17 +1390,17 @@ describe('workshop-intake.helpers', () => {
     it('409 with candidate when the phone matches in another spelling (AUT-1945)', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi
             .fn()
             .mockResolvedValueOnce([])
             .mockResolvedValue([phoneOwner]),
-          create: jest.fn(),
+          create: vi.fn(),
         },
       } as any;
 
@@ -1430,8 +1431,8 @@ describe('workshop-intake.helpers', () => {
     });
 
     it('409 names the further number that matched (AUT-4905)', async () => {
-      const create = jest.fn();
-      const findMany = jest.fn().mockResolvedValue([
+      const create = vi.fn();
+      const findMany = vi.fn().mockResolvedValue([
         {
           ...phoneOwner,
           further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
@@ -1439,7 +1440,7 @@ describe('workshop-intake.helpers', () => {
       ]);
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
@@ -1469,14 +1470,14 @@ describe('workshop-intake.helpers', () => {
       const nameOwner = { ...phoneOwner, id: 'c-name', phone: '0699 9999999' };
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([nameOwner]),
-          create: jest.fn(),
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([nameOwner]),
+          create: vi.fn(),
         },
       } as any;
 
@@ -1500,18 +1501,18 @@ describe('workshop-intake.helpers', () => {
     it('ignores a phone candidate whose number only shares the tail', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi
             .fn()
             .mockResolvedValue([
               { ...phoneOwner, phone: '+43 664 9991234567' },
             ]),
-          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          create: vi.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
 
@@ -1530,14 +1531,14 @@ describe('workshop-intake.helpers', () => {
     it('createNewCustomer skips the phone and name probe (AUT-1945)', async () => {
       const prisma = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([phoneOwner]),
-          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([phoneOwner]),
+          create: vi.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
 
@@ -1560,14 +1561,14 @@ describe('workshop-intake.helpers', () => {
       async (country) => {
         const prisma = {
           site: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValue({ legal_entity: { country_iso: country } }),
           },
           customer: {
-            findFirst: jest.fn().mockResolvedValue(null),
-            findMany: jest.fn().mockResolvedValue([]),
-            create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+            findFirst: vi.fn().mockResolvedValue(null),
+            findMany: vi.fn().mockResolvedValue([]),
+            create: vi.fn().mockResolvedValue({ id: 'c-new' }),
           },
         } as any;
 
@@ -1597,8 +1598,8 @@ describe('workshop-intake.helpers', () => {
     it('updates reported_issue and notes', async () => {
       const prisma = {
         workshopOrder: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirstOrThrow: jest
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirstOrThrow: vi
             .fn()
             .mockResolvedValue({ id: 'wo-1', reported_issue: 'Fixed' }),
         },
@@ -1617,7 +1618,7 @@ describe('workshop-intake.helpers', () => {
     it('throws NotFoundException when order not found', async () => {
       const prisma = {
         workshopOrder: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as any;
 
@@ -1636,13 +1637,13 @@ describe('workshop-intake.helpers', () => {
   describe('updateExistingIntakeVehicle and createNewIntakeVehicle', () => {
     // What setOwnerInTx reads and writes besides the vehicle row: the tenant's customer and the OWNER timeline.
     const ownerSyncMocks = () => ({
-      brand: { findFirst: jest.fn().mockResolvedValue(null) },
-      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
-      customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
-      customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
+      brand: { findFirst: vi.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
+      customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c-1' }) },
+      customFieldDefinition: { findMany: vi.fn().mockResolvedValue([]) },
       vehicleParty: {
-        findMany: jest.fn().mockResolvedValue([]),
-        create: jest
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi
           .fn()
           .mockImplementation(({ data }) => ({ id: 'p-new', ...data })),
       },
@@ -1652,8 +1653,8 @@ describe('workshop-intake.helpers', () => {
       const tx = {
         ...ownerSyncMocks(),
         vehicle: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest.fn().mockResolvedValue({
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'v-1',
             plate: 'NEW-PLATE',
             customer_id: 'c-1',
@@ -1696,7 +1697,7 @@ describe('workshop-intake.helpers', () => {
     it('throws ConflictException if concurrent update happened', async () => {
       const tx = {
         vehicle: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as any;
 
@@ -1721,9 +1722,9 @@ describe('workshop-intake.helpers', () => {
       const tx = {
         ...ownerSyncMocks(),
         vehicle: {
-          create: jest.fn().mockResolvedValue({ id: 'v-new' }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({ id: 'v-new' }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'v-new',
             plate: 'ABC-123',
             customer: { id: 'c-1' },
@@ -1761,12 +1762,12 @@ describe('workshop-intake.helpers', () => {
       const tx = {
         ...ownerSyncMocks(),
         vehicle: {
-          create: jest.fn().mockResolvedValue({ id: 'v-new' }),
-          findFirst: jest.fn().mockResolvedValue({
+          create: vi.fn().mockResolvedValue({ id: 'v-new' }),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'v-new',
             customer: { id: 'c-1' },
           }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
 
@@ -1791,7 +1792,7 @@ describe('workshop-intake.helpers', () => {
       const tx = {
         ...ownerSyncMocks(),
         vehicle: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValueOnce({
               id: 'v-exist',
@@ -1807,7 +1808,7 @@ describe('workshop-intake.helpers', () => {
               plate: 'NEW',
               customer: { id: 'c-1' },
             }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
 
@@ -1823,18 +1824,18 @@ describe('workshop-intake.helpers', () => {
     it('executes register intake workflow', async () => {
       const tx = {
         ...ownerSyncMocks(),
-        $executeRaw: jest.fn().mockResolvedValue(1),
+        $executeRaw: vi.fn().mockResolvedValue(1),
         vehicle: {
-          create: jest.fn().mockResolvedValue({ id: 'v-registered' }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest
+          create: vi.fn().mockResolvedValue({ id: 'v-registered' }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi
             .fn()
             .mockResolvedValueOnce(null) // free check
             .mockResolvedValue({ id: 'v-registered' }),
         },
       };
       const prisma = {
-        $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
+        $transaction: vi.fn().mockImplementation((cb) => cb(tx)),
       } as any;
 
       const result = await executeRegisterIntake(
@@ -1874,17 +1875,17 @@ describe('workshop-intake.helpers', () => {
       const build = (existing: unknown) => {
         const tx = {
           site: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
           },
-          customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-new' }) },
+          customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c-new' }) },
           customFieldDefinition: {
-            findMany: jest.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([]),
           },
           vehicle: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-            findFirst: jest
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+            findFirst: vi
               .fn()
               .mockResolvedValueOnce({
                 id: 'v-golf',
@@ -1898,28 +1899,28 @@ describe('workshop-intake.helpers', () => {
               .mockResolvedValue({ id: 'v-golf', plate: 'W-NEU1' }),
           },
           vehicleParty: {
-            findMany: jest.fn().mockResolvedValue([]),
-            create: jest
+            findMany: vi.fn().mockResolvedValue([]),
+            create: vi
               .fn()
               .mockImplementation(({ data }) => ({ id: 'p', ...data })),
           },
         };
         const prisma = {
           site: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
           },
           customer: {
-            findFirst: jest.fn().mockResolvedValue({ id: 'c-same' }),
-            findMany: jest.fn().mockResolvedValue([]),
-            create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+            findFirst: vi.fn().mockResolvedValue({ id: 'c-same' }),
+            findMany: vi.fn().mockResolvedValue([]),
+            create: vi.fn().mockResolvedValue({ id: 'c-new' }),
           },
-          vehicle: { findFirst: jest.fn().mockResolvedValue(existing) },
-          $transaction: jest.fn().mockImplementation((cb) =>
+          vehicle: { findFirst: vi.fn().mockResolvedValue(existing) },
+          $transaction: vi.fn().mockImplementation((cb) =>
             cb({
               ...tx,
-              $executeRaw: jest.fn().mockResolvedValue(1),
+              $executeRaw: vi.fn().mockResolvedValue(1),
               customer: {
                 ...prisma.customer,
                 findFirst: tx.customer.findFirst,
@@ -2049,10 +2050,10 @@ describe('workshop-intake.helpers', () => {
       });
 
       it('AUT-4016: locks plate then VIN per tenant before it looks for the vehicle', async () => {
-        const executeRaw = jest.fn().mockResolvedValue(1);
-        const findFirst = jest.fn().mockResolvedValue(golf);
+        const executeRaw = vi.fn().mockResolvedValue(1);
+        const findFirst = vi.fn().mockResolvedValue(golf);
         const prisma = {
-          $transaction: jest
+          $transaction: vi
             .fn()
             .mockImplementation((cb) =>
               cb({ $executeRaw: executeRaw, vehicle: { findFirst } }),
@@ -2115,12 +2116,12 @@ describe('workshop-intake.helpers', () => {
     it('executes findAll with pagination and normalization', async () => {
       const prisma = {
         workshopOrder: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([
               { id: 'wo-1', order_number: 'WO-1', tasks: [] },
             ]),
-          count: jest.fn().mockResolvedValue(1),
+          count: vi.fn().mockResolvedValue(1),
         },
       } as any;
 
@@ -2136,8 +2137,8 @@ describe('workshop-intake.helpers', () => {
     });
 
     it('keeps the board later-day lookup inside tenant and site (AUT-3743)', async () => {
-      const findMany = jest.fn().mockResolvedValue([]);
-      const count = jest.fn().mockResolvedValue(0);
+      const findMany = vi.fn().mockResolvedValue([]);
+      const count = vi.fn().mockResolvedValue(0);
 
       await executeFindAllWorkshopOrders(
         { workshopOrder: { findMany, count } } as any,
@@ -2163,7 +2164,7 @@ describe('workshop-intake.helpers', () => {
     it('executes findOne returning normalized order', async () => {
       const prisma = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'wo-1',
             order_number: 'WO-1',
             tasks: [],
@@ -2182,7 +2183,7 @@ describe('workshop-intake.helpers', () => {
     });
 
     it('findOne scopes line reservations by tenant and exposes pickedQty (staged + consumed)', async () => {
-      const findFirst = jest.fn().mockResolvedValue({
+      const findFirst = vi.fn().mockResolvedValue({
         id: 'wo-1',
         order_number: 'WO-1',
         tasks: [
@@ -2264,7 +2265,7 @@ describe('workshop-intake.helpers', () => {
     });
 
     it('findOne exposes the catalog EAN of a line for scanner matching', async () => {
-      const findFirst = jest.fn().mockResolvedValue({
+      const findFirst = vi.fn().mockResolvedValue({
         id: 'wo-1',
         order_number: 'WO-1',
         tasks: [
@@ -2323,7 +2324,7 @@ describe('workshop-intake.helpers', () => {
     });
 
     it('findOne carries the mechanic name and the KVA-Stand for the peek (AUT-2035)', async () => {
-      const findFirst = jest.fn().mockResolvedValue({
+      const findFirst = vi.fn().mockResolvedValue({
         id: 'wo-1',
         order_number: 'WO-1',
         tasks: [],
@@ -2351,7 +2352,7 @@ describe('workshop-intake.helpers', () => {
     it('throws NotFoundException when order not found in findOne', async () => {
       const prisma = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       } as any;
 
@@ -2365,19 +2366,19 @@ describe('workshop-intake.helpers', () => {
     const buildPrisma = (orders: unknown[], finished: unknown[] = []) =>
       ({
         vehicle: {
-          findMany: jest.fn().mockResolvedValue([{ id: 'v-1' }, { id: 'v-2' }]),
-          count: jest.fn().mockResolvedValue(2),
+          findMany: vi.fn().mockResolvedValue([{ id: 'v-1' }, { id: 'v-2' }]),
+          count: vi.fn().mockResolvedValue(2),
         },
         customer: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([{ id: 'c-1', vehicles: [{ id: 'v-1' }] }]),
-          count: jest.fn().mockResolvedValue(1),
+          count: vi.fn().mockResolvedValue(1),
         },
-        inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
-        externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
+        inspectionExchangeImport: { findMany: vi.fn().mockResolvedValue([]) },
+        externalInspectionResult: { findMany: vi.fn().mockResolvedValue([]) },
         workshopOrder: {
-          findMany: jest.fn(({ where }: any) =>
+          findMany: vi.fn(({ where }: any) =>
             Promise.resolve(
               where.status.in.includes(WorkshopOrderStatus.COMPLETED)
                 ? finished

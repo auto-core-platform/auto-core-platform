@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { mapMobileDeFuelCode } from './mobile-de-layout.manifest.js';
 
 describe('mapMobileDeFuelCode', () => {

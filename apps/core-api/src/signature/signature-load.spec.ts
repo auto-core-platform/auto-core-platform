@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   SignatureFolderObservation,
   SignatureProviderConnection,
@@ -32,7 +33,7 @@ function setup(connectionIds: string[]) {
     Promise.resolve([...(pending.get(creds.userId) ?? [])]),
   );
   const observations = {
-    process: jest.fn(
+    process: vi.fn(
       (input: {
         connection: { id: string };
         observation: SignatureFolderObservation;
@@ -46,7 +47,7 @@ function setup(connectionIds: string[]) {
       },
     ),
   };
-  const telemetry = { metric: jest.fn(), alert: jest.fn() };
+  const telemetry = { metric: vi.fn(), alert: vi.fn() };
   const service = new SignatureSyncService(
     db.prisma as never,
     {} as never,
@@ -60,11 +61,11 @@ function setup(connectionIds: string[]) {
       }),
     } as never,
     observations as never,
-    { requeueStale: jest.fn().mockResolvedValue(0) } as never,
+    { requeueStale: vi.fn().mockResolvedValue(0) } as never,
     {
-      probeDue: jest.fn().mockResolvedValue(undefined),
-      recordSyncSuccess: jest.fn().mockResolvedValue(undefined),
-      recordSyncFailure: jest.fn().mockResolvedValue(false),
+      probeDue: vi.fn().mockResolvedValue(undefined),
+      recordSyncSuccess: vi.fn().mockResolvedValue(undefined),
+      recordSyncFailure: vi.fn().mockResolvedValue(false),
     } as never,
     telemetry as never,
   );
@@ -86,7 +87,7 @@ function setup(connectionIds: string[]) {
 
 describe('autosign sync load', () => {
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('WHEN 120 folders are pending on one connection THEN each run takes 50 and the backlog falls 70, 20, 0', async () => {
     const { service, arrive, backlogOf, observations } = setup(['conn-a']);

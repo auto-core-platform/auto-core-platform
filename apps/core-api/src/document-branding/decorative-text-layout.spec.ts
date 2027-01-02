@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   HEADER_DECORATIVE_WIDTH_MM,
   wrapAndEllipsizeDecorativeText,

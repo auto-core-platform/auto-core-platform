@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -51,13 +52,13 @@ describe('workshop-task.helpers', () => {
       source: Record<string, unknown> = {},
       sourceTaskId = 'source',
     ) => {
-      const create = jest.fn().mockResolvedValue({
+      const create = vi.fn().mockResolvedValue({
         id: 'task-new',
         status: WorkshopTaskStatus.NOT_STARTED,
       });
       const tx = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'order-1',
             status,
             scheduled_start_at: null,
@@ -148,9 +149,9 @@ describe('workshop-task.helpers', () => {
       reservations: Array<Record<string, unknown>> = [],
     ) =>
       ({
-        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue(lines) },
+        workshopTaskLineItem: { findMany: vi.fn().mockResolvedValue(lines) },
         partsReservation: {
-          findMany: jest.fn().mockResolvedValue(reservations),
+          findMany: vi.fn().mockResolvedValue(reservations),
         },
       }) as never;
     const brake = {
@@ -415,7 +416,7 @@ describe('workshop-task.helpers', () => {
 
   describe('createNewTaskLineItems', () => {
     it('returns the created lines so stock-linked parts can be reserved', async () => {
-      const createMany = jest.fn().mockResolvedValue({ count: 2 });
+      const createMany = vi.fn().mockResolvedValue({ count: 2 });
       const tx = { workshopTaskLineItem: { createMany } };
 
       const created = await createNewTaskLineItems(
@@ -454,7 +455,7 @@ describe('workshop-task.helpers', () => {
     });
 
     it('returns no lines when nothing is new', async () => {
-      const tx = { workshopTaskLineItem: { createMany: jest.fn() } };
+      const tx = { workshopTaskLineItem: { createMany: vi.fn() } };
       await expect(
         createNewTaskLineItems(tx as never, 'ten-1', 'task-1', []),
       ).resolves.toEqual([]);
@@ -473,7 +474,7 @@ describe('workshop-task.helpers', () => {
     };
 
     it('counts stock items within the tenant scope', async () => {
-      const count = jest.fn().mockResolvedValue(1);
+      const count = vi.fn().mockResolvedValue(1);
       await validateCatalogItemIds(
         { catalogItem: { count } } as never,
         'ten-1',
@@ -485,7 +486,7 @@ describe('workshop-task.helpers', () => {
     });
 
     it('rejects a stock item outside the tenant', async () => {
-      const count = jest.fn().mockResolvedValue(0);
+      const count = vi.fn().mockResolvedValue(0);
       await expect(
         validateCatalogItemIds({ catalogItem: { count } } as never, 'ten-1', [
           partItem,
@@ -494,7 +495,7 @@ describe('workshop-task.helpers', () => {
     });
 
     it('answers an unknown catalogItemId with its own error code instead of HTTP_400', async () => {
-      const count = jest.fn().mockResolvedValue(0);
+      const count = vi.fn().mockResolvedValue(0);
       const error = await validateCatalogItemIds(
         { catalogItem: { count } } as never,
         'ten-1',
@@ -506,7 +507,7 @@ describe('workshop-task.helpers', () => {
     });
 
     it('skips the lookup for free-text parts', async () => {
-      const count = jest.fn();
+      const count = vi.fn();
       await validateCatalogItemIds(
         { catalogItem: { count } } as never,
         'ten-1',
@@ -641,17 +642,17 @@ describe('workshop-task.helpers', () => {
     it('reads the order status in tenant/site scope and keeps SCHEDULED', async () => {
       const tx = {
         workshopTask: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([{ status: WorkshopTaskStatus.NOT_STARTED }]),
         },
         workshopOrder: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ status: WorkshopOrderStatus.SCHEDULED }),
         },
       } as any;
-      const apply = jest.fn().mockResolvedValue(false);
+      const apply = vi.fn().mockResolvedValue(false);
 
       await recalculateAndApplyOrderStatus({
         tx,
@@ -684,18 +685,18 @@ describe('workshop-task.helpers', () => {
       async ({ addsWork, calls }) => {
         const tx = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ status: WorkshopTaskStatus.PAUSED }]),
           },
           workshopOrder: {
-            findFirst: jest.fn().mockResolvedValue({
+            findFirst: vi.fn().mockResolvedValue({
               status: WorkshopOrderStatus.COMPLETED,
               aborted_at: new Date('2026-03-12T08:00:00Z'),
             }),
           },
         } as any;
-        const apply = jest.fn().mockResolvedValue(true);
+        const apply = vi.fn().mockResolvedValue(true);
 
         await recalculateAndApplyOrderStatus({
           tx,
@@ -715,13 +716,13 @@ describe('workshop-task.helpers', () => {
     it('does not revert an accepted order (INTAKE) back to SCHEDULED', async () => {
       const tx = {
         workshopOrder: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ status: WorkshopOrderStatus.INTAKE }),
-          updateMany: jest.fn(),
+          updateMany: vi.fn(),
         },
       } as any;
-      const domainEventStore = { append: jest.fn() } as any;
+      const domainEventStore = { append: vi.fn() } as any;
 
       const result = await executeApplyDerivedOrderStatus({
         tx,
@@ -756,7 +757,7 @@ describe('workshop-task.helpers', () => {
     it('throws NotFoundException if latest order cannot be found', async () => {
       const tx = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       } as any;
 
@@ -775,7 +776,7 @@ describe('workshop-task.helpers', () => {
     it('returns false if latest order is INVOICED', async () => {
       const tx = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             status: WorkshopOrderStatus.INVOICED,
           }),
         },
@@ -795,7 +796,7 @@ describe('workshop-task.helpers', () => {
     it('returns true if latest order has already reached next status', async () => {
       const tx = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             status: WorkshopOrderStatus.COMPLETED,
           }),
         },
@@ -815,7 +816,7 @@ describe('workshop-task.helpers', () => {
     it('rethrows ConflictException if latest order reached an incompatible status', async () => {
       const tx = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             status: WorkshopOrderStatus.INTAKE,
           }),
         },
@@ -839,7 +840,7 @@ describe('workshop-task.helpers', () => {
     it('scopes site lookup by active siteId', async () => {
       const tx = {
         site: {
-          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Berlin' }),
+          findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Berlin' }),
         },
       } as any;
 
@@ -1125,8 +1126,8 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            deleteMany: jest.fn(),
-            updateMany: jest.fn(),
+            deleteMany: vi.fn(),
+            updateMany: vi.fn(),
           },
         } as any,
         tenantId: 'ten-1',
@@ -1143,14 +1144,14 @@ describe('workshop-task.helpers', () => {
     });
 
     it('releases active reservations via releaseReservation callback', async () => {
-      const releaseMock = jest.fn().mockResolvedValue(undefined);
+      const releaseMock = vi.fn().mockResolvedValue(undefined);
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
-            updateMany: jest.fn(),
+            deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn(),
           },
-          partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+          partsReservation: { findMany: vi.fn().mockResolvedValue([]) },
         } as any,
         tenantId: 'ten-1',
         siteId: 'site-1',
@@ -1223,8 +1224,8 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
-            updateMany: jest.fn(),
+            deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn(),
           },
         } as any,
         tenantId: 'ten-1',
@@ -1250,8 +1251,8 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            deleteMany: jest.fn(),
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            deleteMany: vi.fn(),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
         } as any,
         tenantId: 'ten-1',
@@ -1292,8 +1293,8 @@ describe('workshop-task.helpers', () => {
     it('returns early when there are no items with an id to update', async () => {
       const ctx = {
         tx: {
-          workshopTaskLineItem: { updateMany: jest.fn() },
-          partsReservation: { findMany: jest.fn() },
+          workshopTaskLineItem: { updateMany: vi.fn() },
+          partsReservation: { findMany: vi.fn() },
         } as any,
         tenantId: 'ten-1',
         siteId: 'site-1',
@@ -1318,9 +1319,9 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
-          partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+          partsReservation: { findMany: vi.fn().mockResolvedValue([]) },
         } as any,
         tenantId: 'ten-1',
         siteId: 'site-1',
@@ -1365,15 +1366,15 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-            findMany: jest
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+            findMany: vi
               .fn()
               .mockResolvedValue([
                 { id: 'part-1', catalog_item_id: 'catalog-1' },
               ]),
           },
           partsReservation: {
-            findMany: jest.fn().mockResolvedValue([
+            findMany: vi.fn().mockResolvedValue([
               {
                 workshop_task_line_item_id: 'part-1',
                 quantity_consumed: new Prisma.Decimal(2),
@@ -1411,15 +1412,15 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-            findMany: jest
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+            findMany: vi
               .fn()
               .mockResolvedValue([
                 { id: 'part-1', catalog_item_id: 'catalog-1' },
               ]),
           },
           partsReservation: {
-            findMany: jest.fn().mockResolvedValue([
+            findMany: vi.fn().mockResolvedValue([
               {
                 workshop_task_line_item_id: 'part-1',
                 quantity_consumed: new Prisma.Decimal(0),
@@ -1457,14 +1458,14 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-            findMany: jest
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+            findMany: vi
               .fn()
               .mockResolvedValue([
                 { id: 'part-1', catalog_item_id: 'catalog-1' },
               ]),
           },
-          partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+          partsReservation: { findMany: vi.fn().mockResolvedValue([]) },
         } as any,
         tenantId: 'ten-1',
         siteId: 'site-1',
@@ -1495,12 +1496,12 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-            findMany: jest
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'part-1', catalog_item_id: null }]),
           },
-          partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+          partsReservation: { findMany: vi.fn().mockResolvedValue([]) },
         } as any,
         tenantId: 'ten-1',
         siteId: 'site-1',
@@ -1530,7 +1531,7 @@ describe('workshop-task.helpers', () => {
 
   describe('lockWorkshopRows', () => {
     it('returns early when ids array is empty', async () => {
-      const tx = { $queryRaw: jest.fn() } as any;
+      const tx = { $queryRaw: vi.fn() } as any;
       await lockWorkshopRows({
         tx,
         tableName: 'workshop_tasks',
@@ -1541,7 +1542,7 @@ describe('workshop-task.helpers', () => {
     });
 
     it('locks workshop_tasks with siteId via joined workshop_orders query', async () => {
-      const tx = { $queryRaw: jest.fn().mockResolvedValue([]) } as any;
+      const tx = { $queryRaw: vi.fn().mockResolvedValue([]) } as any;
       await lockWorkshopRows({
         tx,
         tableName: 'workshop_tasks',
@@ -1553,7 +1554,7 @@ describe('workshop-task.helpers', () => {
     });
 
     it('locks generic table rows for parts_reservations', async () => {
-      const tx = { $queryRaw: jest.fn().mockResolvedValue([]) } as any;
+      const tx = { $queryRaw: vi.fn().mockResolvedValue([]) } as any;
       await lockWorkshopRows({
         tx,
         tableName: 'parts_reservations',
@@ -1567,7 +1568,7 @@ describe('workshop-task.helpers', () => {
   describe('findLineReservationHistory', () => {
     it('returns empty array when existingItems is empty', async () => {
       const tx = {
-        partsReservation: { findMany: jest.fn() },
+        partsReservation: { findMany: vi.fn() },
       } as any;
 
       const result = await findLineReservationHistory(
@@ -1584,7 +1585,7 @@ describe('workshop-task.helpers', () => {
     it('queries partsReservation scoped to tenant and site', async () => {
       const tx = {
         partsReservation: {
-          findMany: jest.fn().mockResolvedValue([{ id: 'res-1' }]),
+          findMany: vi.fn().mockResolvedValue([{ id: 'res-1' }]),
         },
       } as any;
 
@@ -1618,7 +1619,7 @@ describe('workshop-task.helpers', () => {
 
   describe('releaseDeletedLineReservations', () => {
     it('filters active reservations for deleted items and invokes releaseReservation', async () => {
-      const releaseMock = jest.fn().mockResolvedValue(undefined);
+      const releaseMock = vi.fn().mockResolvedValue(undefined);
       const ctx = {
         tx: {} as any,
         tenantId: 'ten-1',
@@ -1678,8 +1679,8 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
         } as any,
         tenantId: 'ten-1',
@@ -1822,7 +1823,7 @@ describe('workshop-task.helpers', () => {
     });
 
     it('returns empty array when partLineIds is empty', async () => {
-      const tx = { partsReservation: { findMany: jest.fn() } } as any;
+      const tx = { partsReservation: { findMany: vi.fn() } } as any;
       const res = await fetchPartLineReservations(tx, 'ten-1', []);
       expect(res).toEqual([]);
       expect(tx.partsReservation.findMany).not.toHaveBeenCalled();
@@ -1834,7 +1835,7 @@ describe('workshop-task.helpers', () => {
       const ctx = {
         tx: {
           workshopTaskLineItem: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
         } as any,
         tenantId: 'ten-1',

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, StockAdjustmentValueSource } from '@prisma/client';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import { InventoryCountCostService } from '../inventory-count/inventory-count-cost.service.js';
@@ -19,7 +19,7 @@ const lossesOf = (itemIds: string[]) =>
     quantity: 1,
   }));
 
-const rows = (value: unknown) => jest.fn(async () => value);
+const rows = (value: unknown) => vi.fn(async () => value);
 
 function setup({ shipped = [] as Array<{ item: string; cost: string }> } = {}) {
   const tx = {
@@ -35,7 +35,7 @@ function setup({ shipped = [] as Array<{ item: string; cost: string }> } = {}) {
     },
     // First call: shipping movements of the transfer. Second call: latest purchase receipts.
     inventoryTransaction: {
-      findMany: jest
+      findMany: vi
         .fn<() => Promise<unknown>>()
         .mockResolvedValueOnce(
           shipped.map(({ item, cost }) => ({
@@ -56,7 +56,7 @@ function setup({ shipped = [] as Array<{ item: string; cost: string }> } = {}) {
       findMany: rows([{ catalog_item_id: 'vendor', last_cost: decimal('14') }]),
     },
   };
-  const recordTransactions = jest.fn<(entries: unknown[]) => Promise<void>>();
+  const recordTransactions = vi.fn<(entries: unknown[]) => Promise<void>>();
   const service = new StockTransferLedgerPostingService(
     { recordTransactions } as unknown as LedgerService,
     new InventoryCountCostService(),

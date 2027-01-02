@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { McpRecordReadService } from './mcp-record-read.service.js';
 import {
   searchCustomersInputSchema,
@@ -7,10 +8,10 @@ import {
 /** AUT-2673: search_customers and search_vehicles share page, page_size and meta.page_size. */
 function createService() {
   const customerService = {
-    findAll: jest.fn().mockResolvedValue({ data: [], total: 7 }),
+    findAll: vi.fn().mockResolvedValue({ data: [], total: 7 }),
   };
   const vehicleService = {
-    findAll: jest
+    findAll: vi
       .fn()
       .mockImplementation(async (q: { page: number; pageSize: number }) => ({
         data: [],

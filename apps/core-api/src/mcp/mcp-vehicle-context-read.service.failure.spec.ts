@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -11,13 +12,13 @@ const LOADER_FAILURE = new Error('section loader failed');
 
 function buildService(failing: McpVehicleContextSection) {
   const empty = () => ({
-    findMany: jest.fn().mockResolvedValue([]),
-    findFirst: jest.fn().mockResolvedValue(null),
-    count: jest.fn().mockResolvedValue(0),
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
+    count: vi.fn().mockResolvedValue(0),
   });
   const prisma = {
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: VEHICLE_ID,
         make: 'Testmarke',
         model: 'Modell T',
@@ -35,12 +36,12 @@ function buildService(failing: McpVehicleContextSection) {
     creditNote: empty(),
   };
   const documentReads = {
-    listDocuments: jest.fn().mockResolvedValue({
+    listDocuments: vi.fn().mockResolvedValue({
       data: [],
       meta: { page_size: 10, next_cursor: null },
       truncated: false,
     }),
-    isKaufvertragAtAvailableForMcp: jest.fn().mockResolvedValue(true),
+    isKaufvertragAtAvailableForMcp: vi.fn().mockResolvedValue(true),
   };
   if (failing === 'inspections') {
     prisma.vehicleInspectionRecord.findMany.mockRejectedValue(LOADER_FAILURE);
@@ -56,14 +57,14 @@ function buildService(failing: McpVehicleContextSection) {
   return new McpVehicleContextReadService(
     prisma as unknown as PrismaService,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-a'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-a'),
     } as unknown as TenantContextService,
     {
-      findSiteId: jest.fn().mockResolvedValue('site-a'),
+      findSiteId: vi.fn().mockResolvedValue('site-a'),
     } as unknown as SiteContextService,
     documentReads as unknown as McpDocumentReadService,
     {
-      loadBarrierFlags: jest.fn().mockResolvedValue({}),
+      loadBarrierFlags: vi.fn().mockResolvedValue({}),
     } as unknown as VehiclePickerlBarrierService,
   );
 }

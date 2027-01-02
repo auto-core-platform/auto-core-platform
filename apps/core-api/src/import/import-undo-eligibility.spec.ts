@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -92,10 +93,10 @@ describe('Import Undo Eligibility (AUT-846)', () => {
 
   describe('hasUndoableRows', () => {
     it('queries importJobRow with tenant_id, CREATE/UPDATE, entity_id not null, undone_at null', async () => {
-      const mockFindFirst = jest.fn().mockResolvedValue({ row_no: 1 });
+      const mockFindFirst = vi.fn().mockResolvedValue({ row_no: 1 });
       const client: UndoableRowCheckClient = {
         importJobRow: { findFirst: mockFindFirst },
-        catalogPriceHistory: { findFirst: jest.fn() },
+        catalogPriceHistory: { findFirst: vi.fn() },
       };
 
       const result = await hasUndoableRows(client, tenantId, {
@@ -117,10 +118,10 @@ describe('Import Undo Eligibility (AUT-846)', () => {
     });
 
     it('returns false when no un-undone row exists with entity_id', async () => {
-      const mockFindFirst = jest.fn().mockResolvedValue(null);
+      const mockFindFirst = vi.fn().mockResolvedValue(null);
       const client: UndoableRowCheckClient = {
         importJobRow: { findFirst: mockFindFirst },
-        catalogPriceHistory: { findFirst: jest.fn() },
+        catalogPriceHistory: { findFirst: vi.fn() },
       };
 
       const result = await hasUndoableRows(client, tenantId, {
@@ -132,9 +133,9 @@ describe('Import Undo Eligibility (AUT-846)', () => {
     });
 
     it('queries catalogPriceHistory for SUPPLIER_PRICE_LIST with an old price', async () => {
-      const mockHistoryFindFirst = jest.fn().mockResolvedValue({ id: 'cph-1' });
+      const mockHistoryFindFirst = vi.fn().mockResolvedValue({ id: 'cph-1' });
       const client: UndoableRowCheckClient = {
-        importJobRow: { findFirst: jest.fn() },
+        importJobRow: { findFirst: vi.fn() },
         catalogPriceHistory: { findFirst: mockHistoryFindFirst },
       };
 
@@ -160,8 +161,8 @@ describe('Import Undo Eligibility (AUT-846)', () => {
 
     it('returns true for a SUPPLIER_PRICE_LIST that only created articles', async () => {
       const client: UndoableRowCheckClient = {
-        importJobRow: { findFirst: jest.fn().mockResolvedValue({ row_no: 1 }) },
-        catalogPriceHistory: { findFirst: jest.fn().mockResolvedValue(null) },
+        importJobRow: { findFirst: vi.fn().mockResolvedValue({ row_no: 1 }) },
+        catalogPriceHistory: { findFirst: vi.fn().mockResolvedValue(null) },
       };
 
       await expect(
@@ -173,9 +174,9 @@ describe('Import Undo Eligibility (AUT-846)', () => {
     });
 
     it('returns false for SUPPLIER_PRICE_LIST without old prices and without created articles', async () => {
-      const mockHistoryFindFirst = jest.fn().mockResolvedValue(null);
+      const mockHistoryFindFirst = vi.fn().mockResolvedValue(null);
       const client: UndoableRowCheckClient = {
-        importJobRow: { findFirst: jest.fn().mockResolvedValue(null) },
+        importJobRow: { findFirst: vi.fn().mockResolvedValue(null) },
         catalogPriceHistory: { findFirst: mockHistoryFindFirst },
       };
 
@@ -202,7 +203,7 @@ describe('Import Undo Eligibility (AUT-846)', () => {
 
   describe('findUndoableJobIds (Batched query per page - No N+1)', () => {
     it('performs exactly one batched query per table for candidate jobs on the page (raw SQL query shape)', async () => {
-      const mockQueryRaw = jest
+      const mockQueryRaw = vi
         .fn()
         // First call: standard jobs
         .mockResolvedValueOnce([
@@ -305,7 +306,7 @@ describe('Import Undo Eligibility (AUT-846)', () => {
     });
 
     it('skips database queries entirely when page has no candidate jobs', async () => {
-      const mockQueryRaw = jest.fn();
+      const mockQueryRaw = vi.fn();
       const client: UndoableBatchCheckClient = {
         $queryRaw: mockQueryRaw,
       };
@@ -339,7 +340,7 @@ describe('Import Undo Eligibility (AUT-846)', () => {
     });
 
     it('marks price-list job as NOT undoable when all history rows have null old_cost', async () => {
-      const mockQueryRaw = jest.fn().mockResolvedValueOnce([]); // no rows with old_cost not null
+      const mockQueryRaw = vi.fn().mockResolvedValueOnce([]); // no rows with old_cost not null
       const client: UndoableBatchCheckClient = {
         $queryRaw: mockQueryRaw,
       };

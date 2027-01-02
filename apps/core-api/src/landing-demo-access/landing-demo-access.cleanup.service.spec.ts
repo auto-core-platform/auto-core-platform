@@ -1,12 +1,12 @@
-import { describe, expect, it, jest, beforeEach } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
 
 const updateUser =
-  jest.fn<(uid: string, properties: { disabled: boolean }) => Promise<void>>();
-const getFirebaseAdminAuth = jest.fn(() => ({ updateUser }));
+  vi.fn<(uid: string, properties: { disabled: boolean }) => Promise<void>>();
+const getFirebaseAdminAuth = vi.fn(() => ({ updateUser }));
 
-jest.unstable_mockModule('../auth/firebase-admin.js', () => ({
+vi.doMock('../auth/firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
 }));
 
@@ -21,17 +21,17 @@ describe('LandingDemoAccessCleanupService', () => {
   });
 
   it('disables Firebase only when no other active memberships remain', async () => {
-    const tenantMemberUpdate = jest
+    const tenantMemberUpdate = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue({});
-    const tenantMemberCount = jest
+    const tenantMemberCount = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValueOnce(1)
       .mockResolvedValueOnce(0);
-    const deleteMany = jest
+    const deleteMany = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue({ count: 0 });
-    const findMany = jest
+    const findMany = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue([
         {
@@ -45,25 +45,25 @@ describe('LandingDemoAccessCleanupService', () => {
           user: { id: 'u-2', firebaseUid: 'fb-2' },
         },
       ]);
-    const tenantMemberUpdateMany = jest
+    const tenantMemberUpdateMany = vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue({ count: 1 });
-    const $transaction = jest
+    const $transaction = vi
       .fn<(fn: (tx: unknown) => unknown) => Promise<unknown>>()
       .mockImplementation(async (fn) =>
         fn({
-          $executeRaw: jest.fn(),
+          $executeRaw: vi.fn(),
           tenantMember: {
-            findFirst: jest
+            findFirst: vi
               .fn<(...args: unknown[]) => Promise<unknown>>()
               .mockResolvedValue(null),
-            findUnique: jest
+            findUnique: vi
               .fn<(...args: unknown[]) => Promise<unknown>>()
               .mockResolvedValue(null),
             update: tenantMemberUpdate,
             updateMany: tenantMemberUpdateMany,
           },
-          tenant: { updateMany: jest.fn() },
+          tenant: { updateMany: vi.fn() },
         }),
       );
 

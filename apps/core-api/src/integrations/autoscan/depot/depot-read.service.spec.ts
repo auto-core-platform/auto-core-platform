@@ -1,9 +1,9 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ScannerDepotReadService } from './depot-read.service.js';
 
 describe('ScannerDepotReadService', () => {
   it('does not take an owner change as the storage change date (AUT-4161)', async () => {
-    const findEvents = jest.fn((..._args: unknown[]) => Promise.resolve([]));
+    const findEvents = vi.fn((..._args: unknown[]) => Promise.resolve([]));
     const row = {
       id: 'set-1',
       vehicle_id: null,

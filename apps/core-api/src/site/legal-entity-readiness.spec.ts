@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeSellerReadiness } from './legal-entity-readiness.js';
 import type { LegalEntitySellerRecord } from './legal-entity-seller.validation.js';
 

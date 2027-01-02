@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { pickDefaultBins, type BinLocation } from './default-bins.js';
 
 const loc = (id: string, parent: string | null): BinLocation => ({

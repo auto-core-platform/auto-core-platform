@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { DisplayLanguage } from '@prisma/client';
 import { UserLocalePreferencesService } from './user-locale-preferences.service.js';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
@@ -25,8 +26,8 @@ describe('UserLocalePreferencesService', () => {
   ) {
     const systemPrisma = {
       user: {
-        findFirst: jest.fn(),
-        update: jest.fn().mockResolvedValue({}),
+        findFirst: vi.fn(),
+        update: vi.fn().mockResolvedValue({}),
       },
     };
     systemPrisma.user.findFirst.mockResolvedValue({

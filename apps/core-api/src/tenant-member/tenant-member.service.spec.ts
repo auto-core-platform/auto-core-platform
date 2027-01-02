@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import {
   ConflictException,
@@ -18,70 +19,70 @@ import { roleHistoryRead } from './member-roles-read.spec.support.js';
 
 const mockSystemPrisma = {
   tenantMember: {
-    findMany: jest.fn(),
-    count: jest.fn(),
-    upsert: jest.fn(),
-    findFirst: jest.fn(),
-    findFirstOrThrow: jest.fn(),
-    findUnique: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    upsert: vi.fn(),
+    findFirst: vi.fn(),
+    findFirstOrThrow: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
   },
-  tenantRole: { findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
+  tenantRole: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   tenantMemberRoleAssignment: {
-    createMany: jest.fn(),
-    deleteMany: jest.fn(),
+    createMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
-  $executeRaw: jest.fn(),
+  $executeRaw: vi.fn(),
   tenant: {
-    updateMany: jest.fn(),
-    findFirst: jest.fn(),
+    updateMany: vi.fn(),
+    findFirst: vi.fn(),
   },
   user: {
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
   },
   auditLog: {
-    create: jest.fn(),
+    create: vi.fn(),
   },
-  site: { count: jest.fn() },
+  site: { count: vi.fn() },
   siteMembership: {
-    findMany: jest.fn(),
-    createMany: jest.fn(),
-    updateMany: jest.fn(),
-    deleteMany: jest.fn(),
+    findMany: vi.fn(),
+    createMany: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
-  $transaction: jest.fn(),
+  $transaction: vi.fn(),
 };
 
 const mockPrisma = {
   tenantMember: {
-    delete: jest.fn(),
-    updateMany: jest.fn(),
+    delete: vi.fn(),
+    updateMany: vi.fn(),
     // remove() re-reads the member under the tenant lock: same row as the system client returns.
-    findFirst: jest.fn((args: unknown) =>
+    findFirst: vi.fn((args: unknown) =>
       mockSystemPrisma.tenantMember.findFirst(args),
     ),
-    count: jest.fn((args: unknown) =>
+    count: vi.fn((args: unknown) =>
       mockSystemPrisma.tenantMember.count(args),
     ),
   },
   savedView: {
-    deleteMany: jest.fn(),
-    updateMany: jest.fn(),
+    deleteMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   tenant: {
-    updateMany: jest.fn(),
+    updateMany: vi.fn(),
   },
-  $executeRaw: jest.fn(),
-  $transaction: jest.fn(),
+  $executeRaw: vi.fn(),
+  $transaction: vi.fn(),
 };
 
 const mockTenantContext = {
-  getRequiredTenantId: jest.fn().mockReturnValue('tenant-a'),
-  getAuthenticatedUser: jest.fn().mockReturnValue({
+  getRequiredTenantId: vi.fn().mockReturnValue('tenant-a'),
+  getAuthenticatedUser: vi.fn().mockReturnValue({
     userId: 'admin-user',
     email: 'admin@autocore.com',
     tenantId: 'tenant-a',
@@ -90,8 +91,8 @@ const mockTenantContext = {
 };
 
 const mockInvitations = {
-  deliver: jest.fn(),
-  notifyExistingAccount: jest.fn(),
+  deliver: vi.fn(),
+  notifyExistingAccount: vi.fn(),
 };
 
 class TestableTenantMemberService extends TenantMemberService {
@@ -103,21 +104,21 @@ class TestableTenantMemberService extends TenantMemberService {
 describe('TenantMemberService', () => {
   let service: TestableTenantMemberService;
   let mockDashboardRealtime: {
-    emitClaimsUpdated: jest.Mock;
-    emitSiteContextUpdated: jest.Mock;
-    emitSiteAccessScopeUpdated: jest.Mock;
+    emitClaimsUpdated: Mock;
+    emitSiteContextUpdated: Mock;
+    emitSiteAccessScopeUpdated: Mock;
   };
   let mockFirebaseAuth: {
-    getUsers: jest.Mock;
-    getUserByEmail: jest.Mock;
-    createUser: jest.Mock;
-    getUser: jest.Mock;
-    setCustomUserClaims: jest.Mock;
-    revokeRefreshTokens: jest.Mock;
+    getUsers: Mock;
+    getUserByEmail: Mock;
+    createUser: Mock;
+    getUser: Mock;
+    setCustomUserClaims: Mock;
+    revokeRefreshTokens: Mock;
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSystemPrisma.tenant.findFirst.mockReset();
     mockSystemPrisma.tenant.findFirst.mockResolvedValue({
       name: 'Autohaus Muster',
@@ -184,9 +185,9 @@ describe('TenantMemberService', () => {
     );
 
     mockDashboardRealtime = {
-      emitClaimsUpdated: jest.fn(),
-      emitSiteContextUpdated: jest.fn(),
-      emitSiteAccessScopeUpdated: jest.fn(),
+      emitClaimsUpdated: vi.fn(),
+      emitSiteContextUpdated: vi.fn(),
+      emitSiteAccessScopeUpdated: vi.fn(),
     };
 
     service = new TestableTenantMemberService(
@@ -198,17 +199,17 @@ describe('TenantMemberService', () => {
     );
 
     mockFirebaseAuth = {
-      getUsers: jest.fn().mockResolvedValue({ users: [], notFound: [] }),
-      getUserByEmail: jest.fn(),
-      createUser: jest.fn(),
-      getUser: jest.fn(),
-      setCustomUserClaims: jest.fn(),
-      revokeRefreshTokens: jest.fn(),
+      getUsers: vi.fn().mockResolvedValue({ users: [], notFound: [] }),
+      getUserByEmail: vi.fn(),
+      createUser: vi.fn(),
+      getUser: vi.fn(),
+      setCustomUserClaims: vi.fn(),
+      revokeRefreshTokens: vi.fn(),
     };
 
-    jest
+    vi
       .spyOn(service, 'getFirebaseAuth')
-      .mockImplementation(jest.fn().mockReturnValue(mockFirebaseAuth));
+      .mockImplementation(vi.fn().mockReturnValue(mockFirebaseAuth));
   });
 
   it.each(['TECH', 'ACCOUNTING', 'DEMO'])(
@@ -1456,7 +1457,7 @@ describe('TenantMemberService', () => {
         id: 'member-1',
         is_active: true,
       });
-      const updateSpy = jest
+      const updateSpy = vi
         .spyOn(service, 'update')
         .mockResolvedValue(updatedMemberStub);
 
@@ -1476,7 +1477,7 @@ describe('TenantMemberService', () => {
         tenantId: 'tenant-1',
         role: 'OWNER',
       });
-      const updateSpy = jest
+      const updateSpy = vi
         .spyOn(service, 'update')
         .mockResolvedValue(updatedMemberStub);
 

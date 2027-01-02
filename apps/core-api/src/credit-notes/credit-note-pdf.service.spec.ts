@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import type { CloudTasksService } from '../common/services/cloud-tasks.service.js';
@@ -16,24 +25,24 @@ describe('CreditNotePdfService.getPdf', () => {
   const creditNoteId = 'credit-note-1';
 
   let service: CreditNotePdfService;
-  let storage: jest.Mocked<Pick<PdfStorage, 'getPdfStream'>>;
-  let getAuthenticatedUser: jest.Mock;
+  let storage: Mocked<Pick<PdfStorage, 'getPdfStream'>>;
+  let getAuthenticatedUser: Mock;
   let prisma: {
     client: {
       creditNote: {
-        findFirst: jest.Mock;
-        updateMany: jest.Mock;
+        findFirst: Mock;
+        updateMany: Mock;
       };
     };
   };
 
   beforeEach(() => {
     // S23: even OWNER must pass the active site membership check.
-    getAuthenticatedUser = jest
+    getAuthenticatedUser = vi
       .fn()
       .mockReturnValue({ userId: 'fb-owner', role: 'OWNER' });
     storage = {
-      getPdfStream: jest.fn().mockResolvedValue({
+      getPdfStream: vi.fn().mockResolvedValue({
         bucket: 'bucket',
         key: 'credit-notes/credit-note-1.pdf',
         stream: {} as never,
@@ -42,24 +51,24 @@ describe('CreditNotePdfService.getPdf', () => {
       }),
     };
     prisma = {
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-owner' }) },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-owner' }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
       client: {
         creditNote: {
-          findFirst: jest.fn(),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn(),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
-        user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+        user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-owner' }) },
         tenantMember: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'member-owner' }),
         },
         siteMembership: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
         },
       },
     } as never;
@@ -70,7 +79,7 @@ describe('CreditNotePdfService.getPdf', () => {
       asFake<PdfStorage>(storage),
       {} as CloudTasksService,
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
         getAuthenticatedUser,
       } as unknown as TenantContextService,
     );
@@ -201,39 +210,39 @@ describe('CreditNotePdfService.requestGeneration', () => {
   const creditNoteId = 'credit-note-1';
 
   let service: CreditNotePdfService;
-  let storage: jest.Mocked<Pick<PdfStorage, 'getPdfStream'>>;
+  let storage: Mocked<Pick<PdfStorage, 'getPdfStream'>>;
   let prisma: {
     client: {
       creditNote: {
-        findFirst: jest.Mock;
-        updateMany: jest.Mock;
+        findFirst: Mock;
+        updateMany: Mock;
       };
     };
   };
 
   beforeEach(() => {
     storage = {
-      getPdfStream: jest.fn(),
+      getPdfStream: vi.fn(),
     };
     prisma = {
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-owner' }) },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-owner' }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
       client: {
         creditNote: {
-          findFirst: jest.fn(),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn(),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
-        user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+        user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-owner' }) },
         tenantMember: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'member-owner' }),
         },
         siteMembership: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
         },
       },
     } as never;
@@ -243,11 +252,11 @@ describe('CreditNotePdfService.requestGeneration', () => {
       {} as InvoicePdfRenderer,
       asFake<PdfStorage>(storage),
       asFake<CloudTasksService>({
-        isEnabled: jest.fn().mockReturnValue(false),
+        isEnabled: vi.fn().mockReturnValue(false),
       }),
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
-        getAuthenticatedUser: jest
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: vi
           .fn()
           .mockReturnValue({ userId: 'fb-owner', role: 'OWNER' }),
       } as unknown as TenantContextService,
@@ -282,7 +291,7 @@ describe('CreditNotePdfService.requestGeneration', () => {
       new NotFoundException('PDF not found in storage'),
     );
 
-    jest.spyOn(service, 'generateNow').mockResolvedValue({
+    vi.spyOn(service, 'generateNow').mockResolvedValue({
       creditNoteId,
       bucket: 'bucket',
       key: 'credit-notes/credit-note-1.pdf',
@@ -310,11 +319,11 @@ describe('CreditNotePdfService.requestGeneration', () => {
       {} as InvoicePdfRenderer,
       asFake<PdfStorage>(storage),
       asFake<CloudTasksService>({
-        isEnabled: jest.fn().mockReturnValue(false),
+        isEnabled: vi.fn().mockReturnValue(false),
       }),
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'SALES' }),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'SALES' }),
       } as unknown as TenantContextService,
     );
     // FINALIZED with no cached PDF: the status gate would pass for OWNER/ADMIN, so only
@@ -346,17 +355,17 @@ describe('CreditNotePdfService.requestGeneration', () => {
     const shaB = createHash('sha256').update(logoB).digest('hex');
 
     const renderer = {
-      render: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4')),
+      render: vi.fn().mockResolvedValue(Buffer.from('%PDF-1.4')),
     };
     const uploadStorage = {
-      getPdfStream: jest.fn().mockRejectedValue(new Error('not found')),
-      uploadPdf: jest.fn().mockResolvedValue({
+      getPdfStream: vi.fn().mockRejectedValue(new Error('not found')),
+      uploadPdf: vi.fn().mockResolvedValue({
         bucket: 'pdf-bucket',
         key: 'credit-notes/cn.pdf',
       }),
     };
     const brandingStorage = {
-      readGeneration: jest.fn(async (_bucket: string, key: string) =>
+      readGeneration: vi.fn(async (_bucket: string, key: string) =>
         key === 'logos/a.png' ? logoA : logoB,
       ),
     };
@@ -365,10 +374,10 @@ describe('CreditNotePdfService.requestGeneration', () => {
     const assetIdA = '11111111-1111-4111-8111-111111111111';
     const assetIdB = '22222222-2222-4222-8222-222222222222';
     const multiPrisma = {
-      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
           documentBrandProfile: {
-            findFirst: jest.fn(
+            findFirst: vi.fn(
               async ({ where }: { where: { legal_entity_id: string } }) => {
                 const assetId =
                   where.legal_entity_id === 'le-a' ? assetIdA : assetIdB;
@@ -388,7 +397,7 @@ describe('CreditNotePdfService.requestGeneration', () => {
             ),
           },
           documentBrandAsset: {
-            findFirst: jest.fn(
+            findFirst: vi.fn(
               async ({ where }: { where: { legal_entity_id: string } }) =>
                 where.legal_entity_id === 'le-a'
                   ? {
@@ -417,8 +426,8 @@ describe('CreditNotePdfService.requestGeneration', () => {
       ),
       client: {
         creditNote: {
-          findFirst: jest.fn(),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn(),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       },
     };
@@ -428,11 +437,11 @@ describe('CreditNotePdfService.requestGeneration', () => {
       renderer as unknown as InvoicePdfRenderer,
       asFake<PdfStorage>(uploadStorage),
       asFake<CloudTasksService>({
-        isEnabled: jest.fn().mockReturnValue(false),
+        isEnabled: vi.fn().mockReturnValue(false),
       }),
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
       } as unknown as TenantContextService,
       brandingStorage as never,
     );
@@ -532,21 +541,21 @@ describe('CreditNotePdfService.requestGenerationAfterFinalize', () => {
     const prisma = {
       client: {
         creditNote: {
-          findFirst: jest.fn(),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn(),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       },
     };
     const service = new CreditNotePdfService(
       prisma as unknown as PrismaService,
       {} as InvoicePdfRenderer,
-      asFake<PdfStorage>({ getPdfStream: jest.fn() }),
+      asFake<PdfStorage>({ getPdfStream: vi.fn() }),
       asFake<CloudTasksService>({
-        isEnabled: jest.fn().mockReturnValue(false),
+        isEnabled: vi.fn().mockReturnValue(false),
       }),
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
       } as unknown as TenantContextService,
     );
     return { service, prisma };
@@ -554,7 +563,7 @@ describe('CreditNotePdfService.requestGenerationAfterFinalize', () => {
 
   it('generates the PDF right after finalize without the admin gate', async () => {
     const { service } = build('SALES');
-    const generate = jest.spyOn(service, 'generateNow').mockResolvedValue({
+    const generate = vi.spyOn(service, 'generateNow').mockResolvedValue({
       creditNoteId,
       bucket: 'bucket',
       key: 'credit-notes/credit-note-1.pdf',
@@ -568,7 +577,7 @@ describe('CreditNotePdfService.requestGenerationAfterFinalize', () => {
 
   it('stores the error and does not throw when generation fails', async () => {
     const { service, prisma } = build('OWNER');
-    jest
+    vi
       .spyOn(service, 'generateNow')
       .mockRejectedValue(new Error('render boom'));
 

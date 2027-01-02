@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { notificationEnvIssues } from './notification-env.js';
 
 const base = { NODE_ENV: 'development' };

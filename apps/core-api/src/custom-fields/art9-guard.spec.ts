@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { checkArt9FieldSafety } from './art9-guard.js';
 
 describe('art9-guard', () => {

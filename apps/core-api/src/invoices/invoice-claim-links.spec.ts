@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, Prisma, WarrantyClaimStatus } from '@prisma/client';
 import {
   claimsOfInvoiceLines,
@@ -20,7 +20,7 @@ const row = (
 function database(rows: ReturnType<typeof row>[], config?: object) {
   const tx = {
     warrantyClaimLine: {
-      findMany: jest.fn(
+      findMany: vi.fn(
         async ({
           where,
         }: {
@@ -34,10 +34,10 @@ function database(rows: ReturnType<typeof row>[], config?: object) {
       ),
     },
     warrantyBrandSetting: {
-      findFirst: jest.fn(async () => (config ? { config } : null)),
+      findFirst: vi.fn(async () => (config ? { config } : null)),
     },
-    invoiceItem: { updateMany: jest.fn(async () => ({ count: 1 })) },
-    invoice: { updateMany: jest.fn(async () => ({ count: 1 })) },
+    invoiceItem: { updateMany: vi.fn(async () => ({ count: 1 })) },
+    invoice: { updateMany: vi.fn(async () => ({ count: 1 })) },
   };
   return { tx, client: tx as unknown as Prisma.TransactionClient };
 }

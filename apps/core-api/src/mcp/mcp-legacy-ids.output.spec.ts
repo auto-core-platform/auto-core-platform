@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
 

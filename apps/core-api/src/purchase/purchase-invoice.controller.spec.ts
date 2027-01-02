@@ -1,7 +1,8 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PurchaseInvoiceController } from './purchase-invoice.controller.js';
 
 describe('PurchaseInvoiceController duplicateCheck (AUT-3253)', () => {
-  const checkDuplicate = jest.fn();
+  const checkDuplicate = vi.fn();
   const controller = new PurchaseInvoiceController(
     { checkDuplicate } as never,
     {} as never,

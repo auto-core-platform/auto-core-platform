@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import {
   requireDraftSourceAsset,
@@ -6,7 +7,7 @@ import {
 
 describe('document branding asset guards', () => {
   const repositoryReturning = (row: unknown) => {
-    const findFirst = jest.fn().mockResolvedValue(row);
+    const findFirst = vi.fn().mockResolvedValue(row);
     return { findFirst, repository: { findFirst } as never };
   };
 

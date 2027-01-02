@@ -1,8 +1,9 @@
+import { describe, expect, it, vi } from 'vitest';
 import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
 
 describe('upsertTargetExists', () => {
   it('asks the camelCase model delegate whether the where clause matches a row', async () => {
-    const findFirst = jest.fn().mockResolvedValue({ id: 'cust-1' });
+    const findFirst = vi.fn().mockResolvedValue({ id: 'cust-1' });
     const where = { tenant_id: 'tenant-1', email: 'ada@example.com' };
 
     await expect(
@@ -12,7 +13,7 @@ describe('upsertTargetExists', () => {
   });
 
   it('spreads a compound unique selector into its fields, which findFirst accepts', async () => {
-    const findFirst = jest.fn().mockResolvedValue({ id: 'seq-1' });
+    const findFirst = vi.fn().mockResolvedValue({ id: 'seq-1' });
     const where = { tenant_id_year: { tenant_id: 'tenant-1', year: 2026 } };
 
     await expect(
@@ -29,7 +30,7 @@ describe('upsertTargetExists', () => {
   });
 
   it('keeps filter objects of a plain field as they are', async () => {
-    const findFirst = jest.fn().mockResolvedValue(null);
+    const findFirst = vi.fn().mockResolvedValue(null);
     const where = { id: 'x', status: { in: ['A', 'B'] } };
 
     await upsertTargetExists({ customer: { findFirst } }, 'Customer', where);
@@ -41,7 +42,7 @@ describe('upsertTargetExists', () => {
   });
 
   it('returns false when no row matches', async () => {
-    const findFirst = jest.fn().mockResolvedValue(null);
+    const findFirst = vi.fn().mockResolvedValue(null);
 
     await expect(
       upsertTargetExists({ customer: { findFirst } }, 'Customer', {}),
@@ -49,8 +50,8 @@ describe('upsertTargetExists', () => {
   });
 
   it('prefers the camelCase delegate over a raw model key of the same model', async () => {
-    const camelCaseFindFirst = jest.fn().mockResolvedValue(null);
-    const rawFindFirst = jest.fn().mockResolvedValue({ id: 'wo-1' });
+    const camelCaseFindFirst = vi.fn().mockResolvedValue(null);
+    const rawFindFirst = vi.fn().mockResolvedValue({ id: 'wo-1' });
 
     await expect(
       upsertTargetExists(
@@ -67,7 +68,7 @@ describe('upsertTargetExists', () => {
   });
 
   it('falls back to the raw model key when there is no camelCase delegate', async () => {
-    const rawFindFirst = jest.fn().mockResolvedValue({ id: 'wo-1' });
+    const rawFindFirst = vi.fn().mockResolvedValue({ id: 'wo-1' });
 
     await expect(
       upsertTargetExists(

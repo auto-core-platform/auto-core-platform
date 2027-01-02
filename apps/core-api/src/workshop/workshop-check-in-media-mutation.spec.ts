@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { WorkshopCheckInStatus } from '@prisma/client';
 import {
@@ -9,11 +10,11 @@ describe('check-in media mutation guards', () => {
   it('rejects attach and detach when the check-in is completed', async () => {
     const db = {
       workshopCheckIn: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           status: WorkshopCheckInStatus.COMPLETED,
         }),
       },
-      workshopMedia: { findMany: jest.fn() },
+      workshopMedia: { findMany: vi.fn() },
     };
 
     await expect(

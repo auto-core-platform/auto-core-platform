@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolvePickingDates } from './picking-window.js';
 
 const hours = (closedWeekdays: number[]) =>

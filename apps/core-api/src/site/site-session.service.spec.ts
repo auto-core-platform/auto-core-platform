@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { SiteSessionService } from './site-session.service.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
@@ -12,32 +13,32 @@ function createService(state: {
 }) {
   const prisma = {
     user: {
-      findUnique: jest.fn().mockResolvedValue({
+      findUnique: vi.fn().mockResolvedValue({
         id: 'u1',
         firebaseUid: 'fb1',
         active_site_id: null,
       }),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue(state.site ? { id: 's1' } : null),
+      findFirst: vi.fn().mockResolvedValue(state.site ? { id: 's1' } : null),
     },
     legalEntity: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(state.legalEntity ? { id: 'le1' } : null),
     },
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           state.callerIsMember === false ? null : { id: 'm1' },
         ),
-      findMany: jest.fn().mockResolvedValue(state.members ?? []),
+      findMany: vi.fn().mockResolvedValue(state.members ?? []),
     },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('t1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb1' }),
+    getTenantId: vi.fn().mockResolvedValue('t1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb1' }),
   };
   const service = new SiteSessionService(
     prisma as never,

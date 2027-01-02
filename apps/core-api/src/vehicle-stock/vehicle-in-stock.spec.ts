@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { VehicleInventoryRole, VehicleStockStatus } from '@prisma/client';
 import { isDealerStock } from './vehicle-in-stock.js';
 

@@ -3,7 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AuditLogAction,
   CustomerType,
@@ -74,26 +74,26 @@ function buildDraftInvoice(overrides: Record<string, unknown> = {}) {
 
 function createMocks(invoice: ReturnType<typeof buildDraftInvoice> | null) {
   const tx = {
-    $queryRaw: jest
+    $queryRaw: vi
       .fn<() => Promise<Array<{ id: string }>>>()
       .mockResolvedValue(invoice ? [{ id: invoice.id }] : []),
     invoice: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue(invoice),
-      updateMany: jest
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue(invoice),
+      updateMany: vi
         .fn<() => Promise<{ count: number }>>()
         .mockResolvedValue({ count: 1 }),
     },
     invoiceItem: {
-      updateMany: jest
+      updateMany: vi
         .fn<() => Promise<{ count: number }>>()
         .mockResolvedValue({ count: 1 }),
     },
   };
   const auditService = {
-    recordTenantMutation: jest.fn<() => Promise<void>>().mockResolvedValue(),
+    recordTenantMutation: vi.fn<() => Promise<void>>().mockResolvedValue(),
   } as unknown as AuditService;
   const tenantContext = {
-    getAuthenticatedUser: jest
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ userId: 'user-1', email: 'a@b.c', role: 'OWNER' }),
   } as unknown as TenantContextService;

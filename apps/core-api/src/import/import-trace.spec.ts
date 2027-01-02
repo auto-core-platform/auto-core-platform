@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ImportEntityType } from '@prisma/client';
 import type { ParsedCsv } from './csv-parse.util.js';
 import type { DryRunRowResult } from './import.types.js';
@@ -7,20 +7,20 @@ type FakeSpan = {
   name: string;
   op: string;
   attributes: Record<string, unknown>;
-  setAttribute: jest.Mock;
-  setAttributes: jest.Mock;
+  setAttribute: Mock;
+  setAttributes: Mock;
 };
 
-const mockStartSpan = jest.fn();
-const mockGetClient = jest.fn();
+const mockStartSpan = vi.fn();
+const mockGetClient = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   startSpan: mockStartSpan,
   getClient: mockGetClient,
-  getActiveSpan: jest.fn(),
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
-  getTraceData: jest.fn(),
+  getActiveSpan: vi.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
+  getTraceData: vi.fn(),
 }));
 
 const { traceImportCommit, traceImportParse, traceImportValidate } =
@@ -38,8 +38,8 @@ function recordSpans(): FakeSpan[] {
       name: opts.name,
       op: opts.op,
       attributes: { ...opts.attributes },
-      setAttribute: jest.fn(),
-      setAttributes: jest.fn(),
+      setAttribute: vi.fn(),
+      setAttributes: vi.fn(),
     };
     spans.push(span);
     return (callback as (s: FakeSpan) => unknown)(span);

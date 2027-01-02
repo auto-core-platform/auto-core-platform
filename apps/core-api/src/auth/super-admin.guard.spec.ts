@@ -1,5 +1,5 @@
 import { ExecutionContext } from '@nestjs/common';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { SuperAdminGuard } from './super-admin.guard.js';
 
 describe('SuperAdminGuard', () => {

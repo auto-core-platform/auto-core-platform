@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import {
   Prisma,
@@ -25,42 +26,42 @@ const HOURLY_RATE = 95;
 /** AUT-1917: one AW value gives the same hours and price on internal and catalog labor lines. */
 describe('labor AW parity (AUT-1917)', () => {
   const mockPrisma = {
-    $transaction: jest.fn(),
-    $queryRaw: jest.fn(),
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
     workshopTask: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
     invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
-      create: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
+      create: vi.fn(),
     },
-    workshopOrder: { updateMany: jest.fn(), findFirst: jest.fn() },
-    catalogProviderSettings: { findFirst: jest.fn() },
-    catalogOemConcernMake: { findFirst: jest.fn() },
-    vehicle: { findFirst: jest.fn() },
-    customer: { findFirst: jest.fn() },
-    laborCategory: { findFirst: jest.fn() },
+    workshopOrder: { updateMany: vi.fn(), findFirst: vi.fn() },
+    catalogProviderSettings: { findFirst: vi.fn() },
+    catalogOemConcernMake: { findFirst: vi.fn() },
+    vehicle: { findFirst: vi.fn() },
+    customer: { findFirst: vi.fn() },
+    laborCategory: { findFirst: vi.fn() },
     laborOperation: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      count: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
     },
-    laborFitment: { findMany: jest.fn() },
-    workshopCommandPreset: { findMany: jest.fn() },
-    catalogItem: { findMany: jest.fn() },
-    brand: { findMany: jest.fn() },
-    vehicleMakeAlias: { findMany: jest.fn() },
+    laborFitment: { findMany: vi.fn() },
+    workshopCommandPreset: { findMany: vi.fn() },
+    catalogItem: { findMany: vi.fn() },
+    brand: { findMany: vi.fn() },
+    vehicleMakeAlias: { findMany: vi.fn() },
   };
   let catalog: WorkshopCatalogLineService;
   let labor: LaborService;
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     const module = await Test.createTestingModule({
       providers: [
         WorkshopCatalogLineService,
@@ -69,8 +70,8 @@ describe('labor AW parity (AUT-1917)', () => {
         {
           provide: TenantContextService,
           useValue: {
-            getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-            getAuthenticatedUser: jest.fn().mockReturnValue({
+            getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+            getAuthenticatedUser: vi.fn().mockReturnValue({
               role: 'ADMIN',
               tenantId: TENANT_ID,
               userId: 'user-1',
@@ -79,11 +80,11 @@ describe('labor AW parity (AUT-1917)', () => {
         },
         {
           provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+          useValue: { getSiteId: vi.fn().mockResolvedValue('site-1') },
         },
         {
           provide: LaborSiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+          useValue: { getSiteId: vi.fn().mockResolvedValue('site-1') },
         },
         { provide: AtpService, useValue: {} },
       ],

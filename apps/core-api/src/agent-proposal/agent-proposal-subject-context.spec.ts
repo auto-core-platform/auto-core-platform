@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AgentProposalStatus, CustomerType, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -24,26 +25,26 @@ const customer = {
 
 function buildPrisma() {
   return {
-    customer: { findMany: jest.fn().mockResolvedValue([customer]) },
+    customer: { findMany: vi.fn().mockResolvedValue([customer]) },
     vehicle: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([
           { id: 've-1', plate: 'W 123 AB', make: 'Audi', model: 'A4' },
         ]),
     },
     workshopOrder: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 'wo-1', order_number: ' WO-2026-0001 ' }]),
     },
     invoice: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'in-1', invoice_number: null, draft_number: 'RE-D-7' },
       ]),
     },
     bay: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'ba-1', name: 'Bühne 2' }]),
+      findMany: vi.fn().mockResolvedValue([{ id: 'ba-1', name: 'Bühne 2' }]),
     },
   };
 }

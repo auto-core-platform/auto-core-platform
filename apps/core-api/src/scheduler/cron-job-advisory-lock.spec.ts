@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pool, PoolClient } from 'pg';
 import {
   CORE_API_CRON_ADVISORY_LOCK_CLASS,
@@ -6,9 +6,9 @@ import {
 } from './cron-job-advisory-lock-key.js';
 import { CORE_API_CRON_JOB_NAMES } from './core-api-cron-job-names.js';
 
-const mockGetCronJobLockPool = jest.fn<() => Pool>();
+const mockGetCronJobLockPool = vi.fn<() => Pool>();
 
-jest.unstable_mockModule('./cron-job-lock-pool.js', () => ({
+vi.doMock('./cron-job-lock-pool.js', () => ({
   getCronJobLockPool: mockGetCronJobLockPool,
 }));
 
@@ -44,7 +44,7 @@ describe('cronJobAdvisoryLockKeys', () => {
 });
 
 function mockLockPool() {
-  const query = jest.fn(async (sql: string) => {
+  const query = vi.fn(async (sql: string) => {
     if (sql.includes('pg_try_advisory_lock')) {
       return { rows: [{ acquired: true }] };
     }
@@ -53,8 +53,8 @@ function mockLockPool() {
     }
     return { rows: [] };
   });
-  const client = { query, release: jest.fn() } as unknown as PoolClient;
-  const connect = jest
+  const client = { query, release: vi.fn() } as unknown as PoolClient;
+  const connect = vi
     .fn<() => Promise<PoolClient>>()
     .mockResolvedValue(client);
   const pool = { connect } as unknown as Pool;
@@ -120,7 +120,7 @@ describe('withCronJobLock in-process guard', () => {
     connect.mockImplementationOnce(async () => {
       await connectGate;
       return {
-        query: jest.fn(async (sql: string) => {
+        query: vi.fn(async (sql: string) => {
           if (sql.includes('pg_try_advisory_lock')) {
             return { rows: [{ acquired: true }] };
           }
@@ -129,11 +129,11 @@ describe('withCronJobLock in-process guard', () => {
           }
           return { rows: [] };
         }),
-        release: jest.fn(),
+        release: vi.fn(),
       } as unknown as PoolClient;
     });
 
-    const work = jest.fn(async () => {});
+    const work = vi.fn(async () => {});
     const first = withCronJobLock('concurrent-guard-test', work);
     const second = withCronJobLock('concurrent-guard-test', work);
 
@@ -165,7 +165,7 @@ describe('withCronJobLock in-process guard', () => {
         ? { rows: [{ acquired: false }] }
         : { rows: [] },
     );
-    const work = jest.fn(async () => {});
+    const work = vi.fn(async () => {});
 
     expect(await withCronJobLock('held-elsewhere-test', work)).toBe(false);
     expect(work).not.toHaveBeenCalled();
@@ -190,8 +190,8 @@ describe('withCronJobLock in-process guard', () => {
   it('skips the job when the lock pool cannot connect in in-process mode', async () => {
     const previousMode = process.env.SCHEDULER_MODE;
     process.env.SCHEDULER_MODE = 'in-process';
-    const warn = jest.fn();
-    const connect = jest
+    const warn = vi.fn();
+    const connect = vi
       .fn<() => Promise<PoolClient>>()
       .mockRejectedValue(new Error('connect timed out'));
     mockGetCronJobLockPool.mockReturnValue({ connect } as unknown as Pool);
@@ -201,7 +201,7 @@ describe('withCronJobLock in-process guard', () => {
       async () => {
         throw new Error('body should not run');
       },
-      { log: jest.fn(), warn },
+      { log: vi.fn(), warn },
     );
 
     expect(ran).toBe(false);
@@ -214,7 +214,7 @@ describe('withCronJobLock in-process guard', () => {
   it('throws when the lock pool cannot connect in http scheduler mode', async () => {
     const previousMode = process.env.SCHEDULER_MODE;
     process.env.SCHEDULER_MODE = 'http';
-    const connect = jest
+    const connect = vi
       .fn<() => Promise<PoolClient>>()
       .mockRejectedValue(new Error('connect timed out'));
     mockGetCronJobLockPool.mockReturnValue({ connect } as unknown as Pool);
@@ -228,8 +228,8 @@ describe('withCronJobLock in-process guard', () => {
 
   it('allows seven different jobs to connect concurrently', async () => {
     const activeClients: PoolClient[] = [];
-    const connect = jest.fn(async () => {
-      const query = jest.fn(async (sql: string) => {
+    const connect = vi.fn(async () => {
+      const query = vi.fn(async (sql: string) => {
         if (sql.includes('pg_try_advisory_lock')) {
           return { rows: [{ acquired: true }] };
         }
@@ -240,7 +240,7 @@ describe('withCronJobLock in-process guard', () => {
       });
       const client = {
         query,
-        release: jest.fn(),
+        release: vi.fn(),
       } as unknown as PoolClient;
       activeClients.push(client);
       return client;
@@ -257,8 +257,8 @@ describe('withCronJobLock in-process guard', () => {
   });
 
   it('releases the client and clears the reservation when pg_advisory_unlock throws', async () => {
-    const release = jest.fn();
-    const query = jest.fn(async (sql: string) => {
+    const release = vi.fn();
+    const query = vi.fn(async (sql: string) => {
       if (sql.includes('pg_try_advisory_lock')) {
         return { rows: [{ acquired: true }] };
       }
@@ -268,7 +268,7 @@ describe('withCronJobLock in-process guard', () => {
       return { rows: [] };
     });
     const client = { query, release } as unknown as PoolClient;
-    const connect = jest
+    const connect = vi
       .fn<() => Promise<PoolClient>>()
       .mockResolvedValue(client);
     mockGetCronJobLockPool.mockReturnValue({ connect } as unknown as Pool);

@@ -20,10 +20,9 @@
     "lint": "node scripts/lint-sharded.mjs && node ../../tools/check-e2e-date-literals.mjs",
     "lint:fast": "eslint --config eslint.fast.config.mjs --cache --cache-strategy content --cache-location node_modules/.cache/eslint-fast/ \"{src,test,scripts}/**/*.ts\"",
     "lint:fix": "npm run format && eslint \"{src,test,scripts}/**/*.ts\" --fix",
-    "test": "node --max-old-space-size=12288 --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
-    "test:watch": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --watch",
-    "test:cov": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --coverage",
-    "test:debug": "node --inspect-brk --experimental-vm-modules ../../node_modules/jest/bin/jest.js --runInBand",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:debug": "vitest run --inspect-brk --no-file-parallelism",
     "test:e2e": "node --max-old-space-size=6144 --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
     "test:e2e:runner": "node --test scripts/run-e2e-batches.spec.mjs scripts/run-e2e-agent.spec.mjs scripts/legacy-global-uniques.migration.spec.mjs scripts/lint-sharded.spec.mjs",
     "test:typst:setup": "node -e \"import('./test/typst-global-setup.mjs').then((setup) => setup.default())\"",
@@ -135,52 +134,7 @@
     "supertest": "^7.3.1",
     "ts-jest": "^29.4.10",
     "tsx": "^4.23.15",
-    "typescript-eslint": "8.79.0"
-  },
-  "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "rootDir": ".",
-    "roots": [
-      "<rootDir>/src",
-      "<rootDir>/scripts"
-    ],
-    "testRegex": ".*\\.spec\\.ts$",
-    "transform": {
-      "^.+\\.(t|j)s$": [
-        "ts-jest",
-        {
-          "useESM": true,
-          "diagnostics": false,
-          "tsconfig": {
-            "rootDir": ".",
-            "module": "ESNext",
-            "isolatedModules": true
-          }
-        }
-      ]
-    },
-    "extensionsToTreatAsEsm": [
-      ".ts"
-    ],
-    "globalSetup": "<rootDir>/test/typst-global-setup.mjs",
-    "setupFilesAfterEnv": [
-      "<rootDir>/test/jest-esm-setup.ts"
-    ],
-    "moduleNameMapper": {
-      "^(\\.{1,2}/(?!.*node_modules).*)\\.js$": "$1"
-    },
-    "transformIgnorePatterns": [
-      "node_modules/(?!(jose)/)"
-    ],
-    "collectCoverageFrom": [
-      "{src,scripts}/**/*.(t|j)s",
-      "!**/*.spec.(t|j)s"
-    ],
-    "coverageDirectory": "coverage",
-    "testEnvironment": "node"
+    "typescript-eslint": "8.79.0",
+    "vitest": "^5.1.2"
   }
 }

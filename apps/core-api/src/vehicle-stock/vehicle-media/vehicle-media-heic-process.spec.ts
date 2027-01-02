@@ -1,6 +1,6 @@
 import * as childProcess from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { fork } = childProcess;
 const children: childProcess.ChildProcess[] = [];
@@ -8,7 +8,7 @@ let execPath: string | undefined;
 let errorEvents = 0;
 
 /** The real `fork`; it records the process and can be given a program that does not exist. */
-jest.unstable_mockModule('node:child_process', () => ({
+vi.doMock('node:child_process', () => ({
   ...childProcess,
   fork: (file: string, args: string[], options: childProcess.ForkOptions) => {
     const child = fork(file, args, {

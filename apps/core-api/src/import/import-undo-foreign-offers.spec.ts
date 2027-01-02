@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { flagForeignOffers } from './import-undo-foreign-offers.js';
 import type {
   ImportUndoEligibility,
@@ -12,7 +12,7 @@ function arrange(
   articleRows: Array<{ catalog_item_id: string; vendor_id: string }>,
 ) {
   const rows = (result: unknown[]) =>
-    jest.fn<(args: unknown) => Promise<unknown[]>>().mockResolvedValue(result);
+    vi.fn<(args: unknown) => Promise<unknown[]>>().mockResolvedValue(result);
   const client = {
     catalogPriceHistory: { findMany: rows(otherJobRows) },
     vendorArticle: { findMany: rows(articleRows) },

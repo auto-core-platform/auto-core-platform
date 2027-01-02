@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   hoursToAw,
@@ -12,7 +13,7 @@ describe('labor import hours', () => {
     expect(hoursToAw(1, 7)).toBe(8.57);
   });
 
-  it.each([0, 0.04, 20.01])('warns about %p hours', (hours) => {
+  it.each([0, 0.04, 20.01])('warns about %o hours', (hours) => {
     expect(unlikelyHoursWarnings(hours)).toEqual([
       expect.objectContaining({
         code: 'LABOR_TIME_UNLIKELY',
@@ -21,17 +22,17 @@ describe('labor import hours', () => {
     ]);
   });
 
-  it.each([0.05, 1, 20])('accepts %p hours', (hours) => {
+  it.each([0.05, 1, 20])('accepts %o hours', (hours) => {
     expect(unlikelyHoursWarnings(hours)).toEqual([]);
   });
 
   it('prefers the concern minutes of a brand over the tenant value', async () => {
     const prisma = {
       catalogProviderSettings: {
-        findFirst: jest.fn().mockResolvedValue({ aw_minutes: 10 }),
+        findFirst: vi.fn().mockResolvedValue({ aw_minutes: 10 }),
       },
       catalogOemConcernMake: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ brand_id: 7, concern: { aw_minutes: 5 } }]),
       },

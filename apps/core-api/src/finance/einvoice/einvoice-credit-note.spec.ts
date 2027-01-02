@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InvoiceTaxMode } from '@prisma/client';
 import { XMLValidator } from 'fast-xml-parser';
 import { toRenderableCreditNoteSnapshot } from '../../credit-notes/credit-note-snapshot-render.adapter.js';

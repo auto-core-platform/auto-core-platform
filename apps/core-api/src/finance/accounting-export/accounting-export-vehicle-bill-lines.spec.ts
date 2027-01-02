@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   Prisma,
   PurchaseCostType,
@@ -173,7 +173,7 @@ describe('cars on supplier bills in the accounting export (AUT-4881)', () => {
       sellerInvoiceNumber = 're-100',
     ) => {
       const findMany = (rows: unknown[]) =>
-        jest.fn<() => Promise<unknown[]>>().mockResolvedValue(rows);
+        vi.fn<() => Promise<unknown[]>>().mockResolvedValue(rows);
       const prisma = {
         purchaseInvoice: { findMany: findMany([invoice]) },
         legalEntity: { findMany: findMany([{ id: 'le-1' }]) },

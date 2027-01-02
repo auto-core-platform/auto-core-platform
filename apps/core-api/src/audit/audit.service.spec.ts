@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service.js';
 import { AuditAnchorService } from './audit-anchor.service.js';
@@ -12,35 +13,35 @@ const anchorNone = { anchorStatus: 'NONE', anchoredAt: null };
 const ci = (value: string) => ({ contains: value, mode: 'insensitive' });
 
 /** The list query is the audit-log lookup with paging; the erased-customer lookup has none. */
-const listCall = (findMany: jest.Mock): { where: Record<string, any> } =>
+const listCall = (findMany: Mock): { where: Record<string, any> } =>
   findMany.mock.calls.map(([arg]) => arg).find((arg) => 'take' in arg);
 
 describe('AuditService', () => {
   let service: AuditService;
-  const anchors = { compare: jest.fn(), anchorVerifiedHead: jest.fn() };
+  const anchors = { compare: vi.fn(), anchorVerifiedHead: vi.fn() };
   let prisma: {
     auditLog: {
-      findMany: jest.Mock;
-      count: jest.Mock;
-      update: jest.Mock;
-      updateMany: jest.Mock;
-      delete: jest.Mock;
-      deleteMany: jest.Mock;
+      findMany: Mock;
+      count: Mock;
+      update: Mock;
+      updateMany: Mock;
+      delete: Mock;
+      deleteMany: Mock;
     };
-    auditIntegrityCheck: { upsert: jest.Mock; findFirst: jest.Mock };
-    invoice: { findMany: jest.Mock };
-    creditNote: { findMany: jest.Mock };
-    workshopOrder: { findMany: jest.Mock };
-    vehicle: { findMany: jest.Mock };
-    customer: { findMany: jest.Mock };
-    tenantMember: { findMany: jest.Mock };
-    workshopTask: { findMany: jest.Mock };
-    workshopTaskLineItem: { findMany: jest.Mock };
-    laborEntry: { findMany: jest.Mock };
+    auditIntegrityCheck: { upsert: Mock; findFirst: Mock };
+    invoice: { findMany: Mock };
+    creditNote: { findMany: Mock };
+    workshopOrder: { findMany: Mock };
+    vehicle: { findMany: Mock };
+    customer: { findMany: Mock };
+    tenantMember: { findMany: Mock };
+    workshopTask: { findMany: Mock };
+    workshopTaskLineItem: { findMany: Mock };
+    laborEntry: { findMany: Mock };
   };
   let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
 
   const sampleAuditLog = {
@@ -67,11 +68,11 @@ describe('AuditService', () => {
   };
 
   beforeEach(async () => {
-    anchors.compare = jest.fn().mockResolvedValue(anchorNone);
-    anchors.anchorVerifiedHead = jest.fn().mockResolvedValue(anchorNone);
+    anchors.compare = vi.fn().mockResolvedValue(anchorNone);
+    anchors.anchorVerifiedHead = vi.fn().mockResolvedValue(anchorNone);
     prisma = {
       auditLog: {
-        findMany: jest.fn(
+        findMany: vi.fn(
           ({ where }: { where: { action?: unknown; source?: unknown } }) =>
             Promise.resolve(
               where.action === AuditLogAction.DELETE ||
@@ -80,27 +81,27 @@ describe('AuditService', () => {
                 : [sampleAuditLog],
             ),
         ),
-        count: jest.fn().mockResolvedValue(1),
-        update: jest.fn(),
-        updateMany: jest.fn(),
-        delete: jest.fn(),
-        deleteMany: jest.fn(),
+        count: vi.fn().mockResolvedValue(1),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+        delete: vi.fn(),
+        deleteMany: vi.fn(),
       },
-      auditIntegrityCheck: { upsert: jest.fn(), findFirst: jest.fn() },
-      invoice: { findMany: jest.fn().mockResolvedValue([]) },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-      customer: { findMany: jest.fn().mockResolvedValue([]) },
-      tenantMember: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
-      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      auditIntegrityCheck: { upsert: vi.fn(), findFirst: vi.fn() },
+      invoice: { findMany: vi.fn().mockResolvedValue([]) },
+      creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicle: { findMany: vi.fn().mockResolvedValue([]) },
+      customer: { findMany: vi.fn().mockResolvedValue([]) },
+      tenantMember: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopTask: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopTaskLineItem: { findMany: vi.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: vi.fn().mockResolvedValue([]) },
     };
 
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-123'),
-      getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+      getTenantId: vi.fn().mockResolvedValue('tenant-123'),
+      getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -115,7 +116,7 @@ describe('AuditService', () => {
         {
           provide: SiteContextService,
           useValue: {
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+            listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
           },
         },
       ],
@@ -773,7 +774,7 @@ describe('AuditService', () => {
     const traceId = '6f1c2b7e-3d4a-4b8e-9c2d-1a2b3c4d5e6f';
 
     it('correlates the row with the active agent trace', async () => {
-      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      const client = { auditLog: { create: vi.fn().mockResolvedValue({}) } };
 
       await TenantContextStorage.run(async () => {
         TenantContextStorage.setRequestMeta({
@@ -791,7 +792,7 @@ describe('AuditService', () => {
     });
 
     it('keeps free text and names of personal-data models out of the row (AUT-2667)', async () => {
-      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      const client = { auditLog: { create: vi.fn().mockResolvedValue({}) } };
 
       await service.recordTenantMutation(
         {
@@ -814,7 +815,7 @@ describe('AuditService', () => {
     });
 
     it('AUT-2656: a task title with a name never reaches the row, only IDs and state', async () => {
-      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      const client = { auditLog: { create: vi.fn().mockResolvedValue({}) } };
       const title = 'Bremse für Anna Huber prüfen';
 
       await service.recordTenantMutation(
@@ -842,7 +843,7 @@ describe('AuditService', () => {
     });
 
     it('falls back to the request ID outside an agent action', async () => {
-      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      const client = { auditLog: { create: vi.fn().mockResolvedValue({}) } };
 
       await TenantContextStorage.run(async () => {
         TenantContextStorage.setRequestMeta({
@@ -859,7 +860,7 @@ describe('AuditService', () => {
     });
 
     it('leaves request_id null without a request context', async () => {
-      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+      const client = { auditLog: { create: vi.fn().mockResolvedValue({}) } };
 
       await service.recordTenantMutation(mutation, client as never);
 
@@ -881,7 +882,7 @@ describe('AuditService', () => {
         withContext = true,
       ) => {
         const client = {
-          auditLog: { create: jest.fn().mockResolvedValue({}) },
+          auditLog: { create: vi.fn().mockResolvedValue({}) },
         };
         const call = () =>
           service.recordTenantMutation(

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { normalizePhone } from '../../customer/customer-phone.util.js';
 import { seedCustomersAndVehicles } from './customer.fixture.js';
 
@@ -5,27 +6,27 @@ describe('customer.fixture', () => {
   it('creates missing customers and vehicles', async () => {
     const mockPrisma: any = {
       customer: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockImplementation(async ({ data }) => ({
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockImplementation(async ({ data }) => ({
           id: `cust-${data.first_name}`,
           ...data,
         })),
-        update: jest.fn(),
+        update: vi.fn(),
       },
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockImplementation(async ({ data }) => ({
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockImplementation(async ({ data }) => ({
           id: `veh-${data.vin}`,
           ...data,
         })),
       },
       importMappingProfile: {
-        upsert: jest.fn().mockResolvedValue({}),
+        upsert: vi.fn().mockResolvedValue({}),
       },
       importSource: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn().mockResolvedValue({}),
+        findFirst: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn().mockResolvedValue({}),
       },
     };
 
@@ -53,21 +54,21 @@ describe('customer.fixture', () => {
   it('updates the oldest customer of a sample address instead of creating another (AUT-4311)', async () => {
     const mockPrisma: any = {
       customer: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockImplementation(async ({ where }) => ({ id: where.email })),
-        create: jest.fn(),
-        update: jest.fn().mockImplementation(async ({ where, data }) => ({
+        create: vi.fn(),
+        update: vi.fn().mockImplementation(async ({ where, data }) => ({
           id: where.id,
           ...data,
         })),
       },
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'veh' }) },
-      importMappingProfile: { upsert: jest.fn().mockResolvedValue({}) },
+      vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'veh' }) },
+      importMappingProfile: { upsert: vi.fn().mockResolvedValue({}) },
       importSource: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn().mockResolvedValue({}),
+        findFirst: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn().mockResolvedValue({}),
       },
     };
 

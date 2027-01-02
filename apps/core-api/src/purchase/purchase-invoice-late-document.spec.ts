@@ -1,15 +1,15 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { withLateDocumentActor } from './purchase-invoice-late-document.js';
 
 function prismaWith(entry: object | null) {
   return {
     auditLog: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(entry),
     },
     user: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue({
           firstName: 'Erika',

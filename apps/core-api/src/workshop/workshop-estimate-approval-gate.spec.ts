@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -40,8 +41,8 @@ function buildTx(options: {
   limitCents?: number;
   payer?: Payer;
 }) {
-  const auditCreate = jest.fn().mockResolvedValue({});
-  const estimateFind = jest.fn().mockResolvedValue(
+  const auditCreate = vi.fn().mockResolvedValue({});
+  const estimateFind = vi.fn().mockResolvedValue(
     options.versions === null || options.versions === undefined
       ? null
       : {
@@ -50,7 +51,7 @@ function buildTx(options: {
           versions: options.versions,
         },
   );
-  const auditFind = jest
+  const auditFind = vi
     .fn()
     .mockResolvedValue(options.acknowledged ? { id: 'audit-1' } : null);
   const tx = {
@@ -58,10 +59,10 @@ function buildTx(options: {
     auditLog: { findFirst: auditFind, create: auditCreate },
     // AUT-3871: an approved version without a snapshot has nothing to compare the order with.
     workshopEstimateVersion: {
-      findFirst: jest.fn().mockResolvedValue({ snapshot: null }),
+      findFirst: vi.fn().mockResolvedValue({ snapshot: null }),
     },
     workshopOrder: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           options.limitCents === undefined
@@ -70,12 +71,12 @@ function buildTx(options: {
         ),
     },
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
   } as unknown as Prisma.TransactionClient;
   return { tx, estimateFind, auditFind, auditCreate };
 }

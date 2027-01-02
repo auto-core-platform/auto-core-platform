@@ -1,15 +1,16 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { assertCheckInDamageMarkerMediaIds } from './workshop-check-in-media-validation.js';
 
 describe('assertCheckInDamageMarkerMediaIds', () => {
   const db = {
     workshopMedia: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('accepts media ids that belong to this check-in', async () => {

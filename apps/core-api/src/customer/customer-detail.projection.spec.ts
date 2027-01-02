@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { REVEAL_CUSTOMER_PHONES } from './customer-phones.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
 

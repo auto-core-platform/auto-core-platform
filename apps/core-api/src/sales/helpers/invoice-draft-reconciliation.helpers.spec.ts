@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { INVOICE_ITEM_LINE_ORDER } from './document-line-order.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus } from '@prisma/client';
@@ -9,17 +10,17 @@ import {
 describe('invoice-draft-reconciliation.helpers', () => {
   const tx = {
     invoice: {
-      updateMany: jest.fn(),
-      findFirst: jest.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     invoiceItem: {
-      deleteMany: jest.fn(),
-      createMany: jest.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
     },
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('replaces draft invoice items atomically', async () => {

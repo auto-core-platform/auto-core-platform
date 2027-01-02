@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, SalesOrderStatus } from '@prisma/client';
 import { SalesPickService } from './sales-pick.service.js';
@@ -11,37 +12,37 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
     };
     const invoicedOrder = { ...openOrder, invoice: { status: 'ISSUED' } };
     const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       salesOrder: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce(openOrder)
           .mockResolvedValueOnce(invoicedOrder),
       },
       salesOrderItem: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'item-1',
           catalog_item_id: 'cat-1',
           quantity: 3,
         }),
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
     const prisma = {
-      $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+      $transaction: vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
     };
-    const stockMove = { moveWithinSite: jest.fn() };
-    const atp = { reserveOnHand: jest.fn() };
-    const ledger = { resolvePrincipalUserId: jest.fn() };
+    const stockMove = { moveWithinSite: vi.fn() };
+    const atp = { reserveOnHand: vi.fn() };
+    const ledger = { resolvePrincipalUserId: vi.fn() };
     const service = new SalesPickService(
       prisma as never,
       stockMove as never,
       ledger as never,
       atp as never,
       {} as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
       {} as never,
     );
 
@@ -66,34 +67,34 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
 describe('SalesPickService on a delivered order (AUT-4530)', () => {
   const build = () => {
     const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       salesOrder: {
         // The release reads the order first without, then with its status under the lock.
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'order-1',
           site_id: 'site-1',
           status: SalesOrderStatus.DELIVERED,
           invoice: null,
         }),
       },
-      salesOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-      salesOrderItemPick: { findMany: jest.fn().mockResolvedValue([]) },
-      salesOrderItemReservation: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
+      salesOrderItemPick: { findMany: vi.fn().mockResolvedValue([]) },
+      salesOrderItemReservation: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const prisma = {
-      $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+      $transaction: vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
     };
-    const stockMove = { moveWithinSite: jest.fn() };
+    const stockMove = { moveWithinSite: vi.fn() };
     const service = new SalesPickService(
       prisma as never,
       stockMove as never,
-      { resolvePrincipalUserId: jest.fn() } as never,
-      { reserveOnHand: jest.fn() } as never,
+      { resolvePrincipalUserId: vi.fn() } as never,
+      { reserveOnHand: vi.fn() } as never,
       {} as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
       {
-        getSiteId: jest.fn().mockResolvedValue('site-1'),
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        getSiteId: vi.fn().mockResolvedValue('site-1'),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
       {} as never,
     );
@@ -123,9 +124,9 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
     catalog_item_id: string | null;
   }) => {
     const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       salesOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'order-1',
           status: SalesOrderStatus.IN_PROGRESS,
           invoice: null,
@@ -133,26 +134,26 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
         }),
       },
       salesOrderItem: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'item-1', ...item }]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([{ id: 'item-1', ...item }]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      salesOrderItemPick: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrderItemPick: { findMany: vi.fn().mockResolvedValue([]) },
       salesOrderItemReservation: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
     const prisma = {
-      $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+      $transaction: vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
     };
-    const stockMove = { moveWithinSite: jest.fn() };
+    const stockMove = { moveWithinSite: vi.fn() };
     const service = new SalesPickService(
       prisma as never,
       stockMove as never,
-      { resolvePrincipalUserId: jest.fn() } as never,
-      { reserveOnHand: jest.fn() } as never,
+      { resolvePrincipalUserId: vi.fn() } as never,
+      { reserveOnHand: vi.fn() } as never,
       {} as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
       {} as never,
     );
     return { service, tx, stockMove };
@@ -217,8 +218,8 @@ describe('SalesPickService.findScope (AUT-3356)', () => {
       {} as never,
       {} as never,
       {} as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { resolveSiteId: jest.fn().mockResolvedValue(siteId) } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { resolveSiteId: vi.fn().mockResolvedValue(siteId) } as never,
       {} as never,
     );
 

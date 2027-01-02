@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
@@ -31,11 +32,11 @@ function matches(row: Row, where: Where = {}): boolean {
 function table(rows: Row[]) {
   return {
     rows,
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async ({ where }: { where?: Where } = {}) =>
         rows.find((row) => matches(row, where)) ?? null,
     ),
-    findMany: jest.fn(async ({ where }: { where?: Where } = {}) =>
+    findMany: vi.fn(async ({ where }: { where?: Where } = {}) =>
       rows.filter((row) => matches(row, where)),
     ),
   };
@@ -111,18 +112,18 @@ export function createFinanceFakeTx(options: {
   );
 
   const tx = {
-    $queryRaw: jest.fn(async () => [{ id: 'fs-1' }]),
+    $queryRaw: vi.fn(async () => [{ id: 'fs-1' }]),
     // AUT-4491: no register movements wait for a closing.
-    cashMovement: { findFirst: jest.fn(async () => null) },
+    cashMovement: { findFirst: vi.fn(async () => null) },
     legalEntity: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async ({ where }: { where?: Where; orderBy?: unknown }) =>
           entities.rows.find((row) => matches(row, where)) ?? null,
       ),
-      findFirstOrThrow: jest.fn(async ({ where }: { where?: Where }) =>
+      findFirstOrThrow: vi.fn(async ({ where }: { where?: Where }) =>
         entities.rows.find((row) => matches(row, where))!,
       ),
-      findMany: jest.fn(
+      findMany: vi.fn(
         async ({ where }: { where?: Where; orderBy?: unknown }) =>
           entities.rows
             .filter((row) => matches(row, where))
@@ -130,7 +131,7 @@ export function createFinanceFakeTx(options: {
       ),
     },
     site: {
-      findFirst: jest.fn(async ({ where }: { where: { id: string } }) => {
+      findFirst: vi.fn(async ({ where }: { where: { id: string } }) => {
         const legalEntityId = options.sites?.[where.id];
         const timezone = options.entities.find(
           (entity) => entity.id === legalEntityId,
@@ -146,7 +147,7 @@ export function createFinanceFakeTx(options: {
     legalEntityFinanceSettings: {
       findFirst: entitySettings.findFirst,
       findMany: entitySettings.findMany,
-      createMany: jest.fn(
+      createMany: vi.fn(
         async ({ data }: { data: Array<Record<string, unknown>> }) => {
           for (const item of data) {
             const clash = entitySettings.rows.some(
@@ -162,7 +163,7 @@ export function createFinanceFakeTx(options: {
           return { count: data.length };
         },
       ),
-      update: jest.fn(
+      update: vi.fn(
         async ({ where, data }: { where: Where; data: Where }) => {
           const row = entitySettings.rows.find((r) => matches(r, where));
           if (!row) throw new Error('settings row missing');
@@ -173,34 +174,34 @@ export function createFinanceFakeTx(options: {
     },
     financeSettings: {
       findFirst: tenantSettings.findFirst,
-      upsert: jest.fn(async () => tenantSettings.rows[0]),
-      update: jest.fn(async ({ data }: { data: Where }) => {
+      upsert: vi.fn(async () => tenantSettings.rows[0]),
+      update: vi.fn(async ({ data }: { data: Where }) => {
         Object.assign(tenantSettings.rows[0], data);
         return tenantSettings.rows[0];
       }),
-      updateMany: jest.fn(async ({ data }: { data: Where }) => {
+      updateMany: vi.fn(async ({ data }: { data: Where }) => {
         Object.assign(tenantSettings.rows[0], data);
         return { count: 1 };
       }),
     },
     creditNoteSequence: { findFirst: creditNoteSequences.findFirst },
     creditNote: {
-      findMany: jest.fn(async () => []),
+      findMany: vi.fn(async () => []),
     },
     invoice: {
       findMany: invoices.findMany,
-      count: jest.fn(
+      count: vi.fn(
         async ({ where }: { where: Where }) =>
           invoices.rows.filter((row) => matches(row, where)).length,
       ),
     },
     invoiceSequence: {
       findFirst: sequences.findFirst,
-      create: jest.fn(async ({ data }: { data: Where }) => {
+      create: vi.fn(async ({ data }: { data: Where }) => {
         sequences.rows.push({ id: nextId('seq'), ...data });
         return data;
       }),
-      upsert: jest.fn(
+      upsert: vi.fn(
         async ({
           where,
           create,
@@ -226,7 +227,7 @@ export function createFinanceFakeTx(options: {
           return created;
         },
       ),
-      updateMany: jest.fn(
+      updateMany: vi.fn(
         async ({
           where,
           data,
@@ -247,16 +248,16 @@ export function createFinanceFakeTx(options: {
     },
     // AUT-4520: the settings response carries the tenant's payment mode for new customers.
     tenant: {
-      findUniqueOrThrow: jest.fn(async () => ({
+      findUniqueOrThrow: vi.fn(async () => ({
         default_customer_payment_mode: 'ON_ACCOUNT',
       })),
-      update: jest.fn(async () => ({})),
+      update: vi.fn(async () => ({})),
     },
   };
 
   const prisma = {
     ...tx,
-    $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
+    $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
       fn(tx),
     ),
   };
@@ -295,11 +296,11 @@ export const UNRESTRICTED_SELLER = {
 export function invoiceNumberTableMocks() {
   return {
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue(UNRESTRICTED_SELLER),
+      findFirst: vi.fn().mockResolvedValue(UNRESTRICTED_SELLER),
     },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
-      update: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
+      findFirst: vi.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
+      update: vi.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
     },
   };
 }

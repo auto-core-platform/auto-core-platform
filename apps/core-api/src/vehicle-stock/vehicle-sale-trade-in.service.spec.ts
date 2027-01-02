@@ -1,11 +1,11 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleSaleStatus } from '@prisma/client';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
 
 function serviceFor(status: VehicleSaleStatus) {
   const prisma = {
     vehicleSale: {
-      findFirst: jest.fn(async () => ({ id: 'sale-1', status })),
+      findFirst: vi.fn(async () => ({ id: 'sale-1', status })),
     },
   };
   return new VehicleSaleTradeInService(

@@ -1,7 +1,8 @@
+import { describe, expect, it, vi } from 'vitest';
 import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
 
 function reader(versions: { template_id: string; version_number: number }[]) {
-  const findMany = jest.fn().mockResolvedValue(versions);
+  const findMany = vi.fn().mockResolvedValue(versions);
   return {
     findMany,
     db: { privacyDeclarationTemplateVersion: { findMany } },

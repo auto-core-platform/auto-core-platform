@@ -1,4 +1,14 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
+import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
@@ -16,15 +26,15 @@ import type { WorkshopPdfRenderer } from './workshop-pdf.renderer.js';
 import { buildWorkshopPdfFixtureCheckInSnapshot } from './workshop-pdf.fixture.js';
 
 function stubCheckInPdfMediaLoading(
-  mediaStorage: jest.Mocked<Pick<MechanicMediaStorage, 'readObjectBytes'>>,
+  mediaStorage: Mocked<Pick<MechanicMediaStorage, 'readObjectBytes'>>,
   prisma: {
     client: {
-      workshopMedia?: { findFirst: jest.Mock };
+      workshopMedia?: { findFirst: Mock };
     };
   },
 ) {
   prisma.client.workshopMedia = {
-    findFirst: jest.fn().mockResolvedValue({
+    findFirst: vi.fn().mockResolvedValue({
       storage_bucket: 'media-bucket',
       storage_key: 'sig-1.png',
       mime_type: 'image/png',
@@ -92,11 +102,11 @@ describe('WorkshopPdfService', () => {
   const pdfBytes = Buffer.from('pdf-data');
 
   let service: WorkshopPdfService;
-  let cloudTasks: jest.Mocked<
+  let cloudTasks: Mocked<
     Pick<CloudTasksService, 'isEnabled' | 'enqueuePdfGeneration'>
   >;
-  let renderer: jest.Mocked<Pick<WorkshopPdfRenderer, 'render'>>;
-  let storage: jest.Mocked<
+  let renderer: Mocked<Pick<WorkshopPdfRenderer, 'render'>>;
+  let storage: Mocked<
     Pick<
       PdfStorage,
       | 'uploadPdf'
@@ -105,74 +115,74 @@ describe('WorkshopPdfService', () => {
       | 'readImmutableObjectByKey'
     >
   >;
-  let mediaStorage: jest.Mocked<Pick<MechanicMediaStorage, 'readObjectBytes'>>;
+  let mediaStorage: Mocked<Pick<MechanicMediaStorage, 'readObjectBytes'>>;
   let prisma: {
-    $transaction: jest.Mock;
+    $transaction: Mock;
     client: {
       workshopOrder: {
-        findFirst: jest.Mock;
-        updateMany: jest.Mock;
+        findFirst: Mock;
+        updateMany: Mock;
       };
       workshopCheckIn: {
-        updateMany: jest.Mock;
+        updateMany: Mock;
       };
-      tenant: { findFirst: jest.Mock };
-      workshopMedia?: { findFirst: jest.Mock };
+      tenant: { findFirst: Mock };
+      workshopMedia?: { findFirst: Mock };
     };
   };
 
   beforeEach(() => {
     cloudTasks = {
-      isEnabled: jest.fn(),
-      enqueuePdfGeneration: jest.fn(),
+      isEnabled: vi.fn(),
+      enqueuePdfGeneration: vi.fn(),
     };
 
     renderer = {
-      render: jest.fn().mockResolvedValue(pdfBytes),
+      render: vi.fn().mockResolvedValue(pdfBytes),
     };
 
     storage = {
-      uploadPdf: jest.fn().mockResolvedValue({
+      uploadPdf: vi.fn().mockResolvedValue({
         bucket: 'test-bucket',
         key: `workshop-orders/${workshopOrderId}.pdf`,
         etag: 'etag-123',
       }),
-      getPdfStream: jest.fn().mockResolvedValue({
+      getPdfStream: vi.fn().mockResolvedValue({
         stream: Readable.from(['pdf content']),
         contentType: 'application/pdf',
         contentLength: 11,
       }),
-      publishImmutableObject: jest.fn().mockResolvedValue({
+      publishImmutableObject: vi.fn().mockResolvedValue({
         bucket: 'test-bucket',
         key: 'workshop-check-ins/archive.pdf',
         generation: '1',
         sha256: createHash('sha256').update(pdfBytes).digest('hex'),
         customMetadata: {},
       }),
-      readImmutableObjectByKey: jest.fn(),
+      readImmutableObjectByKey: vi.fn(),
     };
 
     mediaStorage = {
-      readObjectBytes: jest.fn().mockResolvedValue(Buffer.from('media-bytes')),
+      readObjectBytes: vi.fn().mockResolvedValue(Buffer.from('media-bytes')),
     };
 
     prisma = {
-      $transaction: jest.fn(async (fn) => fn(prisma.client)),
+      $transaction: vi.fn(async (fn) => fn(prisma.client)),
       client: {
         workshopOrder: {
-          findFirst: jest.fn().mockImplementation(async (args) => {
+          findFirst: vi.fn().mockImplementation(async (args) => {
             if (args?.select?.pdf_storage_key !== undefined) {
               return requestOrderRow;
             }
             return generationOrderRow;
           }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         workshopCheckIn: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         tenant: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ default_locale: 'de' as const }),
         },
@@ -185,18 +195,18 @@ describe('WorkshopPdfService', () => {
       asFake<PdfStorage>(storage),
       asFake<CloudTasksService>(cloudTasks),
       {
-        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getTenantId: vi.fn().mockResolvedValue(tenantId),
       } as unknown as TenantContextService,
       asFake<MechanicMediaStorage>(mediaStorage),
       undefined,
       {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
       } as never,
     );
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete process.env.NODE_ENV;
   });
 
@@ -269,7 +279,7 @@ describe('WorkshopPdfService', () => {
       });
       process.env.NODE_ENV = 'test';
       cloudTasks.isEnabled.mockReturnValue(false);
-      jest.spyOn(service, 'generateNow').mockResolvedValue({
+      vi.spyOn(service, 'generateNow').mockResolvedValue({
         workshopOrderId,
         bucket: 'bucket',
         key: 'workshop-orders/workshop-1.pdf',
@@ -300,7 +310,7 @@ describe('WorkshopPdfService', () => {
         });
         process.env.NODE_ENV = 'test';
         cloudTasks.isEnabled.mockReturnValue(false);
-        jest.spyOn(service, 'generateNow').mockResolvedValue({
+        vi.spyOn(service, 'generateNow').mockResolvedValue({
           workshopOrderId,
           bucket: 'bucket',
           key: 'workshop-orders/workshop-1.pdf',
@@ -348,7 +358,7 @@ describe('WorkshopPdfService', () => {
       process.env.NODE_ENV = 'production';
       cloudTasks.isEnabled.mockReturnValue(false);
 
-      const generateNowSpy = jest.spyOn(service, 'generateNow');
+      const generateNowSpy = vi.spyOn(service, 'generateNow');
 
       await expect(
         service.requestGeneration(workshopOrderId, { targetBaseUrl }),
@@ -363,7 +373,7 @@ describe('WorkshopPdfService', () => {
       cloudTasks.isEnabled.mockReturnValue(true);
       cloudTasks.enqueuePdfGeneration.mockResolvedValue({ taskId: 'task-2' });
 
-      const generateNowSpy = jest.spyOn(service, 'generateNow');
+      const generateNowSpy = vi.spyOn(service, 'generateNow');
 
       await expect(
         service.requestGeneration(workshopOrderId, { targetBaseUrl }),
@@ -390,7 +400,7 @@ describe('WorkshopPdfService', () => {
       cloudTasks.isEnabled.mockReturnValue(false);
 
       const generatedAt = new Date('2026-04-01T00:00:00.000Z');
-      jest.spyOn(service, 'generateNow').mockResolvedValue({
+      vi.spyOn(service, 'generateNow').mockResolvedValue({
         workshopOrderId,
         bucket: 'bucket',
         key: 'workshop-orders/workshop-1.pdf',
@@ -418,7 +428,7 @@ describe('WorkshopPdfService', () => {
       );
 
       const generatedAt = new Date('2026-04-01T00:00:00.000Z');
-      jest.spyOn(service, 'generateNow').mockResolvedValue({
+      vi.spyOn(service, 'generateNow').mockResolvedValue({
         workshopOrderId,
         bucket: 'bucket',
         key: 'workshop-orders/workshop-1.pdf',
@@ -697,7 +707,7 @@ describe('WorkshopPdfService', () => {
       });
       process.env.NODE_ENV = 'test';
       cloudTasks.isEnabled.mockReturnValue(false);
-      jest.spyOn(service, 'generateNow').mockResolvedValue({
+      vi.spyOn(service, 'generateNow').mockResolvedValue({
         workshopOrderId,
         bucket: 'bucket',
         key: 'workshop-orders/workshop-1.pdf',
@@ -759,15 +769,15 @@ describe('WorkshopPdfService', () => {
       const shaB = createHash('sha256').update(logoB).digest('hex');
 
       const renderer = {
-        render: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4')),
+        render: vi.fn().mockResolvedValue(Buffer.from('%PDF-1.4')),
       };
       const uploadStorage = {
-        uploadPdf: jest
+        uploadPdf: vi
           .fn()
           .mockResolvedValue({ bucket: 'pdf-bucket', key: 'wo.pdf' }),
       };
       const brandingStorage = {
-        readGeneration: jest.fn(async (_bucket: string, key: string) =>
+        readGeneration: vi.fn(async (_bucket: string, key: string) =>
           key === 'logos/a.png' ? logoA : logoB,
         ),
       };
@@ -776,10 +786,10 @@ describe('WorkshopPdfService', () => {
       const assetIdA = '11111111-1111-4111-8111-111111111111';
       const assetIdB = '22222222-2222-4222-8222-222222222222';
       const multiPrisma = {
-        $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+        $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
             documentBrandProfile: {
-              findFirst: jest.fn(
+              findFirst: vi.fn(
                 async ({ where }: { where: { legal_entity_id: string } }) => {
                   const assetId =
                     where.legal_entity_id === 'le-a' ? assetIdA : assetIdB;
@@ -799,7 +809,7 @@ describe('WorkshopPdfService', () => {
               ),
             },
             documentBrandAsset: {
-              findFirst: jest.fn(
+              findFirst: vi.fn(
                 async ({ where }: { where: { legal_entity_id: string } }) =>
                   where.legal_entity_id === 'le-a'
                     ? {
@@ -828,11 +838,11 @@ describe('WorkshopPdfService', () => {
         ),
         client: {
           tenant: {
-            findFirst: jest.fn().mockResolvedValue({ default_language: 'de' }),
+            findFirst: vi.fn().mockResolvedValue({ default_language: 'de' }),
           },
           workshopOrder: {
-            findFirst: jest.fn(),
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findFirst: vi.fn(),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
         },
       };
@@ -842,13 +852,13 @@ describe('WorkshopPdfService', () => {
         renderer as never,
         asFake<PdfStorage>(uploadStorage),
         asFake<CloudTasksService>({
-          isEnabled: jest.fn().mockReturnValue(false),
+          isEnabled: vi.fn().mockReturnValue(false),
         }),
-        { getTenantId: jest.fn().mockResolvedValue(tenantId) } as never,
+        { getTenantId: vi.fn().mockResolvedValue(tenantId) } as never,
         {} as never,
         brandingStorage as never,
         {
-          listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+          listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
         } as never,
       );
 

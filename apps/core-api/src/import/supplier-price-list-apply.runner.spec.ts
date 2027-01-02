@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
 import {
   IMPORT_APPLY_BATCH_SIZE,
@@ -118,7 +119,7 @@ describe('SupplierChunkedApplyRunner', () => {
                 return { count: 1 };
               },
             },
-            importJobRow: { update: jest.fn() },
+            importJobRow: { update: vi.fn() },
           },
           {
             tenantId: 'tenant-1',
@@ -140,9 +141,9 @@ describe('SupplierChunkedApplyRunner', () => {
           status: jobStatus,
           totals_json: storedTotals(),
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     };
     const runner = makeRunner(prisma);
 
@@ -194,7 +195,7 @@ describe('SupplierChunkedApplyRunner', () => {
     const worker = backgroundWorker('lease-1');
     let jobStatus: ImportJobStatus = ImportJobStatus.APPLYING;
     let txCalls = 0;
-    const updateMany = jest.fn(
+    const updateMany = vi.fn(
       async (args: { data: { status?: ImportJobStatus } }) => {
         if (args.data.status === ImportJobStatus.FAILED) {
           jobStatus = ImportJobStatus.FAILED;
@@ -226,7 +227,7 @@ describe('SupplierChunkedApplyRunner', () => {
                 },
               }),
             },
-            importJobRow: { update: jest.fn() },
+            importJobRow: { update: vi.fn() },
           },
           {
             tenantId: 'tenant-1',
@@ -239,9 +240,9 @@ describe('SupplierChunkedApplyRunner', () => {
       importJob: {
         updateMany,
         findFirst: async () => ({ id: 'job-supplier', status: jobStatus }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     };
     const runner = makeRunner(prisma);
 
@@ -278,7 +279,7 @@ describe('SupplierChunkedApplyRunner', () => {
           const tx = withApplyPersistedTotalsTransactionClient(
             {
               importJob: { update: async () => ({}) },
-              importJobRow: { update: jest.fn() },
+              importJobRow: { update: vi.fn() },
             },
             { tenantId: 'tenant-1', expectedRows: 1 },
           );
@@ -308,7 +309,7 @@ describe('SupplierChunkedApplyRunner', () => {
               },
               updateMany: async () => ({ count: 1 }),
             },
-            importJobRow: { update: jest.fn() },
+            importJobRow: { update: vi.fn() },
           },
           {
             tenantId: 'tenant-1',
@@ -319,11 +320,11 @@ describe('SupplierChunkedApplyRunner', () => {
         return fn(tx);
       },
       importJob: {
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
         findFirst: async () => ({ id: 'job-supplier', status: jobStatus }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     };
     const runner = makeRunner(prisma);
 
@@ -333,31 +334,31 @@ describe('SupplierChunkedApplyRunner', () => {
   });
 
   it('throws ImportApplyRetryExhaustedError after persistent row P2034', async () => {
-    jest.useFakeTimers();
-    const transaction = jest.fn(async () => {
+    vi.useFakeTimers();
+    const transaction = vi.fn(async () => {
       throw p2034();
     });
     const prisma = {
       $transaction: transaction,
       importJob: {
-        updateMany: jest.fn(async () => ({ count: 1 })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
         findFirst: async () => ({
           id: 'job-supplier',
           status: ImportJobStatus.APPLYING,
           options_json: {},
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     };
     const runner = makeRunner(prisma);
 
     const exhausted = expect(
       runner.run(supplierInput([skipRowRow(1)]), vendor),
     ).rejects.toBeInstanceOf(ImportApplyRetryExhaustedError);
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await exhausted;
-    jest.useRealTimers();
+    vi.useRealTimers();
     expect(transaction.mock.calls.length).toBeGreaterThanOrEqual(
       IMPORT_SYNC_ROW_TX_MAX_ATTEMPTS,
     );
@@ -368,30 +369,30 @@ describe('SupplierChunkedApplyRunner', () => {
     const createCount = 10;
     const totalRows = updateCount + createCount;
     const worker = backgroundWorker('lease-batch');
-    const catalogItemFindMany = jest.fn(async () =>
+    const catalogItemFindMany = vi.fn(async () =>
       Array.from({ length: updateCount }, (_, idx) => ({
         id: `item-${idx + 1}`,
         cost_price: 10,
         retail_price: 20,
       })),
     );
-    const revenueGroupFindFirst = jest.fn(async () => ({ id: 4 }));
-    const catalogItemCreateManyAndReturn = jest.fn(async () =>
+    const revenueGroupFindFirst = vi.fn(async () => ({ id: 4 }));
+    const catalogItemCreateManyAndReturn = vi.fn(async () =>
       Array.from({ length: createCount }, (_, idx) => ({
         id: `created-${idx + 1}`,
         sku: `NEW-${idx + 1}`,
       })),
     );
-    const catalogItemUpdate = jest.fn(async () => ({}));
-    const vendorArticleFindMany = jest.fn(async () => []);
-    const vendorArticleCreateMany = jest.fn(async () => ({
+    const catalogItemUpdate = vi.fn(async () => ({}));
+    const vendorArticleFindMany = vi.fn(async () => []);
+    const vendorArticleCreateMany = vi.fn(async () => ({
       count: totalRows,
     }));
-    const catalogPriceHistoryCreateMany = jest.fn(async () => ({
+    const catalogPriceHistoryCreateMany = vi.fn(async () => ({
       count: totalRows,
     }));
-    const importJobRowUpdate = jest.fn(async () => ({}));
-    const importJobUpdate = jest.fn(async () => ({
+    const importJobRowUpdate = vi.fn(async () => ({}));
+    const importJobUpdate = vi.fn(async () => ({
       id: 'job-supplier',
       status: ImportJobStatus.APPLIED,
     }));
@@ -491,7 +492,7 @@ describe('SupplierChunkedApplyRunner', () => {
           },
         }),
       },
-      auditLog: { create: jest.fn() },
+      auditLog: { create: vi.fn() },
     };
 
     const runner = makeRunner(prisma);
@@ -576,10 +577,10 @@ describe('SupplierChunkedApplyRunner', () => {
       'item-1': { id: 'item-1', cost_price: 10, retail_price: 20 },
       'item-3': { id: 'item-3', cost_price: 20, retail_price: 40 },
     };
-    const importJobRowUpdate = jest.fn(async () => ({}));
-    const catalogItemUpdate = jest.fn(async () => ({}));
-    const vendorArticleWrite = jest.fn(async () => ({}));
-    const catalogPriceHistoryCreate = jest.fn(async () => ({}));
+    const importJobRowUpdate = vi.fn(async () => ({}));
+    const catalogItemUpdate = vi.fn(async () => ({}));
+    const vendorArticleWrite = vi.fn(async () => ({}));
+    const catalogPriceHistoryCreate = vi.fn(async () => ({}));
     const prisma = {
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
         fn(
@@ -632,7 +633,7 @@ describe('SupplierChunkedApplyRunner', () => {
         }),
       },
       importJobRow: { update: importJobRowUpdate },
-      auditLog: { create: jest.fn() },
+      auditLog: { create: vi.fn() },
     };
 
     const runner = makeRunner(prisma);

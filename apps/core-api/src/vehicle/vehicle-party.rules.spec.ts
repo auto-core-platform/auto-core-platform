@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { VehiclePartyRole } from '@prisma/client';
 import {
   findPartyConflict,

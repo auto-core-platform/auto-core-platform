@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { phoneDigitTailContainsVariants } from './customer-duplicate-check.phone-probe.js';
 
 describe('phoneDigitTailContainsVariants', () => {

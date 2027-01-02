@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { LoanerTermsVersion } from '@prisma/client';
 import { namedDrivers, resolveTermsText } from './loaner-terms.helpers.js';
 

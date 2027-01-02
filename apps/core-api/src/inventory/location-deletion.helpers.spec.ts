@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -67,7 +68,7 @@ describe('location-deletion.helpers', () => {
     it('throws ConflictException if dealer parked vehicles exist in lot', async () => {
       const tx = {
         vehicle: {
-          count: jest.fn().mockResolvedValue(3),
+          count: vi.fn().mockResolvedValue(3),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -92,7 +93,7 @@ describe('location-deletion.helpers', () => {
     it('passes if count is 0', async () => {
       const tx = {
         vehicle: {
-          count: jest.fn().mockResolvedValue(0),
+          count: vi.fn().mockResolvedValue(0),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -211,7 +212,7 @@ describe('location-deletion.helpers', () => {
     it('queries open transfers for tenant and site and throws ConflictException if outstanding qty exists', async () => {
       const tx = {
         stockTransferLine: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               source_location_id: 'loc-1',
               dest_location_id: 'loc-2',
@@ -266,7 +267,7 @@ describe('location-deletion.helpers', () => {
     it('keeps a further bin of a split line while goods are in transit (AUT-3547)', async () => {
       const tx = {
         stockTransferLine: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               source_location_id: 'loc-0',
               source_bins: [{ locationId: 'loc-1' }],
@@ -291,7 +292,7 @@ describe('location-deletion.helpers', () => {
     it('resolves if no lines have outstanding quantity', async () => {
       const tx = {
         stockTransferLine: {
-          findMany: jest.fn().mockResolvedValue([]),
+          findMany: vi.fn().mockResolvedValue([]),
         },
       } as unknown as Prisma.TransactionClient;
 
@@ -305,8 +306,8 @@ describe('location-deletion.helpers', () => {
     it('answers 404 for an already deleted location and keeps deletedAt', async () => {
       const tx = {
         storageLocation: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          updateMany: jest.fn(),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn(),
         },
       };
       await expect(

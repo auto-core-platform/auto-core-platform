@@ -1,10 +1,10 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { EstimateRealtimeService } from './estimate-realtime.service.js';
 
 function setup(version: unknown) {
-  const findFirst = jest.fn<(args: unknown) => Promise<unknown>>();
+  const findFirst = vi.fn<(args: unknown) => Promise<unknown>>();
   findFirst.mockResolvedValue(version);
-  const emitEntityUpdated = jest.fn();
+  const emitEntityUpdated = vi.fn();
   const service = new EstimateRealtimeService(
     { workshopEstimateVersion: { findFirst } } as never,
     { emitEntityUpdated } as never,

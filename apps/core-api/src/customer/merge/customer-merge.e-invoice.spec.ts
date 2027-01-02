@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { mergeEInvoiceRequirements } from './customer-merge.e-invoice.js';
 import type { CustomerMergePair } from './customer-merge.types.js';
@@ -21,9 +22,9 @@ const row = (id: string, overrides: Record<string, unknown> = {}) => ({
 
 async function merge(rows: ReturnType<typeof row>[]) {
   const delegate = {
-    findMany: jest.fn().mockResolvedValue(rows),
-    updateMany: jest.fn(),
-    deleteMany: jest.fn(),
+    findMany: vi.fn().mockResolvedValue(rows),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   };
   await mergeEInvoiceRequirements(
     {

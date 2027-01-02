@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import {
   Controller,
@@ -79,22 +88,22 @@ class LongBlockController {
   providers: [
     {
       provide: CustomerConsentService,
-      useValue: { withdrawMarketingByUnsubscribeToken: jest.fn() },
+      useValue: { withdrawMarketingByUnsubscribeToken: vi.fn() },
     },
     {
       provide: OnlineBookingRequestService,
       useValue: {
-        submit: jest.fn().mockResolvedValue({}),
-        createChallenge: jest.fn().mockResolvedValue({}),
-        verify: jest.fn(),
-        resendCode: jest.fn(),
+        submit: vi.fn().mockResolvedValue({}),
+        createChallenge: vi.fn().mockResolvedValue({}),
+        verify: vi.fn(),
+        resendCode: vi.fn(),
       },
     },
     {
       provide: PublicEstimateApprovalService,
       useValue: {
-        read: jest.fn().mockResolvedValue({}),
-        decide: jest.fn().mockResolvedValue({}),
+        read: vi.fn().mockResolvedValue({}),
+        decide: vi.fn().mockResolvedValue({}),
       },
     },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
@@ -135,8 +144,8 @@ const ROUTES: [string, Hit, number, number][] = [
 
 describe('AppThrottlerGuard (AUT-2620)', () => {
   let app: INestApplication;
-  let approvals: { decide: jest.Mock };
-  let booking: { submit: jest.Mock };
+  let approvals: { decide: Mock };
+  let booking: { submit: Mock };
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -173,7 +182,7 @@ describe('AppThrottlerGuard (AUT-2620)', () => {
   describe('a block ends when calls leave the window (AUT-4943)', () => {
     const LIMIT = 10;
     const start = Date.parse('2026-12-01T08:00:00.000Z');
-    const at = (minute: number) => jest.setSystemTime(start + minute * 60_000);
+    const at = (minute: number) => vi.setSystemTime(start + minute * 60_000);
     const submit = () =>
       request(server(app))
         .post('/public/online-booking/test-slug/requests')
@@ -189,9 +198,9 @@ describe('AppThrottlerGuard (AUT-2620)', () => {
       statuses.filter((status) => status < 400).length;
 
     beforeEach(() => {
-      jest.useFakeTimers({
+      vi.useFakeTimers({
         now: start,
-        doNotFake: [
+        toNotFake: [
           'hrtime',
           'nextTick',
           'performance',
@@ -207,7 +216,7 @@ describe('AppThrottlerGuard (AUT-2620)', () => {
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('frees the caller after the window, not one more window after the blocked call', async () => {

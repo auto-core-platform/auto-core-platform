@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CreditNoteStatus,
   InvoiceStatus,
@@ -82,7 +82,7 @@ describe('loadInvoiceAggregateRows (AUT-4935)', () => {
       status: InvoiceStatus.ISSUED,
       total_gross: gross('10.00'),
     });
-    const noSums = { groupBy: jest.fn(() => Promise.resolve([])) };
+    const noSums = { groupBy: vi.fn(() => Promise.resolve([])) };
     const tx = {
       invoice: {
         findMany: () => Promise.resolve([row('a'), row('b'), row('a')]),
@@ -109,7 +109,7 @@ describe('InvoiceListService.aggregate (AUT-4935)', () => {
       total_gross: gross('1.00'),
     }));
     const blockSizes: number[] = [];
-    const findMany = jest.fn(({ where }: { where: unknown }) => {
+    const findMany = vi.fn(({ where }: { where: unknown }) => {
       const ids = /"in":(\["id-[^\]]*\])/.exec(JSON.stringify(where))?.[1];
       if (!ids) return Promise.resolve(hits);
       const block = new Set(JSON.parse(ids) as string[]);

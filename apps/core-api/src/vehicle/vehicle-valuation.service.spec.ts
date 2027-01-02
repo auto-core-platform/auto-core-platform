@@ -1,4 +1,13 @@
 import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
+import {
   ConflictException,
   NotFoundException,
   ServiceUnavailableException,
@@ -63,21 +72,21 @@ describe('VehicleValuationService', () => {
 
   let service: VehicleValuationService;
   let prisma: {
-    vehicle: { findFirst: jest.Mock };
+    vehicle: { findFirst: Mock };
     vehicleValuationSnapshot: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      create: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      create: Mock;
     };
-    user: { findUnique: jest.Mock };
-    tenantMember: { findFirst: jest.Mock };
+    user: { findUnique: Mock };
+    tenantMember: { findFirst: Mock };
   };
   let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
-  let siteContext: { getSiteId: jest.Mock };
-  let provider: jest.Mocked<VehicleValuationProvider>;
+  let siteContext: { getSiteId: Mock };
+  let provider: Mocked<VehicleValuationProvider>;
   let fixtureProvider: FixtureVehicleValuationProvider;
 
   const baseVehicle = {
@@ -93,29 +102,29 @@ describe('VehicleValuationService', () => {
   beforeEach(async () => {
     fixtureProvider = new FixtureVehicleValuationProvider();
     provider = {
-      isAvailable: jest.fn().mockReturnValue(true),
-      quote: jest.fn((input, _signal) => fixtureProvider.quote(input)),
+      isAvailable: vi.fn().mockReturnValue(true),
+      quote: vi.fn((input, _signal) => fixtureProvider.quote(input)),
     };
     prisma = {
-      vehicle: { findFirst: jest.fn() },
+      vehicle: { findFirst: vi.fn() },
       vehicleValuationSnapshot: {
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
-        create: jest.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        create: vi.fn(),
       },
       user: {
-        findUnique: jest.fn().mockResolvedValue({ id: userId }),
+        findUnique: vi.fn().mockResolvedValue({ id: userId }),
       },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
     };
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'firebase-1' }),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'firebase-1' }),
     };
     siteContext = {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -497,7 +506,7 @@ describe('VehicleValuationService with disabled production provider', () => {
   it('returns provider unavailable without I/O', async () => {
     const prisma = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: '00000000-0000-4000-8000-000000000527',
           vin: 'WAUZZZSYNTH000527',
           typenschein_no: 'TS-SYNTH-527',
@@ -508,12 +517,12 @@ describe('VehicleValuationService with disabled production provider', () => {
         }),
       },
       vehicleValuationSnapshot: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn(),
-        create: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn(),
+        create: vi.fn(),
       },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-      tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+      tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm-1' }) },
     };
     const module = await Test.createTestingModule({
       providers: [
@@ -522,11 +531,11 @@ describe('VehicleValuationService with disabled production provider', () => {
         {
           provide: TenantContextService,
           useValue: {
-            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-            getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb' }),
+            getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb' }),
           },
         },
-        { provide: SiteContextService, useValue: { getSiteId: jest.fn() } },
+        { provide: SiteContextService, useValue: { getSiteId: vi.fn() } },
         {
           provide: VEHICLE_VALUATION_PROVIDER,
           useExisting: DisabledEurotaxAtVehicleValuationProvider,

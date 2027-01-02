@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { Prisma } from '@prisma/client';
 
 import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
@@ -28,9 +29,9 @@ function waiting(
     purchase_order_item,
     ...extra,
   });
-  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-  const findMany = jest.fn().mockResolvedValue([line('new'), line('old')]);
-  const orderItemUpdate = jest.fn().mockResolvedValue({ count: 1 });
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+  const findMany = vi.fn().mockResolvedValue([line('new'), line('old')]);
+  const orderItemUpdate = vi.fn().mockResolvedValue({ count: 1 });
   const tx = {
     purchaseInvoiceLine: { findMany, updateMany },
     purchaseOrderItem: { updateMany: orderItemUpdate },
@@ -38,14 +39,14 @@ function waiting(
   return { tx, findMany, updateMany, orderItemUpdate };
 }
 
-const credited = (updateMany: jest.Mock) =>
+const credited = (updateMany: Mock) =>
   updateMany.mock.calls.flatMap(([args]) =>
     args.data.expected_credit
       ? [[args.where.id, args.data.expected_credit.increment.toString()]]
       : [],
   );
 
-const givenBack = (orderItemUpdate: jest.Mock) =>
+const givenBack = (orderItemUpdate: Mock) =>
   orderItemUpdate.mock.calls.map(([args]) =>
     args.data.quantity_invoiced.decrement.toString(),
   );

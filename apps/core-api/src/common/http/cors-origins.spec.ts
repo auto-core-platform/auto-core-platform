@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveCorsOrigins } from './cors-origins.js';
 import { resolveLandingPageOrigins } from './landing-demo-cors.js';
 

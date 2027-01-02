@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { pickDefaultLocationId } from './default-location.resolver.js';
 
 const ROOT_W = 'warehouse-w';

@@ -1,18 +1,19 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 
 describe('WorkshopInspectionService', () => {
   const buildRoleGuardedService = (role: string) => {
     const prisma = {
-      workshopInspection: { findFirst: jest.fn() },
+      workshopInspection: { findFirst: vi.fn() },
     } as any;
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue({ role, tenantId: 'tenant-1', userId: 'user-1' }),
     } as any;
     const service = new WorkshopInspectionService(prisma, tenantContext, {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
     } as any);
     return { service, prisma };
   };
@@ -49,13 +50,13 @@ describe('WorkshopInspectionService', () => {
   it('loads only the requested task inspection inside the active tenant and site', async () => {
     const expected = { id: 'inspection-1', items: [] };
     const prisma = {
-      workshopInspection: { findFirst: jest.fn().mockResolvedValue(expected) },
+      workshopInspection: { findFirst: vi.fn().mockResolvedValue(expected) },
     } as any;
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as any;
     const siteContext = {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
     } as any;
     const service = new WorkshopInspectionService(
       prisma,
@@ -79,32 +80,32 @@ describe('WorkshopInspectionService', () => {
 
   it('updates only items belonging to the scoped inspection', async () => {
     const inspection = { id: 'inspection-1', tenant_id: 'tenant-1', items: [] };
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const findFirst = jest.fn().mockResolvedValue(inspection);
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const findFirst = vi.fn().mockResolvedValue(inspection);
     const tx = {
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'order-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'order-1' }),
       },
       workshopInspectionItem: { updateMany },
     };
     const prisma = {
       workshopInspection: { findFirst },
       workshopInspectionItem: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'item-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'item-1' }]),
       },
-      $transaction: jest.fn((callback) => callback(tx)),
+      $transaction: vi.fn((callback) => callback(tx)),
     } as any;
     const service = new WorkshopInspectionService(
       prisma,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({
           role: 'ADMIN',
           tenantId: 'tenant-1',
           userId: 'user-1',
         }),
       } as any,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as any,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as any,
     );
 
     await service.updateTaskChecklist('order-1', 'task-1', {
@@ -127,21 +128,21 @@ describe('WorkshopInspectionService', () => {
   });
 
   it('rejects a site retarget before writing checklist items', async () => {
-    const updateMany = jest.fn();
+    const updateMany = vi.fn();
     const prisma = {
       workshopInspection: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'inspection-1',
           tenant_id: 'tenant-1',
           items: [],
         }),
       },
       workshopInspectionItem: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'item-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'item-1' }]),
       },
-      $transaction: jest.fn((callback) =>
+      $transaction: vi.fn((callback) =>
         callback({
-          workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+          workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
           workshopInspectionItem: { updateMany },
         }),
       ),
@@ -149,14 +150,14 @@ describe('WorkshopInspectionService', () => {
     const service = new WorkshopInspectionService(
       prisma,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({
           role: 'ADMIN',
           tenantId: 'tenant-1',
           userId: 'user-1',
         }),
       } as any,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as any,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as any,
     );
 
     await expect(
@@ -184,12 +185,12 @@ describe('WorkshopInspectionService', () => {
     };
     const prisma = {
       workshopCheckIn: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ inspection_id: 'inspection-order' }),
       },
       workshopInspection: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'inspection-order',
           title: 'Annahme-Check',
           items: [
@@ -208,14 +209,14 @@ describe('WorkshopInspectionService', () => {
     const service = new WorkshopInspectionService(
       prisma,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({
           role: 'ADMIN',
           tenantId: 'tenant-1',
           userId: 'user-1',
         }),
       } as any,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as any,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as any,
     );
 
     await expect(service.getOrderCheckInChecklist('order-1')).resolves.toEqual(
@@ -234,25 +235,25 @@ describe('WorkshopInspectionService', () => {
   it('rejects checklist items outside the scoped inspection', async () => {
     const prisma = {
       workshopInspection: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'inspection-1',
           tenant_id: 'tenant-1',
           items: [],
         }),
       },
-      workshopInspectionItem: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopInspectionItem: { findMany: vi.fn().mockResolvedValue([]) },
     } as any;
     const service = new WorkshopInspectionService(
       prisma,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({
           role: 'ADMIN',
           tenantId: 'tenant-1',
           userId: 'user-1',
         }),
       } as any,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as any,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as any,
     );
 
     await expect(

@@ -1,5 +1,5 @@
 /** AUT-4789: the contract states the same tax figures as the invoice of the sale. */
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceTaxCase, Prisma } from '@prisma/client';
 import {
   buildFinalizeFigures,
@@ -66,7 +66,7 @@ function draftSale({ price, lines = [], taxCase, margin }: Scenario) {
 
 const db = {
   vehicleInspectionRecord: {
-    findFirst: jest.fn<() => Promise<null>>().mockResolvedValue(null),
+    findFirst: vi.fn<() => Promise<null>>().mockResolvedValue(null),
   },
 } as unknown as Prisma.TransactionClient;
 

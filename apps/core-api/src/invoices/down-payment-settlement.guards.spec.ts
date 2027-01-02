@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus, InvoiceTaxMode, Prisma } from '@prisma/client';
 import { findCreditNoteReversalBlock } from '../credit-notes/credit-note-reversal.rules.js';
 import { remainingMargin } from '../vehicle-stock/vehicle-sale-finalize.service.js';
@@ -9,7 +9,7 @@ import {
 
 describe('down payment guards (AUT-3338)', () => {
   it('refuses to credit a down payment that a live final invoice deducts', async () => {
-    const findFirst = jest.fn(async (_args: unknown) => ({ id: 'dp-1' }));
+    const findFirst = vi.fn(async (_args: unknown) => ({ id: 'dp-1' }));
 
     await expect(
       assertDownPaymentNotDeducted(
@@ -32,7 +32,7 @@ describe('down payment guards (AUT-3338)', () => {
   });
 
   it('refuses to deduct a margin down payment from a standard invoice', async () => {
-    const create = jest.fn();
+    const create = vi.fn();
     const tx = {
       invoiceDownPayment: {
         findMany: async () => [

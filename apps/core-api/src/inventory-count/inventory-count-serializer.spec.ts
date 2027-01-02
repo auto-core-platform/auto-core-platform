@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { serializeInventoryCount } from './inventory-count-serializer.js';
 import type { InventoryCountWithLines } from './inventory-count-serializer.js';

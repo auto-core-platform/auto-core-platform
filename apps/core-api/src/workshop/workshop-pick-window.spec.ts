@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -10,10 +11,10 @@ import {
 function makePrisma(holidays: unknown[] = []) {
   return asFake<PrismaService>({
     site: asFake<PrismaService['site']>({
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     }),
     workshopOpeningHour: asFake<PrismaService['workshopOpeningHour']>({
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
           weekday,
           is_closed: weekday > 5,
@@ -21,7 +22,7 @@ function makePrisma(holidays: unknown[] = []) {
       ),
     }),
     workshopHoliday: asFake<PrismaService['workshopHoliday']>({
-      findMany: jest.fn().mockResolvedValue(holidays),
+      findMany: vi.fn().mockResolvedValue(holidays),
     }),
   });
 }

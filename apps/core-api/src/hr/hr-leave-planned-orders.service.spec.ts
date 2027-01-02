@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { HrIdentityService } from './hr-identity.service.js';
 import { HrLeavePlannedOrdersService } from './hr-leave-planned-orders.service.js';
@@ -19,21 +20,21 @@ function orderRow(overrides: Record<string, unknown> = {}) {
 
 function build({ role = 'ADMIN', rows = [orderRow()] } = {}) {
   const prisma = {
-    employee: { findFirst: jest.fn().mockResolvedValue({ id: EMPLOYEE_ID }) },
-    workshopOrder: { findMany: jest.fn().mockResolvedValue(rows) },
+    employee: { findFirst: vi.fn().mockResolvedValue({ id: EMPLOYEE_ID }) },
+    workshopOrder: { findMany: vi.fn().mockResolvedValue(rows) },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('t1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb', role }),
+    getTenantId: vi.fn().mockResolvedValue('t1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb', role }),
   };
   const identity = new HrIdentityService(
     prisma as never,
     tenantContext as never,
   );
-  jest.spyOn(identity, 'resolveMe').mockResolvedValue({
+  vi.spyOn(identity, 'resolveMe').mockResolvedValue({
     id: 'emp-me',
     name: 'Mechaniker',
-    role: 'MECHANIC' as never,
+    role: 'MECHANIC',
     hired_on: null,
     annual_leave_minutes: 0,
   });
@@ -42,15 +43,15 @@ function build({ role = 'ADMIN', rows = [orderRow()] } = {}) {
     tenantContext as never,
     identity,
     {
-      loadTenantCalendar: jest
+      loadTenantCalendar: vi
         .fn()
         .mockResolvedValue({ timezone: 'Europe/Vienna' }),
     } as never,
     {
-      listAuthorizedSiteIds: jest
+      listAuthorizedSiteIds: vi
         .fn()
         .mockResolvedValue(['site-vie', 'site-grz']),
-      tryGetSite: jest.fn().mockResolvedValue({ id: 'site-vie' }),
+      tryGetSite: vi.fn().mockResolvedValue({ id: 'site-vie' }),
     } as never,
     allSitesScope(),
   );

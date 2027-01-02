@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignatureConnectionHealthService } from './signature-connection-health.service.js';
 import { SignatureProviderError } from './signature-provider.port.js';
 import {
@@ -23,15 +24,15 @@ function setup(connection: Parameters<typeof makeConnection>[0] = {}) {
   });
   const provider = createFakeProvider();
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const notifications = {
-    enqueueTenantAdminsInTx: jest.fn().mockResolvedValue(['outbox-1']),
-    wakeUp: jest.fn().mockResolvedValue(undefined),
+    enqueueTenantAdminsInTx: vi.fn().mockResolvedValue(['outbox-1']),
+    wakeUp: vi.fn().mockResolvedValue(undefined),
   };
-  const telemetry = { metric: jest.fn(), alert: jest.fn() };
+  const telemetry = { metric: vi.fn(), alert: vi.fn() };
   const credentials = {
-    resolve: jest
+    resolve: vi
       .fn()
       .mockReturnValue({ baseUrl: 'b', userId: 'u', apiKey: 'k' }),
   };
@@ -52,7 +53,7 @@ function setup(connection: Parameters<typeof makeConnection>[0] = {}) {
 
 describe('SignatureConnectionHealthService', () => {
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   describe('pausing', () => {
     it('WHEN autosign answers 401 THEN the connection is paused, OWNER/ADMIN are notified and an alert is raised', async () => {

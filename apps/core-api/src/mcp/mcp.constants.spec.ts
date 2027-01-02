@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   MCP_NEVER_EXPOSED_ACTIONS,
   MCP_READ_TOOL_NAMES,

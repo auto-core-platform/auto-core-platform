@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { compareBankAccounts } from '../../purchase/purchase-invoice-e-invoice.js';
 import { defaultPurchaseTax } from './supplier-e-invoice-comparison.service.js';
 import {

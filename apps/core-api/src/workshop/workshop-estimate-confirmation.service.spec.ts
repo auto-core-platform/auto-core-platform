@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EstimateApprovalChannel } from '@prisma/client';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
@@ -31,7 +32,7 @@ function customer(overrides: Record<string, unknown> = {}) {
 function build(customerRow = customer()) {
   const tx = {
     workshopEstimateVersion: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         version: 2,
         legal_entity_id: 'entity-1',
         snapshot: {
@@ -45,15 +46,15 @@ function build(customerRow = customer()) {
         },
       }),
     },
-    tenant: { findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }) },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    tenant: { findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
   const outbox = {
-    enqueueInTx: jest
+    enqueueInTx: vi
       .fn()
       .mockResolvedValue({ blocked: false, id: 'outbox-1', created: true }),
   };
-  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
   const service = new WorkshopEstimateConfirmationService(
     asFake<NotificationOutboxService>(outbox),
     asFake<NotificationCloudTasksService>(wakeUps),

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomFieldType, Prisma } from '@prisma/client';
 import { optionLabelsEnData } from './custom-field-labels-en.js';
 

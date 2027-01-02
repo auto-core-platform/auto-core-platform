@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 
 const NOW = new Date('2026-12-10T10:00:00Z');
@@ -18,32 +19,32 @@ function heldRow(customer_name: string) {
 function setup(customerName: string, requestEmail = 'a@example.com') {
   const tx = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 'db-u-1' }) },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopBookingRequest: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         ...heldRow(customerName),
         email_normalized: requestEmail,
       }),
     },
     customer: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn().mockResolvedValue({ id: 'cust-new' }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn().mockResolvedValue({ id: 'cust-new' }),
     },
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn(),
     },
-    workshopOrder: { create: jest.fn() },
+    workshopOrder: { create: vi.fn() },
   };
   const prisma = {
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const service = new OnlineBookingDecisionService(
     prisma as never,
@@ -55,7 +56,7 @@ function setup(customerName: string, requestEmail = 'a@example.com') {
     {} as never,
     {} as never,
     {} as never,
-    { recordTenantMutation: jest.fn() } as never,
+    { recordTenantMutation: vi.fn() } as never,
   );
   return { service, tx };
 }
@@ -201,7 +202,7 @@ describe('OnlineBookingDecisionService.accept new customer on a known e-mail (AU
   it('creates the new person with the shared e-mail instead of taking the match', async () => {
     const { service, tx } = setup('Petra Mustermann', 'max@example.at');
     Object.assign(tx, {
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
     });
     tx.customer.findMany.mockResolvedValue([
       { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' },
@@ -221,7 +222,7 @@ describe('OnlineBookingDecisionService.accept new customer on a known e-mail (AU
   it('keeps the e-mail match when staff did not choose a new customer', async () => {
     const { service, tx } = setup('Petra Mustermann', 'max@example.at');
     Object.assign(tx, {
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
     });
     tx.customer.findMany.mockResolvedValue([
       { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' },

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   NotFoundException,
@@ -48,14 +49,14 @@ const PROTOCOL_ORDER = {
 };
 
 describe('WorkshopCheckInService', () => {
-  const mockRealtime = { emitEntityUpdated: jest.fn() };
+  const mockRealtime = { emitEntityUpdated: vi.fn() };
   let service: WorkshopCheckInService;
   const mockMediaStorage = {
-    readObjectBytes: jest.fn().mockResolvedValue(Buffer.from('signature-png')),
+    readObjectBytes: vi.fn().mockResolvedValue(Buffer.from('signature-png')),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     mockPrisma.workshopOrder.findFirst.mockReset();
     mockPrisma.workshopCheckIn.findFirst.mockReset();
@@ -490,8 +491,8 @@ describe('WorkshopCheckInService', () => {
 
   it('completes a draft atomically and leaves pdf_sha256 unset', async () => {
     const completedAt = new Date('2026-10-17T12:00:00.000Z');
-    jest.useFakeTimers();
-    jest.setSystemTime(completedAt);
+    vi.useFakeTimers();
+    vi.setSystemTime(completedAt);
     process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
@@ -587,7 +588,7 @@ describe('WorkshopCheckInService', () => {
     });
     expect(updateCall?.data).not.toHaveProperty('pdf_sha256');
 
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('rejects completion when the order left intake or in progress inside the transaction', async () => {
@@ -853,7 +854,7 @@ describe('WorkshopCheckInService', () => {
     };
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('emits id and siteId only when the check-in is created', async () => {
@@ -900,8 +901,8 @@ describe('WorkshopCheckInService', () => {
     });
 
     it('emits on draft update, throttled per order, without content', async () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2026-10-17T12:00:00.000Z'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-10-17T12:00:00.000Z'));
       mockPrisma.workshopOrder.findFirst.mockResolvedValue(openOrder);
       mockPrisma.workshopCheckIn.findFirst.mockImplementation(
         async (args: { select?: unknown }) =>
@@ -924,13 +925,13 @@ describe('WorkshopCheckInService', () => {
       );
 
       // The suppressed save is announced once at the end of the window.
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(2);
       expect(mockRealtime.emitEntityUpdated).toHaveBeenLastCalledWith(
         TENANT_ID,
         EXPECTED_PAYLOAD,
       );
-      jest.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(5000);
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(2);
 
       // A lone save after the window emits immediately and has no trailing emit.
@@ -939,7 +940,7 @@ describe('WorkshopCheckInService', () => {
         items_left: 'umbrella 3',
       });
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(3);
-      jest.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(5000);
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledTimes(3);
     });
 

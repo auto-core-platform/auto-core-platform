@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { clockedMs } from './clocked-duration.js';
 
 const at = (time: string) => new Date(`2026-12-30T${time}Z`);

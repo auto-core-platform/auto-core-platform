@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.registry.js';
 import { MCP_REGISTERED_TOOL_INPUT_SCHEMAS } from './mcp-server.factory.js';
@@ -181,10 +182,10 @@ describe('MCP customer proposal tools (AUT-613)', () => {
   it('masks email, phone and address in the action-log inputSummary', async () => {
     const deps = {
       prisma: {
-        customer: { findMany: jest.fn().mockResolvedValue([]) },
+        customer: { findMany: vi.fn().mockResolvedValue([]) },
       },
-      tenantContext: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
-      siteContext: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+      tenantContext: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
+      siteContext: { getSiteId: vi.fn().mockResolvedValue('site-1') },
     } as never;
     const executor = customerCreateExecutor(deps, 'customer.create');
     const execution = {
@@ -207,7 +208,7 @@ describe('MCP customer proposal tools (AUT-613)', () => {
     };
     let capturedSummary: { args: Record<string, unknown> } | undefined;
     const agentActionLog = {
-      record: jest.fn(async (row: { inputSummary: { args: Record<string, unknown> } }) => {
+      record: vi.fn(async (row: { inputSummary: { args: Record<string, unknown> } }) => {
         capturedSummary = row.inputSummary;
         return { traceId: 'trace-dry', workResult: {} };
       }),
@@ -240,10 +241,10 @@ describe('MCP customer proposal tools (AUT-613)', () => {
     it('stores the submitted values and returns the masked copy', async () => {
       const stored: Record<string, unknown>[] = [];
       const tx = {
-        $executeRaw: jest.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
         agentProposal: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          create: jest.fn().mockImplementation(async ({ data }) => {
+          findFirst: vi.fn().mockResolvedValue(null),
+          create: vi.fn().mockImplementation(async ({ data }) => {
             stored.push(data);
             return { id: 'proposal-1' };
           }),
@@ -251,17 +252,17 @@ describe('MCP customer proposal tools (AUT-613)', () => {
       };
       const deps = {
         prisma: {
-          $transaction: jest.fn(
+          $transaction: vi.fn(
             async (work: (client: typeof tx) => Promise<unknown>) => work(tx),
           ),
         },
         agentActionLog: {
-          recordInTransaction: jest.fn().mockResolvedValue({ traceId: 'trace-1' }),
+          recordInTransaction: vi.fn().mockResolvedValue({ traceId: 'trace-1' }),
         },
         tenantContext: {
-          getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+          getTenantId: vi.fn().mockResolvedValue('tenant-1'),
         },
-        commandIdempotency: { completeInTransaction: jest.fn() },
+        commandIdempotency: { completeInTransaction: vi.fn() },
       } as never;
       const execution: McpWriteExecution &
         Pick<McpWriteOptionalHooks, 'maskProposalPayload'> = {
@@ -358,28 +359,28 @@ describe('MCP customer proposal tools (AUT-613)', () => {
         },
       };
       const tx = {
-        $executeRaw: jest.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
         agentProposal: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'proposal-existing',
             trace_id: 'trace-existing',
             preview_json: existingPreview,
           }),
-          create: jest.fn(),
+          create: vi.fn(),
         },
       };
       const deps = {
         prisma: {
-          $transaction: jest.fn(
+          $transaction: vi.fn(
             async (work: (client: typeof tx) => Promise<unknown>) => work(tx),
           ),
         },
         agentActionLog: {
-          record: jest.fn(),
-          recordInTransaction: jest.fn(),
+          record: vi.fn(),
+          recordInTransaction: vi.fn(),
         },
-        tenantContext: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
-        commandIdempotency: { completeInTransaction: jest.fn() },
+        tenantContext: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
+        commandIdempotency: { completeInTransaction: vi.fn() },
       } as never;
       const execution: McpWriteExecution &
         Pick<McpWriteOptionalHooks, 'maskProposalPayload'> = {

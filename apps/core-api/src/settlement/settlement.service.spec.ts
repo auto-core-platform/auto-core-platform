@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -32,7 +33,7 @@ describe('SettlementService', () => {
   /** Resolves the session role as the real resolver would, without the payment grant. */
   function permissionsFor(role: string) {
     return {
-      resolveUser: jest
+      resolveUser: vi
         .fn()
         .mockImplementation(() => Promise.resolve(legacyAccessOfRole(role))),
     };
@@ -43,18 +44,18 @@ describe('SettlementService', () => {
     options?: { role?: string; provider?: FiskalySignAtProvider },
   ) {
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'fb-1',
         role: options?.role ?? 'OWNER',
       }),
     } as unknown as TenantContextService;
     const siteContext = {
-      getSiteId: jest.fn().mockResolvedValue(siteId),
+      getSiteId: vi.fn().mockResolvedValue(siteId),
     } as unknown as SiteContextService;
     const provider = options?.provider ?? new FiskalySignAtFixtureProvider();
     const dashboardRealtime = {
-      emitEntityUpdated: jest.fn(),
+      emitEntityUpdated: vi.fn(),
     };
     return {
       service: new SettlementService(
@@ -108,7 +109,7 @@ describe('SettlementService', () => {
     ) {
       const prisma = {
         payment: {
-          findFirst: jest.fn(
+          findFirst: vi.fn(
             ({ where }: { where: { status?: { not: PaymentStatus } } }) =>
               Promise.resolve(
                 payments
@@ -118,24 +119,24 @@ describe('SettlementService', () => {
                   )[0] ?? null,
               ),
           ),
-          findMany: jest.fn().mockResolvedValue([]),
+          findMany: vi.fn().mockResolvedValue([]),
         },
-        cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+        cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
         legalEntity: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             country_iso: 'AT',
             rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
           }),
         },
         site: {
-          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+          findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
         },
-        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
       const { service } = createService(prisma);
       Object.assign(service, {
-        assertSettlementAccess: jest.fn().mockResolvedValue(undefined),
-        loadInvoiceForSite: jest.fn().mockResolvedValue({
+        assertSettlementAccess: vi.fn().mockResolvedValue(undefined),
+        loadInvoiceForSite: vi.fn().mockResolvedValue({
           ...issuedWorkshopInvoice(),
           status: 'ISSUED',
           total_gross: '372.18',
@@ -207,18 +208,18 @@ describe('SettlementService', () => {
     };
     const prisma = {
       payment: {
-        findFirst: jest.fn().mockResolvedValue(payment),
-        findFirstOrThrow: jest.fn().mockResolvedValue(payment),
+        findFirst: vi.fn().mockResolvedValue(payment),
+        findFirstOrThrow: vi.fn().mockResolvedValue(payment),
       },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
       fiscalRegister: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'register-1',
           tenant_id: tenantId,
           legal_entity_id: 'le-1',
@@ -228,15 +229,15 @@ describe('SettlementService', () => {
       },
     } as unknown as PrismaService;
     const { service } = createService(prisma);
-    const loadInvoice = jest
-      .fn<Promise<unknown>, [string, string, string]>()
+    const loadInvoice = vi
+      .fn<(...args: [string, string, string]) => Promise<unknown>>()
       .mockResolvedValue(invoice);
-    const sync = jest
-      .fn<Promise<void>, unknown[]>()
+    const sync = vi
+      .fn<(...args: unknown[]) => Promise<void>>()
       .mockResolvedValue(undefined);
     Object.assign(service, {
-      assertSettlementAccess: jest
-        .fn<Promise<void>, [string, string]>()
+      assertSettlementAccess: vi
+        .fn<(...args: [string, string]) => Promise<void>>()
         .mockResolvedValue(undefined),
       loadInvoiceForSite: loadInvoice,
       syncOpenFiscalReceipt: sync,
@@ -260,18 +261,18 @@ describe('SettlementService', () => {
 
   it('returns 404 for reconcile when the invoice is not on the active site', async () => {
     const prisma = {
-      payment: { findFirst: jest.fn() },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
-      legalEntity: { findFirst: jest.fn() },
+      payment: { findFirst: vi.fn() },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
+      legalEntity: { findFirst: vi.fn() },
     } as unknown as PrismaService;
     const { service } = createService(prisma);
-    // jest.spyOn cannot target private methods; typed fakes are set on the instance.
+    // vi.spyOn cannot target private methods; typed fakes are set on the instance.
     Object.assign(service, {
-      assertSettlementAccess: jest
-        .fn<Promise<void>, [string, string]>()
+      assertSettlementAccess: vi
+        .fn<(...args: [string, string]) => Promise<void>>()
         .mockResolvedValue(undefined),
-      loadInvoiceForSite: jest
-        .fn<Promise<unknown>, [string, string, string]>()
+      loadInvoiceForSite: vi
+        .fn<(...args: [string, string, string]) => Promise<unknown>>()
         .mockRejectedValue(new NotFoundException('Invoice not found')),
     });
 
@@ -290,10 +291,10 @@ describe('SettlementService', () => {
     });
     const prisma = {
       creditNote: {
-        count: jest.fn().mockResolvedValue(0),
+        count: vi.fn().mockResolvedValue(0),
       },
       payment: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'payment-1',
           invoice_id: invoiceId,
           status: PaymentStatus.PENDING,
@@ -315,7 +316,7 @@ describe('SettlementService', () => {
             },
           ],
         }),
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           id: 'payment-1',
           status: PaymentStatus.PENDING,
           method: 'CASH',
@@ -327,9 +328,9 @@ describe('SettlementService', () => {
           fiscal_receipts: [],
         }),
       },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       legalEntity: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
@@ -344,15 +345,15 @@ describe('SettlementService', () => {
       total_gross: { toFixed: () => '120.00' },
       currency: 'EUR',
     };
-    const loadInvoice = jest
-      .fn<Promise<unknown>, [string, string, string]>()
+    const loadInvoice = vi
+      .fn<(...args: [string, string, string]) => Promise<unknown>>()
       .mockResolvedValue(invoice);
-    const sync = jest
-      .fn<Promise<void>, unknown[]>()
+    const sync = vi
+      .fn<(...args: unknown[]) => Promise<void>>()
       .mockResolvedValue(undefined);
     Object.assign(service, {
-      assertSettlementAccess: jest
-        .fn<Promise<void>, [string, string]>()
+      assertSettlementAccess: vi
+        .fn<(...args: [string, string]) => Promise<void>>()
         .mockResolvedValue(undefined),
       loadInvoiceForSite: loadInvoice,
       syncOpenFiscalReceipt: sync,
@@ -379,16 +380,16 @@ describe('SettlementService', () => {
       date: new Date(),
     };
     const prisma = {
-      payment: { findFirst: jest.fn().mockResolvedValue(null) },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      payment: { findFirst: vi.fn().mockResolvedValue(null) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       legalEntity: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
       fiscalRegister: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'register-1',
           tenant_id: tenantId,
           site_id: siteId,
@@ -424,7 +425,7 @@ describe('SettlementService', () => {
     async (role) => {
       const prisma = {} as unknown as PrismaService;
       const { service, provider } = createService(prisma, { role });
-      const signSpy = jest.spyOn(provider, 'signReceipt');
+      const signSpy = vi.spyOn(provider, 'signReceipt');
 
       await expect(
         service.recordSettlement(invoiceId, {
@@ -459,15 +460,15 @@ describe('SettlementService', () => {
     };
     const prisma = {
       creditNote: {
-        count: jest.fn().mockResolvedValue(0),
+        count: vi.fn().mockResolvedValue(0),
       },
       payment: {
-        findFirst: jest.fn().mockResolvedValue(existingPayment),
-        findFirstOrThrow: jest.fn().mockResolvedValue(existingPayment),
+        findFirst: vi.fn().mockResolvedValue(existingPayment),
+        findFirstOrThrow: vi.fn().mockResolvedValue(existingPayment),
       },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       legalEntity: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
@@ -475,11 +476,11 @@ describe('SettlementService', () => {
     } as unknown as PrismaService;
     const { service } = createService(prisma);
     Object.assign(service, {
-      assertSettlementAccess: jest
-        .fn<Promise<void>, [string, string]>()
+      assertSettlementAccess: vi
+        .fn<(...args: [string, string]) => Promise<void>>()
         .mockResolvedValue(undefined),
-      loadInvoiceForSite: jest
-        .fn<Promise<unknown>, [string, string, string]>()
+      loadInvoiceForSite: vi
+        .fn<(...args: [string, string, string]) => Promise<unknown>>()
         .mockResolvedValue({
           id: invoiceId,
           tenant_id: tenantId,
@@ -489,8 +490,8 @@ describe('SettlementService', () => {
           currency: 'EUR',
         }),
     });
-    const recordRksvSpy = jest
-      .fn<Promise<unknown>, [unknown]>()
+    const recordRksvSpy = vi
+      .fn<(...args: [unknown]) => Promise<unknown>>()
       .mockResolvedValue({});
     Object.assign(service, { recordRksvSettlement: recordRksvSpy });
 
@@ -527,51 +528,51 @@ describe('SettlementService', () => {
     const reopenStatuses: unknown[] = [];
     const storedPayment = { id: 'pay-1' };
     const prisma = {
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       fiscalRegister: {
-        findFirst: jest.fn().mockResolvedValue(register),
+        findFirst: vi.fn().mockResolvedValue(register),
       },
-      $transaction: jest.fn().mockImplementation(async (callback) => {
+      $transaction: vi.fn().mockImplementation(async (callback) => {
         const tx = {
-          $queryRaw: jest
+          $queryRaw: vi
             .fn()
             .mockResolvedValue([{ id: siteId, is_active: true }]),
           financeSettings: {
-            findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+            findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
           },
           legalEntityFinanceSettings: {
-            findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+            findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
           },
           invoice: {
-            findFirstOrThrow: jest.fn().mockResolvedValue({
+            findFirstOrThrow: vi.fn().mockResolvedValue({
               total_gross: '120.00',
               credit_notes: [],
               payments: [],
             }),
           },
           payment: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockImplementation(() =>
                 allocatedPayments.length > 0 ? storedPayment : null,
               ),
-            create: jest.fn().mockImplementation(({ data }) => {
+            create: vi.fn().mockImplementation(({ data }) => {
               reopenStatuses.push(data.bank_reopen_status);
               allocatedPayments.push('pay-1');
               return storedPayment;
             }),
           },
           fiscalReceipt: {
-            create: jest.fn().mockResolvedValue({ id: 'fr-1' }),
+            create: vi.fn().mockResolvedValue({ id: 'fr-1' }),
           },
         };
         return callback(tx);
       }),
       invoice: {
-        findFirstOrThrow: jest.fn().mockResolvedValue(invoice),
+        findFirstOrThrow: vi.fn().mockResolvedValue(invoice),
       },
       payment: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           id: 'pay-1',
           status: PaymentStatus.PENDING,
           method: 'CASH',
@@ -586,8 +587,8 @@ describe('SettlementService', () => {
     } as unknown as PrismaService;
     const { service } = createService(prisma);
     Object.assign(service, {
-      invokeProviderSign: jest
-        .fn<Promise<void>, [unknown]>()
+      invokeProviderSign: vi
+        .fn<(...args: [unknown]) => Promise<void>>()
         .mockResolvedValue(undefined),
     });
 
@@ -638,26 +639,26 @@ describe('SettlementService', () => {
         receipt_number: '99',
       },
     });
-    const prisma = { $transaction: jest.fn() } as unknown as PrismaService;
+    const prisma = { $transaction: vi.fn() } as unknown as PrismaService;
     const { service } = createService(prisma, { provider });
-    const fiscalUpdate = jest.fn().mockResolvedValue({
+    const fiscalUpdate = vi.fn().mockResolvedValue({
       id: 'receipt-1',
       state: FiscalReceiptState.SIGNED,
       payment: { site_id: siteId },
     });
-    (service as unknown as { prisma: PrismaService }).prisma.$transaction = jest
+    (service as unknown as { prisma: PrismaService }).prisma.$transaction = vi
       .fn()
       .mockImplementation(async (callback: (tx: unknown) => Promise<void>) => {
         await callback({
           fiscalReceipt: { update: fiscalUpdate },
-          payment: { update: jest.fn() },
+          payment: { update: vi.fn() },
           invoice: {
-            findFirstOrThrow: jest.fn().mockResolvedValue({
+            findFirstOrThrow: vi.fn().mockResolvedValue({
               total_gross: '120.00',
               credit_notes: [],
               payments: [{ status: PaymentStatus.SETTLED, amount: '120.00' }],
             }),
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
         });
       });
@@ -730,22 +731,22 @@ describe('SettlementService', () => {
     };
     const prisma = {
       payment: {
-        findFirst: jest.fn().mockResolvedValue(stored),
-        findFirstOrThrow: jest.fn().mockResolvedValue(stored),
+        findFirst: vi.fn().mockResolvedValue(stored),
+        findFirstOrThrow: vi.fn().mockResolvedValue(stored),
       },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       legalEntity: {
-        findFirstOrThrow: jest
+        findFirstOrThrow: vi
           .fn()
           .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_EXTERNAL_KASSE }),
       },
     } as unknown as PrismaService;
     const { service } = createService(prisma);
     Object.assign(service, {
-      assertSettlementAccess: jest
-        .fn<Promise<void>, [string, string]>()
+      assertSettlementAccess: vi
+        .fn<(...args: [string, string]) => Promise<void>>()
         .mockResolvedValue(undefined),
-      loadInvoiceForSite: jest.fn().mockResolvedValue({
+      loadInvoiceForSite: vi.fn().mockResolvedValue({
         ...issuedWorkshopInvoice(),
         credit_notes: [
           { status: CreditNoteStatus.FINALIZED, total_gross: '20.00' },
@@ -766,13 +767,13 @@ describe('SettlementService', () => {
   });
 
   function rksvTxHarness(txInvoice: unknown) {
-    const paymentCreate = jest
+    const paymentCreate = vi
       .fn()
       .mockRejectedValue(new Error('stop-after-create'));
     const prisma = {
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       fiscalRegister: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'reg-1',
           tenant_id: tenantId,
           site_id: siteId,
@@ -782,23 +783,23 @@ describe('SettlementService', () => {
           env: 'TEST',
         }),
       },
-      $transaction: jest.fn().mockImplementation(async (callback) =>
+      $transaction: vi.fn().mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest
+          $queryRaw: vi
             .fn()
             .mockResolvedValue([{ id: siteId, is_active: true }]),
           financeSettings: {
-            findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+            findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
           },
           legalEntityFinanceSettings: {
-            findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+            findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
           },
-          invoice: { findFirstOrThrow: jest.fn().mockResolvedValue(txInvoice) },
+          invoice: { findFirstOrThrow: vi.fn().mockResolvedValue(txInvoice) },
           payment: {
-            findFirst: jest.fn().mockResolvedValue(null),
+            findFirst: vi.fn().mockResolvedValue(null),
             create: paymentCreate,
           },
-          fiscalReceipt: { create: jest.fn() },
+          fiscalReceipt: { create: vi.fn() },
         }),
       ),
     } as unknown as PrismaService;
@@ -818,7 +819,7 @@ describe('SettlementService', () => {
         recordedByUserId: 'user-1',
         rksvMode: RksvMode.REQUIRED_ACP_RKSV,
       });
-    return { run, paymentCreate, signSpy: jest.spyOn(provider, 'signReceipt') };
+    return { run, paymentCreate, signSpy: vi.spyOn(provider, 'signReceipt') };
   }
 
   it('refuses inside the write transaction when a full credit note finalizes after the outer read', async () => {
@@ -866,27 +867,27 @@ describe('SettlementService', () => {
   // AUT-2907: the lock date applies to the day of the payment, not to the invoice date (30.11., locked).
   describe('booking day vs lock date (AUT-2907)', () => {
     const lockDate = new Date('2026-11-30');
-    const txFor = (create: jest.Mock) => ({
-      $queryRaw: jest.fn().mockResolvedValue([{ id: siteId, is_active: true }]),
+    const txFor = (create: Mock) => ({
+      $queryRaw: vi.fn().mockResolvedValue([{ id: siteId, is_active: true }]),
       financeSettings: {
-        findFirst: jest.fn().mockResolvedValue({ lock_date: lockDate }),
+        findFirst: vi.fn().mockResolvedValue({ lock_date: lockDate }),
       },
       legalEntityFinanceSettings: {
-        findFirst: jest.fn().mockResolvedValue({ lock_date: lockDate }),
+        findFirst: vi.fn().mockResolvedValue({ lock_date: lockDate }),
       },
       invoice: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           total_gross: '120.00',
           credit_notes: [],
           payments: [],
         }),
       },
       payment: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
         create,
       },
-      fiscalReceipt: { findFirst: jest.fn().mockResolvedValue(null), create },
+      fiscalReceipt: { findFirst: vi.fn().mockResolvedValue(null), create },
     });
     const invoiceRow = (status: string) => ({
       id: invoiceId,
@@ -906,31 +907,31 @@ describe('SettlementService', () => {
       credit_notes: [],
       payments: [],
     });
-    const baseRows = (mode: RksvMode, create: jest.Mock) => ({
+    const baseRows = (mode: RksvMode, create: Mock) => ({
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
-      site: { findFirst: jest.fn().mockResolvedValue({ id: siteId }) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-      creditNote: { count: jest.fn().mockResolvedValue(0) },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      site: { findFirst: vi.fn().mockResolvedValue({ id: siteId }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+      creditNote: { count: vi.fn().mockResolvedValue(0) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       legalEntity: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           id: 'le-1',
           country_iso: 'AT',
           rksv_mode: mode,
         }),
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'le-1',
           country_iso: 'AT',
           rksv_mode: mode,
         }),
       },
       fiscalRegister: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'reg-1',
           tenant_id: tenantId,
           site_id: siteId,
@@ -940,26 +941,26 @@ describe('SettlementService', () => {
           env: 'TEST',
         }),
       },
-      $transaction: jest
+      $transaction: vi
         .fn()
         .mockImplementation((callback) => callback(txFor(create))),
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('recordSettlement takes no payment while ACP with TSE cannot sign (AUT-4488)', async () => {
-      const create = jest.fn();
+      const create = vi.fn();
       const prisma = {
         ...baseRows(RksvMode.REQUIRED_ACP_TSE, create),
         invoice: {
-          findFirst: jest.fn().mockResolvedValue(invoiceRow('ISSUED')),
+          findFirst: vi.fn().mockResolvedValue(invoiceRow('ISSUED')),
         },
-        payment: { findFirst: jest.fn().mockResolvedValue(null) },
+        payment: { findFirst: vi.fn().mockResolvedValue(null) },
       } as unknown as PrismaService;
       const { service, provider } = createService(prisma);
-      const signSpy = jest.spyOn(provider, 'signReceipt');
+      const signSpy = vi.spyOn(provider, 'signReceipt');
 
       await expect(
         service.recordSettlement(invoiceId, {
@@ -997,16 +998,16 @@ describe('SettlementService', () => {
         false,
       ],
     ])('recordSettlement: %s', async (_name, mode, day, open) => {
-      jest.useFakeTimers({ now: new Date(`${day}T10:00:00Z`) });
-      const create = jest
+      vi.useFakeTimers({ now: new Date(`${day}T10:00:00Z`) });
+      const create = vi
         .fn()
         .mockRejectedValue(new Error('stop-after-create'));
       const prisma = {
         ...baseRows(mode, create),
         invoice: {
-          findFirst: jest.fn().mockResolvedValue(invoiceRow('ISSUED')),
+          findFirst: vi.fn().mockResolvedValue(invoiceRow('ISSUED')),
         },
-        payment: { findFirst: jest.fn().mockResolvedValue(null) },
+        payment: { findFirst: vi.fn().mockResolvedValue(null) },
       } as unknown as PrismaService;
       const { service } = createService(prisma);
       const attempt = service.recordSettlement(invoiceId, {
@@ -1035,7 +1036,7 @@ describe('SettlementService', () => {
     ])(
       'cancelFiscalReceipt: original payment %s',
       async (_name, signedAt, open) => {
-        const create = jest
+        const create = vi
           .fn()
           .mockRejectedValue(new Error('stop-after-create'));
         const original = {
@@ -1068,13 +1069,13 @@ describe('SettlementService', () => {
         const prisma = {
           ...baseRows(RksvMode.REQUIRED_ACP_RKSV, create),
           fiscalReceipt: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValueOnce(original)
               .mockResolvedValueOnce(null),
           },
           invoice: {
-            findFirst: jest.fn().mockResolvedValue(invoiceRow('PAID')),
+            findFirst: vi.fn().mockResolvedValue(invoiceRow('PAID')),
           },
         } as unknown as PrismaService;
         const { service } = createService(prisma);
@@ -1097,19 +1098,19 @@ describe('SettlementService', () => {
 
   it('rejects settlement with ACP_RKSV_UNAVAILABLE and writes no Payment or FiscalReceipt when live signing is off', async () => {
     const snapshot = buildSettlementSnapshot(invoiceId);
-    const transactionMock = jest.fn();
+    const transactionMock = vi.fn();
     const prisma = {
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ id: siteId }),
+        findFirst: vi.fn().mockResolvedValue({ id: siteId }),
       },
       invoice: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: invoiceId,
           tenant_id: tenantId,
           site_id: siteId,
@@ -1125,22 +1126,22 @@ describe('SettlementService', () => {
           snapshot,
         }),
       },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
       legalEntity: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           id: 'le-1',
           country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
       payment: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       creditNote: {
-        count: jest.fn().mockResolvedValue(0),
+        count: vi.fn().mockResolvedValue(0),
       },
       user: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+        findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
       },
       $transaction: transactionMock,
     } as unknown as PrismaService;
@@ -1163,19 +1164,19 @@ describe('SettlementService', () => {
   });
 
   it('rejects cancelFiscalReceipt with ACP_RKSV_UNAVAILABLE, writes no receipt, and does not call provider when live signing is off', async () => {
-    const transactionMock = jest.fn();
+    const transactionMock = vi.fn();
     const prisma = {
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ id: siteId }),
+        findFirst: vi.fn().mockResolvedValue({ id: siteId }),
       },
       fiscalReceipt: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce({
             id: 'fr-1',
@@ -1212,7 +1213,7 @@ describe('SettlementService', () => {
           .mockResolvedValueOnce(null),
       },
       invoice: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: invoiceId,
           tenant_id: tenantId,
           site_id: siteId,
@@ -1227,10 +1228,10 @@ describe('SettlementService', () => {
           date: new Date('2026-09-01T10:00:00.000Z'),
         }),
       },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }) },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'le-1',
           country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
@@ -1239,8 +1240,8 @@ describe('SettlementService', () => {
       $transaction: transactionMock,
     } as unknown as PrismaService;
     const provider = new FiskalySignAtHttpAdapter(null);
-    const signSpy = jest.spyOn(provider, 'signReceipt');
-    const retrieveSpy = jest.spyOn(provider, 'retrieveReceipt');
+    const signSpy = vi.spyOn(provider, 'signReceipt');
+    const retrieveSpy = vi.spyOn(provider, 'retrieveReceipt');
     const { service } = createService(prisma, { provider });
 
     await expect(
@@ -1259,19 +1260,19 @@ describe('SettlementService', () => {
   });
 
   it('rejects reconcileSettlement with ACP_RKSV_UNAVAILABLE and does not call provider when live signing is off', async () => {
-    const transactionMock = jest.fn();
+    const transactionMock = vi.fn();
     const prisma = {
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'tm-1', role: 'OWNER' }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ id: siteId }),
+        findFirst: vi.fn().mockResolvedValue({ id: siteId }),
       },
       invoice: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: invoiceId,
           tenant_id: tenantId,
           site_id: siteId,
@@ -1286,17 +1287,17 @@ describe('SettlementService', () => {
           date: new Date('2026-09-01T10:00:00.000Z'),
         }),
       },
-      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+      cashRegister: { findMany: vi.fn().mockResolvedValue([]) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }) },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'le-1',
           country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
       payment: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'pay-1',
           tenant_id: tenantId,
           invoice_id: invoiceId,
@@ -1315,8 +1316,8 @@ describe('SettlementService', () => {
       $transaction: transactionMock,
     } as unknown as PrismaService;
     const provider = new FiskalySignAtHttpAdapter(null);
-    const signSpy = jest.spyOn(provider, 'signReceipt');
-    const retrieveSpy = jest.spyOn(provider, 'retrieveReceipt');
+    const signSpy = vi.spyOn(provider, 'signReceipt');
+    const retrieveSpy = vi.spyOn(provider, 'retrieveReceipt');
     const { service } = createService(prisma, { provider });
 
     await expect(

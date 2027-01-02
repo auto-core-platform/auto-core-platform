@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { createDashboardRealtimeExtension } from './prisma-dashboard-realtime.extension.js';
@@ -38,9 +39,9 @@ export function runWithTenant<T>(fn: () => T, tenantId = TENANT_ID): T {
  * Builds the real extension definition and returns its `$allModels` handlers. Prisma's
  * `defineExtension` only wraps the definition, so a stub client that returns it unchanged is enough.
  */
-export function buildAllModelsHandlers(emitEntityUpdated = jest.fn()) {
+export function buildAllModelsHandlers(emitEntityUpdated = vi.fn()) {
   // The capacity signal (AUT-3829) rides on the same service method; it is recorded apart from the row events.
-  const emitCapacitySignal = jest.fn();
+  const emitCapacitySignal = vi.fn();
   const dashboardRealtime = {
     emitEntityUpdated: (tenantId: string, payload: { type: string }) => {
       const record =

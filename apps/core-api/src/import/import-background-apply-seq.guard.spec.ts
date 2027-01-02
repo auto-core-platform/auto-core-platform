@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { ImportEntityType, ImportJobStatus } from '@prisma/client';
 import type { ImportJobStore } from './import-job.store.js';
@@ -8,9 +9,9 @@ import {
 
 describe('background apply missing apply_seq guard', () => {
   it('marks the job failed when rows exist but apply_seq was never filled', async () => {
-    const markFailedIfApplying = jest.fn(async () => ({ count: 1 }));
+    const markFailedIfApplying = vi.fn(async () => ({ count: 1 }));
     const jobStore = {
-      findJob: jest.fn(async () => ({
+      findJob: vi.fn(async () => ({
         id: 'job-1',
         tenant_id: 'tenant-1',
         status: ImportJobStatus.APPLYING,
@@ -29,10 +30,10 @@ describe('background apply missing apply_seq guard', () => {
         totals_json: { rows: 3, create: 0, update: 0, skip: 0, error: 0 },
         created_by: 'user-1',
       })),
-      maxApplySeq: jest.fn(async () => 0),
-      countApplyRows: jest.fn(async () => 3),
+      maxApplySeq: vi.fn(async () => 0),
+      countApplyRows: vi.fn(async () => 3),
       markFailedIfApplying,
-      findApplyRowsAfterApplySeq: jest.fn(async () => []),
+      findApplyRowsAfterApplySeq: vi.fn(async () => []),
     } as unknown as ImportJobStore;
     const orchestration = new ImportWorkerOrchestration({
       logger: new Logger('test'),
@@ -52,16 +53,16 @@ describe('background apply missing apply_seq guard', () => {
   });
 
   it('takes the row count from apply_seq and reads a batch of the handler size (AUT-4308)', async () => {
-    const countApplyRows = jest.fn(async () => 0);
-    const findApplyRowsAfterApplySeq = jest.fn(async () => []);
+    const countApplyRows = vi.fn(async () => 0);
+    const findApplyRowsAfterApplySeq = vi.fn(async () => []);
     const jobStore = {
-      findJob: jest.fn(async () => ({
+      findJob: vi.fn(async () => ({
         id: 'job-1',
         entity_type: ImportEntityType.LEGACY_INVOICE,
         options_json: { worker: { phase: 'apply', lease_token: 't' } },
         totals_json: {},
       })),
-      maxApplySeq: jest.fn(async () => 90_000),
+      maxApplySeq: vi.fn(async () => 90_000),
       countApplyRows,
       findApplyRowsAfterApplySeq,
     } as unknown as ImportJobStore;

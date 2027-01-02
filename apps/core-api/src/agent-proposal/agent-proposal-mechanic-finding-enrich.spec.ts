@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { enrichMechanicFindingSubmitPayload } from './agent-proposal-mechanic-finding-enrich.js';
 import { MechanicFindingProposeService } from '../mechanic/mechanic-finding-propose.service.js';
@@ -8,23 +9,23 @@ const FOREIGN_MEDIA_ID = '51500000-0000-4000-8000-000000000603';
 
 describe('enrichMechanicFindingSubmitPayload', () => {
   const mockPrisma = {
-    site: { findFirst: jest.fn() },
-    workshopTask: { findFirst: jest.fn() },
-    workshopMedia: { findMany: jest.fn() },
-    workshopOrder: { findFirst: jest.fn() },
+    site: { findFirst: vi.fn() },
+    workshopTask: { findFirst: vi.fn() },
+    workshopMedia: { findMany: vi.fn() },
+    workshopOrder: { findFirst: vi.fn() },
   };
-  const mockTenant = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
-  const mockSite = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+  const mockTenant = { getTenantId: vi.fn().mockResolvedValue('tenant-1') };
+  const mockSite = { getSiteId: vi.fn().mockResolvedValue('site-1') };
 
   let service: MechanicFindingProposeService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service = new MechanicFindingProposeService(
       mockPrisma as never,
       mockTenant as never,
       mockSite as never,
-      { assertFindingTarget: jest.fn() } as never,
+      { assertFindingTarget: vi.fn() } as never,
     );
     mockPrisma.workshopTask.findFirst.mockResolvedValue({
       id: TASK_ID,

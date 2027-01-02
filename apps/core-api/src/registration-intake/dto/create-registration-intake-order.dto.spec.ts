@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
 import { CreateRegistrationIntakeOrderDto } from './create-registration-intake-order.dto.js';
 

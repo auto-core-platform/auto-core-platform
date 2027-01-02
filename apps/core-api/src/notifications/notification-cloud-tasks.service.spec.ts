@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { InternalServerErrorException } from '@nestjs/common';
 import { NotificationCloudTasksService } from './notification-cloud-tasks.service.js';
 
@@ -58,9 +67,9 @@ describe('NotificationCloudTasksService', () => {
 
   it('creates a signed wake-up on the notification queue, with the worker url and tenant header', async () => {
     const service = new NotificationCloudTasksService();
-    const createTask = jest
+    const createTask = vi
       .spyOn(
-        (service as unknown as { client: { createTask: jest.Mock } }).client,
+        (service as unknown as { client: { createTask: Mock } }).client,
         'createTask',
       )
       .mockResolvedValue([{ name: 'projects/p/locations/l/queues/q/tasks/t' }]);

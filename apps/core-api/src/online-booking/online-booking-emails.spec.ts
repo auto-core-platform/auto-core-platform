@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   ONLINE_BOOKING_REJECTION_REASONS,
   renderOnlineBookingAcceptedEmail,

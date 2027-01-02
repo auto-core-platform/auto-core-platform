@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { LocationType } from '@prisma/client';
 import { mcpToolOutputSchemasWithWave2 } from './mcp-tool-output-schemas.merged.wave2.js';
@@ -106,7 +107,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
     function buildHandler() {
       const services = {
         customerService: {
-          findAll: jest.fn().mockResolvedValue({
+          findAll: vi.fn().mockResolvedValue({
             data: [
               {
                 id: 'c1',
@@ -122,7 +123,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
           }),
         },
         vehicleService: {
-          findAll: jest.fn().mockResolvedValue({
+          findAll: vi.fn().mockResolvedValue({
             data: [
               {
                 id: 'v1',
@@ -134,7 +135,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
             ],
             meta: { total: 1 },
           }),
-          findOne: jest.fn().mockResolvedValue({
+          findOne: vi.fn().mockResolvedValue({
             id: 'v1',
             tenant_id: 't1',
             make: 'VW',
@@ -143,7 +144,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
           }),
         },
         locationService: {
-          getBins: jest.fn().mockResolvedValue([
+          getBins: vi.fn().mockResolvedValue([
             {
               id: 'bin-1',
               name: 'Regal A',
@@ -154,7 +155,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
           ]),
         },
         workshopBoardService: {
-          getBoardResources: jest.fn().mockResolvedValue({
+          getBoardResources: vi.fn().mockResolvedValue({
             bays: [
               { id: 'bay-1', name: 'Bay 1', isActive: true, sortOrder: 1 },
             ],
@@ -173,7 +174,7 @@ describe('MCP outputs carry no internal keys (AUT-2568)', () => {
         noop,
       );
       const workshopOrderDetail = {
-        getWorkshopOrder: jest.fn().mockResolvedValue({
+        getWorkshopOrder: vi.fn().mockResolvedValue({
           id: 'wo-1',
           tenant_id: 't1',
           deletedAt: null,

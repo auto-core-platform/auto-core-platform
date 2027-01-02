@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -49,12 +50,12 @@ function build(
     sellerName?: string;
   } = {},
 ) {
-  const updateMany = jest
+  const updateMany = vi
     .fn()
     .mockResolvedValue({ count: options.clearedCount ?? 1 });
   const tx = {
     workshopOrder: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           options.order === undefined ? pendingOrder() : options.order,
@@ -62,7 +63,7 @@ function build(
       updateMany,
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         legal_entity: {
           id: 'le-1',
           name: options.sellerName ?? 'Autohaus Muster GmbH',
@@ -78,29 +79,29 @@ function build(
       }),
     },
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
     },
   };
   const prisma = {
-    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+    $transaction: vi.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    site: { findFirst: jest.fn().mockResolvedValue({ id: SITE }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    site: { findFirst: vi.fn().mockResolvedValue({ id: SITE }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({
       userId: 'fb-1',
       role: options.role ?? 'OWNER',
     }),
-    getTenantId: jest.fn().mockResolvedValue(TENANT),
+    getTenantId: vi.fn().mockResolvedValue(TENANT),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE) };
   const outbox = {
-    enqueueInTx: jest.fn().mockResolvedValue(
+    enqueueInTx: vi.fn().mockResolvedValue(
       options.blocked
         ? { blocked: true, reason: 'CONSENT_WITHDRAWN' }
         : {
@@ -110,9 +111,9 @@ function build(
           },
     ),
   };
-  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const service = new WorkshopOrderRescheduleNoticeService(
     prisma as never,
@@ -386,12 +387,12 @@ describe('WorkshopOrderRescheduleNoticeService.status (AUT-4147)', () => {
   ) {
     const built = build({ order: pendingOrder({ customer }) });
     Object.assign(built.tx, {
-      legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
-      customer: { findFirst: jest.fn().mockResolvedValue(customer) },
+      legalEntity: { findFirst: vi.fn().mockResolvedValue({ id: 'le-1' }) },
+      customer: { findFirst: vi.fn().mockResolvedValue(customer) },
       customerCommunicationState: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
-      customerConsent: { findMany: jest.fn().mockResolvedValue(events) },
+      customerConsent: { findMany: vi.fn().mockResolvedValue(events) },
     });
     return built;
   }
@@ -434,7 +435,7 @@ describe('WorkshopOrderRescheduleNoticeService.status (AUT-4147)', () => {
     const built = withConsent(contactable);
     Object.assign(built.tx, {
       customerCommunicationState: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ processing_status: 'RESTRICTED' }),
       },

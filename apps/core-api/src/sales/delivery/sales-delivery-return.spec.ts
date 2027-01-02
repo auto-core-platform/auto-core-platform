@@ -1,5 +1,5 @@
 import { SalesOrderStatus } from '@prisma/client';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { notReturnable } from './sales-delivery-return.js';
 
 describe('notReturnable (AUT-4537)', () => {

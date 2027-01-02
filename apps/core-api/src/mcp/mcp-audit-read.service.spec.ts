@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -17,20 +18,20 @@ const ROW_ID = '00000000-0000-4000-8000-0000000000a1';
 type Built = {
   service: McpAuditReadService;
   prisma: {
-    auditLog: { findMany: jest.Mock };
-    agentActionLog: { findMany: jest.Mock };
+    auditLog: { findMany: Mock };
+    agentActionLog: { findMany: Mock };
   };
-  tenantContext: { getTenantId: jest.Mock; getAuthenticatedUser: jest.Mock };
+  tenantContext: { getTenantId: Mock; getAuthenticatedUser: Mock };
 };
 
 function build(options: { role?: string; tenantId?: string } = {}): Built {
   const prisma = {
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    agentActionLog: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    agentActionLog: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       userId: USER_ID,
       email: 'owner@example.com',
       tenantId: options.tenantId ?? TENANT_A,

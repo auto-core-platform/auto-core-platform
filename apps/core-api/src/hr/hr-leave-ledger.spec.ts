@@ -1,10 +1,10 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { rescaleLeaveYearEndRecords } from './hr-leave-ledger.js';
 
 describe('rescaleLeaveYearEndRecords (AUT-3093)', () => {
   it('scales carry-overs with their origin years and strikes, tenant-scoped', async () => {
     const carryover = {
-      findMany: jest.fn<() => Promise<unknown[]>>().mockResolvedValue([
+      findMany: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([
         {
           id: 'c1',
           year: 2028,
@@ -13,13 +13,13 @@ describe('rescaleLeaveYearEndRecords (AUT-3093)', () => {
           lots: [{ originYear: 2025, minutes: 300 }],
         },
       ]),
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
     };
     const forfeiture = {
-      findMany: jest
+      findMany: vi
         .fn<() => Promise<unknown[]>>()
         .mockResolvedValue([{ id: 'f1', minutes: 100 }]),
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
     };
 
     await rescaleLeaveYearEndRecords(

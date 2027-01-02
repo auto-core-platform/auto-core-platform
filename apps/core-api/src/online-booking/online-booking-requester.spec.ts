@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ERASED_BOOKING_EMAIL } from '../custom-fields/customer-erasure-residue.js';
 import {
   deviatingRequester,

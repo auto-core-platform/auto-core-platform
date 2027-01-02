@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { InvoiceStatus, InvoiceTaxMode, Prisma } from '@prisma/client';
 import {
   collectiveLine,
@@ -213,9 +214,9 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     const date = new Date('2026-10-01T12:00:00Z');
     const common = { date, site_id: 'site-1', legal_entity_id: 'le-1' };
     const prisma = {
-      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
       invoice: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             ...common,
             id: 'inv-1',
@@ -231,7 +232,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
         ]),
       },
       creditNote: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             ...common,
             id: 'cn-1',
@@ -244,19 +245,19 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
           },
         ]),
       },
-      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-      inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-      vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      site: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-      payment: { findMany: jest.fn().mockResolvedValue([]) },
-      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-      accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+      inventoryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+      vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      site: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleTradeInRevaluation: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      payment: { findMany: vi.fn().mockResolvedValue([]) },
+      purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+      accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
     return { prisma, date, snapshot };
   };
@@ -347,9 +348,9 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     };
     const item = { id: 'l1', accounting_snapshot: allocation };
     const prisma = {
-      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
       invoice: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             ...common,
             id: 'inv-customer',
@@ -370,20 +371,20 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
           },
         ]),
       },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-      inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-      vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      site: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-      payment: { findMany: jest.fn().mockResolvedValue([]) },
-      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-      accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+      creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+      inventoryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+      vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      site: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleTradeInRevaluation: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      payment: { findMany: vi.fn().mockResolvedValue([]) },
+      purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+      accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
 
     const candidates = await loadAccountingExportCandidates(
@@ -1105,7 +1106,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     ['OTHER', 'Bestandskorrektur'],
   ])('AUT-2596: reason %s is written as %s', (reason, label) => {
     const rows = buildStockAdjustmentRows(
-      makeAdjustmentTx({ reason: reason as never }),
+      makeAdjustmentTx({ reason: reason }),
       '2026-11-30',
       '3200',
       '1100',
@@ -1122,24 +1123,24 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     async (params, missing) => {
       const tx = makeAdjustmentTx({});
       const prismaMock = {
-        invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
-        invoice: { findMany: jest.fn().mockResolvedValue([]) },
-        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
-        vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-        site: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
+        invoice: { findMany: vi.fn().mockResolvedValue([]) },
+        creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: vi.fn().mockResolvedValue([tx]) },
+        vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+        site: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
         vehicleTradeInRevaluation: {
-          findMany: jest.fn().mockResolvedValue([]),
+          findMany: vi.fn().mockResolvedValue([]),
         },
-        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-        payment: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-        legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+        vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+        payment: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+        legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+        accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
 
       const candidates = await loadAccountingExportCandidates(
@@ -1171,30 +1172,30 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   ])(
     'AUT-2895: dates a stock adjustment by the Vienna day (%s)',
     async (_label, createdAt, expected) => {
-      const findMany = jest
+      const findMany = vi
         .fn()
         .mockResolvedValue([
           makeAdjustmentTx({ createdAt: new Date(createdAt) }),
         ]);
       const prismaMock = {
-        invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
-        invoice: { findMany: jest.fn().mockResolvedValue([]) },
-        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
+        invoice: { findMany: vi.fn().mockResolvedValue([]) },
+        creditNote: { findMany: vi.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany },
-        vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-        site: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
+        vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+        site: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
         vehicleTradeInRevaluation: {
-          findMany: jest.fn().mockResolvedValue([]),
+          findMany: vi.fn().mockResolvedValue([]),
         },
-        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-        payment: { findMany: jest.fn().mockResolvedValue([]) },
-        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-        legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+        vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+        payment: { findMany: vi.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+        legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+        accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
 
       const candidates = await loadAccountingExportCandidates(
@@ -1235,7 +1236,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   );
 
   it('AUT-4893: books a stocktake difference on its posting date and names the count date', async () => {
-    const none = { findMany: jest.fn().mockResolvedValue([]) };
+    const none = { findMany: vi.fn().mockResolvedValue([]) };
     const posted = {
       posting_date: new Date('2026-12-31T00:00:00.000Z'),
       reference_id: 'IV-2026-0001',
@@ -1262,9 +1263,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       }),
     ];
     const models: Record<string, unknown> = {
-      inventoryTransaction: { findMany: jest.fn().mockResolvedValue(rows) },
+      inventoryTransaction: { findMany: vi.fn().mockResolvedValue(rows) },
       inventoryCount: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             count_number: 'IV-2026-0001',
             effective_date: new Date('2026-12-31T00:00:00.000Z'),
@@ -1318,24 +1319,24 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   });
 
   it('AUT-2895: the site scope reads adjustments over the same Vienna days, within the tenant', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const prismaMock = {
-      accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
-      site: { findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]) },
-      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
-      invoice: { findMany: jest.fn().mockResolvedValue([]) },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
+      site: { findMany: vi.fn().mockResolvedValue([{ id: 'site-1' }]) },
+      invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
+      invoice: { findMany: vi.fn().mockResolvedValue([]) },
+      creditNote: { findMany: vi.fn().mockResolvedValue([]) },
       inventoryTransaction: { findMany },
-      vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-      payment: { findMany: jest.fn().mockResolvedValue([]) },
-      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
+      vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleTradeInRevaluation: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      payment: { findMany: vi.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+      purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
 
     await listAccountingExportSites(
@@ -1379,25 +1380,25 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     });
 
     const prismaMock = {
-      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
-      invoice: { findMany: jest.fn().mockResolvedValue([]) },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
+      invoice: { findMany: vi.fn().mockResolvedValue([]) },
+      creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
       inventoryTransaction: {
-        findMany: jest.fn().mockResolvedValue([valuedNew, alreadyExported]),
+        findMany: vi.fn().mockResolvedValue([valuedNew, alreadyExported]),
       },
-      vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      site: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-      vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-      vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-      payment: { findMany: jest.fn().mockResolvedValue([]) },
-      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
+      vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      site: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+      vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleTradeInRevaluation: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+      vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+      payment: { findMany: vi.fn().mockResolvedValue([]) },
+      purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
       accountingExport: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             document_manifest: [
               { id: alreadyExported.id, kind: 'STOCK_ADJUSTMENT' },
@@ -1443,7 +1444,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     }
 
     expect(
-      (prismaMock.inventoryTransaction.findMany as jest.Mock).mock.calls[0][0]
+      (prismaMock.inventoryTransaction.findMany as Mock).mock.calls[0][0]
         .where,
     ).toMatchObject({
       // AUT-4534: a counter return (positive SALE_ISSUE) is no stock correction.
@@ -1463,23 +1464,23 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     'AUT-4884: rewrites the number of an incoming bill the file of %s cannot carry: %s',
     async (profile, vendorInvoiceNumber, numberInFile) => {
       const prismaMock = {
-        invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
-        invoice: { findMany: jest.fn().mockResolvedValue([]) },
-        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-        vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-        site: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
+        invoice: { findMany: vi.fn().mockResolvedValue([]) },
+        creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+        vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+        site: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
         vehicleTradeInRevaluation: {
-          findMany: jest.fn().mockResolvedValue([]),
+          findMany: vi.fn().mockResolvedValue([]),
         },
-        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-        payment: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+        vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+        payment: { findMany: vi.fn().mockResolvedValue([]) },
         purchaseInvoice: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'pi-1',
               vendor_invoice_number: vendorInvoiceNumber,
@@ -1507,9 +1508,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
           ]),
         },
         legalEntity: {
-          findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
+          findMany: vi.fn().mockResolvedValue([{ id: 'le-1' }]),
         },
-        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+        accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
 
       const candidates = await loadAccountingExportCandidates(
@@ -1551,24 +1552,24 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     async ({ profile, sku }) => {
       const tx = makeAdjustmentTx({ item: { sku, name: 'Oil' } });
       const prismaMock = {
-        invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
-        invoice: { findMany: jest.fn().mockResolvedValue([]) },
-        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
-        vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-        site: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-        vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
+        invoice: { findMany: vi.fn().mockResolvedValue([]) },
+        creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: vi.fn().mockResolvedValue([tx]) },
+        vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+        site: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+        vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
         vehicleTradeInRevaluation: {
-          findMany: jest.fn().mockResolvedValue([]),
+          findMany: vi.fn().mockResolvedValue([]),
         },
-        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-        payment: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-        legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+        vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+        payment: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+        legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+        accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
 
       const candidates = await loadAccountingExportCandidates(

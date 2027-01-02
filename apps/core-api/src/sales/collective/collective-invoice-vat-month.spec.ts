@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { vatMayBelongToOldMonth } from './collective-invoice-vat-month.js';
 
 describe('VAT of an old month (AUT-4537)', () => {

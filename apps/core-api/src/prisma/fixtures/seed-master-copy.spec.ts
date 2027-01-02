@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { loadSeedMasterCopy } from './seed-master-copy.js';
 
 describe('seed-master-copy', () => {

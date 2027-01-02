@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingProfileStore } from './document-branding-profile-store.service.js';
@@ -7,8 +8,8 @@ describe('DocumentBrandingProfileStore', () => {
   const tenantId = 'tenant-1';
   const legalEntityId = 'entity-1';
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: 'OWNER',
       userId: 'firebase-user-1',
     }),
@@ -18,19 +19,19 @@ describe('DocumentBrandingProfileStore', () => {
   let store: DocumentBrandingProfileStore;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma = {
       legalEntity: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: legalEntityId, is_active: true }),
       },
-      documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
-      $transaction: jest.fn(),
+      $transaction: vi.fn(),
     };
     store = new DocumentBrandingProfileStore(
       prisma as unknown as PrismaService,
@@ -47,20 +48,20 @@ describe('DocumentBrandingProfileStore', () => {
     };
     const tx = {
       legalEntity: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: legalEntityId, is_active: true }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       documentBrandProfile: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue(created),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue(created),
       },
     };
     prisma.$transaction.mockImplementation(
       async (callback: (client: typeof tx) => unknown) => callback(tx),
     );
-    const action = jest.fn(async (_tx, profile, scopedTenantId) => ({
+    const action = vi.fn(async (_tx, profile, scopedTenantId) => ({
       profileId: profile.id,
       scopedTenantId,
     }));

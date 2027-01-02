@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { assertRepairOrderAllowsWorkStart } from './workshop-repair-order.gate.js';
 import { executeTaskUpdateTransaction } from './workshop-task.helpers.js';
@@ -15,10 +15,10 @@ type Setup = {
 
 function txFor(setup: Setup): Prisma.TransactionClient {
   const first = (found?: boolean) =>
-    jest.fn(() => Promise.resolve(found ? { id: 'x' } : null));
+    vi.fn(() => Promise.resolve(found ? { id: 'x' } : null));
   return {
     workshopOrder: {
-      findFirst: jest.fn(() =>
+      findFirst: vi.fn(() =>
         Promise.resolve({
           purpose: setup.purpose ?? 'CUSTOMER_REPAIR',
           repair_order_waived_at: setup.waived ? new Date() : null,
@@ -68,11 +68,11 @@ describe('assertRepairOrderAllowsWorkStart (AUT-4909)', () => {
 describe('office task status change (AUT-4909)', () => {
   it('is refused before anything is written', async () => {
     const tx = txFor({}) as unknown as Record<string, Record<string, unknown>>;
-    const updateMany = jest.fn();
-    Object.assign(tx, { $queryRaw: jest.fn(() => Promise.resolve([])) });
+    const updateMany = vi.fn();
+    Object.assign(tx, { $queryRaw: vi.fn(() => Promise.resolve([])) });
     tx.workshopTask = {
       // The edited task first, then the gate's look for started work.
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<object | null>>()
         .mockResolvedValueOnce({
           id: 'k1',

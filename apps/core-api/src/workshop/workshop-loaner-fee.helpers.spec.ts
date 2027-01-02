@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
   LOANER_FEE_DESCRIPTION,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import {
   DEMO_MUTATION_ALLOWED_PREFIXES,
   DEMO_MUTATION_BLOCKED_PREFIXES,

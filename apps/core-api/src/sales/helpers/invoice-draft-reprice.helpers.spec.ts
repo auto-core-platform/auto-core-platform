@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { DiscountType, PriceSource, Prisma } from '@prisma/client';
 import { groupPricingDb } from '../../parts-pricing/group-db.spec.support.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -12,8 +13,8 @@ import { fakePrisma } from './prisma-fake.spec.support.js';
 const prisma = fakePrisma<
   Pick<PrismaService, 'catalogItem' | 'workshopTaskLineItem'>
 >({
-  catalogItem: { findMany: jest.fn().mockResolvedValue([{ id: 'part-1' }]) },
-  workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+  catalogItem: { findMany: vi.fn().mockResolvedValue([{ id: 'part-1' }]) },
+  workshopTaskLineItem: { findMany: vi.fn().mockResolvedValue([]) },
 });
 
 const item = (patch: Partial<CreateInvoiceItemDto> = {}) => ({

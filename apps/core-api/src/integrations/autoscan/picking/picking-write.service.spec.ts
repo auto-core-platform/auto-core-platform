@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import type { TyreEventGuard } from '../../../tyre-storage/tyre-storage.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
@@ -59,8 +60,8 @@ const assignment = (over: Record<string, unknown> = {}) => ({
 });
 
 type Setup = {
-  open: jest.Mock;
-  checkOut: jest.Mock;
+  open: Mock;
+  checkOut: Mock;
   tx: Record<string, any>;
   service: ScannerPickingWriteService;
 };
@@ -73,17 +74,17 @@ function setup(
     competitors?: unknown[];
   } = {},
 ): Setup {
-  const open = jest.fn();
-  const checkOut = jest.fn();
+  const open = vi.fn();
+  const checkOut = vi.fn();
   const tx = {
     tyreSetOutboundAssignment: {
-      updateMany: jest.fn().mockResolvedValue({ count: options.lock ?? 1 }),
-      findFirst: jest
+      updateMany: vi.fn().mockResolvedValue({ count: options.lock ?? 1 }),
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           options.now === undefined ? assignment() : options.now,
         ),
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(
           options.competitors ?? [
@@ -95,20 +96,20 @@ function setup(
           ],
         ),
     },
-    tyreSetEvent: { count: jest.fn().mockResolvedValue(options.events ?? 0) },
+    tyreSetEvent: { count: vi.fn().mockResolvedValue(options.events ?? 0) },
   };
   const prisma = {
     tyreSetOutboundAssignment: {
-      findFirst: jest.fn().mockResolvedValue(assignment()),
+      findFirst: vi.fn().mockResolvedValue(assignment()),
     },
-    site: { findFirst: jest.fn().mockResolvedValue({ time_zone: 'UTC' }) },
+    site: { findFirst: vi.fn().mockResolvedValue({ time_zone: 'UTC' }) },
     storageLocation: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'loc-1', parent_id: null }]),
+      findMany: vi.fn().mockResolvedValue([{ id: 'loc-1', parent_id: null }]),
     },
   };
   const service = new ScannerPickingWriteService(
     prisma as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
     { checkOut } as never,
     { open } as never,
   );

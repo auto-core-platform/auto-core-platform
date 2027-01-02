@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DryRunChangeCollector } from '../dry-run/dry-run-change-collector.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import {

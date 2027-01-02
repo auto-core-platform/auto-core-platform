@@ -1,6 +1,6 @@
 import { TenantMemberRole } from '@prisma/client';
 import type { PermissionId } from './permission-catalogue.js';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import type { LegacyRole, ProtectedOperation } from './operation-types.js';
 import {
@@ -23,7 +23,7 @@ import { systemRoleDefinitions } from './system-roles.js';
 const PRINCIPAL = { userId: 'firebase-uid-1', tenantId: 'tenant-1' };
 
 function resolverFor(membership: object | null) {
-  const findFirst = jest
+  const findFirst = vi
     .fn<(args: object) => Promise<object | null>>()
     .mockResolvedValue(membership);
   const resolver = new PermissionResolver({

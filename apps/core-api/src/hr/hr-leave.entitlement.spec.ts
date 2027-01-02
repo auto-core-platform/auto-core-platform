@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   accruedLeaveMinutes,
   extraLeaveFromYear,
@@ -107,7 +108,7 @@ describe('25 years of service (AT)', () => {
 
 describe('loadLeaveCountry', () => {
   it('reads the legal entity of the MAIN site of the tenant, AT without one', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn()
       .mockResolvedValueOnce({ legal_entity: { country_iso: 'DE' } })
       .mockResolvedValueOnce(null);

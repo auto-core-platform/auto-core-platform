@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AuditAnchorService } from './audit-anchor.service.js';
 import {
   AuditAnchorExistsError,
@@ -15,9 +15,9 @@ const anchored: AuditAnchor = {
 };
 
 describe('AuditAnchorService (AUT-2668)', () => {
-  let latest: jest.Mock<AuditAnchorStore['latest']>;
-  let append: jest.Mock<AuditAnchorStore['append']>;
-  let findFirst: jest.Mock<() => Promise<{ hash: string } | null>>;
+  let latest: Mock<AuditAnchorStore['latest']>;
+  let append: Mock<AuditAnchorStore['append']>;
+  let findFirst: Mock<() => Promise<{ hash: string } | null>>;
   let service: AuditAnchorService;
 
   const build = (store: AuditAnchorStore | null) =>
@@ -27,9 +27,9 @@ describe('AuditAnchorService (AUT-2668)', () => {
     );
 
   beforeEach(() => {
-    latest = jest.fn<AuditAnchorStore['latest']>().mockResolvedValue(null);
-    append = jest.fn<AuditAnchorStore['append']>().mockResolvedValue();
-    findFirst = jest
+    latest = vi.fn<AuditAnchorStore['latest']>().mockResolvedValue(null);
+    append = vi.fn<AuditAnchorStore['append']>().mockResolvedValue();
+    findFirst = vi
       .fn<() => Promise<{ hash: string } | null>>()
       .mockResolvedValue({ hash: 'h4' });
     service = build({ latest, append });

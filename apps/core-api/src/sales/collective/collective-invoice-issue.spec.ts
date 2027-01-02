@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   d,
   deliveryRow,
@@ -22,16 +15,16 @@ interface Input {
 }
 
 const prepareCollectiveInvoice =
-  jest.fn<(tx: unknown, input: Input) => Promise<unknown>>();
+  vi.fn<(tx: unknown, input: Input) => Promise<unknown>>();
 
-// These paths are read by jest at run time, before the module under test is loaded.
-jest.unstable_mockModule(
+// These paths are read by Vitest at run time, before the module under test is loaded.
+vi.doMock(
   '../../invoices/collective/collective-invoice-snapshot.js',
   () => ({ prepareCollectiveInvoice }),
 );
-jest.unstable_mockModule('../../site/document-retarget.helpers.js', () => ({
-  lockLegalEntityAndAssertActive: jest.fn(async () => undefined),
-  lockSitesBeforeFinanceSettings: jest.fn(async () => undefined),
+vi.doMock('../../site/document-retarget.helpers.js', () => ({
+  lockLegalEntityAndAssertActive: vi.fn(async () => undefined),
+  lockSitesBeforeFinanceSettings: vi.fn(async () => undefined),
 }));
 
 const { claimOf, issueCollectiveInvoice } =
@@ -86,27 +79,27 @@ function fakeTx(
   seller: object,
 ) {
   const data = () =>
-    jest.fn(async (args: { data: Row | Row[] }) => args.data as Row);
+    vi.fn(async (args: { data: Row | Row[] }) => args.data as Row);
   const count = (value: number) =>
-    jest.fn(async (_args: unknown) => ({ count: value }));
+    vi.fn(async (_args: unknown) => ({ count: value }));
   const db = sourceDb(options);
   return {
     ...db,
     salesDelivery: { ...db.salesDelivery, updateMany: count(2) },
     salesOrder: { updateMany: count(claimed) },
-    $queryRaw: jest.fn(async () => []),
-    legalEntity: { findFirst: jest.fn(async () => seller) },
+    $queryRaw: vi.fn(async () => []),
+    legalEntity: { findFirst: vi.fn(async () => seller) },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         id: 'settings-1',
         invoice_prefix: 'RE-{YYYY}-',
         lock_date: null,
       })),
-      update: jest.fn(async () => ({})),
+      update: vi.fn(async () => ({})),
     },
     financeSettings: { updateMany: count(1) },
-    invoiceSequence: { upsert: jest.fn(async () => ({ current: 7 })) },
-    invoice: { count: jest.fn(async () => 0), create: data() },
+    invoiceSequence: { upsert: vi.fn(async () => ({ current: 7 })) },
+    invoice: { count: vi.fn(async () => 0), create: data() },
     invoiceItem: { createMany: data() },
     invoiceDeliveryLine: { createMany: data() },
     invoiceBrandAssetReference: { create: data() },
@@ -174,7 +167,7 @@ async function setup({
   );
   const [part] = source.parts;
   const tx = fakeTx({ deliveries, recipient }, claimed, seller);
-  const audit = { recordTenantMutation: jest.fn(async () => undefined) };
+  const audit = { recordTenantMutation: vi.fn(async () => undefined) };
   const { tenantId: _tenantId, ...scope } = SCOPE;
   return {
     tx,
@@ -199,16 +192,16 @@ async function setup({
 
 describe('issue of a collective invoice (AUT-4537)', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: LOCKED_AT });
+    vi.useFakeTimers({ now: LOCKED_AT });
     prepareCollectiveInvoice.mockReset();
     prepareCollectiveInvoice.mockImplementation(async (_tx, input) => {
-      jest.setSystemTime(AFTER_MIDNIGHT);
+      vi.setSystemTime(AFTER_MIDNIGHT);
       return prepared(input);
     });
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('numbers the invoice in the year of its date, also when the clock is past New Year', async () => {

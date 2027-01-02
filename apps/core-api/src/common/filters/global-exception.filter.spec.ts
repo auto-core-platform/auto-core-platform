@@ -14,15 +14,24 @@ import {
   UnsupportedMediaTypeException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { jest as esmJest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 import { Prisma } from '@prisma/client';
 import { TenantContextStorage } from '../services/tenant-context.storage.js';
 import { ConflictError, NotFoundError } from '../errors/application-errors.js';
 import { applyInProgress } from '../../import/import-job.errors.js';
 
 const mockCaptureException =
-  esmJest.fn<(exception: unknown) => string | undefined>();
-esmJest.unstable_mockModule('@sentry/node', () => ({
+  vi.fn<(exception: unknown) => string | undefined>();
+vi.doMock('@sentry/node', () => ({
   captureException: mockCaptureException,
   // The filter reads flush; Vitest throws when a mock does not name an export that is read.
   flush: undefined,
@@ -78,13 +87,13 @@ const UUID_PATTERN =
 
 describe('GlobalExceptionFilter', () => {
   let filter: InstanceType<typeof GlobalExceptionFilter>;
-  let mockStatus: jest.Mock;
-  let mockJson: jest.Mock;
-  let mockGetHeader: jest.Mock;
-  let mockSetHeader: jest.Mock;
+  let mockStatus: Mock;
+  let mockJson: Mock;
+  let mockGetHeader: Mock;
+  let mockSetHeader: Mock;
   let mockHost: ArgumentsHost;
-  let mockLoggerError: jest.SpyInstance;
-  let mockLoggerWarn: jest.SpyInstance;
+  let mockLoggerError: MockInstance;
+  let mockLoggerWarn: MockInstance;
 
   /** Response stand-in for a request whose headers have not been written yet. */
   const buildHost = (request: object = {}) =>
@@ -102,23 +111,23 @@ describe('GlobalExceptionFilter', () => {
 
   beforeEach(() => {
     filter = new GlobalExceptionFilter();
-    mockJson = jest.fn();
-    mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-    mockGetHeader = jest.fn().mockReturnValue(undefined);
-    mockSetHeader = jest.fn();
+    mockJson = vi.fn();
+    mockStatus = vi.fn().mockReturnValue({ json: mockJson });
+    mockGetHeader = vi.fn().mockReturnValue(undefined);
+    mockSetHeader = vi.fn();
 
     mockHost = buildHost();
 
-    mockLoggerError = jest
+    mockLoggerError = vi
       .spyOn((filter as any).logger, 'error')
       .mockImplementation(() => undefined);
-    mockLoggerWarn = jest
+    mockLoggerWarn = vi
       .spyOn((filter as any).logger, 'warn')
       .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('attaches an HTTP status fallback code for string HttpExceptions', () => {
@@ -1787,7 +1796,7 @@ describe('GlobalExceptionFilter', () => {
     });
 
     describe('PDF download cache headers', () => {
-      const hostWith = (request: object, setHeader: jest.Mock) =>
+      const hostWith = (request: object, setHeader: Mock) =>
         ({
           switchToHttp: () => ({
             getRequest: () => request,
@@ -1801,7 +1810,7 @@ describe('GlobalExceptionFilter', () => {
         }) as unknown as ArgumentsHost;
 
       it('marks an error response for a GET pdf download as no-store', () => {
-        const setHeader = jest.fn();
+        const setHeader = vi.fn();
         filter.catch(
           new HttpException('Missing', HttpStatus.NOT_FOUND),
           hostWith({ method: 'GET', path: '/api/invoices/1/pdf' }, setHeader),
@@ -1813,7 +1822,7 @@ describe('GlobalExceptionFilter', () => {
       });
 
       it('leaves cache headers alone for other requests', () => {
-        const setHeader = jest.fn();
+        const setHeader = vi.fn();
         filter.catch(
           new HttpException('Missing', HttpStatus.NOT_FOUND),
           hostWith({ method: 'GET', path: '/api/invoices/1' }, setHeader),

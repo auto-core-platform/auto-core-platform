@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -38,8 +39,8 @@ import {
 } from './workshop.spec.support.js';
 
 describe('WorkshopTaskService', () => {
-  const mockAtp = { reserveOnHand: jest.fn(), releaseOnHand: jest.fn() };
-  const mockPartsRequisition = { releaseReservation: jest.fn() };
+  const mockAtp = { reserveOnHand: vi.fn(), releaseOnHand: vi.fn() };
+  const mockPartsRequisition = { releaseReservation: vi.fn() };
   let module: TestingModule;
   let service: WorkshopTaskService;
   let orders: WorkshopIntakeService;
@@ -50,7 +51,7 @@ describe('WorkshopTaskService', () => {
         WorkshopTaskService,
         {
           provide: AuditService,
-          useValue: { recordTenantMutation: jest.fn() },
+          useValue: { recordTenantMutation: vi.fn() },
         },
         { provide: AtpService, useValue: mockAtp },
         WorkshopIntakeService,
@@ -65,7 +66,7 @@ describe('WorkshopTaskService', () => {
         { provide: InventoryValuationService, useValue: {} },
         {
           provide: WorkshopScheduleService,
-          useValue: { assertCanBook: jest.fn() },
+          useValue: { assertCanBook: vi.fn() },
         },
         {
           provide: PartsRequisitionService,
@@ -73,19 +74,19 @@ describe('WorkshopTaskService', () => {
         },
         {
           provide: DomainEventStoreService,
-          useValue: { appendInTx: jest.fn() },
+          useValue: { appendInTx: vi.fn() },
         },
         {
           provide: RequestContextService,
-          useValue: { getTraceId: jest.fn() },
+          useValue: { getTraceId: vi.fn() },
         },
         {
           provide: WorkshopOrderReadyEmailService,
-          useValue: { onOrderCompletedInTx: jest.fn().mockResolvedValue(null) },
+          useValue: { onOrderCompletedInTx: vi.fn().mockResolvedValue(null) },
         },
         {
           provide: NotificationCloudTasksService,
-          useValue: { enqueueWakeUp: jest.fn() },
+          useValue: { enqueueWakeUp: vi.fn() },
         },
       ],
     }).compile();
@@ -111,7 +112,7 @@ describe('WorkshopTaskService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
     });
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.updateTask('wo-1', 't-1', {
       status: WorkshopTaskStatus.DONE,
@@ -149,7 +150,7 @@ describe('WorkshopTaskService', () => {
         status: WorkshopOrderStatus.IN_PROGRESS,
       });
       mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
-      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+      vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
       await service.updateTask('wo-1', 't-1', {
         status: WorkshopTaskStatus.DONE,
@@ -179,7 +180,7 @@ describe('WorkshopTaskService', () => {
       });
       mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.workshopEstimate.findFirst.mockResolvedValue(null);
-      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+      vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
     });
 
     it('sends no customer email when the request carries no explicit choice', async () => {
@@ -281,7 +282,7 @@ describe('WorkshopTaskService', () => {
         versions: [{ status: 'DRAFT' }],
       });
       mockPrisma.auditLog.findFirst.mockResolvedValue(null);
-      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+      vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
     });
 
     afterEach(() => {
@@ -380,7 +381,7 @@ describe('WorkshopTaskService', () => {
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.vehicleNotice.findMany.mockResolvedValue([planned]);
     mockPrisma.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.updateTask('wo-1', 't-1', {
       status: WorkshopTaskStatus.DONE,
@@ -502,7 +503,7 @@ describe('WorkshopTaskService', () => {
       .mockResolvedValueOnce({ status: WorkshopOrderStatus.INTAKE })
       .mockResolvedValueOnce({ status: WorkshopOrderStatus.IN_PROGRESS });
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 0 });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await expect(
       service.updateTask('wo-1', 't-1', {
@@ -547,7 +548,7 @@ describe('WorkshopTaskService', () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       status: WorkshopOrderStatus.IN_PROGRESS,
     });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.updateTask('wo-1', 't-1', {
       mechanicNotes: 'Waiting on parts',
@@ -578,7 +579,7 @@ describe('WorkshopTaskService', () => {
       status: WorkshopOrderStatus.COMPLETED,
     });
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await expect(
       service.updateTask('wo-1', 't-1', {
@@ -624,7 +625,7 @@ describe('WorkshopTaskService', () => {
       status: WorkshopOrderStatus.IN_PROGRESS,
     });
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await expect(service.deleteTask('wo-1', 't-1')).resolves.toEqual({
       id: 'wo-1',
@@ -723,7 +724,7 @@ describe('WorkshopTaskService', () => {
       cost_bearer: 'CUSTOMER',
       workshop_order: { customer_id: null, bill_to_customer_id: null },
     });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.replaceTaskLineItems('wo-1', 't-1', {
       expectedLineItemsVersion: 0,
@@ -806,7 +807,7 @@ describe('WorkshopTaskService', () => {
     mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopTaskLineItem.createMany.mockResolvedValue({ count: 1 });
     mockPrisma.laborOperation.count.mockResolvedValue(0);
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.replaceTaskLineItems('wo-1', 't-1', {
       expectedLineItemsVersion: 3,
@@ -893,7 +894,7 @@ describe('WorkshopTaskService', () => {
       });
       mockPrisma.laborOperation.count.mockResolvedValue(0);
       mockAtp.releaseOnHand.mockResolvedValue(undefined);
-      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+      vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
     }
 
     it('gives stock back when the quantity of a reserved line is reduced', async () => {
@@ -1064,7 +1065,7 @@ describe('WorkshopTaskService', () => {
     ]);
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.replaceTaskLineItems('wo-1', 't-1', {
       expectedLineItemsVersion: 3,
@@ -1177,7 +1178,7 @@ describe('WorkshopTaskService', () => {
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.laborOperation.count.mockResolvedValue(0);
-    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    vi.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.replaceTaskLineItems('wo-1', 't-1', {
       expectedLineItemsVersion: 2,
@@ -1255,7 +1256,7 @@ describe('WorkshopTaskService', () => {
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.laborOperation.count.mockResolvedValue(0);
-    jest.spyOn(orders, 'findOne').mockResolvedValue({
+    vi.spyOn(orders, 'findOne').mockResolvedValue({
       id: 'wo-1',
       tasks: [{ id: 't-1', lineItemsVersion: 4, lineItems: [] }],
     } as any);

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { decideEmailDelivery } from './notification-decision.js';
 
 const recipient = 'kunde@example.at';

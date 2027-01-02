@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { runWithTransactionRetry } from './run-with-transaction-retry.js';
@@ -14,7 +15,7 @@ const onExhausted = () => new ConflictException({ code: 'BUSY' });
 
 describe('runWithTransactionRetry (AUT-4530)', () => {
   it('returns the result after two deadlocks', async () => {
-    const run = jest
+    const run = vi
       .fn()
       .mockRejectedValueOnce(deadlock())
       .mockRejectedValueOnce(deadlock())
@@ -27,7 +28,7 @@ describe('runWithTransactionRetry (AUT-4530)', () => {
   });
 
   it('answers with the error of the caller after three deadlocks', async () => {
-    const run = jest.fn().mockRejectedValue(deadlock());
+    const run = vi.fn().mockRejectedValue(deadlock());
 
     await expect(
       runWithTransactionRetry(run, { onExhausted }),
@@ -37,9 +38,9 @@ describe('runWithTransactionRetry (AUT-4530)', () => {
 
   it('starts no new attempt after the time limit of the caller (AUT-4541)', async () => {
     let now = Date.now();
-    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
     const failAfter = (ms: number) =>
-      jest.fn().mockImplementation(async () => {
+      vi.fn().mockImplementation(async () => {
         now += ms;
         throw deadlock();
       });
@@ -65,7 +66,7 @@ describe('runWithTransactionRetry (AUT-4530)', () => {
 
   it('does not repeat another error', async () => {
     const error = new NotFoundException('x');
-    const run = jest.fn().mockRejectedValue(error);
+    const run = vi.fn().mockRejectedValue(error);
 
     await expect(runWithTransactionRetry(run, { onExhausted })).rejects.toBe(
       error,

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { forbiddenPermission } from './forbidden-permission.js';
 
 describe('forbiddenPermission', () => {

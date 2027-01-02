@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { einvoiceProfiles } from './einvoice-profile.registry.js';
 import { serializeStandardInvoice } from './einvoice-cii.writer.js';
 import { invoiceInput } from './einvoice-standard-invoice.spec.support.js';

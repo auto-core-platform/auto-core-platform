@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { EmployeeRole, LeaveDayPart, Prisma } from '@prisma/client';
 import { DEFAULT_OPENING_HOURS } from './workshop-hours.defaults.js';
 import { loadMechanicFreeMinutes } from './workshop-planner.mechanic-hours.js';
@@ -80,7 +80,7 @@ function build(rows: {
   events?: unknown[];
 }) {
   const findMany = (result: unknown[] = []) =>
-    jest.fn<(args: unknown) => Promise<unknown[]>>().mockResolvedValue(result);
+    vi.fn<(args: unknown) => Promise<unknown[]>>().mockResolvedValue(result);
   return {
     domainEvent: { findMany: findMany(rows.events) },
     employee: { findMany: findMany(rows.employees) },

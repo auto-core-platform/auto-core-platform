@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -89,7 +90,7 @@ describe('AgentProposalDecisionService', () => {
   });
 
   it('returns an already executed proposal without resolving its executor again', async () => {
-    const resolveSpy = jest.spyOn(h.mockPendingActionExecutors, 'resolve');
+    const resolveSpy = vi.spyOn(h.mockPendingActionExecutors, 'resolve');
     h.mockPrisma.agentProposal.findFirst.mockResolvedValue(
       createMockProposal({
         status: AgentProposalStatus.EXECUTED,
@@ -205,12 +206,12 @@ describe('AgentProposalDecisionService', () => {
   });
 
   it('passes the simulated site into the executor for site-bound workshop order creation', async () => {
-    const executeSpy = jest
+    const executeSpy = vi
       .spyOn(h.mockPendingActionExecutors, 'resolve')
       .mockReturnValue({
         actionType: 'workshop_order.create',
         buildPolicyContext: () => Promise.resolve({}),
-        execute: jest.fn().mockResolvedValue({ id: 'order-1' }),
+        execute: vi.fn().mockResolvedValue({ id: 'order-1' }),
         buildResultSummary: () => ({}),
       });
     h.mockPrisma.agentProposal.findFirst
@@ -239,7 +240,7 @@ describe('AgentProposalDecisionService', () => {
   });
 
   it('marks an unsupported action as FAILED before rethrowing', async () => {
-    jest.spyOn(h.mockPendingActionExecutors, 'resolve').mockImplementation(() => {
+    vi.spyOn(h.mockPendingActionExecutors, 'resolve').mockImplementation(() => {
       throw new BadRequestException('Unsupported action type');
     });
     h.mockPrisma.agentProposal.findFirst.mockResolvedValue(createMockProposal());
@@ -260,7 +261,7 @@ describe('AgentProposalDecisionService', () => {
   });
 
   it('deletes the command replay row when approval fails on an unsupported action', async () => {
-    jest
+    vi
       .spyOn(h.mockPendingActionExecutors, 'resolve')
       .mockImplementation(() => {
         throw new BadRequestException('Unsupported action type');
@@ -277,11 +278,11 @@ describe('AgentProposalDecisionService', () => {
   });
 
   it('logs when audit persistence for a failed execution cannot be stored', async () => {
-    const warnSpy = jest
+    const warnSpy = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
-    const execute = jest.fn().mockRejectedValue(new Error('execute failed'));
-    jest.spyOn(h.mockPendingActionExecutors, 'resolve').mockReturnValue({
+    const execute = vi.fn().mockRejectedValue(new Error('execute failed'));
+    vi.spyOn(h.mockPendingActionExecutors, 'resolve').mockReturnValue({
       actionType: 'workshop_order.add_line',
       buildPolicyContext: () => Promise.resolve({}),
       execute,

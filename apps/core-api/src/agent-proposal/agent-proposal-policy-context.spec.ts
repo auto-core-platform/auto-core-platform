@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { extractPolicyContext } from './agent-proposal-policy-context.js';
 

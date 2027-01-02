@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction, type Prisma } from '@prisma/client';
 import {
   planSupplierPriceListDryRunRow,
@@ -56,20 +57,20 @@ function preview(atPreview: Prices): ImportApplyRow {
 function catalog(now: Prices, writtenByJob = false) {
   const tx = {
     catalogItem: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'item-1', ...now }),
-      update: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue({ id: 'item-1', ...now }),
+      update: vi.fn(),
     },
     catalogPriceHistory: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(writtenByJob ? { id: 'history-1' } : null),
-      create: jest.fn(),
+      create: vi.fn(),
     },
     vendorArticle: {
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
     },
-    importJobRow: { update: jest.fn() },
+    importJobRow: { update: vi.fn() },
   };
   return {
     tx,
@@ -153,21 +154,21 @@ describe('supplier price list: brand confirmed at an unchanged price', () => {
   function database() {
     return {
       catalogItem: {
-        findFirst: jest.fn().mockResolvedValue({ ...item, brand_id: null }),
-        findMany: jest.fn().mockResolvedValue([{ ...item, brand_id: null }]),
-        update: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue({ ...item, brand_id: null }),
+        findMany: vi.fn().mockResolvedValue([{ ...item, brand_id: null }]),
+        update: vi.fn(),
       },
       catalogPriceHistory: {
-        findFirst: jest.fn(),
-        create: jest.fn(),
-        createMany: jest.fn(),
+        findFirst: vi.fn(),
+        create: vi.fn(),
+        createMany: vi.fn(),
       },
       vendorArticle: {
-        findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn(),
-        createMany: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn(),
+        createMany: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     };
   }
 

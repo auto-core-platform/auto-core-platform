@@ -1,3 +1,4 @@
+import { vi, type Mock } from 'vitest';
 import { WorkshopEstimateStatus, WorkshopOrderStatus } from '@prisma/client';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
@@ -99,75 +100,75 @@ export function draftVersionRow() {
 }
 
 export type HarnessTx = {
-  workshopOrder: { findFirst: jest.Mock };
-  tyreMeasurement: { findFirst: jest.Mock };
+  workshopOrder: { findFirst: Mock };
+  tyreMeasurement: { findFirst: Mock };
   workshopEstimate: {
-    findFirst: jest.Mock;
-    create: jest.Mock;
+    findFirst: Mock;
+    create: Mock;
   };
   workshopEstimateVersion: {
-    findFirst: jest.Mock;
-    findMany: jest.Mock;
-    create: jest.Mock;
-    updateMany: jest.Mock;
+    findFirst: Mock;
+    findMany: Mock;
+    create: Mock;
+    updateMany: Mock;
   };
-  workshopEstimateSequence: { upsert: jest.Mock };
-  workshopEstimateBrandAssetReference: { create: jest.Mock };
+  workshopEstimateSequence: { upsert: Mock };
+  workshopEstimateBrandAssetReference: { create: Mock };
   workshopEstimateApprovalToken: {
-    create: jest.Mock;
-    updateMany: jest.Mock;
+    create: Mock;
+    updateMany: Mock;
   };
-  site: { findFirst: jest.Mock };
-  tenant: { findFirst: jest.Mock };
-  documentBrandProfile: { findFirst: jest.Mock };
-  financeSettings: { findFirst: jest.Mock };
-  revenueGroup: { findMany: jest.Mock };
-  notificationOutbox: { findMany: jest.Mock };
-  auditLog: { findMany: jest.Mock };
-  workshopEstimateApproval: { findMany: jest.Mock };
-  workshopEstimateOverrun: { findMany: jest.Mock };
-  $queryRaw: jest.Mock;
+  site: { findFirst: Mock };
+  tenant: { findFirst: Mock };
+  documentBrandProfile: { findFirst: Mock };
+  financeSettings: { findFirst: Mock };
+  revenueGroup: { findMany: Mock };
+  notificationOutbox: { findMany: Mock };
+  auditLog: { findMany: Mock };
+  workshopEstimateApproval: { findMany: Mock };
+  workshopEstimateOverrun: { findMany: Mock };
+  $queryRaw: Mock;
 };
 
 export function createHarnessTx(): HarnessTx {
   return {
-    workshopOrder: { findFirst: jest.fn() },
-    tyreMeasurement: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopOrder: { findFirst: vi.fn() },
+    tyreMeasurement: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopEstimate: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
     },
     workshopEstimateVersion: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    workshopEstimateSequence: { upsert: jest.fn() },
-    workshopEstimateBrandAssetReference: { create: jest.fn() },
+    workshopEstimateSequence: { upsert: vi.fn() },
+    workshopEstimateBrandAssetReference: { create: vi.fn() },
     workshopEstimateApprovalToken: {
-      create: jest.fn().mockResolvedValue({}),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      create: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
-    site: { findFirst: jest.fn() },
+    site: { findFirst: vi.fn() },
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
     },
-    documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
-    notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopEstimateApproval: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopEstimateOverrun: { findMany: jest.fn().mockResolvedValue([]) },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
+    notificationOutbox: { findMany: vi.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopEstimateApproval: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopEstimateOverrun: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
 }
 
 export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
   const tx = createHarnessTx();
   const prisma = {
-    $transaction: jest.fn(async (callback: (client: HarnessTx) => unknown) =>
+    $transaction: vi.fn(async (callback: (client: HarnessTx) => unknown) =>
       callback(tx),
     ),
     workshopOrder: tx.workshopOrder,
@@ -183,38 +184,38 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     workshopEstimateApproval: tx.workshopEstimateApproval,
     workshopEstimateOverrun: tx.workshopEstimateOverrun,
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const tenantContext = {
-    getAuthenticatedUser: jest
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue(role ? { role, userId: 'firebase-1' } : undefined),
-    getTenantId: jest.fn().mockResolvedValue(HARNESS_TENANT_ID),
+    getTenantId: vi.fn().mockResolvedValue(HARNESS_TENANT_ID),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(HARNESS_SITE_ID),
+    getSiteId: vi.fn().mockResolvedValue(HARNESS_SITE_ID),
   };
   const pdf = {
-    requestGeneration: jest
+    requestGeneration: vi
       .fn()
       .mockResolvedValue({ mode: 'enqueued', taskId: 't1' }),
-    getPdf: jest.fn(),
+    getPdf: vi.fn(),
   };
   const outbox = {
-    enqueueInTx: jest
+    enqueueInTx: vi
       .fn()
       .mockResolvedValue({ blocked: false, id: 'outbox-1', created: true }),
   };
-  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
   const overruns: Pick<WorkshopEstimateOverrunService, 'observe'> = {
-    observe: jest.fn().mockResolvedValue(null),
+    observe: vi.fn().mockResolvedValue(null),
   };
   const estimateRealtime = {
-    emitVersion: jest.fn().mockResolvedValue(undefined),
+    emitVersion: vi.fn().mockResolvedValue(undefined),
   };
   const service = new WorkshopEstimateService(
     prisma as never,

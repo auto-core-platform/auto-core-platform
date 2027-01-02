@@ -1,22 +1,22 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'socket.io';
 import { Logger } from '@nestjs/common';
 
-const mockCreateAdapter = jest.fn(() => 'mock-redis-adapter');
-const mockPubQuit = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockPubConnect = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockSubQuit = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockSubConnect = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
-const mockPubOn = jest.fn();
-const mockSubOn = jest.fn();
+const mockCreateAdapter = vi.fn(() => 'mock-redis-adapter');
+const mockPubQuit = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockPubConnect = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockSubQuit = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockSubConnect = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
+const mockPubOn = vi.fn();
+const mockSubOn = vi.fn();
 
-jest.unstable_mockModule('@socket.io/redis-adapter', () => ({
+vi.doMock('@socket.io/redis-adapter', () => ({
   createAdapter: mockCreateAdapter,
 }));
 
-const mockRedis = jest.fn().mockImplementation(function () {
+const mockRedis = vi.fn().mockImplementation(function () {
   return {
-    duplicate: jest.fn().mockReturnValue({
+    duplicate: vi.fn().mockReturnValue({
       on: mockSubOn,
       connect: mockSubConnect,
       quit: mockSubQuit,
@@ -26,7 +26,7 @@ const mockRedis = jest.fn().mockImplementation(function () {
     quit: mockPubQuit,
   };
 });
-jest.unstable_mockModule('ioredis', () => ({ Redis: mockRedis }));
+vi.doMock('ioredis', () => ({ Redis: mockRedis }));
 
 const { createAdapter } = await import('@socket.io/redis-adapter');
 const {
@@ -65,7 +65,7 @@ describe('dashboard-redis.adapter', () => {
 
   describe('connectRedisClients', () => {
     it('resolves when connect completes within timeout', async () => {
-      const connect = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
+      const connect = vi.fn<() => Promise<string>>().mockResolvedValue('OK');
       await expect(connectRedisClients(connect, 100)).resolves.toBeUndefined();
       expect(connect).toHaveBeenCalledTimes(1);
     });
@@ -87,12 +87,12 @@ describe('dashboard-redis.adapter', () => {
     });
 
     it('returns server if server itself has adapter function', () => {
-      const server = { adapter: jest.fn() };
+      const server = { adapter: vi.fn() };
       expect(getRootSocketServer(server)).toBe(server);
     });
 
     it('returns candidate.server if server is a namespace with nested root server', () => {
-      const rootServer = { adapter: jest.fn() };
+      const rootServer = { adapter: vi.fn() };
       const namespace = { server: rootServer };
       expect(getRootSocketServer(namespace)).toBe(rootServer);
     });
@@ -124,14 +124,14 @@ describe('dashboard-redis.adapter', () => {
     const logger = new Logger('Test');
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       mockPubConnect.mockResolvedValue('OK');
       mockSubConnect.mockResolvedValue('OK');
     });
 
     it('successfully connects clients and configures adapter on root server', async () => {
       const mockServer = {
-        adapter: jest.fn(),
+        adapter: vi.fn(),
       } as unknown as Server;
 
       const result = await setupRedisAdapter(
@@ -150,7 +150,7 @@ describe('dashboard-redis.adapter', () => {
 
     it('registers error event listeners on both pub and sub clients', async () => {
       const mockServer = {
-        adapter: jest.fn(),
+        adapter: vi.fn(),
       } as unknown as Server;
 
       await setupRedisAdapter(mockServer, 'redis://localhost:6379', logger);
@@ -181,7 +181,7 @@ describe('dashboard-redis.adapter', () => {
 
       try {
         const mockServer = {
-          adapter: jest.fn(),
+          adapter: vi.fn(),
         } as unknown as Server;
 
         const result = await setupRedisAdapter(
@@ -204,7 +204,7 @@ describe('dashboard-redis.adapter', () => {
       mockPubConnect.mockRejectedValueOnce(new Error('Connection refused'));
 
       try {
-        const mockServer = { adapter: jest.fn() } as unknown as Server;
+        const mockServer = { adapter: vi.fn() } as unknown as Server;
         const error = await setupRedisAdapter(
           mockServer,
           'redis://user:geheim@prod:6379',
@@ -229,7 +229,7 @@ describe('dashboard-redis.adapter', () => {
 
       try {
         const mockServer = {
-          adapter: jest.fn(),
+          adapter: vi.fn(),
         } as unknown as Server;
 
         await expect(

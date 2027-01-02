@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { firstValueFrom, of } from 'rxjs';
@@ -58,7 +58,7 @@ describe('stock.cost.read (AUT-3137)', () => {
   });
 
   it('reads the Teiledienst function of the same tenant only', async () => {
-    const findFirst = jest.fn(async (_args: unknown) =>
+    const findFirst = vi.fn(async (_args: unknown) =>
       memberRow('SALES', { user: { employees: [{ id: 'employee-1' }] } }),
     );
     const resolver = new PermissionResolver({

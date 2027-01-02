@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { PaymentStatus, Prisma, VehiclePurchaseStatus } from '@prisma/client';
 import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
@@ -25,7 +25,7 @@ function setup(options: { paidOut?: string; stockBlock?: string } = {}) {
   }
   const tx = {
     vehiclePurchase: {
-      findFirstOrThrow: jest.fn<AnyFn>().mockResolvedValue({
+      findFirstOrThrow: vi.fn<AnyFn>().mockResolvedValue({
         id: 'purchase-1',
         status: VehiclePurchaseStatus.RECEIVED,
         year: 2016,
@@ -34,11 +34,11 @@ function setup(options: { paidOut?: string; stockBlock?: string } = {}) {
       }),
     },
     payment: {
-      findFirst: jest.fn<AnyFn>().mockResolvedValue({ amount: dec('15000') }),
-      updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn<AnyFn>().mockResolvedValue({ amount: dec('15000') }),
+      updateMany: vi.fn<AnyFn>().mockResolvedValue({ count: 1 }),
     },
     invoice: {
-      findFirstOrThrow: jest.fn<AnyFn>().mockResolvedValue({
+      findFirstOrThrow: vi.fn<AnyFn>().mockResolvedValue({
         total_gross: dec('20000'),
         credit_notes: [{ status: 'FINALIZED', total_gross: dec('20000') }],
         payments,
@@ -47,18 +47,18 @@ function setup(options: { paidOut?: string; stockBlock?: string } = {}) {
     },
   };
   const purchases = {
-    findTradeInReturnBlock: jest
+    findTradeInReturnBlock: vi
       .fn<AnyFn>()
       .mockResolvedValue(options.stockBlock ?? null),
-    cancelTradeInTx: jest
+    cancelTradeInTx: vi
       .fn<AnyFn>()
       .mockResolvedValue({ siteId: 'site-1', vehicleId: 'vehicle-2' }),
-    deactivateListing: jest.fn<AnyFn>().mockResolvedValue(undefined),
+    deactivateListing: vi.fn<AnyFn>().mockResolvedValue(undefined),
   };
   const service = new VehicleSaleTradeInReturnService(
     {} as never,
     purchases as never,
-    { append: jest.fn() } as never,
+    { append: vi.fn() } as never,
   );
   return { service, tx, purchases };
 }

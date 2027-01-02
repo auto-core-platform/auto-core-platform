@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   assertRecallBillingConfirmed,
@@ -17,12 +18,12 @@ const line = (id: string) => ({ id }) as never;
 
 function buildTx() {
   return {
-    workshopOrder: { updateMany: jest.fn() },
-    costBearerPayer: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOrder: { updateMany: vi.fn() },
+    costBearerPayer: { findMany: vi.fn().mockResolvedValue([]) },
     site: {
-      findFirst: jest.fn().mockResolvedValue({ legal_entity_id: 'le-1' }),
+      findFirst: vi.fn().mockResolvedValue({ legal_entity_id: 'le-1' }),
     },
-    customer: { findMany: jest.fn().mockResolvedValue([]) },
+    customer: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 

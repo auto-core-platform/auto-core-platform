@@ -68,10 +68,18 @@ export const CHECKS = Object.freeze({
   'api-test': {
     description: 'Backend unit tests',
     cwd: 'apps/core-api',
-    nodeArgs: ['--max-old-space-size=12288', '--experimental-vm-modules'],
-    script: ['node_modules/jest/bin/jest.js'],
+    bin: { package: 'vitest', file: 'vitest.mjs' },
+    args: ['run'],
     needsArguments: 'spec files below apps/core-api, for example src/health.controller.spec.ts',
     memoryMb: 4096,
+  },
+  'api-test-related': {
+    description: 'Backend unit tests that import the given files',
+    cwd: 'apps/core-api',
+    bin: { package: 'vitest', file: 'vitest.mjs' },
+    args: ['related', '--run', '--passWithNoTests'],
+    needsArguments: 'source or spec files below apps/core-api',
+    memoryMb: 6656,
   },
   'web-lint': {
     description: 'ESLint for frontend files, with cache',
@@ -156,7 +164,6 @@ export function buildCheckCommand(name, extraArgs = []) {
   }
   const cwd = path.join(REPO_ROOT, check.cwd)
   return lazyArgs({ name, cwd, extraArgs, env: check.env, memoryMb: check.memoryMb, reusePass: check.reusePass }, () => [
-    ...(check.nodeArgs ?? []),
     ...startArgs(check, cwd),
     ...(check.args ?? []),
     ...extraArgs,

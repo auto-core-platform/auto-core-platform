@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
   AuditActorType,
@@ -68,7 +69,7 @@ function wireReset(
   h: ReturnType<typeof setupImportHarness>,
   rows: Array<Record<string, unknown>>,
 ) {
-  h.prisma.importJobRow.updateMany = jest.fn();
+  h.prisma.importJobRow.updateMany = vi.fn();
   h.prisma.importJobRow.updateMany.mockImplementation(
     async (args: {
       where?: { row_no?: { in?: number[] } };
@@ -238,7 +239,7 @@ describe('ImportService job lifecycle — applyJob request guards and state mach
           options_json: {},
         }),
       );
-      h.prisma.importJobRow.count = jest.fn(async () => 0);
+      h.prisma.importJobRow.count = vi.fn(async () => 0);
 
       await expect(h.service.applyJob(JOB_ID)).rejects.toMatchObject({
         status: 409,
@@ -256,7 +257,7 @@ describe('ImportService job lifecycle — applyJob request guards and state mach
           options_json: {},
         }),
       );
-      h.prisma.importJobRow.count = jest
+      h.prisma.importJobRow.count = vi
         .fn()
         .mockResolvedValueOnce(1)
         .mockResolvedValueOnce(1);
@@ -543,7 +544,7 @@ describe('ImportService re-apply of technical error rows', () => {
           : null,
     );
     h.prisma.externalIdMapping.create.mockResolvedValue({});
-    h.prisma.importJobRow.findFirst = jest.fn(async () => ({
+    h.prisma.importJobRow.findFirst = vi.fn(async () => ({
       row_no: rows.length,
       apply_seq: rows.length,
     }));
@@ -694,7 +695,7 @@ describe('ImportService re-apply of technical error rows', () => {
     h.prisma.importJob.findFirst.mockResolvedValue(
       importJobRecord({ status: ImportJobStatus.APPLIED }),
     );
-    h.prisma.importJobRow.updateMany = jest.fn();
+    h.prisma.importJobRow.updateMany = vi.fn();
     h.prisma.importJobRow.findMany.mockResolvedValue([
       customerRow(
         1,

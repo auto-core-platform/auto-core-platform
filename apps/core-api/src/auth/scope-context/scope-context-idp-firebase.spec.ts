@@ -1,19 +1,19 @@
-import { jest } from '@jest/globals';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
-const verifyIdToken = jest.fn<() => Promise<unknown>>();
-const revokeRefreshTokens = jest.fn<(sub: string) => Promise<void>>();
+const verifyIdToken = vi.fn<() => Promise<unknown>>();
+const revokeRefreshTokens = vi.fn<(sub: string) => Promise<void>>();
 
-const getFirebaseAdminAuth = jest.fn(() => ({
+const getFirebaseAdminAuth = vi.fn(() => ({
   verifyIdToken,
   revokeRefreshTokens,
 }));
 
-jest.unstable_mockModule('../firebase-admin.js', () => ({
+vi.doMock('../firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
 }));
 

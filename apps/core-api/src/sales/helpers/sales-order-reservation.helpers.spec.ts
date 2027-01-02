@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   lockOrdersForReceipt,
   releaseOrderReservations,
@@ -9,7 +9,7 @@ import {
 /** A transaction that records, in order, what takes a lock or reads the reservation. */
 function recordingTx(calls: string[]) {
   const record = <T>(name: string, value: T) =>
-    jest.fn(async () => {
+    vi.fn(async () => {
       calls.push(name);
       return value;
     });
@@ -17,7 +17,7 @@ function recordingTx(calls: string[]) {
     $queryRaw: record('lock', []),
     salesOrderItem: {
       // The receipt asks for the orders of its lines, the stock lock for the articles of the orders.
-      findMany: jest.fn(async ({ where }: { where: { id?: unknown } }) => {
+      findMany: vi.fn(async ({ where }: { where: { id?: unknown } }) => {
         if (where.id) {
           calls.push('read lines of the receipt');
           return [{ sales_order_id: 'order-2' }, { sales_order_id: 'order-1' }];
@@ -52,7 +52,7 @@ describe('releasing a sales order reservation (AUT-3363)', () => {
 
   it('locks the valuation of the sold articles before the release for an invoice', async () => {
     const calls: string[] = [];
-    const lockForCostDecision = jest.fn(async () => {
+    const lockForCostDecision = vi.fn(async () => {
       calls.push('valuation');
     });
 
@@ -82,7 +82,7 @@ describe('releasing a sales order reservation (AUT-3363)', () => {
 
   it('takes order rows, then valuation, then stock for a receipt that serves customer orders', async () => {
     const calls: string[] = [];
-    const lockForCostDecision = jest.fn(async () => {
+    const lockForCostDecision = vi.fn(async () => {
       calls.push('valuation');
     });
 
@@ -119,7 +119,7 @@ describe('releasing a sales order reservation (AUT-3363)', () => {
     'locks all received articles before booking a receipt $receipt',
     async ({ items, calls: expected }) => {
       const calls: string[] = [];
-      const lockForCostDecision = jest.fn(async () => {
+      const lockForCostDecision = vi.fn(async () => {
         calls.push('valuation');
       });
       const tx = recordingTx(calls);

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { attachEstimateListContact } from './workshop-estimate-list-contact.js';
 import { NO_ESTIMATE_DEVIATION } from './workshop-estimate-list-deviation.js';
 import type { WorkshopEstimateListBaseRow } from './dto/workshop-estimate-list-page.dto.js';
@@ -29,7 +29,7 @@ const baseRow = (
 type State = 'GRANTED' | 'UNKNOWN' | 'BLOCKED';
 
 function setup(options: { state: State; requested?: boolean }) {
-  const customerFindMany = jest
+  const customerFindMany = vi
     .fn<(args: object) => Promise<object[]>>()
     .mockResolvedValue([
       {
@@ -39,7 +39,7 @@ function setup(options: { state: State; requested?: boolean }) {
       },
       { id: 'c2', phone: null, further_phones: [] },
     ]);
-  const entryFindMany = jest
+  const entryFindMany = vi
     .fn<(args: object) => Promise<object[]>>()
     .mockResolvedValue([
       {
@@ -56,7 +56,7 @@ function setup(options: { state: State; requested?: boolean }) {
         },
       },
     ]);
-  const loadConsent = jest
+  const loadConsent = vi
     .fn<(tenantId: string, ids: string[]) => Promise<Map<string, State>>>()
     .mockResolvedValue(
       new Map<string, State>([
@@ -64,7 +64,7 @@ function setup(options: { state: State; requested?: boolean }) {
         ['c2', 'UNKNOWN'],
       ]),
     );
-  const versionFindMany = jest
+  const versionFindMany = vi
     .fn<(args: object) => Promise<object[]>>()
     .mockResolvedValue(
       ['v1', 'v2', 'v3'].map((id) => ({
@@ -72,7 +72,7 @@ function setup(options: { state: State; requested?: boolean }) {
         estimate: { requested_by_customer: options.requested ?? true },
       })),
     );
-  const questionFindMany = jest
+  const questionFindMany = vi
     .fn<(args: object) => Promise<object[]>>()
     .mockResolvedValue([
       { workshop_estimate_version_id: 'v2', text: 'Kundenfrage: A' },

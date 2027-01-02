@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { ImportApplyRetryExhaustedError } from './import-apply.errors.js';
 import { IMPORT_SYNC_ROW_TX_MAX_ATTEMPTS } from './import.constants.js';
@@ -20,7 +21,7 @@ describe('withImportSyncApplyIoRetry', () => {
   });
 
   it('retries retryable errors up to the sync cap', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     let calls = 0;
     const exhausted = expect(
       withImportSyncApplyIoRetry(true, async () => {
@@ -28,10 +29,10 @@ describe('withImportSyncApplyIoRetry', () => {
         throw p2034();
       }),
     ).rejects.toBeInstanceOf(ImportApplyRetryExhaustedError);
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await exhausted;
     expect(calls).toBe(IMPORT_SYNC_ROW_TX_MAX_ATTEMPTS);
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 });
 

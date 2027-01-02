@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { inspect } from 'node:util';
 import { createEnvFiskalyCredentialResolver } from '../../common/fiskaly/fiskaly-credentials.js';
 import {
@@ -33,10 +42,10 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
   let fake: ReturnType<typeof createFakeSignDe>;
   let env: NodeJS.ProcessEnv;
   let adapter: FiskalySignDeAdapter;
-  let keepAdminPuk: jest.Mock;
+  let keepAdminPuk: Mock;
   let setup: TseSetup;
 
-  const resolver = jest.fn(() =>
+  const resolver = vi.fn(() =>
     Promise.resolve({
       apiKey: SIGN_DE_SECRETS.apiKey,
       apiSecret: SIGN_DE_SECRETS.apiSecret,
@@ -47,7 +56,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
     fake = createFakeSignDe();
     env = { FISKALY_SIGN_DE_ENABLED: 'true' };
     adapter = new FiskalySignDeAdapter(resolver, fake.fetchImpl, env);
-    keepAdminPuk = jest.fn(() => Promise.resolve());
+    keepAdminPuk = vi.fn(() => Promise.resolve());
     setup = {
       serialNumber: 'ACP-synthetic',
       adminPin: SIGN_DE_SECRETS.adminPin,
@@ -55,7 +64,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
     };
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   const signed = () => fake.state.signatureCounter;
 
@@ -446,7 +455,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
 
   describe('time limits', () => {
     const limits = () => {
-      const timeout = jest.spyOn(AbortSignal, 'timeout');
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
       return () => timeout.mock.calls.map(([ms]) => ms);
     };
 
@@ -552,12 +561,12 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
     beforeEach(() => {
       logged.length = 0;
       for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-        jest.spyOn(console, method).mockImplementation((...args) => {
+        vi.spyOn(console, method).mockImplementation((...args) => {
           logged.push(args);
         });
       }
       for (const stream of [process.stdout, process.stderr]) {
-        jest.spyOn(stream, 'write').mockImplementation((chunk) => {
+        vi.spyOn(stream, 'write').mockImplementation((chunk) => {
           logged.push(String(chunk));
           return true;
         });

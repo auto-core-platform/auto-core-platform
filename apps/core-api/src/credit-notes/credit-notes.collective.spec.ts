@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -41,27 +42,27 @@ const stored = {
 /** `$transaction` stands for the whole issue or reversal; collective-invoice.e2e-spec.ts covers its body. */
 function setup() {
   const prisma = {
-    $transaction: jest.fn().mockResolvedValue(stored),
+    $transaction: vi.fn().mockResolvedValue(stored),
     creditNote: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
     },
     siteMembership: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'site-member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'site-member-1' }),
     },
   };
   const tenantContext = {
     getTenantId: async () => 'tenant-1',
     getAuthenticatedUser: () => ({ userId: 'firebase-1', role: 'OWNER' }),
   };
-  const requestPdf = jest.fn().mockResolvedValue(undefined);
+  const requestPdf = vi.fn().mockResolvedValue(undefined);
   const service = new CreditNotesService(
     prisma as never,
     tenantContext as never,
@@ -165,7 +166,7 @@ describe('CreditNoteReversalService.reverse (AUT-4541)', () => {
   it('repeats after a deadlock and answers with its own code after three', async () => {
     const { prisma, tenantContext } = setup();
     prisma.creditNote.findFirst.mockResolvedValue(stored);
-    const findOne = jest.fn().mockResolvedValue({ id: 'note-1' });
+    const findOne = vi.fn().mockResolvedValue({ id: 'note-1' });
     const service = new CreditNoteReversalService(
       prisma as never,
       tenantContext as never,

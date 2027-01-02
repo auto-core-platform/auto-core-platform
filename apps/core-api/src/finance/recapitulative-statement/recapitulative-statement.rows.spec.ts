@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { recapitulativeRows } from './recapitulative-statement.rows.js';
 
 const document = (

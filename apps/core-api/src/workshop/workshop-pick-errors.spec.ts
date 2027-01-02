@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { HttpException } from '@nestjs/common';
 import {
   pickChangedConcurrentlyError,

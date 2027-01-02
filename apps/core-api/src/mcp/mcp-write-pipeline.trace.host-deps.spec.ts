@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { mcpWriteTracePipelineHostDeps } from './mcp-write-pipeline.trace.spec.support.js';
 
 describe('McpWritePipelineService trace host deps', () => {

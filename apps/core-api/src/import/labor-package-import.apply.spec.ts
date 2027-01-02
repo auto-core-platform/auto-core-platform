@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction, type Prisma } from '@prisma/client';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import { applyLaborPackageImportRow } from './labor-package-import.apply.js';
@@ -5,29 +6,29 @@ import { applyLaborPackageImportRow } from './labor-package-import.apply.js';
 function createTxMock() {
   return {
     laborPackage: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
     laborPackageVersion: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
     laborPackageItem: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
-    externalIdMapping: { create: jest.fn(), upsert: jest.fn() },
-    importJobRow: { update: jest.fn() },
+    externalIdMapping: { create: vi.fn(), upsert: vi.fn() },
+    importJobRow: { update: vi.fn() },
   };
 }
 
-const audit = { writeEntityAudit: jest.fn() } as unknown as ImportAuditWriter;
+const audit = { writeEntityAudit: vi.fn() } as unknown as ImportAuditWriter;
 const ctx = {
   tenantId: 'tenant-1',
   job: { id: 'job-1', source_system: 'synthetic:src', options_json: {} },
@@ -55,7 +56,7 @@ const versionPayload = {
 };
 
 describe('labor package import apply', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('creates the package once and a version in the tenant, with its mapping', async () => {
     const tx = createTxMock();

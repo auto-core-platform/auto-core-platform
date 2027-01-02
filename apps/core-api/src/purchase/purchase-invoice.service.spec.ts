@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -27,76 +28,76 @@ describe('PurchaseInvoiceService', () => {
 
   beforeEach(async () => {
     mockPrisma = {
-      $transaction: jest
+      $transaction: vi
         .fn()
         .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
-      $executeRaw: jest.fn().mockResolvedValue(1),
-      $queryRaw: jest.fn().mockResolvedValue([]),
-      supplierReturnLine: { findMany: jest.fn().mockResolvedValue([]) },
-      purchaseReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      supplierReturnLine: { findMany: vi.fn().mockResolvedValue([]) },
+      purchaseReceipt: { findMany: vi.fn().mockResolvedValue([]) },
       vendor: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
-      accountingExport: { findFirst: jest.fn().mockResolvedValue(null) },
+      accountingExport: { findFirst: vi.fn().mockResolvedValue(null) },
       legalEntity: {
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       purchaseOrderItem: {
-        findMany: jest.fn(),
-        updateMany: jest.fn(),
-        count: jest.fn().mockResolvedValue(0),
+        findMany: vi.fn(),
+        updateMany: vi.fn(),
+        count: vi.fn().mockResolvedValue(0),
       },
-      supplierEInvoiceReceipt: { findFirst: jest.fn() },
+      supplierEInvoiceReceipt: { findFirst: vi.fn() },
       purchaseInvoice: {
-        create: jest.fn(),
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
-        count: jest.fn(),
-        updateMany: jest.fn(),
+        create: vi.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn(),
+        updateMany: vi.fn(),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           legal_entity: { country_iso: 'AT' },
         }),
-        findMany: jest.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
       },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-      tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+      tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm-1' }) },
       purchaseInvoiceLine: {
-        count: jest.fn().mockResolvedValue(0),
-        createMany: jest.fn(),
-        deleteMany: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+        createMany: vi.fn(),
+        deleteMany: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      purchaseOrder: { findFirst: jest.fn() },
+      purchaseOrder: { findFirst: vi.fn() },
     };
 
     mockRealtime = {
-      emitEntityUpdated: jest.fn(),
+      emitEntityUpdated: vi.fn(),
     };
 
     mockTenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'user-1' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'user-1' }),
     };
 
     mockPayments = {
-      record: jest.fn().mockResolvedValue(undefined),
-      cancel: jest.fn().mockResolvedValue(undefined),
+      record: vi.fn().mockResolvedValue(undefined),
+      cancel: vi.fn().mockResolvedValue(undefined),
     };
 
     mockLifecycle = {
-      post: jest.fn().mockResolvedValue({ success: true }),
-      remove: jest.fn().mockResolvedValue({ success: true }),
-      removeLine: jest.fn().mockResolvedValue({ success: true }),
-      cancel: jest.fn().mockResolvedValue(undefined),
+      post: vi.fn().mockResolvedValue({ success: true }),
+      remove: vi.fn().mockResolvedValue({ success: true }),
+      removeLine: vi.fn().mockResolvedValue({ success: true }),
+      cancel: vi.fn().mockResolvedValue(undefined),
     };
 
     mockSiteContext = {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
-      tryGetSite: jest.fn().mockResolvedValue(null),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
+      tryGetSite: vi.fn().mockResolvedValue(null),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -338,7 +339,7 @@ describe('PurchaseInvoiceService', () => {
       'WHEN a %s mixed bill has no company THEN it can still be assigned',
       async (status) => {
         billWith(status);
-        jest.spyOn(service, 'findOne').mockImplementation(jest.fn());
+        vi.spyOn(service, 'findOne').mockImplementation(vi.fn());
         mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
 
         await service.assignLegalEntity('inv-1', 'le-a');
@@ -690,7 +691,7 @@ describe('PurchaseInvoiceService', () => {
       });
       mockPrisma.site.findMany.mockResolvedValue([{ legal_entity_id: ENTITY }]);
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
-      service.findOne = jest.fn().mockResolvedValue({ id: 'inv-1' });
+      service.findOne = vi.fn().mockResolvedValue({ id: 'inv-1' });
     });
 
     it('sets the entity of a posted bill, scoped to the tenant', async () => {
@@ -1422,7 +1423,7 @@ describe('PurchaseInvoiceService', () => {
 
   describe('lifecycle delegation', () => {
     it('post should delegate to lifecycle service and emit realtime', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({
+      vi.spyOn(service, 'findOne').mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.POSTED,
       } as any);
@@ -1445,7 +1446,7 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('post forwards the total-difference acknowledgement to the lifecycle service', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1' } as any);
+      vi.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1' } as any);
 
       await service.post('inv-1', { acknowledgeTotalDifference: true });
       expect(mockLifecycle.post).toHaveBeenCalledWith(
@@ -1462,7 +1463,7 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('pay should delegate to the payment service with the acting user and emit realtime', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({
+      vi.spyOn(service, 'findOne').mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.PAID,
       } as any);
@@ -1493,7 +1494,7 @@ describe('PurchaseInvoiceService', () => {
           userId: 'user-1',
           role,
         });
-        jest
+        vi
           .spyOn(service, 'findOne')
           .mockResolvedValue({ id: 'inv-1' } as any);
 
@@ -1512,7 +1513,7 @@ describe('PurchaseInvoiceService', () => {
     );
 
     it('cancelPayment should delegate with reason and emit realtime', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({
+      vi.spyOn(service, 'findOne').mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.POSTED,
       } as any);
@@ -1538,7 +1539,7 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('cancel should delegate with user and reason and emit realtime (AUT-1539)', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({
+      vi.spyOn(service, 'findOne').mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.CANCELLED,
       } as any);

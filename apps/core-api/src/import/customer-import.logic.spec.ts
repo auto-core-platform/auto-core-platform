@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import type { ImportRowIssue } from './import.types.js';
 import {
@@ -26,7 +27,7 @@ describe('customer-import.logic', () => {
     ['', 'DE123456789', 'DE123456789'],
     ['CH', 'invalid', 'INVALID'],
   ])(
-    'preserves VAT for country %p and value %p',
+    'preserves VAT for country %o and value %o',
     (country, vatId, expected) => {
       const result = normalizeCustomerRow(
         {
@@ -46,7 +47,7 @@ describe('customer-import.logic', () => {
   );
 
   it.each(['AT', 'DE', ''])(
-    'rejects invalid VAT for %p in strict mode',
+    'rejects invalid VAT for %o in strict mode',
     (country) => {
       const result = normalizeCustomerRow(
         {
@@ -144,7 +145,7 @@ describe('customer-import.logic', () => {
     ['', '', 'Huber', 'Huber', '', ''],
     ['', 'Eva', 'Berger', null, 'Eva', 'Berger'],
   ])(
-    'reads a company row (%p, %p, %p) without inventing a contact person',
+    'reads a company row (%o, %o, %o) without inventing a contact person',
     (company, first, last, storedCompany, storedFirst, storedLast) => {
       const result = normalizeCustomerRow(
         {
@@ -166,7 +167,7 @@ describe('customer-import.logic', () => {
   );
 
   it.each(['Gewerbe', 'GmbH', 'K'])(
-    'warns on unknown customer type %p instead of silently using private',
+    'warns on unknown customer type %o instead of silently using private',
     (typ) => {
       const result = normalizeCustomerRow(
         { 'Kunden-Nr': '1', Typ: typ, Vorname: 'Max', Nachname: 'Muster' },
@@ -180,7 +181,7 @@ describe('customer-import.logic', () => {
   );
 
   it.each(['', 'Privat', 'PRIVATE'])(
-    'does not warn on empty or known private type %p',
+    'does not warn on empty or known private type %o',
     (typ) => {
       const result = normalizeCustomerRow(
         { 'Kunden-Nr': '1', Typ: typ, Vorname: 'Max', Nachname: 'Muster' },
@@ -587,7 +588,7 @@ describe('customer-import.logic', () => {
       const warnings: ImportRowIssue[] = [];
       const result = warnOnBillToChain(
         row,
-        { ...context(), ...extra } as never,
+        { ...context(), ...extra },
         warnings,
       );
       expect(result.bill_to_external_id).toBeUndefined();

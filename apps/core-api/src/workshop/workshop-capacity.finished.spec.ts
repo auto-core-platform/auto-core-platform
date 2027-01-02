@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { loadCompletionDays } from './workshop-capacity.finished.js';
@@ -92,7 +93,7 @@ describe('loadCompletionDays (AUT-3827)', () => {
   });
 
   it('maps each finished order to its latest site-local completion day, scoped to tenant and site', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       event('a', 'IN_PROGRESS', 'COMPLETED', '2026-10-12T08:00:00Z'),
       // 23:30 UTC is already the next day in Vienna.
       event('a', 'IN_PROGRESS', 'COMPLETED', '2026-10-12T23:30:00Z'),

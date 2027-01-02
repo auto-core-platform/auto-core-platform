@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
   ALTCHA_MAX_NUMBER,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { VendorCreditNoteService } from './vendor-credit-note.service.js';
 
@@ -9,7 +10,7 @@ function setup(
 ) {
   const withSites = {
     site: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         authorizedLegalEntityIds.map((legal_entity_id) => ({
           legal_entity_id,
         })),
@@ -24,7 +25,7 @@ function setup(
       getAuthenticatedUser: () => undefined,
     } as never,
     {
-      listAuthorizedSiteIds: jest
+      listAuthorizedSiteIds: vi
         .fn()
         .mockResolvedValue(
           authorizedLegalEntityIds.map((_, i) => `s-${i + 1}`),
@@ -36,15 +37,15 @@ function setup(
 
 describe('VendorCreditNoteService (AUT-2779)', () => {
   it('caps the page size and totals all open credit, not only the page', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const aggregate = jest
+    const findMany = vi.fn().mockResolvedValue([]);
+    const aggregate = vi
       .fn()
       .mockResolvedValue({ _sum: { remaining_amount: D('900.5') } });
     const service = setup({
       vendorCreditNote: {
         findMany,
         aggregate,
-        count: jest.fn().mockResolvedValue(250),
+        count: vi.fn().mockResolvedValue(250),
       },
     });
 
@@ -107,13 +108,13 @@ describe('VendorCreditNoteService (AUT-2779)', () => {
       };
       const tx = {
         vendorCreditNote: {
-          updateMany: jest.fn(),
-          findFirst: jest.fn().mockResolvedValue(note),
-          findFirstOrThrow: jest.fn().mockResolvedValue(note),
+          updateMany: vi.fn(),
+          findFirst: vi.fn().mockResolvedValue(note),
+          findFirstOrThrow: vi.fn().mockResolvedValue(note),
         },
         purchaseInvoice: {
-          updateMany: jest.fn(),
-          findFirst: jest.fn().mockResolvedValue({
+          updateMany: vi.fn(),
+          findFirst: vi.fn().mockResolvedValue({
             id: 'b1',
             vendor_id: 'v1',
             legal_entity_id: billEntity,
@@ -123,13 +124,13 @@ describe('VendorCreditNoteService (AUT-2779)', () => {
             reversals,
           }),
         },
-        purchaseInvoicePayment: { create: jest.fn() },
+        purchaseInvoicePayment: { create: vi.fn() },
         // No complained pieces on the bill (AUT-4594).
-        purchaseInvoiceLine: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseInvoiceLine: { findMany: vi.fn().mockResolvedValue([]) },
       };
       const service = setup({
         $transaction: (run: (client: typeof tx) => unknown) => run(tx),
-        user: { findFirst: jest.fn().mockResolvedValue(null) },
+        user: { findFirst: vi.fn().mockResolvedValue(null) },
       });
       const call = service.offset('c1', {
         purchaseInvoiceId: 'b1',
@@ -160,12 +161,12 @@ describe('VendorCreditNoteService (AUT-2779)', () => {
       vendor: { name: 'Teile' },
       purchase_invoice: null,
     };
-    const updateMany = jest.fn();
-    const findRun = jest.fn().mockResolvedValue(run);
+    const updateMany = vi.fn();
+    const findRun = vi.fn().mockResolvedValue(run);
     const service = setup({
       vendorCreditNote: {
-        findFirst: jest.fn().mockResolvedValue(row),
-        findFirstOrThrow: jest.fn().mockResolvedValue(row),
+        findFirst: vi.fn().mockResolvedValue(row),
+        findFirstOrThrow: vi.fn().mockResolvedValue(row),
         updateMany,
       },
       accountingExport: { findFirst: findRun },

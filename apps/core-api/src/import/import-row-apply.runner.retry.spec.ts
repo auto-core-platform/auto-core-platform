@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -58,7 +59,7 @@ function syncPrisma(
   const actionCounts = new Map<ImportRowAction, number>();
   const importJobRow = {
     findFirst: async () => null,
-    update: jest.fn(async (args: { data: { action?: ImportRowAction } }) => {
+    update: vi.fn(async (args: { data: { action?: ImportRowAction } }) => {
       rowUpdates.push(args.data);
       if (args.data.action) {
         actionCounts.set(
@@ -67,7 +68,7 @@ function syncPrisma(
         );
       }
     }),
-    groupBy: jest.fn(async () => {
+    groupBy: vi.fn(async () => {
       if (actionCounts.size === 0) {
         return [{ action: ImportRowAction.CREATE, _count: { _all: 1 } }];
       }
@@ -78,7 +79,7 @@ function syncPrisma(
     }),
   };
   const importJob = {
-    updateMany: jest.fn(
+    updateMany: vi.fn(
       async (args: { data: { status?: ImportJobStatus } }) => {
         jobUpdates.push(args);
         if (args.data.status) {
@@ -86,7 +87,7 @@ function syncPrisma(
         }
       },
     ),
-    findFirst: jest.fn(async () => ({
+    findFirst: vi.fn(async () => ({
       id: 'job-sync',
       tenant_id: 'tenant-1',
       status: jobStatus,
@@ -94,7 +95,7 @@ function syncPrisma(
       totals_json: emptyTotals(1),
       attempts_without_progress: 0,
     })),
-    update: jest.fn(
+    update: vi.fn(
       async (args: {
         data: {
           status?: ImportJobStatus;
@@ -180,7 +181,7 @@ function sequencePrisma(worker: ImportJobWorkerState) {
           }
         },
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
       vehicleParty: { findFirst: async () => ({ id: 'party' }) },
       externalIdMapping: { findFirst: async () => null },
     },
@@ -193,15 +194,15 @@ function sequencePrisma(worker: ImportJobWorkerState) {
       _options?: unknown,
     ) => fn(tx),
     importJob: {
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
       findFirst: async () => ({
         id: 'job-1',
         status: jobStatus,
         totals_json: emptyTotals(1),
       }),
-      update: jest.fn(),
+      update: vi.fn(),
     },
-    importJobRow: { update: jest.fn() },
+    importJobRow: { update: vi.fn() },
   };
 }
 
@@ -301,7 +302,7 @@ describe('RowByRowApplyRunner retries', () => {
       );
 
       expect(result.totals.error).toBe(1);
-      const rowUpdate = harness.prisma.importJobRow.update as jest.Mock;
+      const rowUpdate = harness.prisma.importJobRow.update as Mock;
       expect(rowUpdate.mock.calls[0][0].data.errors_json).toEqual([
         {
           code: VEHICLE_PARTY_RULE_CODES.OVERLAP,
@@ -314,7 +315,7 @@ describe('RowByRowApplyRunner retries', () => {
     it('retries transient P2034 on the APPLIED update', async () => {
       let appliedUpdateAttempts = 0;
       const harness = syncPrisma(noWrite);
-      const appliedUpdate = harness.prisma.importJob.update as jest.Mock;
+      const appliedUpdate = harness.prisma.importJob.update as Mock;
       appliedUpdate.mockImplementation(async () => {
         appliedUpdateAttempts += 1;
         if (appliedUpdateAttempts <= 2) {
@@ -342,7 +343,7 @@ describe('RowByRowApplyRunner retries', () => {
     it('re-applies after retry_exhausted without duplicating row writes', async () => {
       let appliedUpdateAttempts = 0;
       const harness = syncPrisma(noWrite);
-      const appliedUpdate = harness.prisma.importJob.update as jest.Mock;
+      const appliedUpdate = harness.prisma.importJob.update as Mock;
       appliedUpdate.mockImplementation(
         async (args: {
           data: {
@@ -405,9 +406,9 @@ describe('RowByRowApplyRunner retries', () => {
 
     it('rethrows persistent P2034 without marking the job FAILED or the row ERROR', async () => {
       const worker = createWorker();
-      const rowUpdate = jest.fn();
-      const updateMany = jest.fn();
-      const transaction = jest.fn(async () => {
+      const rowUpdate = vi.fn();
+      const updateMany = vi.fn();
+      const transaction = vi.fn(async () => {
         throw p2034();
       });
       const prisma = {
@@ -420,7 +421,7 @@ describe('RowByRowApplyRunner retries', () => {
             status: ImportJobStatus.APPLYING,
             totals_json: emptyTotals(1),
           }),
-          update: jest.fn(),
+          update: vi.fn(),
         },
         importJobRow: { update: rowUpdate },
       };
@@ -446,7 +447,7 @@ describe('RowByRowApplyRunner retries', () => {
     it('rethrows P2034 from finish findFirst without marking the job FAILED', async () => {
       const worker = createWorker();
       let jobStatus: ImportJobStatus = ImportJobStatus.APPLYING;
-      const updateMany = jest.fn();
+      const updateMany = vi.fn();
       const tx = {
         importJob: {
           findFirst: async () => ({
@@ -471,7 +472,7 @@ describe('RowByRowApplyRunner retries', () => {
         },
         importJobRow: {
           findMany: async () => [],
-          update: jest.fn(),
+          update: vi.fn(),
         },
         externalIdMapping: { findFirst: async () => null },
       };
@@ -484,9 +485,9 @@ describe('RowByRowApplyRunner retries', () => {
           findFirst: async () => {
             throw p2034();
           },
-          update: jest.fn(),
+          update: vi.fn(),
         },
-        importJobRow: { update: jest.fn(), findMany: async () => [] },
+        importJobRow: { update: vi.fn(), findMany: async () => [] },
       };
       const runner = makeRunner(prisma);
 
@@ -517,7 +518,7 @@ describe('RowByRowApplyRunner retries', () => {
         }
         return originalTransaction(fn, options);
       };
-      const rowUpdate = jest.fn();
+      const rowUpdate = vi.fn();
       prisma.importJobRow.update = rowUpdate;
       const runner = makeRunner(prisma);
 
@@ -539,7 +540,7 @@ describe('RowByRowApplyRunner retries', () => {
       prisma.$transaction = async () => {
         throw p2028();
       };
-      const rowUpdate = jest.fn();
+      const rowUpdate = vi.fn();
       prisma.importJobRow.update = rowUpdate;
       const runner = makeRunner(prisma);
 

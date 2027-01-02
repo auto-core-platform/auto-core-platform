@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -50,28 +51,28 @@ function buildServices(role = 'ADMIN') {
   return {
     prisma: {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       customer: {
-        findFirst: jest.fn().mockResolvedValue(COMPLETE_CUSTOMER),
+        findFirst: vi.fn().mockResolvedValue(COMPLETE_CUSTOMER),
       },
-      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
-      employee: { findFirst: jest.fn().mockResolvedValue(null) },
-      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
-      $transaction: jest.fn(),
+      workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
+      employee: { findFirst: vi.fn().mockResolvedValue(null) },
+      vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
+      $transaction: vi.fn(),
     },
     tenantContext: {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
     },
     siteContext: {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     },
     scheduleService: {},
-    domainEventStore: { appendInTx: jest.fn() },
-    requestContext: { getTraceId: jest.fn().mockReturnValue(undefined) },
+    domainEventStore: { appendInTx: vi.fn() },
+    requestContext: { getTraceId: vi.fn().mockReturnValue(undefined) },
   } as any;
 }
 
@@ -138,7 +139,7 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
     );
 
     await expect(
-      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+      executeCreateWorkshopOrder(services, pickerlDto, vi.fn()),
     ).resolves.toBe(existingOrder);
     expect(services.prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -147,7 +148,7 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
     const services = buildServices('TECH');
 
     await expect(
-      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+      executeCreateWorkshopOrder(services, pickerlDto, vi.fn()),
     ).rejects.toThrow(ForbiddenException);
     expect(services.prisma.vehicle.findFirst).not.toHaveBeenCalled();
   });
@@ -162,7 +163,7 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
     );
 
     await expect(
-      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+      executeCreateWorkshopOrder(services, pickerlDto, vi.fn()),
     ).resolves.toBe(existingOrder);
     expect(services.prisma.workshopOrder.findFirst).toHaveBeenCalledTimes(2);
   });
@@ -174,7 +175,7 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
     );
 
     await expect(
-      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+      executeCreateWorkshopOrder(services, pickerlDto, vi.fn()),
     ).rejects.toThrow(ConflictException);
   });
 
@@ -185,7 +186,7 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
     );
 
     await expect(
-      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+      executeCreateWorkshopOrder(services, pickerlDto, vi.fn()),
     ).rejects.toThrow('connection lost');
     expect(services.prisma.workshopOrder.findFirst).toHaveBeenCalledTimes(1);
   });
@@ -197,7 +198,7 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
     );
 
     await expect(
-      executeCreateWorkshopOrder(services, plainDto, jest.fn()),
+      executeCreateWorkshopOrder(services, plainDto, vi.fn()),
     ).rejects.toThrow(ConflictException);
     expect(services.prisma.workshopOrder.findFirst).not.toHaveBeenCalled();
   });
@@ -213,7 +214,7 @@ describe('service adviser of a created order (AUT-4906)', () => {
       email: 'eva@example.com',
     });
     services.prisma.employee = {
-      findFirst: jest.fn(({ where }: { where: { role?: string } }) =>
+      findFirst: vi.fn(({ where }: { where: { role?: string } }) =>
         Promise.resolve(
           where.role === undefined || where.role === employeeRole
             ? { id: 'emp-1' }
@@ -261,7 +262,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
     });
 
     await expect(
-      executeCreateWorkshopOrder(services, plainDto, jest.fn()),
+      executeCreateWorkshopOrder(services, plainDto, vi.fn()),
     ).rejects.toMatchObject({
       status: 400,
       response: { code: 'CUSTOMER_BLOCKED_ORDERS' },
@@ -279,7 +280,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
     services.prisma.$transaction.mockResolvedValueOnce({ id: 'wo-1' });
 
     await expect(
-      executeCreateWorkshopOrder(services, plainDto, jest.fn()),
+      executeCreateWorkshopOrder(services, plainDto, vi.fn()),
     ).resolves.toEqual({ id: 'wo-1' });
   });
 
@@ -299,7 +300,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
           overrideCustomerBlock: true,
           blockOverrideReason: 'Ausnahme',
         },
-        jest.fn(),
+        vi.fn(),
       ),
     ).rejects.toMatchObject({
       status: 403,
@@ -314,18 +315,18 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       role: 'OWNER',
     });
     services.auditService = {
-      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+      recordTenantMutation: vi.fn().mockResolvedValue(undefined),
     };
     services.prisma.customer.findFirst.mockResolvedValue({
       ...COMPLETE_CUSTOMER,
       block_level: 'ALL',
       block_reason: 'Zahlungsverzug',
     });
-    services.prisma.$queryRaw = jest
+    services.prisma.$queryRaw = vi
       .fn()
       .mockResolvedValue([{ id: 'site-1', is_active: true }]);
-    services.prisma.workshopOrder.findMany = jest.fn().mockResolvedValue([]);
-    services.prisma.workshopOrder.create = jest
+    services.prisma.workshopOrder.findMany = vi.fn().mockResolvedValue([]);
+    services.prisma.workshopOrder.create = vi
       .fn()
       .mockResolvedValue({ id: 'wo-99' });
     services.prisma.$transaction.mockImplementation(
@@ -340,7 +341,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
           overrideCustomerBlock: true,
           blockOverrideReason: 'Barzahlung vereinbart',
         },
-        jest.fn().mockResolvedValue('WO-99'),
+        vi.fn().mockResolvedValue('WO-99'),
       ),
     ).resolves.toMatchObject({ id: 'wo-99' });
     // AUT-1960: the acceptance carries the odometer over to the vehicle, tenant-scoped.
@@ -372,7 +373,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       role: 'OWNER',
     });
     services.auditService = {
-      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+      recordTenantMutation: vi.fn().mockResolvedValue(undefined),
     };
     services.prisma.customer.findFirst.mockResolvedValue({
       ...COMPLETE_CUSTOMER,
@@ -391,7 +392,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
           overrideCustomerBlock: true,
           blockOverrideReason: 'Barzahlung vereinbart',
         },
-        jest.fn(),
+        vi.fn(),
       ),
     ).resolves.toBe(existingOrder);
     expect(services.prisma.$transaction).not.toHaveBeenCalled();
@@ -416,7 +417,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       role: 'OWNER',
     });
     services.auditService = {
-      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+      recordTenantMutation: vi.fn().mockResolvedValue(undefined),
     };
     services.prisma.customer.findFirst.mockResolvedValue({
       ...COMPLETE_CUSTOMER,
@@ -438,7 +439,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
           overrideCustomerBlock: true,
           blockOverrideReason: 'Barzahlung vereinbart',
         },
-        jest.fn(),
+        vi.fn(),
       ),
     ).resolves.toBe(existingOrder);
     expect(services.auditService.recordTenantMutation).toHaveBeenCalledWith(
@@ -475,7 +476,7 @@ describe('executeCreateWorkshopOrder §57a order at another site', () => {
     const services = servicesWithOtherSite(otherSiteOrder);
 
     await expect(
-      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+      executeCreateWorkshopOrder(services, pickerlDto, vi.fn()),
     ).rejects.toMatchObject({
       response: {
         code: 'PICKERL_ORDER_AT_OTHER_SITE',
@@ -515,7 +516,7 @@ describe('executeCreateWorkshopOrder §57a order at another site', () => {
         executeCreateWorkshopOrder(
           services,
           { ...pickerlDto, confirmPickerlOtherSite: confirm },
-          jest.fn(),
+          vi.fn(),
         ),
       ).rejects.toThrow('stop');
       expect(services.prisma.$transaction).toHaveBeenCalledTimes(1);
@@ -543,7 +544,7 @@ describe('executeCreateWorkshopOrder incomplete customer identity (AUT-2479)', (
       });
 
       await expect(
-        executeCreateWorkshopOrder(services, plainDto, jest.fn()),
+        executeCreateWorkshopOrder(services, plainDto, vi.fn()),
       ).rejects.toMatchObject({
         status: 422,
         response: { code: 'CUSTOMER_IDENTITY_INCOMPLETE', missingFields },
@@ -556,23 +557,23 @@ describe('executeCreateWorkshopOrder incomplete customer identity (AUT-2479)', (
 describe('executeCreateWorkshopOrder taking over an appointment (AUT-4623)', () => {
   const takeOver = async (billToCustomerId?: string | null) => {
     const services = buildServices();
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const deletePrinted = jest.fn().mockResolvedValue({ count: 0 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const deletePrinted = vi.fn().mockResolvedValue({ count: 0 });
     const tx = {
       workshopRepairOrder: { deleteMany: deletePrinted },
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({ mileage: 100 }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ mileage: 100 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
-      customer: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopTask: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopTaskLineItem: { findMany: vi.fn().mockResolvedValue([]) },
+      customer: { findFirst: vi.fn().mockResolvedValue(null) },
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'wo-7' }]),
-        findFirst: jest
+        findMany: vi.fn().mockResolvedValue([{ id: 'wo-7' }]),
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'wo-7', bill_to_customer_id: 'leasing-1' }),
         updateMany,
@@ -584,7 +585,7 @@ describe('executeCreateWorkshopOrder taking over an appointment (AUT-4623)', () 
     const order = await executeCreateWorkshopOrder(
       services,
       { ...plainDto, scheduledOrderId: 'wo-7', billToCustomerId },
-      jest.fn(),
+      vi.fn(),
     );
     return { order, updateMany, deletePrinted };
   };
@@ -644,7 +645,7 @@ describe('§57a ticked at intake (AUT-3922)', () => {
 
   it('refuses the tick for a role that may not create §57a orders', async () => {
     await expect(
-      executeCreateWorkshopOrder(buildServices('TECH'), intakeDto, jest.fn()),
+      executeCreateWorkshopOrder(buildServices('TECH'), intakeDto, vi.fn()),
     ).rejects.toThrow(ForbiddenException);
   });
 });

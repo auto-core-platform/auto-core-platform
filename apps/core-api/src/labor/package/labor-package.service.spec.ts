@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   NotFoundException,
@@ -23,30 +24,30 @@ function versionInput(
 
 function build() {
   const tx = {
-    brand: { findFirst: jest.fn().mockResolvedValue({ id: 1 }) },
+    brand: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
     laborOperation: {
-      count: jest.fn().mockResolvedValue(1),
-      findMany: jest.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(1),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     catalogItem: {
-      count: jest.fn().mockResolvedValue(1),
-      findMany: jest.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(1),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     laborPackage: {
-      create: jest.fn().mockResolvedValue({ id: 'pkg-1' }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: vi.fn().mockResolvedValue({ id: 'pkg-1' }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     laborPackageVersion: {
-      create: jest.fn().mockResolvedValue({ id: 'ver-1' }),
-      findFirst: jest.fn().mockResolvedValue({ id: 'ver-1' }),
-      findMany: jest.fn().mockResolvedValue([]),
-      aggregate: jest.fn().mockResolvedValue({ _max: { version: 2 } }),
-      update: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: vi.fn().mockResolvedValue({ id: 'ver-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'ver-1' }),
+      findMany: vi.fn().mockResolvedValue([]),
+      aggregate: vi.fn().mockResolvedValue({ _max: { version: 2 } }),
+      update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     laborPackageItem: {
-      createMany: jest.fn(),
-      deleteMany: jest.fn(),
+      createMany: vi.fn(),
+      deleteMany: vi.fn(),
     },
   };
   const record = {
@@ -60,29 +61,29 @@ function build() {
     versions: [],
   };
   const prisma = {
-    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+    $transaction: vi.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
     laborPackage: {
-      findFirst: jest.fn().mockResolvedValue(record),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue(record),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
-    vehicle: { findFirst: jest.fn() },
+    vehicle: { findFirst: vi.fn() },
     site: {
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     brand: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
   const service = new LaborPackageService(
     prisma as never,
     tenantContext as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
   );
   return { service, tx, prisma };
 }
@@ -212,7 +213,7 @@ describe('LaborPackageService', () => {
 
   it('maps a duplicate code to LABOR_PACKAGE_CODE_TAKEN', async () => {
     const { service, prisma } = build();
-    (prisma.$transaction as jest.Mock).mockRejectedValue(
+    (prisma.$transaction as Mock).mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('dup', {
         code: 'P2002',
         clientVersion: 'x',

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { STALE_PROPOSAL_TARGET_MESSAGE } from '../pending-action-executor/pending-action-executor.util.js';
 import {
   ORDER_CANCELLED_MESSAGE,

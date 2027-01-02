@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -12,17 +13,17 @@ describe('VehicleFileService stock-vehicle site isolation (S33)', () => {
     siteIds: string[],
   ) {
     const documents = {
-      list: jest.fn().mockResolvedValue([]),
+      list: vi.fn().mockResolvedValue([]),
     } as unknown as VehicleDocumentService;
     const prisma = {
-      vehicle: { findFirst: jest.fn().mockResolvedValue(vehicle) },
-      workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicle: { findFirst: vi.fn().mockResolvedValue(vehicle) },
+      workshopMedia: { findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService;
     const siteContext = {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(siteIds),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(siteIds),
     } as unknown as SiteContextService;
     const service = new VehicleFileService(
       prisma,

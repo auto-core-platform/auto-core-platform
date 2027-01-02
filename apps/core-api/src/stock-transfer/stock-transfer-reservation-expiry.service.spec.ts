@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { StockTransferReservationExpiryService } from './stock-transfer-reservation-expiry.service.js';
 
 describe('StockTransferReservationExpiryService (AUT-3548)', () => {
@@ -6,25 +7,25 @@ describe('StockTransferReservationExpiryService (AUT-3548)', () => {
   function setup() {
     const tx = {
       stockTransferReservation: {
-        updateManyAndReturn: jest.fn().mockResolvedValue([]),
+        updateManyAndReturn: vi.fn().mockResolvedValue([]),
       },
     };
     const prisma = {
-      $transaction: jest.fn(async (run: (client: typeof tx) => unknown) =>
+      $transaction: vi.fn(async (run: (client: typeof tx) => unknown) =>
         run(tx),
       ),
     };
     const systemPrisma = {
       tenant: {
-        findMany: jest.fn().mockResolvedValue([{ id: 't-1' }, { id: 't-2' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 't-1' }, { id: 't-2' }]),
       },
-      withCronJobLock: jest.fn(async (_job: string, run: () => unknown) => {
+      withCronJobLock: vi.fn(async (_job: string, run: () => unknown) => {
         await run();
         return true;
       }),
     };
     const requestContext = {
-      runAsWorker: jest.fn((_tenant: string, run: () => unknown) => run()),
+      runAsWorker: vi.fn((_tenant: string, run: () => unknown) => run()),
     };
     const service = new StockTransferReservationExpiryService(
       prisma as never,

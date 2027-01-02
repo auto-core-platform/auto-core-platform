@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   loadLaborResolveContext,
@@ -84,7 +85,7 @@ describe('price-group rate valid on the service date (AUT-2144)', () => {
   });
 
   it('the resolve context asks for the rate of the given date, tenant-scoped', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
+    const findFirst = vi.fn().mockResolvedValue({
       labor_price_group: {
         hourly_rate: base,
         is_active: true,
@@ -116,7 +117,7 @@ describe('price-group rate valid on the service date (AUT-2144)', () => {
   });
 
   it('uses the base rate when no change applies yet', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
+    const findFirst = vi.fn().mockResolvedValue({
       labor_price_group: { hourly_rate: base, is_active: true, rates: [] },
     });
     const context = await loadLaborResolveContext(

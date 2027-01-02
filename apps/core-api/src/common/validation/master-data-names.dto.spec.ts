@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { CreateBayDto, UpdateBayDto } from '../../bay/dto/bay.dto.js';
 import { CreateLaborCategoryDto } from '../../labor/dto/labor-category.dto.js';

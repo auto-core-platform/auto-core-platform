@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Readable } from 'node:stream';
 import { openImportSourceRows } from './import-error-report.source.js';
 import { buildImportErrorReportCsv } from './import-job.serializer.js';

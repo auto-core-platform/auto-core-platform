@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
 import type { TenantMemberRole } from '@prisma/client';
 import { PermissionResolver } from '../permissions/permission-resolver.js';

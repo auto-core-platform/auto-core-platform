@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { text } from 'node:stream/consumers';
 import { createImportErrorReportStream } from './import-error-report.stream.js';
 
@@ -15,7 +16,7 @@ describe('createImportErrorReportStream without the uploaded file', () => {
             },
           ]),
       } as never,
-      storage: { openReadStream: jest.fn() },
+      storage: { openReadStream: vi.fn() },
       tenantId: 'tenant',
       job: {
         id: 'job',

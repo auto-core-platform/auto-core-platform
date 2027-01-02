@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { LeaveDayPart, LeaveRequestStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -80,7 +81,7 @@ describe('planner mechanic days (AUT-4144)', () => {
   let capacity: WorkshopCapacityService;
 
   beforeEach(async () => {
-    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    vi.useFakeTimers({ now: NOW, toNotFake: ['nextTick', 'setImmediate'] });
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkshopPlannerService,
@@ -89,7 +90,7 @@ describe('planner mechanic days (AUT-4144)', () => {
           provide: PrismaService,
           useValue: {
             ...mockPrisma,
-            domainEvent: { findMany: jest.fn().mockResolvedValue([]) },
+            domainEvent: { findMany: vi.fn().mockResolvedValue([]) },
           },
         },
         workshopTenantProvider,
@@ -97,7 +98,7 @@ describe('planner mechanic days (AUT-4144)', () => {
         {
           provide: WorkshopSettingsService,
           useValue: {
-            getSettingsForSite: jest.fn().mockResolvedValue(settings),
+            getSettingsForSite: vi.fn().mockResolvedValue(settings),
           },
         },
       ],
@@ -145,7 +146,7 @@ describe('planner mechanic days (AUT-4144)', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   const plannerDays = (from: string, to: string, bayId?: string) =>

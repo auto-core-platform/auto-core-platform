@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import {
   buildWriteExecution,
@@ -12,7 +13,7 @@ const PROPOSE_TOOLS = MCP_WRITE_TOOL_NAMES.filter(
 );
 
 const agentProposalReads = {
-  agentProposal: { findFirst: jest.fn().mockResolvedValue(null) },
+  agentProposal: { findFirst: vi.fn().mockResolvedValue(null) },
 };
 
 describe('MCP propose/request tools without dry_run (AUT-2646)', () => {
@@ -54,9 +55,9 @@ describe('MCP propose/request tools without dry_run (AUT-2646)', () => {
           callback({
             agentProposal: {
               create: fixture.txAgentProposalCreate,
-              findFirst: jest.fn().mockResolvedValue(null),
+              findFirst: vi.fn().mockResolvedValue(null),
             },
-            $executeRaw: jest.fn().mockResolvedValue(1),
+            $executeRaw: vi.fn().mockResolvedValue(1),
           }),
       );
       Object.assign(fixture.mockPrisma, agentProposalReads);

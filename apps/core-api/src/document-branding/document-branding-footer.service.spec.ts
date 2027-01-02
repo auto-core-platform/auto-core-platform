@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { DocumentBrandingFooterService } from './document-branding-footer.service.js';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from './theme-v1.js';
@@ -17,29 +18,29 @@ const entity = {
 
 function setup(profile: { active_theme: unknown; draft_theme: unknown }) {
   const db = {
-    legalEntity: { findFirst: jest.fn().mockResolvedValue(entity) },
+    legalEntity: { findFirst: vi.fn().mockResolvedValue(entity) },
     auditLog: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ before: { address_street: 'Landstraße 12' } }]),
     },
     documentBrandProfile: {
-      findFirst: jest.fn().mockResolvedValue(profile),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(profile),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
   };
   const profiles = {
-    withLockedProfile: jest.fn(
+    withLockedProfile: vi.fn(
       (
         _id: string,
         action: (tx: unknown, row: unknown, tenant: string) => unknown,
       ) => action(db, { id: 'p1', revision: 4, ...profile }, 'tenant-1'),
     ),
-    readResponse: jest.fn().mockResolvedValue({ revision: 5 }),
+    readResponse: vi.fn().mockResolvedValue({ revision: 5 }),
   };
   const service = new DocumentBrandingFooterService(
     db as never,

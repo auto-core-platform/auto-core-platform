@@ -303,6 +303,8 @@ test('classifyChangedFiles excludes production source files and classifies test 
     'A\tapps/core-api/test/helpers/invoice.helper.ts',
     'A\tapps/core-api/test/support/seed.ts',
     'M\tapps/core-api/test/jest-esm-setup.ts',
+    'M\tapps/core-api/test/vitest-setup.ts',
+    'M\tapps/core-api/vitest.config.ts',
     'M\tapps/core-web/src/pages/InvoicePage.tsx',
     'A\tapps/core-web/src/pages/InvoicePage.test.tsx',
     'A\tapps/core-web/e2e/invoice.spec.ts',
@@ -318,6 +320,8 @@ test('classifyChangedFiles excludes production source files and classifies test 
     'apps/core-api/test/helpers/invoice.helper.ts',
     'apps/core-api/test/support/seed.ts',
     'apps/core-api/test/jest-esm-setup.ts',
+    'apps/core-api/test/vitest-setup.ts',
+    'apps/core-api/vitest.config.ts',
     'apps/core-web/scripts/vitest-forks-files.ts',
   ])
   assert.equal(classified.filesToCopy.includes('apps/core-api/src/sales/invoice.service.ts'), false)
@@ -364,6 +368,31 @@ test('buildSuiteSpecs prepares both build:e2e and build:pwa and runs all Playwri
     'e2e/pwa-shell.spec.ts',
   ])
   assert.equal(calls[2].env.PLAYWRIGHT_JSON_OUTPUT_NAME, '/tmp/reports/frontend-e2e.json')
+})
+
+test('buildSuiteSpecs runs backend unit specs with the runner of the working tree', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bug-reg-runner-'))
+  try {
+    const calls = []
+    const fakeExec = (cmd, args) => {
+      calls.push([cmd, ...args].join(' '))
+      return 0
+    }
+    const classified = classifyChangedFiles(parseGitNameStatus('M\tapps/core-api/src/a.spec.ts'))
+    const run = () => buildSuiteSpecs(dir, classified, '/reports', fakeExec)[0].run('/reports/unit.json')
+
+    run()
+    mkdirSync(path.join(dir, 'apps/core-api'), { recursive: true })
+    writeFileSync(path.join(dir, 'apps/core-api/vitest.config.ts'), '')
+    run()
+
+    assert.deepEqual(calls, [
+      'npm test --workspace=core-api -- --ci --runInBand --json --outputFile=/reports/unit.json src/a.spec.ts',
+      'npx --workspace=core-api vitest run --maxWorkers=1 --reporter=json --outputFile=/reports/unit.json src/a.spec.ts',
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('buildSuiteSpecs splits backend E2E files into processes of at most four and migrates once', () => {
@@ -445,6 +474,28 @@ test('evaluateBaseRunResults rejects suite-level load errors without assertion f
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('parseRunnerJsonReport counts a failed beforeAll of Vitest as a failed test, as Jest does', () => {
+  const parse = (statuses) =>
+    parseRunnerJsonReport(
+      'backend-unit',
+      JSON.stringify({
+        testResults: [
+          {
+            name: 'apps/core-api/src/a.spec.ts',
+            status: 'failed',
+            message: '',
+            assertionResults: statuses.map((status, index) => ({ status, fullName: `test ${index}` })),
+          },
+        ],
+      }),
+    )
+
+  const hookFailed = parse(['passed', 'skipped', 'skipped'])
+  assert.deepEqual(hookFailed.failedTests.map(({ name }) => name), ['test 1'])
+  assert.deepEqual(hookFailed.failedSuites, [])
+  assert.equal(parse(['passed']).failedSuites.length, 1)
 })
 
 test('parseRunnerJsonReport handles Playwright JSON and evaluateBaseRunResults catches runner errors', () => {

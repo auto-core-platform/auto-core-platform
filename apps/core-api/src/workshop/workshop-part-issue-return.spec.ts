@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { PartsReservationStatus, Prisma } from '@prisma/client';
 import {
   allocateIssuedReturn,
@@ -56,10 +57,10 @@ function run(
     locationId: 'bin-2',
   })),
 ) {
-  const updateMany = jest.fn().mockResolvedValue({ count: updated });
-  const recordTransactions = jest.fn().mockResolvedValue([]);
+  const updateMany = vi.fn().mockResolvedValue({ count: updated });
+  const recordTransactions = vi.fn().mockResolvedValue([]);
   // A slice without a booking counts as imported.
-  const findFirst = jest.fn(
+  const findFirst = vi.fn(
     ({ where }: { where: { workshop_task_line_item_id: string } }) =>
       Promise.resolve(
         slices.find(
@@ -69,34 +70,34 @@ function run(
       ),
   );
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     partsReservation: {
       findFirst,
-      findMany: jest.fn().mockResolvedValue(slices),
+      findMany: vi.fn().mockResolvedValue(slices),
       updateMany,
     },
-    inventoryTransaction: { findMany: jest.fn().mockResolvedValue(rows) },
+    inventoryTransaction: { findMany: vi.fn().mockResolvedValue(rows) },
     externalIdMapping: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'map-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'map-1' }),
     },
     site: {
-      findFirstOrThrow: jest.fn().mockResolvedValue({ legal_entity_id: null }),
+      findFirstOrThrow: vi.fn().mockResolvedValue({ legal_entity_id: null }),
     },
-    invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
-    storageLocation: { findFirst: jest.fn().mockResolvedValue({ id: 'bin' }) },
+    invoiceItem: { findFirst: vi.fn().mockResolvedValue(null) },
+    storageLocation: { findFirst: vi.fn().mockResolvedValue({ id: 'bin' }) },
   };
   const result = returnIssuedPartsToBins(tx as never, {
     tenantId: 'tenant-1',
     siteId: 'site-1',
     ledger: { recordTransactions } as never,
-    valuation: { resolveLastEk: jest.fn() },
+    valuation: { resolveLastEk: vi.fn() },
     returns,
   });
   return { result, updateMany, recordTransactions, findFirst };
 }
 
 /** What was booked back onto the issue rows, without the moves into the bin. */
-const returnedRows = (recordTransactions: jest.Mock) =>
+const returnedRows = (recordTransactions: Mock) =>
   (recordTransactions.mock.calls[0][0] as Array<Record<string, unknown>>)
     .filter((booking) => booking.type === 'WORKSHOP_CONSUMPTION')
     .map((booking) => ({
@@ -206,7 +207,7 @@ describe('returnIssuedPartsToBins (AUT-4826)', () => {
     await result;
 
     const data = updateMany.mock.calls.map(
-      ([call]: [{ data: Record<string, unknown> }]) => call.data,
+      ([call]: { data: Record<string, unknown> }[]) => call.data,
     );
     expect(data[0]).toMatchObject({
       status: PartsReservationStatus.CANCELLED,
@@ -254,7 +255,7 @@ describe('returnIssuedPartsToBins (AUT-4826)', () => {
 
     expect(
       recordTransactions.mock.calls.map(
-        ([bookings]: [Array<{ type: string; partsReservationId: string }>]) =>
+        ([bookings]: { type: string; partsReservationId: string }[][]) =>
           bookings.map((row) => [row.type, row.partsReservationId]),
       ),
     ).toEqual([

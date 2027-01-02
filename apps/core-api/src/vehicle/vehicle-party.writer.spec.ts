@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma, VehicleRecordSource } from '@prisma/client';
 import {
@@ -29,20 +30,20 @@ const row = (overrides: Record<string, unknown> = {}) => ({
 function buildTx(rows: ReturnType<typeof row>[]) {
   return {
     vehicle: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ customer_id: null }),
     },
-    customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-b' }) },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
-    customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
+    customer: { findFirst: vi.fn().mockResolvedValue({ id: 'cust-b' }) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
+    customFieldDefinition: { findMany: vi.fn().mockResolvedValue([]) },
     vehicleParty: {
-      findMany: jest.fn().mockResolvedValue(rows),
-      findFirst: jest.fn().mockResolvedValue(rows[0] ?? null),
-      create: jest
+      findMany: vi.fn().mockResolvedValue(rows),
+      findFirst: vi.fn().mockResolvedValue(rows[0] ?? null),
+      create: vi
         .fn()
         .mockImplementation(({ data }) => ({ id: 'new', ...data })),
-      update: jest.fn().mockResolvedValue({}),
-      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      update: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }

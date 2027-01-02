@@ -1,13 +1,20 @@
-import { describe, expect, it, jest, beforeEach } from '@jest/globals';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockedFunction,
+} from 'vitest';
 import { ScheduledJobService } from './scheduled-job.service.js';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
 describe('ScheduledJobService', () => {
   let service: ScheduledJobService;
   let mockScheduledJobRun: {
-    upsert: jest.MockedFunction<any>;
-    updateMany: jest.MockedFunction<any>;
-    findUnique: jest.MockedFunction<any>;
+    upsert: MockedFunction<any>;
+    updateMany: MockedFunction<any>;
+    findUnique: MockedFunction<any>;
   };
   let mockSystemPrisma: SystemPrismaService;
 
@@ -15,11 +22,11 @@ describe('ScheduledJobService', () => {
 
   beforeEach(() => {
     mockScheduledJobRun = {
-      upsert: jest
+      upsert: vi
         .fn<() => Promise<any>>()
         .mockResolvedValue({ job_name: 'import-job-row-purge' }),
-      updateMany: jest.fn(),
-      findUnique: jest.fn(),
+      updateMany: vi.fn(),
+      findUnique: vi.fn(),
     };
     mockSystemPrisma = {
       scheduledJobRun: mockScheduledJobRun,

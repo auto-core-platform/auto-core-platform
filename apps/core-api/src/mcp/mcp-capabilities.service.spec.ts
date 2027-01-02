@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { ResolvedAgentPolicyRule } from '../agent-policy/agent-policy.types.js';
 import {

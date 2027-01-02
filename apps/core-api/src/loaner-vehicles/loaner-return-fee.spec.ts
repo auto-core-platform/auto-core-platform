@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -49,62 +58,62 @@ const customerTask = {
 function setup(options: {
   orderId: string | null;
   orderStatus?: string;
-  assertWriteAccess?: jest.Mock;
+  assertWriteAccess?: Mock;
   split?: boolean;
   tasks?: unknown[];
 }) {
-  const lineCreate = jest.fn().mockResolvedValue({ id: 'line-1' });
-  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-  const vehicleUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const lineCreate = vi.fn().mockResolvedValue({ id: 'line-1' });
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+  const vehicleUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
   const tx = {
     vehicle: { updateMany: vehicleUpdateMany },
     loanerBooking: {
       updateMany,
-      findFirstOrThrow: jest
+      findFirstOrThrow: vi
         .fn()
         .mockResolvedValue(bookingRow(options.orderId)),
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     loanerVehicle: {
-      findFirst: jest.fn().mockResolvedValue({ status: 'ON_LOAN' }),
-      update: jest.fn().mockResolvedValue({}),
+      findFirst: vi.fn().mockResolvedValue({ status: 'ON_LOAN' }),
+      update: vi.fn().mockResolvedValue({}),
     },
     financeSettings: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ split_invoicing_enabled: options.split ?? true }),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue({
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({
         status: options.orderStatus ?? 'IN_PROGRESS',
         billing_round: 0,
       }),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue(options.tasks ?? [customerTask]),
-      create: jest.fn().mockResolvedValue({ id: 'task-new' }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue(options.tasks ?? [customerTask]),
+      create: vi.fn().mockResolvedValue({ id: 'task-new' }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     invoice: {
-      findMany: jest.fn().mockResolvedValue([] as unknown[]),
+      findMany: vi.fn().mockResolvedValue([] as unknown[]),
     },
     workshopTaskLineItem: { create: lineCreate },
     // The fee line's VAT rate: the site's country (AUT-4343).
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     revenueGroup: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: 7, name: 'Nicht steuerbar' }),
     },
-    loanerCharge: { create: jest.fn().mockResolvedValue({}) },
+    loanerCharge: { create: vi.fn().mockResolvedValue({}) },
     loanerChargeSettings: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         fuel_price_cents_per_liter: 180,
         fuel_flat_fee_cents: 1000,
         non_taxable_revenue_group_id: 7,
@@ -112,7 +121,7 @@ function setup(options: {
       }),
     },
     loanerVehicleDamage: {
-      createMany: jest
+      createMany: vi
         .fn()
         .mockImplementation(({ data }: { data: unknown[] }) =>
           Promise.resolve({ count: data.length }),
@@ -121,7 +130,7 @@ function setup(options: {
   };
   const prisma = {
     loanerBooking: {
-      findFirst: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
+      findFirst: vi.fn().mockResolvedValue(bookingRow(options.orderId)),
     },
     workshopOrder: tx.workshopOrder,
     financeSettings: tx.financeSettings,
@@ -129,17 +138,17 @@ function setup(options: {
     site: tx.site,
     revenueGroup: tx.revenueGroup,
     loanerChargeSettings: tx.loanerChargeSettings,
-    loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
-    $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    loanerVehicle: { findFirst: vi.fn().mockResolvedValue(null) },
+    $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const service = new LoanerVehiclesService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('t-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('t-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     } as never,
-    { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
-    { assertWriteAccess: options.assertWriteAccess ?? jest.fn() } as never,
+    { getSiteId: vi.fn().mockResolvedValue('s-1') } as never,
+    { assertWriteAccess: options.assertWriteAccess ?? vi.fn() } as never,
   );
   return { service, lineCreate, updateMany, vehicleUpdateMany, prisma, tx };
 }
@@ -492,7 +501,7 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
   });
 
   it('answers 403 on preview and return for roles without write access', async () => {
-    const deny = jest.fn(() => {
+    const deny = vi.fn(() => {
       throw new ForbiddenException();
     });
     const { service, prisma, lineCreate } = setup({

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -13,43 +14,43 @@ const PDF = Buffer.from('%PDF-1.4 supplier bill');
 
 describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
   let prisma: {
-    purchaseInvoice: { findFirst: jest.Mock; updateMany: jest.Mock };
-    site: { findMany: jest.Mock };
+    purchaseInvoice: { findFirst: Mock; updateMany: Mock };
+    site: { findMany: Mock };
   };
   let storage: {
-    publishImmutableObject: jest.Mock;
-    getPdfStream: jest.Mock;
+    publishImmutableObject: Mock;
+    getPdfStream: Mock;
   };
   let service: PurchaseInvoiceDocumentService;
-  let audit: { recordTenantMutation: jest.Mock };
+  let audit: { recordTenantMutation: Mock };
 
   beforeEach(() => {
     process.env.INVOICE_PDF_BUCKET = 'bucket-1';
     prisma = {
       purchaseInvoice: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           status: PurchaseInvoiceStatus.DRAFT,
         }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       site: {
-        findMany: jest.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
       },
     };
     storage = {
-      publishImmutableObject: jest.fn().mockResolvedValue({}),
-      getPdfStream: jest.fn(),
+      publishImmutableObject: vi.fn().mockResolvedValue({}),
+      getPdfStream: vi.fn(),
     };
-    audit = { recordTenantMutation: jest.fn() };
-    (prisma as { $transaction?: unknown }).$transaction = jest.fn(
+    audit = { recordTenantMutation: vi.fn() };
+    (prisma as { $transaction?: unknown }).$transaction = vi.fn(
       (run: (tx: unknown) => unknown) => run(prisma),
     );
     service = new PurchaseInvoiceDocumentService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('t-1') } as never,
       storage as never,
       audit as never,
-      { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['s-1']) } as never,
+      { listAuthorizedSiteIds: vi.fn().mockResolvedValue(['s-1']) } as never,
     );
   });
 

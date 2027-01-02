@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -8,8 +9,8 @@ import { findStockAtOtherCompanySites } from './inventory-other-sites.js';
 const dec = (value: number) => new Prisma.Decimal(value);
 
 describe('findStockAtOtherCompanySites', () => {
-  const site = { findMany: jest.fn() };
-  const inventoryStock = { findMany: jest.fn() };
+  const site = { findMany: vi.fn() };
+  const inventoryStock = { findMany: vi.fn() };
   const prisma = { site, inventoryStock } as unknown as PrismaService;
   const atp = new AtpService(
     prisma,
@@ -23,7 +24,7 @@ describe('findStockAtOtherCompanySites', () => {
   };
   const grz = { id: 'site-grz', code: 'GRZ', name: 'Graz' };
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   it('sums stock per other site of the same company, tenant-scoped, without staging/transit', async () => {
     site.findMany.mockResolvedValue([grz]);

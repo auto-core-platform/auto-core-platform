@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   assertKnownImportOptions,
   normalizeImportOptions,
@@ -26,7 +27,7 @@ describe('resolveCutoverDate (AUT-4307)', () => {
     '',
     null,
     20261231,
-  ])('refuses %p with its own code', (value) => {
+  ])('refuses %o with its own code', (value) => {
     expect(() => resolveCutoverDate(value)).toThrow(
       expect.objectContaining({
         response: expect.objectContaining({
@@ -125,7 +126,7 @@ describe('normalizeImportOptions for open orders', () => {
   });
 
   it.each(['', '01.10.2026', '2026-02-30', 20261001])(
-    'WHEN the cut-off %p is no day THEN quotes stay out',
+    'WHEN the cut-off %o is no day THEN quotes stay out',
     (from) => {
       expect(quotes({ ...wanted, open_order_quotes_from: from })).toEqual([
         undefined,
@@ -139,7 +140,7 @@ describe('normalizeImportOptions for open orders', () => {
     ['true', undefined],
     [false, undefined],
   ])(
-    'reads the choice to import cancelled orders again %p as %p',
+    'reads the choice to import cancelled orders again %o as %o',
     (value, kept) => {
       const options = { open_order_reimport_cancelled: value } as object;
       expect(

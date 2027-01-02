@@ -1,3 +1,12 @@
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { createHash } from 'node:crypto';
 import type { Customer } from '@prisma/client';
 import type { DryRunRowResult } from '../import/import.types.js';
@@ -75,47 +84,47 @@ type Harness = ReturnType<typeof buildHarness>;
 
 function buildHarness(options: {
   tier: 'AUTO' | 'PROPOSE' | 'HUMAN_ONLY';
-  decide?: jest.Mock;
+  decide?: Mock;
   tenantMode?: string | null;
   shadowEnabled?: boolean;
 }) {
   const prisma = {
     tenant: {
-      findUnique: jest
+      findUnique: vi
         .fn()
         .mockResolvedValue({ decision_apply_mode: options.tenantMode ?? null }),
     },
-    customer: { findMany: jest.fn().mockResolvedValue([customerRecord()]) },
+    customer: { findMany: vi.fn().mockResolvedValue([customerRecord()]) },
     importJobRow: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      groupBy: jest
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      groupBy: vi
         .fn()
         .mockResolvedValue([{ action: 'UPDATE', _count: { _all: 1 } }]),
     },
     importJob: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         totals_json: { rows: 1, create: 1, update: 0, skip: 0, error: 0 },
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    documentBrandAsset: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    $transaction: jest.fn(
+    documentBrandAsset: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    $transaction: vi.fn(
       async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma),
     ),
   };
   const shadow = {
     resolveTraceId: () => TRACE_ID,
-    isShadowEnabled: jest.fn().mockReturnValue(options.shadowEnabled ?? false),
-    scheduleShadow: jest.fn(),
-    writeShadowRecord: jest.fn().mockResolvedValue(undefined),
+    isShadowEnabled: vi.fn().mockReturnValue(options.shadowEnabled ?? false),
+    scheduleShadow: vi.fn(),
+    writeShadowRecord: vi.fn().mockResolvedValue(undefined),
   };
-  const decide = options.decide ?? jest.fn().mockResolvedValue(null);
+  const decide = options.decide ?? vi.fn().mockResolvedValue(null);
   const provider = {
     providerId: 'openrouter-jev',
     decide,
   } as unknown as DecisionProvider;
   const policy = {
-    evaluateAction: jest.fn().mockResolvedValue({
+    evaluateAction: vi.fn().mockResolvedValue({
       tier: options.tier,
       reasons: [`base_tier_${options.tier.toLowerCase()}`],
       rule_id: 'rule-1',
@@ -123,10 +132,10 @@ function buildHarness(options: {
     }),
   };
   const proposals = {
-    persistPendingAction: jest.fn().mockResolvedValue({ id: 'proposal-1' }),
+    persistPendingAction: vi.fn().mockResolvedValue({ id: 'proposal-1' }),
   };
   const actionLog = {
-    record: jest.fn().mockResolvedValue({ id: 'log-1', traceId: TRACE_ID }),
+    record: vi.fn().mockResolvedValue({ id: 'log-1', traceId: TRACE_ID }),
   };
   const hooks = new DecisionUseCaseHooksService(
     shadow as never,
@@ -176,7 +185,7 @@ function documentText(text: string) {
 
 describe('DecisionLiveApplyService', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     process.env = { ...ORIGINAL_ENV, NODE_ENV: 'test', DECISION_APPLY_MODE: 'live' };
     delete process.env.DECISION_LIVE_OPT_IN;
     delete process.env.DECISION_SHADOW_ENABLED;
@@ -255,7 +264,7 @@ describe('DecisionLiveApplyService', () => {
     it('AUTO: adopts the suggested customer, updates totals and logs the trace', async () => {
       const { service, prisma, decide, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
 
       const result = await service.applyCustomerImportDecisions(
@@ -295,7 +304,7 @@ describe('DecisionLiveApplyService', () => {
     });
 
     it('sends only redacted input to the provider and never personal data', async () => {
-      const decide = jest.fn().mockResolvedValue(suggestion('choice_1'));
+      const decide = vi.fn().mockResolvedValue(suggestion('choice_1'));
       const { service, actionLog } = buildHarness({ tier: 'AUTO', decide });
 
       await service.applyCustomerImportDecisions(importParams([ambiguousRow(1)]));
@@ -313,7 +322,7 @@ describe('DecisionLiveApplyService', () => {
     it('PROPOSE: writes nothing to the rows and creates a pending action', async () => {
       const { service, prisma, proposals, actionLog } = buildHarness({
         tier: 'PROPOSE',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
 
       await service.applyCustomerImportDecisions(importParams([ambiguousRow(1)]));
@@ -339,7 +348,7 @@ describe('DecisionLiveApplyService', () => {
     it('HUMAN_ONLY: never applies or proposes, and logs the refusal', async () => {
       const { service, prisma, proposals, actionLog } = buildHarness({
         tier: 'HUMAN_ONLY',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
 
       const result = await service.applyCustomerImportDecisions(
@@ -364,7 +373,7 @@ describe('DecisionLiveApplyService', () => {
     it('AUTO: a row that changed since the dry run is left alone and logged as a fallback', async () => {
       const harness = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
       harness.prisma.importJobRow.updateMany.mockResolvedValueOnce({ count: 0 });
 
@@ -389,7 +398,7 @@ describe('DecisionLiveApplyService', () => {
       process.env.DECISION_HTTP_TIMEOUT_MS = '20';
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn(() => new Promise<never>(() => undefined)),
+        decide: vi.fn(() => new Promise<never>(() => undefined)),
       });
 
       const result = await service.applyCustomerImportDecisions(
@@ -409,7 +418,7 @@ describe('DecisionLiveApplyService', () => {
     it('falls back when the provider throws, and logs no provider message', async () => {
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockRejectedValue(new Error('upstream secret detail')),
+        decide: vi.fn().mockRejectedValue(new Error('upstream secret detail')),
       });
 
       await service.applyCustomerImportDecisions(importParams([ambiguousRow(1)]));
@@ -432,7 +441,7 @@ describe('DecisionLiveApplyService', () => {
     ])('falls back on %s', async (_label, choice) => {
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion(choice)),
+        decide: vi.fn().mockResolvedValue(suggestion(choice)),
       });
 
       await service.applyCustomerImportDecisions(importParams([ambiguousRow(1)]));
@@ -449,7 +458,7 @@ describe('DecisionLiveApplyService', () => {
     it('keeps the rules outcome when the suggestion is create_new on a CREATE row', async () => {
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_2')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_2')),
       });
 
       await service.applyCustomerImportDecisions(importParams([ambiguousRow(1)]));
@@ -476,7 +485,7 @@ describe('DecisionLiveApplyService', () => {
       // Candidates are [stored customer (choice_1), same-file row 1 (choice_2)].
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_2')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_2')),
       });
 
       await service.applyCustomerImportDecisions(
@@ -495,7 +504,7 @@ describe('DecisionLiveApplyService', () => {
     it('loads only the calling tenant customers', async () => {
       const { service, prisma } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
 
       await service.applyCustomerImportDecisions(importParams([ambiguousRow(1)]));
@@ -506,7 +515,7 @@ describe('DecisionLiveApplyService', () => {
     });
 
     it('calls the provider once and reuses the suggestion for the shadow row', async () => {
-      const decide = jest.fn().mockResolvedValue(suggestion('choice_1'));
+      const decide = vi.fn().mockResolvedValue(suggestion('choice_1'));
       const { service, shadow } = buildHarness({
         tier: 'PROPOSE',
         decide,
@@ -528,7 +537,7 @@ describe('DecisionLiveApplyService', () => {
     it('never throws into the import when the audit write fails', async () => {
       const harness = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
       harness.actionLog.record.mockRejectedValueOnce(new Error('db down'));
 
@@ -555,7 +564,7 @@ describe('DecisionLiveApplyService', () => {
     it('AUTO: sets the document type on a READY asset and logs the trace', async () => {
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Lieferschein')),
+        decide: vi.fn().mockResolvedValue(suggestion('Lieferschein')),
       });
 
       await service.applyDocumentSortForAsset(documentText('Hallo Werkstatt'));
@@ -584,7 +593,7 @@ describe('DecisionLiveApplyService', () => {
     it('AUTO: a second decision never overwrites a type that is already set', async () => {
       const harness = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Lieferschein')),
+        decide: vi.fn().mockResolvedValue(suggestion('Lieferschein')),
       });
       harness.prisma.documentBrandAsset.updateMany.mockResolvedValueOnce({
         count: 0,
@@ -603,7 +612,7 @@ describe('DecisionLiveApplyService', () => {
     it('PROPOSE: creates a pending action and leaves the asset untouched', async () => {
       const { service, prisma, proposals, actionLog } = buildHarness({
         tier: 'PROPOSE',
-        decide: jest.fn().mockResolvedValue(suggestion('Kostenvoranschlag')),
+        decide: vi.fn().mockResolvedValue(suggestion('Kostenvoranschlag')),
       });
 
       await service.applyDocumentSortForAsset(documentText('Hallo'));
@@ -625,7 +634,7 @@ describe('DecisionLiveApplyService', () => {
     });
 
     it('HUMAN_ONLY: sends no text to the provider, never applies or proposes', async () => {
-      const decide = jest.fn().mockResolvedValue(suggestion('Fahrzeugschein'));
+      const decide = vi.fn().mockResolvedValue(suggestion('Fahrzeugschein'));
       const { service, prisma, proposals, actionLog } = buildHarness({
         tier: 'HUMAN_ONLY',
         decide,
@@ -642,7 +651,7 @@ describe('DecisionLiveApplyService', () => {
     it('falls back on a type outside the allowed list', async () => {
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Mietvertrag')),
+        decide: vi.fn().mockResolvedValue(suggestion('Mietvertrag')),
       });
 
       await service.applyDocumentSortForAsset(documentText('Hallo'));
@@ -660,7 +669,7 @@ describe('DecisionLiveApplyService', () => {
       process.env.DECISION_HTTP_TIMEOUT_MS = '20';
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn(() => new Promise<never>(() => undefined)),
+        decide: vi.fn(() => new Promise<never>(() => undefined)),
       });
 
       await service.applyDocumentSortForAsset(documentText('Hallo'));
@@ -694,7 +703,7 @@ describe('DecisionLiveApplyService', () => {
     it('sends the signals and a redacted excerpt to Jev, never the raw identifiers', async () => {
       const { service, decide } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Sonstiges')),
+        decide: vi.fn().mockResolvedValue(suggestion('Sonstiges')),
       });
 
       await service.applyDocumentSortForAsset(documentText(MEMO));
@@ -710,7 +719,7 @@ describe('DecisionLiveApplyService', () => {
     it('caps the excerpt at the excerpt limit however long the document', async () => {
       const { service, decide } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Sonstiges')),
+        decide: vi.fn().mockResolvedValue(suggestion('Sonstiges')),
       });
 
       await service.applyDocumentSortForAsset(
@@ -725,7 +734,7 @@ describe('DecisionLiveApplyService', () => {
     it('audits the excerpt as its length and hash, never its text', async () => {
       const { service, decide, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Sonstiges')),
+        decide: vi.fn().mockResolvedValue(suggestion('Sonstiges')),
       });
 
       await service.applyDocumentSortForAsset(documentText(MEMO));
@@ -756,7 +765,7 @@ describe('DecisionLiveApplyService', () => {
     it('writes the same audit form to the shadow row when shadow logging is on', async () => {
       const { service, shadow } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Sonstiges')),
+        decide: vi.fn().mockResolvedValue(suggestion('Sonstiges')),
         shadowEnabled: true,
       });
 
@@ -780,7 +789,7 @@ describe('DecisionLiveApplyService', () => {
     it('AUTO: applies a type Jev finds in text with no heuristic keyword', async () => {
       const { service, prisma, actionLog } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Rechnung')),
+        decide: vi.fn().mockResolvedValue(suggestion('Rechnung')),
       });
 
       await service.applyDocumentSortForAsset(documentText(MEMO));
@@ -796,7 +805,7 @@ describe('DecisionLiveApplyService', () => {
     it('PROPOSE: creates a pending action for a type Jev finds in text with no heuristic keyword', async () => {
       const { service, prisma, proposals, actionLog } = buildHarness({
         tier: 'PROPOSE',
-        decide: jest.fn().mockResolvedValue(suggestion('Rechnung')),
+        decide: vi.fn().mockResolvedValue(suggestion('Rechnung')),
       });
 
       await service.applyDocumentSortForAsset(documentText(MEMO));
@@ -821,7 +830,7 @@ describe('DecisionLiveApplyService', () => {
     });
 
     it('HUMAN_ONLY: sends nothing for text with no heuristic keyword', async () => {
-      const decide = jest.fn().mockResolvedValue(suggestion('Rechnung'));
+      const decide = vi.fn().mockResolvedValue(suggestion('Rechnung'));
       const { service, prisma, proposals } = buildHarness({
         tier: 'HUMAN_ONLY',
         decide,
@@ -838,7 +847,7 @@ describe('DecisionLiveApplyService', () => {
     it('keeps the provider rationale out of the shadow row, because it can quote the excerpt', async () => {
       const { service, shadow } = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue({
+        decide: vi.fn().mockResolvedValue({
           ...suggestion('Sonstiges'),
           rationale: 'Quotes Synthetic Customer and Synthetic Street 1.',
         }),
@@ -861,7 +870,7 @@ describe('DecisionLiveApplyService', () => {
     it('AUTO: a job that left DRY_RUN_DONE during the Jev wait rolls the rows back and logs apply_failed', async () => {
       const harness = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
       harness.prisma.importJob.updateMany.mockResolvedValueOnce({ count: 0 });
 
@@ -885,7 +894,7 @@ describe('DecisionLiveApplyService', () => {
     it('AUTO: a failed transaction changes nothing and logs apply_failed', async () => {
       const harness = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
       harness.prisma.importJobRow.updateMany.mockRejectedValueOnce(
         new Error('deadlock detected'),
@@ -911,7 +920,7 @@ describe('DecisionLiveApplyService', () => {
     it('PROPOSE: a failed proposal write is logged as a fallback, not a proposal', async () => {
       const harness = buildHarness({
         tier: 'PROPOSE',
-        decide: jest.fn().mockResolvedValue(suggestion('choice_1')),
+        decide: vi.fn().mockResolvedValue(suggestion('choice_1')),
       });
       harness.proposals.persistPendingAction.mockRejectedValueOnce(
         new Error('insert failed'),
@@ -932,7 +941,7 @@ describe('DecisionLiveApplyService', () => {
     it('document sort AUTO: a failed write is logged as a fallback and never throws', async () => {
       const harness = buildHarness({
         tier: 'AUTO',
-        decide: jest.fn().mockResolvedValue(suggestion('Lieferschein')),
+        decide: vi.fn().mockResolvedValue(suggestion('Lieferschein')),
       });
       harness.prisma.documentBrandAsset.updateMany.mockRejectedValueOnce(
         new Error('connection lost'),

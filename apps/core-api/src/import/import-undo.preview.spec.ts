@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -59,8 +60,8 @@ describe('ImportUndoPreviewService', () => {
 
   beforeEach(() => {
     mockTenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'admin-user',
         role: 'ADMIN',
       }),
@@ -68,18 +69,18 @@ describe('ImportUndoPreviewService', () => {
 
     mockPrisma = {
       importJob: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
       importJobRow: {
-        findMany: jest.fn(),
-        findFirst: jest.fn().mockResolvedValue({ row_no: 1 }),
+        findMany: vi.fn(),
+        findFirst: vi.fn().mockResolvedValue({ row_no: 1 }),
       },
       catalogPriceHistory: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'cph-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'cph-1' }),
       },
     };
     for (const model of GUARD_MODELS) {
-      mockPrisma[model] = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrisma[model] = { findMany: vi.fn().mockResolvedValue([]) };
     }
 
     service = new ImportUndoPreviewService(mockTenantContext, mockPrisma);

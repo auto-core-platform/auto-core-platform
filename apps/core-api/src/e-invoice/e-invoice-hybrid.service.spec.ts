@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { resolveSecretKek } from '../common/crypto/secret-envelope.js';
 import type { DocumentBrandingAssetStorage } from '../document-branding/document-branding-asset-storage.js';
@@ -49,8 +49,8 @@ describe('EInvoiceHybridService', () => {
     const invoiceId = options.invoiceSnapshot ? 'invoice-1' : null;
     const snapshot =
       options.invoiceSnapshot ?? creditSnapshot(options.branding);
-    const updateMany = jest.fn<(args: unknown) => Promise<unknown>>();
-    const render = jest
+    const updateMany = vi.fn<(args: unknown) => Promise<unknown>>();
+    const render = vi
       .fn<InvoicePdfRenderer['render']>()
       .mockRejectedValue(options.failure ?? new Error('stop after render'));
     const document = {

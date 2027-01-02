@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import { WeeklyReportDataService } from '../reports/weekly-report/weekly-report-data.service.js';
 import {
@@ -48,7 +48,7 @@ function setup() {
     invoice('car', '1000.00', { vehicle_sale_id: 'vs' }),
     invoice('counter', '10.00'),
   ];
-  const getRevenueReport = jest.fn((params: GetRevenueReportParams) =>
+  const getRevenueReport = vi.fn((params: GetRevenueReportParams) =>
     Promise.resolve(
       aggregateRevenueReport({
         period: { from: params.from, to: params.to, timezone: TIME_ZONE },
@@ -86,12 +86,12 @@ function setup() {
   };
   const prisma = {
     site: {
-      findFirst: jest.fn(() =>
+      findFirst: vi.fn(() =>
         Promise.resolve({ id: 'site-1', name: 'Main', timezone: TIME_ZONE }),
       ),
     },
     invoice: {
-      findMany: jest.fn(() =>
+      findMany: vi.fn(() =>
         Promise.resolve(
           invoices.map((row, index) => ({
             id: row.id,
@@ -104,7 +104,7 @@ function setup() {
       ),
     },
     creditNote: {
-      findMany: jest.fn(() =>
+      findMany: vi.fn(() =>
         Promise.resolve([
           {
             id: 'credit',
@@ -115,8 +115,8 @@ function setup() {
         ]),
       ),
     },
-    workshopOrder: { findMany: jest.fn(() => Promise.resolve([])) },
-    auditLog: { findMany: jest.fn(() => Promise.resolve([])) },
+    workshopOrder: { findMany: vi.fn(() => Promise.resolve([])) },
+    auditLog: { findMany: vi.fn(() => Promise.resolve([])) },
   };
   const tenantContext = { getTenantId: () => Promise.resolve('tenant-1') };
   const service = new RevenueStatementService(
@@ -238,13 +238,13 @@ describe('RevenueStatementService (AUT-4415)', () => {
   });
 
   it('defaults to today at the site', async () => {
-    jest.useFakeTimers({ now: new Date('2026-03-09T23:30:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2026-03-09T23:30:00.000Z') });
     try {
       const { service } = setup();
       const result = await service.getStatement({});
       expect(result.period).toEqual({ from: '2026-03-10', to: '2026-03-10' });
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 });

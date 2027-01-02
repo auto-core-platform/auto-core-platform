@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import {
   PartsReservationKind,
   PartsReservationStatus,
@@ -18,222 +19,222 @@ import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
 
 export const mockPrisma = {
-  brand: { findFirst: jest.fn() },
-  vehicleMakeAlias: { findFirst: jest.fn() },
-  notificationOutbox: { createMany: jest.fn() },
+  brand: { findFirst: vi.fn() },
+  vehicleMakeAlias: { findFirst: vi.fn() },
+  notificationOutbox: { createMany: vi.fn() },
   vehicleNotice: {
-    findMany: jest.fn(),
-    updateMany: jest.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
-  auditLog: { create: jest.fn(), findFirst: jest.fn() },
-  workshopEstimate: { findFirst: jest.fn(), findMany: jest.fn() },
-  workshopSafetyDefect: { findMany: jest.fn(), updateMany: jest.fn() },
-  laborEntry: { findMany: jest.fn() },
-  externalIdMapping: { findMany: jest.fn() },
+  auditLog: { create: vi.fn(), findFirst: vi.fn() },
+  workshopEstimate: { findFirst: vi.fn(), findMany: vi.fn() },
+  workshopSafetyDefect: { findMany: vi.fn(), updateMany: vi.fn() },
+  laborEntry: { findMany: vi.fn() },
+  externalIdMapping: { findMany: vi.fn() },
   financeSettings: {
-    upsert: jest.fn(),
-    findFirst: jest.fn(),
-    updateMany: jest.fn(),
-    update: jest.fn(),
+    upsert: vi.fn(),
+    findFirst: vi.fn(),
+    updateMany: vi.fn(),
+    update: vi.fn(),
   },
   customer: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    create: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
   },
   vehicle: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    create: jest.fn(),
-    upsert: jest.fn(),
-    updateMany: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+    upsert: vi.fn(),
+    updateMany: vi.fn(),
   },
   vehicleParty: {
-    findMany: jest.fn(),
-    create: jest.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
   },
   workshopOrder: {
-    create: jest.fn(),
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    findFirstOrThrow: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
-    delete: jest.fn(),
-    deleteMany: jest.fn(),
+    create: vi.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findFirstOrThrow: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
   site: {
-    findFirst: jest.fn(),
-    findFirstOrThrow: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
+    findFirst: vi.fn(),
+    findFirstOrThrow: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
   legalEntity: {
-    create: jest.fn(),
-    findFirst: jest.fn(),
+    create: vi.fn(),
+    findFirst: vi.fn(),
   },
   tenant: {
-    findFirst: jest.fn(),
+    findFirst: vi.fn(),
   },
   workshopOpeningHour: {
-    findMany: jest.fn(),
-    createMany: jest.fn(),
-    updateMany: jest.fn(),
+    findMany: vi.fn(),
+    createMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   workshopHoliday: {
-    createMany: jest.fn(),
-    findMany: jest.fn(),
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    deleteMany: jest.fn(),
+    createMany: vi.fn(),
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    deleteMany: vi.fn(),
   },
   workshopBookingRequest: {
-    findMany: jest.fn(),
+    findMany: vi.fn(),
   },
   workshopAppointmentType: {
-    findMany: jest.fn().mockResolvedValue([]),
+    findMany: vi.fn().mockResolvedValue([]),
   },
   leaveRequest: {
-    findMany: jest.fn(),
+    findMany: vi.fn(),
   },
   employeeProductivity: {
-    findMany: jest.fn().mockResolvedValue([]),
+    findMany: vi.fn().mockResolvedValue([]),
   },
   bay: {
-    findMany: jest.fn(),
-    findFirst: jest.fn(),
-    updateMany: jest.fn(),
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+    updateMany: vi.fn(),
   },
   employee: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
   },
   tyreSet: {
-    findMany: jest.fn(),
+    findMany: vi.fn(),
   },
   tyreMeasurement: {
-    groupBy: jest.fn(),
-    findMany: jest.fn(),
+    groupBy: vi.fn(),
+    findMany: vi.fn(),
   },
   storageLocation: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    createMany: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    createMany: vi.fn(),
   },
-  standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
+  standardFee: { findFirst: vi.fn().mockResolvedValue(null) },
   workshopTask: {
-    findFirstOrThrow: jest.fn(),
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    create: jest.fn(),
-    delete: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
-    deleteMany: jest.fn(),
+    findFirstOrThrow: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    delete: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
   catalogItem: {
-    findMany: jest.fn(),
+    findMany: vi.fn(),
   },
   vehicleLedgerEntry: {
-    findFirst: jest.fn(),
+    findFirst: vi.fn(),
   },
   catalogItemDefaultLocation: {
-    findMany: jest.fn().mockResolvedValue([]),
+    findMany: vi.fn().mockResolvedValue([]),
   },
   inventoryStock: {
-    findMany: jest.fn(),
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
   },
   inventoryTransaction: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
   },
   user: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
   },
   tenantMember: {
-    findFirst: jest.fn(),
+    findFirst: vi.fn(),
   },
   siteMembership: {
-    findFirst: jest.fn(),
+    findFirst: vi.fn(),
   },
   partsReservation: {
-    findMany: jest.fn(),
-    create: jest.fn(),
-    updateMany: jest.fn(),
-    deleteMany: jest.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
   invoice: { findMany: () => Promise.resolve([]) },
   workshopTaskLineItem: {
-    deleteMany: jest.fn(),
-    createMany: jest.fn(),
-    findMany: jest.fn(),
-    updateMany: jest.fn(),
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   workshopCheckIn: {
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
   },
   inspectionTemplate: {
-    findFirst: jest.fn(),
+    findFirst: vi.fn(),
   },
   workshopInspection: {
-    findFirst: jest.fn(),
-    findMany: jest.fn().mockResolvedValue([]),
-    create: jest.fn(),
-    deleteMany: jest.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    create: vi.fn(),
+    deleteMany: vi.fn(),
   },
   workshopInspectionItem: {
-    findMany: jest.fn(),
-    count: jest.fn().mockResolvedValue(0),
+    findMany: vi.fn(),
+    count: vi.fn().mockResolvedValue(0),
   },
   workshopMedia: {
-    findMany: jest.fn(),
-    findFirst: jest.fn(),
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
   },
   laborOperation: {
-    count: jest.fn(),
-    findMany: jest.fn(async () => []),
+    count: vi.fn(),
+    findMany: vi.fn(async () => []),
   },
-  laborCategory: { findMany: jest.fn(async () => []) },
-  $queryRaw: jest.fn(),
-  $executeRaw: jest.fn(),
-  $transaction: jest.fn(),
+  laborCategory: { findMany: vi.fn(async () => []) },
+  $queryRaw: vi.fn(),
+  $executeRaw: vi.fn(),
+  $transaction: vi.fn(),
 };
 
 export const mockInvoices = {
-  createDraftInvoice: jest.fn(),
+  createDraftInvoice: vi.fn(),
 };
 
 export const mockLedgerService = {
-  recordTransactions: jest.fn(),
+  recordTransactions: vi.fn(),
 };
 
 export const mockVehicleLedger = {
-  append: jest.fn(),
-  completeStockPrep: jest.fn(),
+  append: vi.fn(),
+  completeStockPrep: vi.fn(),
 };
 
 export const mockTenantContext = {
-  getTenantId: jest
+  getTenantId: vi
     .fn()
     .mockResolvedValue('00000000-0000-0000-0000-000000000001'),
-  getRequiredTenantId: jest
+  getRequiredTenantId: vi
     .fn()
     .mockReturnValue('00000000-0000-0000-0000-000000000001'),
-  getAuthenticatedUser: jest.fn().mockReturnValue({
+  getAuthenticatedUser: vi.fn().mockReturnValue({
     userId: 'u-1',
     email: 'admin@example.com',
     tenantId: '00000000-0000-0000-0000-000000000001',
@@ -242,12 +243,12 @@ export const mockTenantContext = {
 };
 
 export const mockSiteContext = {
-  getSiteId: jest.fn().mockResolvedValue('site-1'),
-  listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+  getSiteId: vi.fn().mockResolvedValue('site-1'),
+  listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
 };
 
 export function resetWorkshopMocks() {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   mockSiteContext.getSiteId.mockResolvedValue('site-1');
   mockSiteContext.listAuthorizedSiteIds.mockResolvedValue(['site-1']);
   mockPrisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
@@ -302,7 +303,7 @@ export const workshopVehicleLedgerProvider = {
 };
 export const workshopPositionPlanProvider = {
   provide: WorkshopPositionPlanService,
-  useValue: { fulfillDeferredReservationsOnIntake: jest.fn() },
+  useValue: { fulfillDeferredReservationsOnIntake: vi.fn() },
 };
 
 export {

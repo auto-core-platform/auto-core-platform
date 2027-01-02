@@ -1,7 +1,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { ApiRootModule } from '../api-root.module.js';
@@ -89,7 +89,7 @@ describe('legacy/new decision matrix', () => {
     const membership = memberRow(null);
     const prisma = {
       tenantMember: {
-        findFirst: jest
+        findFirst: vi
           .fn<(args: object) => Promise<object | null>>()
           .mockResolvedValue(membership),
       },

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -8,39 +9,39 @@ import { DocumentBrandingExtractionRecoveryService } from './document-branding-e
 
 describe('DocumentBrandingExtractionRecoveryService', () => {
   const systemPrisma = {
-    tenant: { findMany: jest.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
+    tenant: { findMany: vi.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
     ...cronJobLockTestStub(),
   } as unknown as SystemPrismaService;
   const requestContext = new RequestContextService();
   const prisma = {
     documentBrandExtraction: {
-      findMany: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
   } as unknown as PrismaService;
   const transaction = {
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'entity-1', is_active: true }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'entity-1', is_active: true }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     documentBrandExtraction: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-    invoiceBrandAssetReference: { findFirst: jest.fn().mockResolvedValue(null) },
-    documentBrandAsset: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+    invoiceBrandAssetReference: { findFirst: vi.fn().mockResolvedValue(null) },
+    documentBrandAsset: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
   };
-  const tasks = { enqueue: jest.fn().mockResolvedValue(undefined) } as unknown as DocumentBrandingExtractionTaskService;
+  const tasks = { enqueue: vi.fn().mockResolvedValue(undefined) } as unknown as DocumentBrandingExtractionTaskService;
   let service: DocumentBrandingExtractionRecoveryService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    (systemPrisma.tenant.findMany as jest.Mock).mockResolvedValue([
+    vi.clearAllMocks();
+    (systemPrisma.tenant.findMany as Mock).mockResolvedValue([
       { id: 'tenant-1' },
     ]);
-    (prisma.documentBrandExtraction.findMany as jest.Mock)
+    (prisma.documentBrandExtraction.findMany as Mock)
       .mockResolvedValueOnce([
         {
           id: 'job-1',
@@ -51,8 +52,8 @@ describe('DocumentBrandingExtractionRecoveryService', () => {
       ])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
-    (prisma.documentBrandExtraction.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
-    (prisma.$transaction as jest.Mock).mockImplementation((callback) => callback(transaction));
+    (prisma.documentBrandExtraction.updateMany as Mock).mockResolvedValue({ count: 1 });
+    (prisma.$transaction as Mock).mockImplementation((callback) => callback(transaction));
     transaction.documentBrandExtraction.updateMany.mockResolvedValue({ count: 1 });
     transaction.documentBrandAsset.updateMany.mockResolvedValue({ count: 1 });
     service = new DocumentBrandingExtractionRecoveryService(
@@ -65,12 +66,12 @@ describe('DocumentBrandingExtractionRecoveryService', () => {
 
   it('runs recover without ambient tenant context', async () => {
     expect(TenantContextStorage.getUser()).toBeUndefined();
-    (systemPrisma.tenant.findMany as jest.Mock).mockResolvedValue([
+    (systemPrisma.tenant.findMany as Mock).mockResolvedValue([
       { id: 'tenant-1' },
       { id: 'tenant-2' },
     ]);
     const tenantIdsAtQuery: Array<string | undefined> = [];
-    (prisma.documentBrandExtraction.findMany as jest.Mock)
+    (prisma.documentBrandExtraction.findMany as Mock)
       .mockReset()
       .mockImplementation(() => {
         tenantIdsAtQuery.push(TenantContextStorage.getUser()?.tenantId);
@@ -103,7 +104,7 @@ describe('DocumentBrandingExtractionRecoveryService', () => {
   });
 
   it('marks expired third-attempt leases failed without requeueing', async () => {
-    (prisma.documentBrandExtraction.findMany as jest.Mock)
+    (prisma.documentBrandExtraction.findMany as Mock)
       .mockReset()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
@@ -132,7 +133,7 @@ describe('DocumentBrandingExtractionRecoveryService', () => {
   });
 
   it('starts the derived logo grace period when an expired proposal releases its last reference', async () => {
-    (prisma.documentBrandExtraction.findMany as jest.Mock)
+    (prisma.documentBrandExtraction.findMany as Mock)
       .mockReset()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])

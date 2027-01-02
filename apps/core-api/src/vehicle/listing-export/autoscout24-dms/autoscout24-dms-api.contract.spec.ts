@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { FakeAutoscout24DmsListingPublisherAdapter } from './autoscout24-dms-fake.adapter.js';
 import { Autoscout24DmsAdapterError } from './autoscout24-dms-api.types.js';

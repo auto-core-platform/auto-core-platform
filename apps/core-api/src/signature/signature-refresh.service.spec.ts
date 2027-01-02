@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpException } from '@nestjs/common';
 import { SignatureRefreshService } from './signature-refresh.service.js';
 import { SignatureProviderError } from './signature-provider.port.js';
@@ -25,15 +26,15 @@ function setup(
     connections: [makeConnection(options.connection)],
   });
   const refresher = {
-    refresh: jest
+    refresh: vi
       .fn()
       .mockResolvedValue({ observation: 'PENDING', cancelled: false }),
   };
   const health = {
-    recordProviderFailure: jest.fn().mockResolvedValue(undefined),
+    recordProviderFailure: vi.fn().mockResolvedValue(undefined),
   };
   const credentials = {
-    resolve: jest
+    resolve: vi
       .fn()
       .mockReturnValue({ baseUrl: 'b', userId: 'u', apiKey: 'k' }),
   };
@@ -55,7 +56,7 @@ const statusOf = (promise: Promise<unknown>) =>
 
 describe('SignatureRefreshService', () => {
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('refreshes the folder of one request and returns the stored state', async () => {
     const { refresher, service } = setup();

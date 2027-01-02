@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
@@ -23,20 +24,20 @@ describe('McpToolHandlerService write input validation', () => {
   const draftWithDraftStatus = { ...validDraft, status: 'DRAFT' };
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
-  let writePipeline: { run: jest.Mock };
+  let agentActionLog: { record: Mock };
+  let writePipeline: { run: Mock };
 
   beforeEach(() => {
     agentActionLog = {
-      record: jest.fn().mockResolvedValue({ id: 'log-1', traceId: 'trace-1' }),
+      record: vi.fn().mockResolvedValue({ id: 'log-1', traceId: 'trace-1' }),
     };
-    writePipeline = { run: jest.fn() };
+    writePipeline = { run: vi.fn() };
     const pendingActionExecutors = {
-      resolve: jest.fn().mockReturnValue({
+      resolve: vi.fn().mockReturnValue({
         actionType: 'workshop_order.create',
-        buildPolicyContext: jest.fn().mockResolvedValue({}),
-        execute: jest.fn(),
-        buildResultSummary: jest.fn(),
+        buildPolicyContext: vi.fn().mockResolvedValue({}),
+        execute: vi.fn(),
+        buildResultSummary: vi.fn(),
       }),
     };
     const unused = {} as never;

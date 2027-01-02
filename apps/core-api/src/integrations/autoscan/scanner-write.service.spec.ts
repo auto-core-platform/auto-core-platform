@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   DUPLICATE_MAX_GAP_MS,
@@ -18,16 +19,16 @@ const input: ScannerWriteInput = {
 
 function setup(earlier: { id: string; committed_at: Date } | null) {
   const tx = {
-    $executeRaw: jest.fn().mockResolvedValue(1),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     scannerWrite: {
-      findFirst: jest.fn().mockResolvedValue(earlier),
-      create: jest.fn().mockResolvedValue({}),
+      findFirst: vi.fn().mockResolvedValue(earlier),
+      create: vi.fn().mockResolvedValue({}),
     },
   };
   const prisma = {
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue('t-1') };
   const service = new ScannerWriteService(
     prisma as never,
     tenantContext as never,

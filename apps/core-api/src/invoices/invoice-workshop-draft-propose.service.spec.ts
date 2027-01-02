@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   CostBearer,
   DiscountType,
@@ -40,7 +41,7 @@ describe('InvoiceWorkshopDraftProposeService split invoicing guard (AUT-640)', (
   it('refuses to propose a draft for an order with warranty, goodwill or internal work', async () => {
     const prisma = {
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'wo-1',
           purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
           tasks: [
@@ -54,8 +55,8 @@ describe('InvoiceWorkshopDraftProposeService split invoicing guard (AUT-640)', (
     };
     const service = new InvoiceWorkshopDraftProposeService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
       {} as never,
     );
     await expect(
@@ -87,7 +88,7 @@ describe('InvoiceWorkshopDraftProposeService lines digest (AUT-4354)', () => {
     };
     const prisma = {
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'wo-1',
           site_id: 'site-1',
           status: WorkshopOrderStatus.COMPLETED,
@@ -105,14 +106,14 @@ describe('InvoiceWorkshopDraftProposeService lines digest (AUT-4354)', () => {
           invoices,
         }),
       },
-      site: { findFirst: jest.fn().mockResolvedValue(null) },
-      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+      site: { findFirst: vi.fn().mockResolvedValue(null) },
+      financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+      revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
     };
     return new InvoiceWorkshopDraftProposeService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
       {} as never,
     );
   };

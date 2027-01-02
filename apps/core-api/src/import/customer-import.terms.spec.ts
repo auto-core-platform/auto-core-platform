@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   keepsStoredBlock,
   planBlockUpdate,
@@ -95,7 +96,7 @@ describe('readCustomerTermsFields', () => {
     ['payment_terms_days', '-1'],
     ['payment_terms_days', '366'],
     ['payment_terms_text', 'x'.repeat(1001)],
-  ])('rejects an invalid %s (%p)', (field, value) => {
+  ])('rejects an invalid %s (%o)', (field, value) => {
     expect(read({ [field]: value }).issues).toEqual([
       expect.objectContaining({ code: 'IMPORT_VALUE_INVALID', field }),
     ]);
@@ -126,7 +127,7 @@ describe('planBlockUpdate', () => {
   });
 
   it.each([{}, { block_level: 'NONE' }, invoicing])(
-    'never removes or lowers a stored block (%p)',
+    'never removes or lowers a stored block (%o)',
     (payload) => {
       expect(planBlockUpdate(blocked, payload, {})).toEqual({});
     },

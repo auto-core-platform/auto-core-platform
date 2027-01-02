@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AgentActionLogAuthorization } from './agent-action-log.authorization.js';
@@ -10,7 +11,7 @@ describe('AgentActionLogAuthorization', () => {
     role?: string;
   }) =>
     ({
-      getAuthenticatedUser: jest.fn().mockReturnValue(user),
+      getAuthenticatedUser: vi.fn().mockReturnValue(user),
     }) as unknown as TenantContextService;
 
   it('allows OWNER and ADMIN roles', () => {
@@ -44,7 +45,7 @@ describe('AgentActionLogAuthorization', () => {
 
   it('rejects unauthenticated user', () => {
     const noUserContext = ({
-      getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+      getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
     }) as unknown as TenantContextService;
 
     const auth = new AgentActionLogAuthorization(noUserContext);

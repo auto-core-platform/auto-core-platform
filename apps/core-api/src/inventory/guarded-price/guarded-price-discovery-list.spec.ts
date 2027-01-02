@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { catalogHitSkuHash } from '../../workshop/catalog-hit-sku.js';
 import { toOperationPart } from './guarded-price-discovery-list.js';
 import { mapInventoryPriceOperation } from './guarded-price-operation.mapper.js';

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isMcpToolAllowed, legacyAccess } from './permission-resolver.js';
 
 /** AUT-2537: the read-only estimate tools carry the REST read right (`workshop.estimate.read`). */

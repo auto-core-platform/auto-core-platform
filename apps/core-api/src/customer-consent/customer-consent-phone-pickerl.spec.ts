@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { CustomerConsentService } from './customer-consent.service.js';
 
 describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
   it('scopes communication state and consent queries to all active controller legal entities', async () => {
-    const findStateMany = jest.fn().mockResolvedValue([]);
-    const findConsentMany = jest.fn().mockResolvedValue([
+    const findStateMany = vi.fn().mockResolvedValue([]);
+    const findConsentMany = vi.fn().mockResolvedValue([
       {
         customer_id: 'cust-1',
         controller_legal_entity_id: 'le-1',
@@ -18,20 +19,20 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
         evidence: null,
       },
     ]);
-    const findCustomerMany = jest.fn().mockResolvedValue([
+    const findCustomerMany = vi.fn().mockResolvedValue([
       { id: 'cust-1', legacy_restricted_at: null, custom_fields: null },
       { id: 'cust-2', legacy_restricted_at: null, custom_fields: null },
     ]);
     const prisma = {
       customer: { findMany: findCustomerMany },
       legalEntity: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'le-1' }]),
       },
       customerCommunicationState: {
         findMany: findStateMany,
       },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
         findMany: findConsentMany,
@@ -80,16 +81,16 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
   it('returns false without throwing when tenant has zero active legal entities', async () => {
     const prisma = {
       legalEntity: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerCommunicationState: {
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
     };
 
@@ -130,23 +131,23 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     ];
     const prisma = {
       customer: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             { id: 'cust-1', legacy_restricted_at: null, custom_fields: null },
           ]),
       },
       legalEntity: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }, { id: 'le-2' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'le-1' }, { id: 'le-2' }]),
       },
       site: {
-        findFirst: jest.fn().mockImplementation(async ({ where }) => ({
+        findFirst: vi.fn().mockImplementation(async ({ where }) => ({
           legal_entity_id: where.id === 'site-a' ? 'le-1' : 'le-2',
         })),
       },
-      customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
+      customerCommunicationState: { findMany: vi.fn().mockResolvedValue([]) },
       customerConsent: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockImplementation(async ({ where }) =>
             ledger.filter((row) =>
@@ -201,7 +202,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     });
     const prisma = {
       customer: {
-        findMany: jest.fn().mockResolvedValue(
+        findMany: vi.fn().mockResolvedValue(
           ['erased', 'normal'].map((id) => ({
             id,
             legacy_restricted_at: null,
@@ -209,10 +210,10 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
           })),
         ),
       },
-      legalEntity: { findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]) },
-      customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: vi.fn().mockResolvedValue([{ id: 'le-1' }]) },
+      customerCommunicationState: { findMany: vi.fn().mockResolvedValue([]) },
       customerConsent: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             event('erased', { encrypted_address: 'ERASED' }),
@@ -240,7 +241,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
   it('rejects PHONE SOFT_OPT_IN and incomplete GRANTED proof', async () => {
     const prisma = {
       customer: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { id: 'cust-soft', legacy_restricted_at: null, custom_fields: null },
           {
             id: 'cust-incomplete',
@@ -250,16 +251,16 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
         ]),
       },
       legalEntity: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'le-1' }]),
       },
       customerCommunicationState: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             customer_id: 'cust-soft',
             controller_legal_entity_id: 'le-1',
@@ -333,7 +334,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     ];
     const prisma = {
       customer: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { id: 'cust-ok', legacy_restricted_at: null, custom_fields: {} },
           {
             id: 'cust-restricted',
@@ -353,16 +354,16 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
         ]),
       },
       legalEntity: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'le-1' }]),
       },
       customerCommunicationState: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
-        findMany: jest.fn().mockResolvedValue(ids.map(granted)),
+        findMany: vi.fn().mockResolvedValue(ids.map(granted)),
       },
     };
 
@@ -390,35 +391,35 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
 
 describe('CustomerConsentService.revokePhonePickerlConsents', () => {
   it('revokes PHONE purposes on each controller with a ledger and records actorUserId', async () => {
-    const recordTenantMutation = jest.fn();
+    const recordTenantMutation = vi.fn();
     const tx = {
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             { controller_legal_entity_id: 'le-1' },
             { controller_legal_entity_id: 'le-2' },
           ]),
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ sequence: 1, status: 'GRANTED' }),
-        create: jest.fn().mockImplementation(async ({ data }) => ({
+        create: vi.fn().mockImplementation(async ({ data }) => ({
           ...data,
           recorded_at: new Date(),
         })),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       customerCommunicationState: {
-        upsert: jest.fn(),
-        update: jest.fn(),
+        upsert: vi.fn(),
+        update: vi.fn(),
       },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+        findFirst: vi.fn().mockResolvedValue({ country_iso: 'AT' }),
       },
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([
           { id: 'state-1', revision: 1, processing_status: 'ACTIVE' },
@@ -456,34 +457,34 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
   ) {
     const tx = {
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ controller_legal_entity_id: 'le-1' }]),
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockImplementation(
             async ({ where }) => lastByPurpose[where.purpose] ?? null,
           ),
-        create: jest.fn().mockImplementation(async ({ data }) => ({
+        create: vi.fn().mockImplementation(async ({ data }) => ({
           ...data,
           recorded_at: new Date(),
         })),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
-      customerCommunicationState: { upsert: jest.fn(), update: jest.fn() },
+      customerCommunicationState: { upsert: vi.fn(), update: vi.fn() },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+        findFirst: vi.fn().mockResolvedValue({ country_iso: 'AT' }),
       },
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([
           { id: 'state-1', revision: 4, processing_status: 'ACTIVE' },
         ]),
     };
-    const recordTenantMutation = jest.fn();
+    const recordTenantMutation = vi.fn();
     const service = new CustomerConsentService(
       {} as never,
       {} as never,
@@ -557,39 +558,39 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
       siteEntities?: Record<string, string>;
     } = {},
   ) {
-    const recordTenantMutation = jest.fn();
+    const recordTenantMutation = vi.fn();
     const tx = {
       customer: {
-        findFirst: jest.fn().mockResolvedValue(options.customer ?? open),
+        findFirst: vi.fn().mockResolvedValue(options.customer ?? open),
       },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
       site: {
-        findFirst: jest.fn().mockImplementation(async ({ where }) => {
+        findFirst: vi.fn().mockImplementation(async ({ where }) => {
           const entity = options.siteEntities?.[where.id];
           return entity ? { legal_entity_id: entity } : null;
         }),
       },
       siteMembership: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue(options.memberships ?? [mainMembership]),
       },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockImplementation(
             async ({ where }) => options.lastByPurpose?.[where.purpose] ?? null,
           ),
-        create: jest.fn().mockImplementation(async ({ data }) => ({
+        create: vi.fn().mockImplementation(async ({ data }) => ({
           ...data,
           recorded_at: new Date(),
         })),
       },
-      customerCommunicationState: { upsert: jest.fn(), update: jest.fn() },
-      $queryRaw: jest.fn().mockResolvedValue([
+      customerCommunicationState: { upsert: vi.fn(), update: vi.fn() },
+      $queryRaw: vi.fn().mockResolvedValue([
         {
           id: 'state-1',
           revision: 4,
@@ -791,7 +792,7 @@ describe('CustomerConsentService.loadPhoneContactStateByCustomerIds (AUT-2539)',
   it('tells "no entry" (UNKNOWN) apart from "revoked" and "restricted" (BLOCKED)', async () => {
     const prisma = {
       customer: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           customer('none'),
           customer('granted'),
           customer('revoked'),
@@ -802,13 +803,13 @@ describe('CustomerConsentService.loadPhoneContactStateByCustomerIds (AUT-2539)',
           },
         ]),
       },
-      legalEntity: { findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]) },
-      customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: vi.fn().mockResolvedValue([{ id: 'le-1' }]) },
+      customerCommunicationState: { findMany: vi.fn().mockResolvedValue([]) },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       customerConsent: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             event('granted', 'GRANTED'),

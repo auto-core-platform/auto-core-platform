@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma, TransactionType } from '@prisma/client';
 import { InventoryValuationService } from './inventory-valuation.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -15,29 +16,29 @@ describe('InventoryValuationService', () => {
 
   beforeEach(() => {
     mockPrisma = {
-      $transaction: jest.fn((cb: (tx: any) => any) => cb(mockPrisma)),
+      $transaction: vi.fn((cb: (tx: any) => any) => cb(mockPrisma)),
       site: {
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
       inventoryTransaction: {
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
       },
       catalogItem: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
       vendorArticle: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
-      inventoryRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryRevaluation: { findMany: vi.fn().mockResolvedValue([]) },
       inventoryValuation: {
-        createMany: jest.fn(),
-        findMany: jest.fn(),
-        updateMany: jest.fn(),
-        upsert: jest.fn(),
+        createMany: vi.fn(),
+        findMany: vi.fn(),
+        updateMany: vi.fn(),
+        upsert: vi.fn(),
       },
-      $queryRaw: jest.fn().mockResolvedValue([]),
-      $executeRaw: jest.fn().mockResolvedValue(0),
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      $executeRaw: vi.fn().mockResolvedValue(0),
     };
     service = new InventoryValuationService(mockPrisma as PrismaService);
   });

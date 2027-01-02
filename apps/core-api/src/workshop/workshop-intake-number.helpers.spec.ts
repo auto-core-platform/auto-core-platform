@@ -1,8 +1,9 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateNextWorkshopOrderNumber } from './workshop-intake-number.helpers.js';
 
 describe('generateNextWorkshopOrderNumber', () => {
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   function buildDb(options: {
@@ -12,12 +13,12 @@ describe('generateNextWorkshopOrderNumber', () => {
     const prefix = options.prefix ?? 'WO-{YYYY}-';
     return {
       financeSettings: {
-        upsert: jest.fn().mockResolvedValue({}),
-        findFirst: jest
+        upsert: vi.fn().mockResolvedValue({}),
+        findFirst: vi
           .fn()
           .mockResolvedValue({ workshop_order_prefix: prefix }),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        update: jest.fn().mockResolvedValue({
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        update: vi.fn().mockResolvedValue({
           next_workshop_order_number: options.nextWorkshopOrderNumber,
           workshop_order_prefix: prefix,
         }),
@@ -26,7 +27,7 @@ describe('generateNextWorkshopOrderNumber', () => {
   }
 
   it('seeds new tenants with the {YYYY} prefix, like every other document', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
     const db = buildDb({ nextWorkshopOrderNumber: 2 });
 
     await generateNextWorkshopOrderNumber(db, 'tenant-1');
@@ -46,7 +47,7 @@ describe('generateNextWorkshopOrderNumber', () => {
   });
 
   it('numbers an order in January 2027 with WO-2027-', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
 
     await expect(
       generateNextWorkshopOrderNumber(
@@ -57,7 +58,7 @@ describe('generateNextWorkshopOrderNumber', () => {
   });
 
   it('restarts the counter when the stored sequence year differs, scoped to the tenant', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2027-01-05T10:00:00Z'));
     const db = buildDb({ nextWorkshopOrderNumber: 2 });
 
     await generateNextWorkshopOrderNumber(db, 'tenant-1');
@@ -86,7 +87,7 @@ describe('generateNextWorkshopOrderNumber', () => {
   });
 
   it('uses the Vienna calendar year at the new-year boundary', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-12-31T23:30:00Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2026-12-31T23:30:00Z'));
 
     await expect(
       generateNextWorkshopOrderNumber(
@@ -99,7 +100,7 @@ describe('generateNextWorkshopOrderNumber', () => {
   it.each(['AUF-', 'WA-'])(
     'never resets the counter for the fixed prefix %s',
     async (prefix) => {
-      jest.useFakeTimers().setSystemTime(new Date('2027-06-01T10:00:00Z'));
+      vi.useFakeTimers().setSystemTime(new Date('2027-06-01T10:00:00Z'));
       const db = buildDb({ nextWorkshopOrderNumber: 12, prefix });
 
       await expect(
@@ -110,7 +111,7 @@ describe('generateNextWorkshopOrderNumber', () => {
   );
 
   it('heals the legacy prefix WO-2026- written back by the old revision, keeping the 2026 counter', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-12-21T10:00:00Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2026-12-21T10:00:00Z'));
     const db = buildDb({ nextWorkshopOrderNumber: 101, prefix: 'WO-2026-' });
     db.financeSettings.update.mockResolvedValue({
       next_workshop_order_number: 101,
@@ -130,7 +131,7 @@ describe('generateNextWorkshopOrderNumber', () => {
   });
 
   it('keeps sequences of four or more digits intact', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2027-03-01T10:00:00Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2027-03-01T10:00:00Z'));
 
     await expect(
       generateNextWorkshopOrderNumber(

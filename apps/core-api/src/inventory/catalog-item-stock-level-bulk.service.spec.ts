@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service.js';
 import { getExplicitSiteId } from '../common/services/explicit-site.storage.js';
@@ -25,23 +26,23 @@ const level = (id: string, min: number, refill: number | null) => ({
 
 function setup(parts: object[], levels: object[], role = 'ADMIN') {
   const db = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     catalogItem: {
-      findMany: jest.fn().mockResolvedValue(parts),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue(parts),
+      updateMany: vi.fn(),
     },
     catalogItemStockLevel: {
-      findMany: jest.fn().mockResolvedValue(levels),
-      upsert: jest.fn(),
-      deleteMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue(levels),
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
     },
   };
-  const $transaction = jest.fn((run: (tx: typeof db) => unknown) => run(db));
-  const recordTenantMutation = jest.fn();
+  const $transaction = vi.fn((run: (tx: typeof db) => unknown) => run(db));
+  const recordTenantMutation = vi.fn();
   const service = new CatalogItemStockLevelBulkService(
     { ...db, $transaction } as unknown as PrismaService,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
       getAuthenticatedUser: () => ({ role }),
     } as unknown as TenantContextService,
     {

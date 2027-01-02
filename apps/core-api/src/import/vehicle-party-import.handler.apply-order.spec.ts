@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type { ImportApplyInput } from './import-type-handler.js';
@@ -5,7 +6,7 @@ import { VehiclePartyImportHandler } from './vehicle-party-import.handler.js';
 
 describe('VehiclePartyImportHandler apply row order', () => {
   it('keeps database apply_seq order during background apply batches', async () => {
-    const run = jest.fn(
+    const run = vi.fn(
       async (
         _input: ImportApplyInput,
         _entityType: ImportEntityType,
@@ -57,7 +58,7 @@ describe('VehiclePartyImportHandler apply row order', () => {
   });
 
   it('still applies updates before creates for synchronous apply', async () => {
-    const run = jest.fn(
+    const run = vi.fn(
       async (
         _input: ImportApplyInput,
         _entityType: ImportEntityType,

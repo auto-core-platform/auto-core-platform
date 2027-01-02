@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 
 const NOW = new Date('2026-12-10T10:00:00Z');
@@ -27,18 +28,18 @@ const CUSTOMER = {
 
 function setup(callbackPhone: string | null, permissions: string[] = []) {
   const tx = {
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 'db-u-1' }) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopBookingRequest: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockResolvedValue(HELD),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue(HELD),
     },
     workshopAppointmentType: {
-      findFirst: jest.fn().mockResolvedValue({ name: 'Service' }),
+      findFirst: vi.fn().mockResolvedValue({ name: 'Service' }),
     },
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'order-1',
         order_number: 'WO-1',
         notes: null,
@@ -46,12 +47,12 @@ function setup(callbackPhone: string | null, permissions: string[] = []) {
         callback_phone: callbackPhone,
         customer: CUSTOMER,
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const service = new OnlineBookingDecisionService(
     {
-      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
     } as never,
     {
       getTenantId: () => Promise.resolve('t-1'),
@@ -61,12 +62,12 @@ function setup(callbackPhone: string | null, permissions: string[] = []) {
     {} as never,
     {} as never,
     {
-      enqueueAcceptedInTx: jest.fn().mockResolvedValue({}),
-      wakeUp: jest.fn(),
+      enqueueAcceptedInTx: vi.fn().mockResolvedValue({}),
+      wakeUp: vi.fn(),
     } as never,
-    { recordTenantMutation: jest.fn() } as never,
+    { recordTenantMutation: vi.fn() } as never,
     {
-      resolve: jest
+      resolve: vi
         .fn()
         .mockResolvedValue({ permissions: new Set(permissions) }),
     } as never,
@@ -146,13 +147,13 @@ describe('OnlineBookingDecisionService attach for another person (AUT-3816)', ()
 describe('OnlineBookingDecisionService.accept save number permission (AUT-3778)', () => {
   it('answers 403 without customer.update and writes neither customer nor order', async () => {
     const { service, tx } = setup(null, ['online_booking.request.decide']);
-    const customer = { findFirst: jest.fn(), updateMany: jest.fn() };
+    const customer = { findFirst: vi.fn(), updateMany: vi.fn() };
     customer.findFirst.mockResolvedValue({ ...CUSTOMER, block_level: 'NONE' });
-    const create = jest.fn();
+    const create = vi.fn();
     Object.assign(tx, {
       customer,
       vehicle: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'veh-1', customer_id: CUSTOMER.id }),
       },
@@ -188,29 +189,29 @@ describe('OnlineBookingDecisionService and a stored further number (AUT-4905)', 
   function setupAccept(holder: typeof WORK_HOLDER) {
     const { service, tx } = setup(null, ['customer.update']);
     const customer = {
-      findFirst: jest.fn().mockResolvedValue(holder),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(holder),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
-    const createOrder = jest
+    const createOrder = vi
       .fn()
       .mockResolvedValue({ id: 'order-9', order_number: 'WO-9' });
     Object.assign(service, { createOrder });
     Object.assign(tx, {
       customer,
       vehicle: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'veh-1', customer_id: CUSTOMER.id }),
       },
-      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
       workshopAppointmentType: {
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           name: 'Service',
           seed_key: null,
           default_duration_minutes: 60,
         }),
       },
-      workshopTask: { create: jest.fn() },
+      workshopTask: { create: vi.fn() },
     });
     const accept = () =>
       service.accept(

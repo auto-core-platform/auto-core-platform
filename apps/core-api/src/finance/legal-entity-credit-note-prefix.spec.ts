@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { ensureLegalEntityFinanceSettings } from './legal-entity-finance-settings.helpers.js';
 
@@ -11,13 +12,13 @@ function createDb(others: Row[], countsCreditNotes: boolean) {
   const created: Row[] = [];
   const db = {
     legalEntityFinanceSettings: {
-      findFirst: jest.fn(() => created[0] ?? null),
-      findMany: jest.fn().mockResolvedValue(others),
-      createMany: jest.fn(({ data }: { data: Row[] }) => created.push(...data)),
+      findFirst: vi.fn(() => created[0] ?? null),
+      findMany: vi.fn().mockResolvedValue(others),
+      createMany: vi.fn(({ data }: { data: Row[] }) => created.push(...data)),
     },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
     creditNoteSequence: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(countsCreditNotes ? { id: 'seq' } : null),
     },

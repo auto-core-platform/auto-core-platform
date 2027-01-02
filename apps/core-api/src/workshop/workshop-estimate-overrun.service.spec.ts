@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -40,17 +41,17 @@ const NOTICE = {
 function prismaStub() {
   const tx = {
     workshopEstimateOverrun: {
-      createMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest.fn().mockResolvedValue({ id: 'overrun-1' }),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'overrun-1' }),
     },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
   const client = {
     workshopEstimateOverrun: {
-      findFirst: jest.fn().mockResolvedValue(STORED_ROW),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(STORED_ROW),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
+    $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
       callback(tx),
     ),
   };

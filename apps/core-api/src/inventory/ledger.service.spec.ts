@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { TransactionType, LocationType, Prisma } from '@prisma/client';
@@ -11,14 +20,14 @@ describe('LedgerService', () => {
   let service: LedgerService;
   let mockPrisma: any;
   let mockTenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
   let mockSiteContext: {
-    getSiteId: jest.Mock;
-    listAuthorizedSiteIds: jest.Mock;
+    getSiteId: Mock;
+    listAuthorizedSiteIds: Mock;
   };
-  let mockValuationService: { prepareAndLockBatch: jest.Mock };
+  let mockValuationService: { prepareAndLockBatch: Mock };
 
   const TENANT_ID = 'tenant-uuid-123';
   const ITEM_ID = 'item-uuid-1';
@@ -29,34 +38,34 @@ describe('LedgerService', () => {
 
   beforeEach(async () => {
     mockPrisma = {
-      $transaction: jest.fn((cb: (tx: any) => any) => cb(mockPrisma)),
+      $transaction: vi.fn((cb: (tx: any) => any) => cb(mockPrisma)),
       user: {
-        findFirst: jest.fn().mockResolvedValue({ id: USER_ID }),
+        findFirst: vi.fn().mockResolvedValue({ id: USER_ID }),
       },
       storageLocation: {
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
-      purchaseOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      inventoryCount: { findMany: jest.fn().mockResolvedValue([]) },
-      invoice: { findMany: jest.fn().mockResolvedValue([]) },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      salesDelivery: { findMany: jest.fn().mockResolvedValue([]) },
+      purchaseOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      inventoryCount: { findMany: vi.fn().mockResolvedValue([]) },
+      invoice: { findMany: vi.fn().mockResolvedValue([]) },
+      creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      salesDelivery: { findMany: vi.fn().mockResolvedValue([]) },
       catalogItem: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ id: 'item-uuid-1', unit: 'pcs' }]),
       },
       inventoryTransaction: {
-        createMany: jest.fn(),
-        createManyAndReturn: jest.fn((_, ..._rest) => Promise.resolve([])),
-        findMany: jest.fn(),
-        aggregate: jest.fn().mockResolvedValue({ _sum: { quantity: null } }),
+        createMany: vi.fn(),
+        createManyAndReturn: vi.fn((_, ..._rest) => Promise.resolve([])),
+        findMany: vi.fn(),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { quantity: null } }),
       },
       inventoryStock: {
-        findMany: jest.fn(),
-        findFirst: jest.fn(),
-        createMany: jest.fn(),
-        updateMany: jest.fn(),
+        findMany: vi.fn(),
+        findFirst: vi.fn(),
+        createMany: vi.fn(),
+        updateMany: vi.fn(),
       },
     };
     mockPrisma.inventoryTransaction.createManyAndReturn.mockImplementation(
@@ -70,15 +79,15 @@ describe('LedgerService', () => {
     );
 
     mockTenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: FIREBASE_UID }),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: FIREBASE_UID }),
     };
     mockSiteContext = {
-      getSiteId: jest.fn().mockResolvedValue(SITE_ID),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue([SITE_ID]),
+      getSiteId: vi.fn().mockResolvedValue(SITE_ID),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue([SITE_ID]),
     };
     mockValuationService = {
-      prepareAndLockBatch: jest.fn(
+      prepareAndLockBatch: vi.fn(
         async (
           _tx: unknown,
           _tenantId: string,
@@ -91,7 +100,7 @@ describe('LedgerService', () => {
               ? new Prisma.Decimal(b.costBasis.toString())
               : null,
           ),
-          commit: jest.fn().mockResolvedValue(undefined),
+          commit: vi.fn().mockResolvedValue(undefined),
         }),
       ),
     };
@@ -113,7 +122,7 @@ describe('LedgerService', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('recordTransactions', () => {
@@ -350,7 +359,7 @@ describe('LedgerService', () => {
           );
         },
       );
-      const commit = jest.fn().mockResolvedValue(undefined);
+      const commit = vi.fn().mockResolvedValue(undefined);
       mockValuationService.prepareAndLockBatch.mockResolvedValue({
         stampedCostBasisByIndex: [],
         commit,
@@ -674,9 +683,9 @@ describe('LedgerService', () => {
 
     it('should use provided transaction client when passed', async () => {
       const mockTx: any = {
-        user: { findFirst: jest.fn().mockResolvedValue({ id: USER_ID }) },
+        user: { findFirst: vi.fn().mockResolvedValue({ id: USER_ID }) },
         storageLocation: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: LOCATION_ID,
               site_id: SITE_ID,
@@ -686,12 +695,12 @@ describe('LedgerService', () => {
           ]),
         },
         inventoryTransaction: {
-          createManyAndReturn: jest
+          createManyAndReturn: vi
             .fn()
             .mockResolvedValue([{ seq: BigInt(1) }]),
         },
         inventoryStock: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValueOnce([])
             .mockResolvedValueOnce([
@@ -702,10 +711,10 @@ describe('LedgerService', () => {
                 quantity_on_hand: 5,
               },
             ]),
-          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         catalogItem: {
-          findMany: jest.fn().mockResolvedValue([{ id: ITEM_ID, unit: 'pcs' }]),
+          findMany: vi.fn().mockResolvedValue([{ id: ITEM_ID, unit: 'pcs' }]),
         },
       };
 
@@ -818,7 +827,7 @@ describe('LedgerService', () => {
 
   describe('recordTransaction', () => {
     it('should delegate single parameter to recordTransactions', async () => {
-      const spy = jest
+      const spy = vi
         .spyOn(service, 'recordTransactions')
         .mockResolvedValue([]);
 

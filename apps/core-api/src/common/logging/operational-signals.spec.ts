@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -34,7 +35,7 @@ function alertPattern(name: string): RegExp {
 
 /** Runs the real exception filter and returns what it logged at error level. */
 function filterErrorLines(method: string, error: unknown): string[] {
-  const logged = jest
+  const logged = vi
     .spyOn(Logger.prototype, 'error')
     .mockImplementation(() => {});
   const response = {
@@ -60,7 +61,7 @@ const prismaError = (code: string) =>
 
 describe('operations alert signals (AUT-4264)', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
@@ -93,7 +94,7 @@ describe('operations alert signals (AUT-4264)', () => {
   });
 
   it('matches a PDF that could not be queued', async () => {
-    const logger = { warn: jest.fn(), error: jest.fn() };
+    const logger = { warn: vi.fn(), error: vi.fn() };
     await expect(
       enqueueOrGeneratePdf({
         kind: 'invoice',

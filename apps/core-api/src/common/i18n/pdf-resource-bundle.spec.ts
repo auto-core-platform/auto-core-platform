@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { I18N_TRANSLATION_BUNDLE_VERSION } from './display-language.js';
 import {
   LEGACY_I18N_TRANSLATION_BUNDLE_VERSION,

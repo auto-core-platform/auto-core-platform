@@ -1,15 +1,15 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { syncKeyTagToOrder } from './workshop-key-tag.js';
 
 const SCOPE = { tenantId: 't-1', siteId: 's-1', orderId: 'wo-1' };
 
 function build(draftTag: string | null) {
-  const updateMany = jest.fn(async () => ({ count: 1 }));
-  const findFirst = jest.fn(async () =>
+  const updateMany = vi.fn(async () => ({ count: 1 }));
+  const findFirst = vi.fn(async () =>
     draftTag === null ? null : { key_tag: draftTag },
   );
   const tx = {
-    $queryRaw: jest.fn(async () => [{ id: 'wo-1' }]),
+    $queryRaw: vi.fn(async () => [{ id: 'wo-1' }]),
     workshopCheckIn: { findFirst },
     workshopOrder: { updateMany },
   } as any;

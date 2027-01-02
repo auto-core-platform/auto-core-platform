@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   assertActiveTargetSiteMembership,
@@ -13,12 +14,12 @@ describe('document-retarget.helpers', () => {
 
     beforeEach(() => {
       mockPrisma = {
-        user: { findUnique: jest.fn() },
-        tenantMember: { findFirst: jest.fn() },
-        siteMembership: { findFirst: jest.fn() },
+        user: { findUnique: vi.fn() },
+        tenantMember: { findFirst: vi.fn() },
+        siteMembership: { findFirst: vi.fn() },
       };
       mockTenantContext = {
-        getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-user-1' }),
       };
     });
 
@@ -38,7 +39,7 @@ describe('document-retarget.helpers', () => {
     });
 
     it('throws 422 when user is not authenticated', async () => {
-      mockTenantContext.getAuthenticatedUser = jest.fn().mockReturnValue(null);
+      mockTenantContext.getAuthenticatedUser = vi.fn().mockReturnValue(null);
 
       await expect(
         assertActiveTargetSiteMembership(
@@ -98,7 +99,7 @@ describe('document-retarget.helpers', () => {
 
     beforeEach(() => {
       mockTx = {
-        $queryRaw: jest.fn(),
+        $queryRaw: vi.fn(),
       };
     });
 

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { lastValueFrom, of } from 'rxjs';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
@@ -10,16 +11,16 @@ import { LaborRateChangeInterceptor } from './labor-rate-change.interceptor.js';
 
 const rate = new Prisma.Decimal(105);
 const mockPrisma = {
-  laborRateChange: { findMany: jest.fn(), deleteMany: jest.fn() },
-  laborOperation: { updateMany: jest.fn() },
-  laborCategory: { updateMany: jest.fn() },
-  $transaction: jest.fn(),
+  laborRateChange: { findMany: vi.fn(), deleteMany: vi.fn() },
+  laborOperation: { updateMany: vi.fn() },
+  laborCategory: { updateMany: vi.fn() },
+  $transaction: vi.fn(),
 };
 const prisma = mockPrisma as unknown as PrismaService;
 
 describe('planned labor rates (AUT-3443)', () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockPrisma.$transaction.mockImplementation(
       (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma),
     );

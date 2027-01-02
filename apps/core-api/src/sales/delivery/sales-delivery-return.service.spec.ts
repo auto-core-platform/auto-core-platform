@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { ReturnSalesDeliveryDto } from './dto/return-sales-delivery.dto.js';
@@ -65,26 +66,26 @@ const deadlock = () =>
 /** `$transaction` stands for the whole return; its body is covered by sales-delivery.e2e-spec.ts. */
 function setup() {
   const prisma = {
-    $transaction: jest.fn().mockResolvedValue(undefined),
-    salesDeliveryReturn: { findFirst: jest.fn().mockResolvedValue(null) },
-    salesDelivery: { findFirst: jest.fn().mockResolvedValue(delivery) },
+    $transaction: vi.fn().mockResolvedValue(undefined),
+    salesDeliveryReturn: { findFirst: vi.fn().mockResolvedValue(null) },
+    salesDelivery: { findFirst: vi.fn().mockResolvedValue(delivery) },
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ user_id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ user_id: 'user-1' }),
     },
   };
-  const locations = { findAllOfSite: jest.fn().mockResolvedValue([]) };
+  const locations = { findAllOfSite: vi.fn().mockResolvedValue([]) };
   const user = { userId: 'firebase-1', tenantId: 't-1', role: 'SALES' };
   const service = new SalesDeliveryReturnService(
     prisma as any,
     {
-      getTenantId: jest.fn().mockResolvedValue('t-1'),
+      getTenantId: vi.fn().mockResolvedValue('t-1'),
       getAuthenticatedUser: () => user,
     } as any,
-    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as any,
+    { listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']) } as any,
     {} as any,
     {} as any,
     locations as any,

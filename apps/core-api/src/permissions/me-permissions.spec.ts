@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildMePermissions } from './me-permissions.js';
 import { accessOfMember, legacyAccess } from './permission-resolver.js';
 import { memberRow } from './member-row.spec.support.js';

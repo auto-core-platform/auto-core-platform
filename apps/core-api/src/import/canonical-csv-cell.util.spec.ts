@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction, type Prisma } from '@prisma/client';
 import { loadVehicleBoundMappings } from './canonical-csv-cell.util.js';
 import type { ParsedCsv } from './csv-parse.util.js';
@@ -48,7 +49,7 @@ function fixturePrisma(entityType: ImportEntityType, fullLoad: boolean) {
     entity_id: 'other-tenant-vehicle',
     tenant_id: 'tenant-b',
   });
-  const findMany = jest.fn(
+  const findMany = vi.fn(
     async ({ where }: Prisma.ExternalIdMappingFindManyArgs) => {
       const type = where?.entity_type;
       const externalId = where?.external_id;
@@ -77,7 +78,7 @@ function fixturePrisma(entityType: ImportEntityType, fullLoad: boolean) {
       findMany: async () => [{ id: 'vehicle-id', customer_id: 'customer-id' }],
     },
     vehicleParty: {
-      findMany: jest.fn(async () => [
+      findMany: vi.fn(async () => [
         {
           id: 'stored-id',
           vehicle_id: 'vehicle-id',
@@ -109,15 +110,15 @@ function fixturePrisma(entityType: ImportEntityType, fullLoad: boolean) {
 
 describe('vehicle-bound mapping lookups', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-02-02T12:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-02-02T12:00:00Z') });
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('deduplicates trimmed keys and queries at most 1,000 keys per type at a time', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const rows = Array.from({ length: 1001 }, (_, index) => ({
       record: { id: ` row-${index} `, vehicle: ' veh ', customer: ' cust ' },
     }));
@@ -132,7 +133,7 @@ describe('vehicle-bound mapping lookups', () => {
 
     expect(
       findMany.mock.calls.map(
-        ([{ where }]: [Prisma.ExternalIdMappingFindManyArgs]) => where,
+        ([{ where }]: Prisma.ExternalIdMappingFindManyArgs[]) => where,
       ),
     ).toEqual(
       expect.arrayContaining([
@@ -160,7 +161,7 @@ describe('vehicle-bound mapping lookups', () => {
   });
 
   it('queries nothing for blank mapping keys', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await loadVehicleBoundMappings(
       { externalIdMapping: { findMany } } as never,
       input,

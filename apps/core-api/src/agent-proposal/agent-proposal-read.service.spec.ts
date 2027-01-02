@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AgentProposalStatus, WorkshopTaskStatus } from '@prisma/client';
 import { resubmitCommandId } from './agent-proposal-successor.js';
@@ -452,7 +453,7 @@ describe('AgentProposalReadService', () => {
 
   it('loads customer-waiting triage rows in one query per source', async () => {
     h.mockPrisma.workshopTask = {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'task-1',
           createdAt: new Date('2026-01-03T00:00:00.000Z'),
@@ -462,7 +463,7 @@ describe('AgentProposalReadService', () => {
       ]),
     };
     h.mockPrisma.workshopEstimateVersion = {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     };
 
     const rows = await h.reads.listCustomerWaitingTriageCandidates(tenantId, [

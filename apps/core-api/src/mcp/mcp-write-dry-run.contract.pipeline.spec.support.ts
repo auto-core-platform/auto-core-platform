@@ -1,3 +1,4 @@
+import { expect, vi, type Mock, type Mocked } from 'vitest';
 import '../workshop/workshop-estimate-send-propose.preview-install.js';
 import { AgentPolicyTier, Prisma } from '@prisma/client';
 import type { Prisma as PrismaTypes } from '@prisma/client';
@@ -44,18 +45,18 @@ const CONTRACT_CUSTOMER = {
 export type PipelineDryRunFixture = {
   service: McpWritePipelineService;
   executors: PendingActionExecutorService;
-  mockAgentPolicy: Pick<jest.Mocked<AgentPolicyService>, 'evaluateAction'>;
-  mockAgentActionLog: { record: jest.Mock; recordInTransaction: jest.Mock };
+  mockAgentPolicy: Pick<Mocked<AgentPolicyService>, 'evaluateAction'>;
+  mockAgentActionLog: { record: Mock; recordInTransaction: Mock };
   mockPrisma: {
-    client: { $transaction: jest.Mock };
-    $transaction: jest.Mock;
-    mcpWriteCommandReceipt: { create: jest.Mock };
+    client: { $transaction: Mock };
+    $transaction: Mock;
+    mcpWriteCommandReceipt: { create: Mock };
   };
   mockCommandIdempotency: Pick<
-    jest.Mocked<McpWriteCommandIdempotencyService>,
+    Mocked<McpWriteCommandIdempotencyService>,
     'beginOrReplay' | 'completeInTransaction' | 'abandon'
   >;
-  txAgentProposalCreate: jest.Mock;
+  txAgentProposalCreate: Mock;
   mockWorkshopMediaUploadMcp: Pick<
     WorkshopMediaUploadMcpService,
     'createUploadSlot' | 'previewUploadSlot'
@@ -77,13 +78,13 @@ export type PipelineDryRunFixture = {
 export async function createPipelineDryRunFixture(options?: {
   useRealAdapters?: boolean;
 }): Promise<PipelineDryRunFixture> {
-  const txAgentProposalCreate = jest.fn();
+  const txAgentProposalCreate = vi.fn();
   const mockTx = {
     agentProposal: { create: txAgentProposalCreate },
   } as unknown as PrismaTypes.TransactionClient;
 
   const mockAgentPolicy = {
-    evaluateAction: jest.fn().mockResolvedValue({
+    evaluateAction: vi.fn().mockResolvedValue({
       tier: AgentPolicyTier.AUTO,
       reasons: ['enabled'],
       rule_id: 'rule-1',
@@ -91,22 +92,22 @@ export async function createPipelineDryRunFixture(options?: {
     }),
   };
   const mockAgentActionLog = {
-    record: jest.fn().mockResolvedValue({ traceId: 'trace-dry-run' }),
-    recordInTransaction: jest.fn(),
+    record: vi.fn().mockResolvedValue({ traceId: 'trace-dry-run' }),
+    recordInTransaction: vi.fn(),
   };
   const mockPrisma = {
     client: {
-      $transaction: jest
+      $transaction: vi
         .fn()
         .mockImplementation(async (callback) => callback(mockTx)),
     },
-    $transaction: jest.fn(),
-    mcpWriteCommandReceipt: { create: jest.fn() },
+    $transaction: vi.fn(),
+    mcpWriteCommandReceipt: { create: vi.fn() },
   };
   const mockCommandIdempotency = {
-    beginOrReplay: jest.fn(),
-    completeInTransaction: jest.fn(),
-    abandon: jest.fn(),
+    beginOrReplay: vi.fn(),
+    completeInTransaction: vi.fn(),
+    abandon: vi.fn(),
   };
 
   const realAdapters = options?.useRealAdapters
@@ -116,8 +117,8 @@ export async function createPipelineDryRunFixture(options?: {
   const mockWorkshopMediaUploadMcp = realAdapters
     ? realAdapters.workshopMediaUploadMcp
     : {
-        createUploadSlot: jest.fn(),
-        previewUploadSlot: jest.fn().mockResolvedValue({
+        createUploadSlot: vi.fn(),
+        previewUploadSlot: vi.fn().mockResolvedValue({
           dry_run_preview: true,
           workshop_task_id: '00000000-0000-4000-8000-000000000006',
           mime_type: 'image/jpeg',
@@ -131,7 +132,7 @@ export async function createPipelineDryRunFixture(options?: {
   const mockWeeklyReportMcp = realAdapters
     ? realAdapters.weeklyReportMcp
     : {
-        preview: jest.fn().mockResolvedValue({
+        preview: vi.fn().mockResolvedValue({
           site_id: 'site-1',
           period: {
             from: '2026-10-12',
@@ -140,33 +141,33 @@ export async function createPipelineDryRunFixture(options?: {
             iso_week: '2026-W42',
           },
         }),
-        execute: jest.fn(),
-        refreshReplayResult: jest.fn((result: McpWriteToolResult) =>
+        execute: vi.fn(),
+        refreshReplayResult: vi.fn((result: McpWriteToolResult) =>
           Promise.resolve(result),
         ),
       };
   const mockMechanicFindingPropose = {
-    enrichInput: jest.fn(async (input: unknown) => input),
-    buildPreview: jest.fn().mockResolvedValue({
+    enrichInput: vi.fn(async (input: unknown) => input),
+    buildPreview: vi.fn().mockResolvedValue({
       workshop_task_id: '00000000-0000-4000-8000-000000000006',
       workshop_order_id: '00000000-0000-4000-8000-000000000001',
     }),
-    buildProposalPayload: jest
+    buildProposalPayload: vi
       .fn()
       .mockResolvedValue({ payload_json: {}, preview_json: {} }),
-    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-    applyAcknowledgment: jest.fn(),
+    buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+    applyAcknowledgment: vi.fn(),
   };
 
   let executorPrisma: Record<string, unknown> = {
     site: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000001',
         line_items_version: 0,
         status: 'IN_PROGRESS',
@@ -179,38 +180,38 @@ export async function createPipelineDryRunFixture(options?: {
       }),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
-      create: jest.fn().mockImplementation(async () => {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      create: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return {
           id: '00000000-0000-4000-8000-000000000006',
           line_items_version: 0,
         };
       }),
-      updateMany: jest.fn().mockImplementation(async () => {
+      updateMany: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { count: 1 };
       }),
     },
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $executeRaw: jest.fn().mockResolvedValue(1),
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue({
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000004',
         catalog_item_id: '00000000-0000-4000-8000-000000000099',
         workshop_task_id: '00000000-0000-4000-8000-000000000006',
         unit_price: new Prisma.Decimal('10.00'),
       }),
-      create: jest.fn().mockImplementation(async () => {
+      create: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'line-item-1' };
       }),
     },
     partsReservation: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000007',
         quantity: new Prisma.Decimal('1'),
         quantity_consumed: new Prisma.Decimal('0'),
@@ -221,32 +222,32 @@ export async function createPipelineDryRunFixture(options?: {
       }),
     },
     registrationDocumentIntake: {
-      findFirst: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
+      findFirst: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
     },
     workshopMedia: {
-      create: jest.fn().mockImplementation(async () => {
+      create: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'media-1' };
       }),
     },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
     customer: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue(CONTRACT_CUSTOMER),
-      create: jest.fn().mockImplementation(async () => {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(CONTRACT_CUSTOMER),
+      create: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return CONTRACT_CUSTOMER;
       }),
-      update: jest.fn().mockImplementation(async () => {
+      update: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return CONTRACT_CUSTOMER;
       }),
     },
-    brand: { findFirst: jest.fn().mockResolvedValue(null) },
-    vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+    brand: { findFirst: vi.fn().mockResolvedValue(null) },
+    vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
     vehicle: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue({
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000002',
         tenant_id: 'tenant-1',
         customer_id: CONTRACT_CUSTOMER.id,
@@ -261,7 +262,7 @@ export async function createPipelineDryRunFixture(options?: {
         fuel_type: null,
         national_code: null,
       }),
-      create: jest.fn().mockImplementation(async () => {
+      create: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return {
           id: '00000000-0000-4000-8000-000000000002',
@@ -270,16 +271,16 @@ export async function createPipelineDryRunFixture(options?: {
           model: 'Golf',
         };
       }),
-      updateMany: jest.fn().mockImplementation(async () => {
+      updateMany: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { count: 1 };
       }),
     },
-    $transaction: jest
+    $transaction: vi
       .fn()
       .mockImplementation(async (callback) => callback(executorPrisma)),
     agentProposal: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   };
 
@@ -290,20 +291,20 @@ export async function createPipelineDryRunFixture(options?: {
   const completionService = realAdapters
     ? realAdapters.workshopOrderCompletion
     : ({
-        applyCompletion: jest.fn().mockImplementation(async () => {
+        applyCompletion: vi.fn().mockImplementation(async () => {
           expect(DryRunStorage.isDryRun()).toBe(true);
           return { id: 'order-1' };
         }),
-        buildExecutionContext: jest
+        buildExecutionContext: vi
           .fn()
           .mockResolvedValue({ site_id: 'site-1' }),
-        enrichInput: jest.fn(async (input: unknown) => input),
+        enrichInput: vi.fn(async (input: unknown) => input),
       } as never);
 
   const estimateSendService = realAdapters
     ? realAdapters.workshopEstimateSendPropose
     : ({
-        previewSend: jest.fn().mockResolvedValue({
+        previewSend: vi.fn().mockResolvedValue({
           id: '00000000-0000-4000-8000-000000000030',
           entityId: '00000000-0000-4000-8000-000000000030',
           estimate_version_id: '00000000-0000-4000-8000-000000000030',
@@ -311,78 +312,78 @@ export async function createPipelineDryRunFixture(options?: {
           status: 'DRAFT',
           totals: { gross: '120.00', net: '100.00', vat: '20.00' },
         }),
-        applySend: jest.fn().mockImplementation(async () => {
+        applySend: vi.fn().mockImplementation(async () => {
           expect(DryRunStorage.isDryRun()).toBe(true);
           return { id: 'ver-1' };
         }),
-        buildExecutionContext: jest
+        buildExecutionContext: vi
           .fn()
           .mockResolvedValue({ site_id: 'site-1' }),
-        buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 60 }),
-        enrichInput: jest.fn(async (input: unknown) => input),
+        buildPolicyContext: vi.fn().mockResolvedValue({ amount_eur: 60 }),
+        enrichInput: vi.fn(async (input: unknown) => input),
       } as never);
 
   const executors = new PendingActionExecutorService(
     executorPrisma as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
     {
-      create: jest.fn().mockImplementation(async () => {
+      create: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'order-1' };
       }),
-      createAtSite: jest.fn().mockImplementation(async () => {
+      createAtSite: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'order-1' };
       }),
     } as never,
     {
-      createOnHandReservation: jest.fn().mockImplementation(async () => {
+      createOnHandReservation: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'reservation-1' };
       }),
-      releaseReservation: jest.fn().mockImplementation(async () => {
+      releaseReservation: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'reservation-1' };
       }),
     } as never,
     {
-      apply: jest.fn().mockImplementation(async () => {
+      apply: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: '00000000-0000-4000-8000-000000000008' };
       }),
     } as never,
     {
-      applyPackage: jest.fn().mockImplementation(async () => {
+      applyPackage: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'order-1' };
       }),
-      buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-      enrichInput: jest.fn(async (input: unknown) => input),
+      buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+      enrichInput: vi.fn(async (input: unknown) => input),
     } as never,
     {
-      applyProposedPurchaseOrderDraft: jest
+      applyProposedPurchaseOrderDraft: vi
         .fn()
         .mockImplementation(async () => {
           expect(DryRunStorage.isDryRun()).toBe(true);
           return { id: 'po-1' };
         }),
-      buildProposedPurchaseOrderPolicyContext: jest
+      buildProposedPurchaseOrderPolicyContext: vi
         .fn()
         .mockResolvedValue({ amount_eur: 60 }),
-      buildProposedPurchaseOrderExecutionContext: jest
+      buildProposedPurchaseOrderExecutionContext: vi
         .fn()
         .mockResolvedValue({ site_id: 'site-1' }),
     } as never,
     completionService,
     {
-      applyDraft: jest.fn().mockImplementation(async () => {
+      applyDraft: vi.fn().mockImplementation(async () => {
         expect(DryRunStorage.isDryRun()).toBe(true);
         return { id: 'inv-1' };
       }),
-      buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-      buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 120 }),
-      enrichInput: jest.fn(async (input: unknown) => input),
+      buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+      buildPolicyContext: vi.fn().mockResolvedValue({ amount_eur: 120 }),
+      enrichInput: vi.fn(async (input: unknown) => input),
     } as never,
     estimateSendService,
     mockWorkshopMediaUploadMcp as never,
@@ -400,7 +401,7 @@ export async function createPipelineDryRunFixture(options?: {
       { provide: AgentActionLogService, useValue: mockAgentActionLog },
       {
         provide: AgentProposalService,
-        useValue: { persistPendingAction: jest.fn() },
+        useValue: { persistPendingAction: vi.fn() },
       },
       {
         provide: McpWriteCommandIdempotencyService,
@@ -408,11 +409,11 @@ export async function createPipelineDryRunFixture(options?: {
       },
       {
         provide: RequestContextService,
-        useValue: { getTraceId: jest.fn().mockReturnValue('trace-claim') },
+        useValue: { getTraceId: vi.fn().mockReturnValue('trace-claim') },
       },
       {
         provide: TenantContextService,
-        useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+        useValue: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
       },
       {
         provide: WorkshopBookingPackageService,
@@ -434,7 +435,7 @@ export async function createPipelineDryRunFixture(options?: {
           realAdapters?.workshopEstimateSendPropose ??
           ({
             enrichInput: async (input: unknown) => input,
-            previewSend: jest.fn().mockResolvedValue({
+            previewSend: vi.fn().mockResolvedValue({
               id: '00000000-0000-4000-8000-000000000030',
               entityId: '00000000-0000-4000-8000-000000000030',
               estimate_version_id: '00000000-0000-4000-8000-000000000030',

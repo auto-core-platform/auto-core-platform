@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FORMAT_LOCALE,
   I18N_TRANSLATION_BUNDLE_VERSION,

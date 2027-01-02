@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, WarrantyClaimStatus } from '@prisma/client';
 import { WarrantyAnswerService } from './warranty-answer.service.js';
 
@@ -32,7 +33,7 @@ function setup(numbers: string[]) {
       },
     ]),
   );
-  const written = jest.fn();
+  const written = vi.fn();
   const tx = {
     warrantyClaim: {
       findFirstOrThrow: ({ where }: { where: { id: string } }) =>

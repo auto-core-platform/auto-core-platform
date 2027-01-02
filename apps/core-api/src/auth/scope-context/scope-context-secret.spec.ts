@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { assertScopeContextConfigured } from './scope-context-secret.js';
 
@@ -16,7 +16,7 @@ describe('assertScopeContextConfigured (AUT-1234)', () => {
   }
 
   it.each([undefined, '', '   '])(
-    'returns 503 naming SCOPE_CONTEXT_HMAC_SECRET when it is %p',
+    'returns 503 naming SCOPE_CONTEXT_HMAC_SECRET when it is %o',
     (value) => {
       withSecret(value, () => {
         expect(() => assertScopeContextConfigured()).toThrow(

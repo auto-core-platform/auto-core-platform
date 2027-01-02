@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readCachedWorkshopPdfMetadata } from './workshop-pdf.generation.js';
 
 describe('readCachedWorkshopPdfMetadata', () => {

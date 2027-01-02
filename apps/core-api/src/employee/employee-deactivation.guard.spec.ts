@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { AttendanceEventType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -11,9 +12,9 @@ function prismaWith(
 ): PrismaService {
   return {
     attendanceEvent: {
-      findFirst: jest.fn().mockResolvedValue(latest ? { type: latest } : null),
+      findFirst: vi.fn().mockResolvedValue(latest ? { type: latest } : null),
     },
-    laborEntry: { count: jest.fn().mockResolvedValue(openLabor) },
+    laborEntry: { count: vi.fn().mockResolvedValue(openLabor) },
   } as unknown as PrismaService;
 }
 

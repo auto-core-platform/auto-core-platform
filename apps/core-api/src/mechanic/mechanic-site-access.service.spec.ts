@@ -1,9 +1,10 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 
 describe('MechanicSiteAccessService (AUT-2705)', () => {
-  const findMany = jest.fn();
+  const findMany = vi.fn();
   const prisma = { siteMembership: { findMany } };
-  const user = jest.fn();
+  const user = vi.fn();
   const service = new MechanicSiteAccessService(
     prisma as never,
     {
@@ -12,7 +13,7 @@ describe('MechanicSiteAccessService (AUT-2705)', () => {
   );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     user.mockReturnValue({ userId: 'firebase-1', tenantId: 'tenant-1' });
   });
 

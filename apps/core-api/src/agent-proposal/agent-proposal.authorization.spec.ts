@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
@@ -17,7 +18,7 @@ describe('AgentProposalAuthorization', () => {
     role?: string;
   }) =>
     ({
-      getAuthenticatedUser: jest.fn().mockReturnValue(user),
+      getAuthenticatedUser: vi.fn().mockReturnValue(user),
     }) as unknown as TenantContextService;
 
   it('allows OWNER, ADMIN and SALES (service advisor) roles', () => {
@@ -53,7 +54,7 @@ describe('AgentProposalAuthorization', () => {
 
   it('rejects unauthenticated or missing tenant membership', () => {
     const noUserContext = ({
-      getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+      getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
     }) as unknown as TenantContextService;
 
     expect(() => assertSupervisorAccess(noUserContext)).toThrow(
@@ -61,7 +62,7 @@ describe('AgentProposalAuthorization', () => {
     );
 
     const noTenantContext = ({
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'u-platform',
         email: 'p@example.com',
         role: 'ADMIN',

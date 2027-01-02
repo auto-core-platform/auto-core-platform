@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import { parseImportFirstRegistrationDate } from './import-first-registration-date.util.js';
 import { normalizeVehicleRow } from './vehicle-import-normalize.row.js';

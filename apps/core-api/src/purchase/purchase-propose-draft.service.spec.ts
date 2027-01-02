@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { AgentPolicyTier } from '@prisma/client';
 import { evaluateAgentPolicy } from '../agent-policy/agent-policy.evaluator.js';
@@ -44,10 +45,10 @@ function buildService() {
     },
   };
   const prisma = {
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm-1' }) },
     vendor: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: VENDOR,
         name: 'Teile Nord',
         is_active: true,
@@ -55,28 +56,28 @@ function buildService() {
       }),
     },
     partsRequisition: {
-      findFirst: jest.fn().mockResolvedValue({ id: REQUISITION }),
+      findFirst: vi.fn().mockResolvedValue({ id: REQUISITION }),
     },
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue([reservation]),
+      findMany: vi.fn().mockResolvedValue([reservation]),
     },
-    catalogItem: { findMany: jest.fn().mockResolvedValue([part]) },
-    vendorArticle: { findMany: jest.fn().mockResolvedValue([]) },
-    site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
+    catalogItem: { findMany: vi.fn().mockResolvedValue([part]) },
+    vendorArticle: { findMany: vi.fn().mockResolvedValue([]) },
+    site: { findFirst: vi.fn().mockResolvedValue({ id: 'site-1' }) },
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({ userId: 'uid-1', role: 'ADMIN' }),
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
   const requisitions = {
-    createPurchaseOrderForRequisition: jest
+    createPurchaseOrderForRequisition: vi
       .fn()
       .mockResolvedValue({ id: 'po-1' }),
   };
   const service = new PurchaseProposeDraftService(
     prisma as never,
     tenantContext as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
     requisitions as never,
   );
   return { service, requisitions, prisma };

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 
@@ -5,7 +6,7 @@ const txWith = (
   items: Array<{ passed: boolean | null; notes: string | null }>,
 ) =>
   ({
-    workshopInspectionItem: { findMany: jest.fn().mockResolvedValue(items) },
+    workshopInspectionItem: { findMany: vi.fn().mockResolvedValue(items) },
   }) as unknown as Prisma.TransactionClient;
 
 describe('assertPickerlChecklistComplete (AUT-3190)', () => {
@@ -44,7 +45,7 @@ describe('assertPickerlChecklistComplete (AUT-3190)', () => {
   });
 
   it.each([null, '', '   '])(
-    'refuses a defect whose note is %p',
+    'refuses a defect whose note is %o',
     async (notes) => {
       const tx = txWith([
         { passed: true, notes: null },

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveActorLabel } from './actor-label.js';
 
 describe('resolveActorLabel (AUT-2558)', () => {

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 
 const NOW = new Date('2026-12-10T10:00:00Z');
@@ -6,21 +7,21 @@ type Decision = 'accept' | 'reject';
 
 function setup(user: object | undefined) {
   const tx = {
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-7' }) },
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 'db-u-7' }) },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'o-1',
         order_number: 'WO-1',
         notes: null,
         scheduled_start_at: null,
       }),
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
     },
-    workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopAppointmentType: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopBookingRequest: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockImplementation(() =>
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockImplementation(() =>
         Promise.resolve({
           id: 'r-1',
           customer_name: 'Max Muster',
@@ -37,15 +38,15 @@ function setup(user: object | undefined) {
       ),
     },
   };
-  const audit = { recordTenantMutation: jest.fn() };
+  const audit = { recordTenantMutation: vi.fn() };
   const notifications = {
-    enqueueRejectedInTx: jest.fn().mockResolvedValue({}),
-    enqueueAcceptedInTx: jest.fn().mockResolvedValue({}),
-    wakeUp: jest.fn(),
+    enqueueRejectedInTx: vi.fn().mockResolvedValue({}),
+    enqueueAcceptedInTx: vi.fn().mockResolvedValue({}),
+    wakeUp: vi.fn(),
   };
   const service = new OnlineBookingDecisionService(
     {
-      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
     } as never,
     {
       getTenantId: () => Promise.resolve('t-1'),

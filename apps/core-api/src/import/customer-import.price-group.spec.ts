@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction, Prisma } from '@prisma/client';
 import { applyCustomerImportRow } from './customer-import.apply.js';
 import {
@@ -79,16 +80,16 @@ describe('customer import labor price group', () => {
   it('sets labor_price_group_id from the code within the tenant on apply', async () => {
     const tx = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
       },
-      laborPriceGroup: { findFirst: jest.fn().mockResolvedValue({ id: 'g1' }) },
+      laborPriceGroup: { findFirst: vi.fn().mockResolvedValue({ id: 'g1' }) },
       customer: {
-        create: jest.fn().mockResolvedValue({ id: 'c1', custom_fields: null }),
+        create: vi.fn().mockResolvedValue({ id: 'c1', custom_fields: null }),
       },
-      externalIdMapping: { create: jest.fn() },
-      importJobRow: { update: jest.fn() },
+      externalIdMapping: { create: vi.fn() },
+      importJobRow: { update: vi.fn() },
     };
     await applyCustomerImportRow(
       tx as unknown as Prisma.TransactionClient,
@@ -96,7 +97,7 @@ describe('customer import labor price group', () => {
         tenantId: 'tenant-1',
         job: { id: 'job-1', source_system: 'synthetic:src', options_json: {} },
         actorUserId: 'user-1',
-        audit: { writeEntityAudit: jest.fn() } as unknown as ImportAuditWriter,
+        audit: { writeEntityAudit: vi.fn() } as unknown as ImportAuditWriter,
       },
       {
         row_no: 1,

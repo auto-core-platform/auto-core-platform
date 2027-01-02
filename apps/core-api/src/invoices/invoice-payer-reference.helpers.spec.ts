@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import {
@@ -26,7 +27,7 @@ function run(params: {
   order?: Partial<Record<keyof typeof bare, unknown>>;
   customer?: typeof demanding;
 }) {
-  const create = jest.fn().mockResolvedValue({});
+  const create = vi.fn().mockResolvedValue({});
   const tx = { auditLog: { create } } as unknown as Prisma.TransactionClient;
   const result = assertPayerReferencesPresent(tx, {
     tenantId: 'tenant-1',
@@ -139,7 +140,7 @@ describe('order number on a sales invoice (AUT-4910)', () => {
     role?: string;
     list?: typeof orders;
   }) => {
-    const createMany = jest.fn().mockResolvedValue({});
+    const createMany = vi.fn().mockResolvedValue({});
     const tx = {
       auditLog: { createMany },
     } as unknown as Prisma.TransactionClient;

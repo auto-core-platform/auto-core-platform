@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import { tallyImportApplyTotalsFromRows } from './import-apply-persisted-totals.js';
 
 describe('tallyImportApplyTotalsFromRows', () => {
   it('counts actions via groupBy and keeps the dry-run row count', async () => {
-    const groupBy = jest.fn(async () => [
+    const groupBy = vi.fn(async () => [
       { action: ImportRowAction.CREATE, _count: { _all: 2 } },
       { action: ImportRowAction.ERROR, _count: { _all: 1 } },
     ]);

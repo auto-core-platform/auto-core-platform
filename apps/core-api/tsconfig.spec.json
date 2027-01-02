@@ -3,7 +3,8 @@
   "compilerOptions": {
     "rootDir": ".",
     "noEmit": true,
+    "declaration": false,
     "types": ["multer", "node", "jest"]
   },
-  "include": ["src/**/*.spec.ts", "src/**/*.d.ts", "test/**/*", "scripts/**/*.ts"]
+  "include": ["src/**/*.spec.ts", "src/**/*.d.ts", "test/**/*", "scripts/**/*.ts", "vitest.config.ts"]
 }

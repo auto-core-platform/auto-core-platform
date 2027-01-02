@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedDemoSiteAccess } from './demo-site-access.fixture.js';
 
 describe('seedDemoSiteAccess', () => {
@@ -10,7 +11,7 @@ describe('seedDemoSiteAccess', () => {
 
     const mockPrisma: any = {
       tenantMember: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             user_id: 'user-1',
             user: {
@@ -21,22 +22,22 @@ describe('seedDemoSiteAccess', () => {
             },
           },
         ]),
-        findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       tenant: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       user: {
-        findMany: jest.fn().mockResolvedValue([]),
-        update: jest.fn().mockResolvedValue({}),
+        findMany: vi.fn().mockResolvedValue([]),
+        update: vi.fn().mockResolvedValue({}),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        update: jest.fn().mockResolvedValue({}),
-        create: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        update: vi.fn().mockResolvedValue({}),
+        create: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
-      $transaction: jest.fn((work) => work(mockPrisma)),
+      $transaction: vi.fn((work) => work(mockPrisma)),
     };
 
     await seedDemoSiteAccess(mockPrisma, foundation);

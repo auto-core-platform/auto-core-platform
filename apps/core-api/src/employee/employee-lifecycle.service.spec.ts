@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -6,47 +7,47 @@ import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 describe('EmployeeLifecycleService', () => {
   let service: EmployeeLifecycleService;
   const mockPrisma = {
-    $transaction: jest.fn(),
-    loanerBooking: { count: jest.fn() },
-    tyreSetEvent: { count: jest.fn() },
+    $transaction: vi.fn(),
+    loanerBooking: { count: vi.fn() },
+    tyreSetEvent: { count: vi.fn() },
     employee: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
-      deleteMany: jest.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
+      deleteMany: vi.fn(),
     },
     workshopOrder: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     workshopTask: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     workshopMedia: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     workshopVoiceNoteDraft: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     laborEntry: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
-    attendanceCorrectionRequest: { count: jest.fn().mockResolvedValue(0) },
+    attendanceCorrectionRequest: { count: vi.fn().mockResolvedValue(0) },
     attendanceEvent: {
-      count: jest.fn(),
-      findFirst: jest.fn(),
+      count: vi.fn(),
+      findFirst: vi.fn(),
     },
     leaveRequest: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     employeeLeaveBalance: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     inspectorEvidenceRevision: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.inspectorEvidenceRevision.count.mockResolvedValue(0);
     mockPrisma.loanerBooking.count.mockResolvedValue(0);
     mockPrisma.tyreSetEvent.count.mockResolvedValue(0);

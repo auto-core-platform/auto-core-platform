@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AdminLogLevelController } from './admin-log-level.controller.js';
 import { LogLevelService } from '../common/logging/log-level.service.js';
@@ -20,7 +21,7 @@ describe('AdminLogLevelController', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('gets current log level status', () => {

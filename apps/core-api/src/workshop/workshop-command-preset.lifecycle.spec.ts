@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { AgentProposalStatus, type Prisma } from '@prisma/client';
 import {
@@ -33,7 +34,7 @@ describe('assertWorkshopCommandPresetHardDeleteAllowed', () => {
   it('refuses hard delete when a pending proposal references the preset in position_lines', async () => {
     const prisma = {
       agentProposal: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'p-1',
             payload_json: {
@@ -66,7 +67,7 @@ describe('assertWorkshopCommandPresetHardDeleteAllowed', () => {
   it('refuses when the preset appears only on position_plan.lines', async () => {
     const prisma = {
       agentProposal: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'p-2',
             payload_json: {
@@ -88,7 +89,7 @@ describe('assertWorkshopCommandPresetHardDeleteAllowed', () => {
   it('pages through pending proposals until the set is exhausted', async () => {
     const prisma = {
       agentProposal: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValueOnce(
             Array.from({ length: 100 }, (_, index) => ({
@@ -122,7 +123,7 @@ describe('assertWorkshopCommandPresetHardDeleteAllowed', () => {
   it('allows hard delete when no pending proposal references the preset', async () => {
     const prisma = {
       agentProposal: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
     await expect(

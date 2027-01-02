@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 
@@ -5,15 +6,15 @@ describe('VehiclePickerlBarrierService', () => {
   const tenantId = 'tenant-1';
   const vehicleId = 'vehicle-1';
   let prisma: {
-    inspectionExchangeImport: { findMany: jest.Mock };
-    externalInspectionResult: { findMany: jest.Mock };
+    inspectionExchangeImport: { findMany: Mock };
+    externalInspectionResult: { findMany: Mock };
   };
   let service: VehiclePickerlBarrierService;
 
   beforeEach(() => {
     prisma = {
-      inspectionExchangeImport: { findMany: jest.fn() },
-      externalInspectionResult: { findMany: jest.fn() },
+      inspectionExchangeImport: { findMany: vi.fn() },
+      externalInspectionResult: { findMany: vi.fn() },
     };
     service = new VehiclePickerlBarrierService(
       prisma as unknown as PrismaService,

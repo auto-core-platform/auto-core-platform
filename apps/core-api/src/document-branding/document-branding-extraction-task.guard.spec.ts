@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DocumentBrandingExtractionTaskGuard } from './document-branding-extraction-task.guard.js';
@@ -12,7 +13,7 @@ describe('DocumentBrandingExtractionTaskGuard', () => {
     tenantId: 'tenant-1',
     expectedAttemptCount: 0,
   };
-  const setTenantIdForWorker = jest.fn();
+  const setTenantIdForWorker = vi.fn();
   let guard: DocumentBrandingExtractionTaskGuard;
 
   beforeEach(() => {

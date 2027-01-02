@@ -1,8 +1,9 @@
+import { describe, expect, it, vi } from 'vitest';
 import { unsavedSettings } from './workshop-unsaved-settings.js';
 
 const client = (countryIso: string | null) => ({
   legalEntity: {
-    findFirst: jest
+    findFirst: vi
       .fn()
       .mockResolvedValue(countryIso ? { country_iso: countryIso } : null),
   },

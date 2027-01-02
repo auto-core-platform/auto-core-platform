@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { HrStaffAvailabilityService } from './hr-staff-availability.service.js';
 import { HrWorkdayService } from './hr-workday.service.js';
@@ -30,34 +31,34 @@ function scheduleRow(employeeId: string, effectiveFrom: string, start: string) {
 function createService(role: string) {
   const prisma = {
     employee: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([
           { id: EMPLOYEE_ID, name: 'Mech Demo', role: 'MECHANIC' },
         ]),
     },
-    employeeWorkSchedule: { findMany: jest.fn().mockResolvedValue([]) },
-    leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopOpeningHour: { findMany: jest.fn().mockResolvedValue([]) },
+    employeeWorkSchedule: { findMany: vi.fn().mockResolvedValue([]) },
+    leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopOpeningHour: { findMany: vi.fn().mockResolvedValue([]) },
     attendanceEvent: {
-      groupBy: jest.fn().mockResolvedValue([]),
-      findMany: jest.fn().mockResolvedValue([]),
+      groupBy: vi.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(SITE_ID),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue([SITE_ID]),
+    getSiteId: vi.fn().mockResolvedValue(SITE_ID),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue([SITE_ID]),
   };
   const workSchedule = {
-    resolveScheduleForDate: jest.fn().mockResolvedValue({ days: [] }),
+    resolveScheduleForDate: vi.fn().mockResolvedValue({ days: [] }),
   };
   const workshopSettings = {
-    getSettingsForSite: jest.fn().mockResolvedValue({
+    getSettingsForSite: vi.fn().mockResolvedValue({
       timezone: 'Europe/Vienna',
       openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
         weekday,
@@ -119,7 +120,7 @@ describe('HrStaffAvailabilityService', () => {
   it('lists only employees of the sites of the caller (AUT-4928)', async () => {
     const { service, prisma, siteScope } = createService('ADMIN');
     const visible = { in: [EMPLOYEE_ID] };
-    jest.mocked(siteScope.employeeFilter).mockResolvedValue(visible);
+    vi.mocked(siteScope.employeeFilter).mockResolvedValue(visible);
 
     await service.getStaffAvailability({ date: AVAILABILITY_DATE });
 
@@ -280,7 +281,7 @@ describe('HrStaffAvailabilityService', () => {
     // Behaves like the database: applies the site_id filter of the where clause
     // (equality, `in`, or none), so an unscoped query returns every row.
     function holidayDb(rows: ReturnType<typeof holidayRow>[]) {
-      return jest.fn(
+      return vi.fn(
         ({ where }: { where: { site_id?: string | { in: string[] } } }) => {
           const filter = where.site_id;
           return Promise.resolve(
@@ -367,7 +368,7 @@ describe('HrStaffAvailabilityService', () => {
         const workday = new HrWorkdayService(
           prisma as never,
           {
-            readSettings: jest.fn().mockResolvedValue({
+            readSettings: vi.fn().mockResolvedValue({
               id: SITE_ID,
               ...(await workshopSettings.getSettingsForSite(
                 TENANT_ID,

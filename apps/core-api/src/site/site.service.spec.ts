@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { SiteService } from './site.service.js';
 
 describe('SiteService entry', () => {

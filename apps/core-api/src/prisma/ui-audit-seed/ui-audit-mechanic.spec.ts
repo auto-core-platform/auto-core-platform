@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { EmployeeRole } from '@prisma/client';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 import {
@@ -15,13 +16,13 @@ function buildContext(options: {
   queue?: unknown[];
 }) {
   const employee = {
-    findFirst: jest.fn().mockResolvedValue(options.existing ?? null),
-    create: jest.fn().mockResolvedValue({ id: 'employee-new' }),
-    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    findFirst: vi.fn().mockResolvedValue(options.existing ?? null),
+    create: vi.fn().mockResolvedValue({ id: 'employee-new' }),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const system = {
     user: {
-      findUnique: jest.fn().mockResolvedValue({
+      findUnique: vi.fn().mockResolvedValue({
         id: USER_ID,
         firebaseUid: 'firebase-mechanic',
         memberships: [{ role: 'TECH' }],
@@ -29,11 +30,11 @@ function buildContext(options: {
     },
   };
   const execution = {
-    getMechanicQueue: jest.fn().mockResolvedValue(options.queue ?? []),
+    getMechanicQueue: vi.fn().mockResolvedValue(options.queue ?? []),
   };
-  const log = jest.fn();
+  const log = vi.fn();
   const app = {
-    get: jest.fn((token: { name?: string }) =>
+    get: vi.fn((token: { name?: string }) =>
       token.name === 'MechanicExecutionService' ? execution : system,
     ),
   };

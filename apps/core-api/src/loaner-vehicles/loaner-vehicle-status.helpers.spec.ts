@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { LoanerVehicleStatus } from '@prisma/client';
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 

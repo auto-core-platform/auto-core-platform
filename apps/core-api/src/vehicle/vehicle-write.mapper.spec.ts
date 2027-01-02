@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { UpdateVehicleDto } from './dto/update-vehicle.dto.js';
 import { VEHICLE_IDENTITY_RESET } from './vehicle-identity.util.js';
 import {

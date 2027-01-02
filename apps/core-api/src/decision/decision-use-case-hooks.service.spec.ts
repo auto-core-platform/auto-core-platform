@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Customer } from '@prisma/client';
 import type { DryRunRowResult } from '../import/import.types.js';
 import { DecisionUseCaseHooksService } from './decision-use-case-hooks.service.js';
@@ -5,12 +6,12 @@ import { DecisionShadowService } from './decision-shadow.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('DecisionUseCaseHooksService', () => {
-  const scheduleShadow = jest.fn();
-  const isShadowEnabled = jest.fn();
-  const findMany = jest.fn();
+  const scheduleShadow = vi.fn();
+  const isShadowEnabled = vi.fn();
+  const findMany = vi.fn();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   function buildService() {

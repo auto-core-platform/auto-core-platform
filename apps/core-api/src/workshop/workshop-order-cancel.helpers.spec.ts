@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   LocationType,
   PartsReservationStatus,
@@ -55,45 +56,45 @@ function createServices(overrides?: {
     );
   const issueRecords = {
     inventoryTransaction: {
-      findMany: jest.fn().mockResolvedValue(overrides?.issueRows ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides?.issueRows ?? []),
     },
     externalIdMapping: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(overrides?.importedSlice ? { id: 'map-1' } : null),
     },
   };
-  const findImportedSlice = jest
+  const findImportedSlice = vi
     .fn()
     .mockResolvedValue(overrides?.importedSlice ?? null);
   const tx = {
     ...issueRecords,
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
     workshopOrder: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         id: 'wo-1',
         status: WorkshopOrderStatus.CANCELLED,
         tasks: [],
       }),
     },
     workshopTask: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    laborEntry: { findFirst: jest.fn().mockResolvedValue(null) },
-    invoice: { findFirst: jest.fn().mockResolvedValue(null) },
-    loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
-    vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    laborEntry: { findFirst: vi.fn().mockResolvedValue(null) },
+    invoice: { findFirst: vi.fn().mockResolvedValue(null) },
+    loanerBooking: { findFirst: vi.fn().mockResolvedValue(null) },
+    vehicleNotice: { findMany: vi.fn().mockResolvedValue([]) },
     workshopEstimateVersion: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     partsReservation: {
       findFirst: findImportedSlice,
-      findMany: jest.fn(findReservations),
-      count: jest
+      findMany: vi.fn(findReservations),
+      count: vi
         .fn()
         .mockResolvedValue(
           (overrides?.reservations ?? []).filter(
@@ -102,7 +103,7 @@ function createServices(overrides?: {
         ),
     },
     storageLocation: {
-      findFirst: jest.fn().mockImplementation(({ where }) => {
+      findFirst: vi.fn().mockImplementation(({ where }) => {
         const bin = bins.get(where.id);
         return Promise.resolve(bin ?? null);
       }),
@@ -111,7 +112,7 @@ function createServices(overrides?: {
 
   const prisma = {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         overrides?.order === undefined
           ? {
               status: WorkshopOrderStatus.INTAKE,
@@ -125,13 +126,13 @@ function createServices(overrides?: {
     ...issueRecords,
     partsReservation: {
       findFirst: findImportedSlice,
-      findMany: jest.fn(findReservations),
+      findMany: vi.fn(findReservations),
     },
     storageLocation: tx.storageLocation,
-    workshopBookingRequest: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopBookingRequest: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopEstimateVersion: tx.workshopEstimateVersion,
     laborEntry: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           workshop_task_id: 'task-1',
           // AUT-4961: whole minutes, so the seconds of the start do not count.
@@ -141,32 +142,32 @@ function createServices(overrides?: {
       ]),
     },
     workshopTaskLineItem: {
-      findFirst: jest.fn().mockResolvedValue({ unit_price: 90 }),
+      findFirst: vi.fn().mockResolvedValue({ unit_price: 90 }),
     },
-    $transaction: jest.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
+    $transaction: vi.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
   };
 
-  const releaseReservation = jest.fn().mockResolvedValue(undefined);
-  const recordTransactions = jest.fn().mockResolvedValue([]);
+  const releaseReservation = vi.fn().mockResolvedValue(undefined);
+  const recordTransactions = vi.fn().mockResolvedValue([]);
   const services = {
     prisma,
     tenantContext: {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     },
     siteContext: {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     },
     scheduleService: {},
     partsRequisitionService: { releaseReservation },
-    domainEventStore: { appendInTx: jest.fn().mockResolvedValue(undefined) },
+    domainEventStore: { appendInTx: vi.fn().mockResolvedValue(undefined) },
     requestContext: {},
     ledger: { recordTransactions },
-    valuation: { resolveLastEk: jest.fn() },
+    valuation: { resolveLastEk: vi.fn() },
     defaultLocations: {
-      resolveWarehouseRootId: jest.fn().mockResolvedValue('wh-1'),
-      lookup: jest.fn().mockResolvedValue(overrides?.defaultBinId ?? null),
+      resolveWarehouseRootId: vi.fn().mockResolvedValue('wh-1'),
+      lookup: vi.fn().mockResolvedValue(overrides?.defaultBinId ?? null),
     },
   };
 
@@ -391,7 +392,7 @@ describe('cancellation ends sent estimate versions (AUT-3873)', () => {
   it('expires every sent version and cancels its signature requests', async () => {
     const { services, tx } = createServices();
     tx.workshopEstimateVersion.findMany.mockResolvedValue([{ id: 'ver-1' }]);
-    const cancelWithdrawnInTx = jest.fn().mockResolvedValue(undefined);
+    const cancelWithdrawnInTx = vi.fn().mockResolvedValue(undefined);
     Object.assign(services, { estimateSignatures: { cancelWithdrawnInTx } });
 
     await executeCancelWorkshopOrder(services, 'wo-1');

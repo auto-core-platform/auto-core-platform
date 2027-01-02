@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   APPOINTMENT_TYPE_NO_MATCHING_BAY_CODE,
@@ -42,27 +43,27 @@ describe('APPOINTMENT_TYPE_SEEDS', () => {
 
 describe('OnlineBookingService cross checks (AUT-2630)', () => {
   const prisma = {
-    tenant: { findFirst: jest.fn() },
-    bay: { count: jest.fn() },
+    tenant: { findFirst: vi.fn() },
+    bay: { count: vi.fn() },
     workshopAppointmentType: {
-      findFirst: jest.fn(),
-      aggregate: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
+      findFirst: vi.fn(),
+      aggregate: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
     },
     workshopOnlineBookingSettings: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
     },
-    site: { findFirst: jest.fn(), findMany: jest.fn() },
-    workshopBookingRequest: { count: jest.fn() },
+    site: { findFirst: vi.fn(), findMany: vi.fn() },
+    workshopBookingRequest: { count: vi.fn() },
   };
   const tenantContext = {
-    getAuthenticatedUser: jest.fn(),
-    getTenantId: jest.fn(),
+    getAuthenticatedUser: vi.fn(),
+    getTenantId: vi.fn(),
   };
-  const siteContext = { getSiteId: jest.fn(), findSiteId: jest.fn() };
+  const siteContext = { getSiteId: vi.fn(), findSiteId: vi.fn() };
   let service: OnlineBookingService;
 
   const typeRow = (over: Record<string, unknown> = {}) => ({
@@ -77,7 +78,7 @@ describe('OnlineBookingService cross checks (AUT-2630)', () => {
   });
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'ADMIN' });
     tenantContext.getTenantId.mockResolvedValue('tenant');
     siteContext.getSiteId.mockResolvedValue('site');

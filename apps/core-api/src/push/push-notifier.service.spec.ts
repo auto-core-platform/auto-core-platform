@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotificationEventType } from '@prisma/client';
 import { PushNotifierService } from './push-notifier.service.js';
 
@@ -14,23 +15,23 @@ const event = {
 function txWithRecipients(userIds: string[]) {
   const users = userIds.map((user_id) => ({ user_id }));
   return {
-    pushPreference: { findMany: jest.fn().mockResolvedValue(users) },
-    pushRoleDefault: { findMany: jest.fn().mockResolvedValue([]) },
-    employee: { findMany: jest.fn().mockResolvedValue(users) },
-    siteMembership: { findMany: jest.fn().mockResolvedValue(users) },
+    pushPreference: { findMany: vi.fn().mockResolvedValue(users) },
+    pushRoleDefault: { findMany: vi.fn().mockResolvedValue([]) },
+    employee: { findMany: vi.fn().mockResolvedValue(users) },
+    siteMembership: { findMany: vi.fn().mockResolvedValue(users) },
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         service_advisor_id: null,
         site: { timezone: 'Europe/Vienna' },
       }),
     },
-    pushDevice: { findFirst: jest.fn().mockResolvedValue(null) },
+    pushDevice: { findFirst: vi.fn().mockResolvedValue(null) },
   } as never;
 }
 
 function setup(rows: Array<{ id: string; created: boolean }>) {
-  const outbox = { enqueueInternalManyInTx: jest.fn().mockResolvedValue(rows) };
-  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const outbox = { enqueueInternalManyInTx: vi.fn().mockResolvedValue(rows) };
+  const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
   const service = new PushNotifierService(outbox as never, wakeUps as never);
   return { service, outbox, wakeUps };
 }
@@ -74,7 +75,7 @@ describe('PushNotifierService', () => {
       { id: 'r1', created: true },
       { id: 'r2', created: true },
     ]);
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValue([{ user_id: 'owner-1' }, { user_id: 'admin-1' }]);
     const tx = { tenantMember: { findMany } } as never;

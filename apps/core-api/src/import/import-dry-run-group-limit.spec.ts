@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType } from '@prisma/client';
 import { serializeCsv, parseCsvFile } from './csv-parse.util.js';
 import { collectReconcileKeyGroups } from './import-dry-run-reconcile.keys.js';
@@ -86,9 +87,9 @@ describe('import dry-run group cap', () => {
       Buffer.from(serializeCsv(Object.values(mapping), rows), 'utf8'),
     );
     const prisma = {
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
-      customer: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
+      customer: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const planned = await planCustomerDryRun(
       prisma as never,

@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { Logger } from '@nestjs/common';
 import { LogLevelService, type AppLogLevel } from './log-level.service.js';
 
@@ -10,8 +19,8 @@ describe('LogLevelService', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('boot-time resolution and defaults', () => {
@@ -65,8 +74,8 @@ describe('LogLevelService', () => {
   describe('dynamic runtime overrides and expiration', () => {
     it('sets debug level with duration and returns expiration metadata', () => {
       const startTime = new Date('2026-08-14T12:00:00.000Z');
-      jest.useFakeTimers();
-      jest.setSystemTime(startTime);
+      vi.useFakeTimers();
+      vi.setSystemTime(startTime);
 
       const result = service.setLogLevel({
         level: 'debug',
@@ -83,8 +92,8 @@ describe('LogLevelService', () => {
 
     it('automatically defaults duration to 30 minutes for debug/verbose if not specified', () => {
       const startTime = new Date('2026-08-14T12:00:00.000Z');
-      jest.useFakeTimers();
-      jest.setSystemTime(startTime);
+      vi.useFakeTimers();
+      vi.setSystemTime(startTime);
 
       const result = service.setLogLevel({
         level: 'verbose',
@@ -97,8 +106,8 @@ describe('LogLevelService', () => {
 
     it('expires override when duration passes and reverts to default level', () => {
       const startTime = new Date('2026-08-14T12:00:00.000Z');
-      jest.useFakeTimers();
-      jest.setSystemTime(startTime);
+      vi.useFakeTimers();
+      vi.setSystemTime(startTime);
 
       service.setLogLevel({
         level: 'debug',
@@ -108,7 +117,7 @@ describe('LogLevelService', () => {
       expect(service.getEffectiveLevel()).toBe('debug');
 
       // Advance time by 11 minutes
-      jest.advanceTimersByTime(11 * 60 * 1000);
+      vi.advanceTimersByTime(11 * 60 * 1000);
 
       expect(service.getEffectiveLevel()).toBe('log');
       const status = service.getStatus();
@@ -118,22 +127,22 @@ describe('LogLevelService', () => {
 
     describe('automatic expiry timer', () => {
       const defaultLevels = ['error', 'warn', 'log', 'fatal'];
-      let overrideSpy: jest.SpyInstance;
+      let overrideSpy: MockInstance;
 
       beforeEach(() => {
-        jest.useFakeTimers();
-        overrideSpy = jest
+        vi.useFakeTimers();
+        overrideSpy = vi
           .spyOn(Logger, 'overrideLogger')
           .mockImplementation(() => undefined);
       });
 
       it('reverts the logger at expiresAt without any service call', () => {
-        const logSpy = jest
+        const logSpy = vi
           .spyOn(Logger.prototype, 'log')
           .mockImplementation(() => undefined);
 
         service.setLogLevel({ level: 'debug', durationMinutes: 10 });
-        jest.advanceTimersByTime(10 * 60 * 1000);
+        vi.advanceTimersByTime(10 * 60 * 1000);
 
         expect(overrideSpy).toHaveBeenLastCalledWith(defaultLevels);
         expect(logSpy).toHaveBeenCalledWith(
@@ -143,26 +152,26 @@ describe('LogLevelService', () => {
 
       it('reverts even when the wall clock is behind the timer clock', () => {
         service.setLogLevel({ level: 'debug', durationMinutes: 10 });
-        jest.setSystemTime(Date.now() - 5);
-        jest.advanceTimersByTime(10 * 60 * 1000);
+        vi.setSystemTime(Date.now() - 5);
+        vi.advanceTimersByTime(10 * 60 * 1000);
 
         expect(overrideSpy).toHaveBeenLastCalledWith(defaultLevels);
       });
 
       it('does not revert before expiresAt', () => {
         service.setLogLevel({ level: 'debug', durationMinutes: 10 });
-        jest.advanceTimersByTime(10 * 60 * 1000 - 1);
+        vi.advanceTimersByTime(10 * 60 * 1000 - 1);
 
         expect(overrideSpy).toHaveBeenCalledTimes(1);
       });
 
       it('a new setLogLevel replaces the old timer', () => {
         service.setLogLevel({ level: 'debug', durationMinutes: 10 });
-        jest.advanceTimersByTime(5 * 60 * 1000);
+        vi.advanceTimersByTime(5 * 60 * 1000);
         service.setLogLevel({ level: 'verbose', durationMinutes: 30 });
-        expect(jest.getTimerCount()).toBe(1);
+        expect(vi.getTimerCount()).toBe(1);
 
-        jest.advanceTimersByTime(10 * 60 * 1000);
+        vi.advanceTimersByTime(10 * 60 * 1000);
         expect(service.getEffectiveLevel()).toBe('verbose');
         expect(overrideSpy).toHaveBeenLastCalledWith(
           LogLevelService.getNestLogLevels('verbose'),
@@ -172,8 +181,8 @@ describe('LogLevelService', () => {
       it('an old timer does not reset a newer override without duration', () => {
         service.setLogLevel({ level: 'debug', durationMinutes: 10 });
         service.setLogLevel({ level: 'warn' });
-        expect(jest.getTimerCount()).toBe(0);
-        jest.advanceTimersByTime(60 * 60 * 1000);
+        expect(vi.getTimerCount()).toBe(0);
+        vi.advanceTimersByTime(60 * 60 * 1000);
 
         expect(service.getEffectiveLevel()).toBe('warn');
         expect(overrideSpy).toHaveBeenLastCalledWith(
@@ -183,13 +192,13 @@ describe('LogLevelService', () => {
 
       it('starts no timer for an override without duration', () => {
         service.setLogLevel({ level: 'warn' });
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
       });
 
       it('unrefs the timer', () => {
-        const unref = jest.fn();
+        const unref = vi.fn();
         const realSetTimeout = global.setTimeout;
-        jest
+        vi
           .spyOn(global, 'setTimeout')
           .mockImplementation(((fn: () => void, ms?: number) => {
             const timer = realSetTimeout(fn, ms);
@@ -207,7 +216,7 @@ describe('LogLevelService', () => {
       ])('%s clears the timer', (_name, clear) => {
         service.setLogLevel({ level: 'debug', durationMinutes: 10 });
         clear(service);
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
       });
     });
 
@@ -223,7 +232,7 @@ describe('LogLevelService', () => {
     });
 
     it('emits structured telemetry log on level change', () => {
-      const loggerSpy = jest
+      const loggerSpy = vi
         .spyOn((service as any).logger, 'log')
         .mockImplementation(() => undefined);
 

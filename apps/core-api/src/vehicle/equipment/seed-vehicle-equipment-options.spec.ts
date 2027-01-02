@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedVehicleEquipmentOptions } from './seed-vehicle-equipment-options.js';
 import { VEHICLE_EQUIPMENT_STARTER_DEFINITIONS } from './vehicle-equipment-taxonomy.js';
 
@@ -6,7 +7,7 @@ describe('seedVehicleEquipmentOptions', () => {
     const store = new Map<string, Record<string, unknown>>();
     const prisma = {
       vehicleEquipmentOption: {
-        upsert: jest.fn(async ({ where, create, update }) => {
+        upsert: vi.fn(async ({ where, create, update }) => {
           const key = `${where.tenant_id_code.tenant_id}:${where.tenant_id_code.code}`;
           const existing = store.get(key);
           if (existing) {

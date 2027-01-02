@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { LiveDecision } from './decision-live-apply.types.js';
 import {
   buildLiveActionLogInput,

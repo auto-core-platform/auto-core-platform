@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { storageFeeTexts } from './tyre-storage-fee-texts.js';
 
 describe('storageFeeTexts (AUT-4195)', () => {

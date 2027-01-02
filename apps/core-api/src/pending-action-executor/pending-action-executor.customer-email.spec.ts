@@ -1,22 +1,23 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PendingActionExecutorService } from './pending-action-executor.service.js';
 
 // An approved customer.update must withdraw the advisor's email confirmation when the address changes (ADR-0025 §8).
 describe('customer.update and the estimate email confirmation', () => {
   const tables = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
     customer: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const mockPrisma = {
     ...tables,
-    $transaction: jest.fn((write: (tx: typeof tables) => unknown) =>
+    $transaction: vi.fn((write: (tx: typeof tables) => unknown) =>
       write(tables),
     ),
   };
-  const mockTenant = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
+  const mockTenant = { getTenantId: vi.fn().mockResolvedValue('tenant-1') };
 
   function customerUpdate() {
     const service = new PendingActionExecutorService(
@@ -40,7 +41,7 @@ describe('customer.update and the estimate email confirmation', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'customer-1',
       email: 'alt@example.at',

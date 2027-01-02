@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { loadIntakeDay } from './workshop-intake-day.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
@@ -25,10 +26,10 @@ function order(id: string, extra: Record<string, unknown> = {}) {
 describe('loadIntakeDay (AUT-3923)', () => {
   it('takes the appointment acceptance over the creation time and keeps tenant and site', async () => {
     const acceptedAt = new Date('2026-03-02T09:00:00Z');
-    const findEvents = jest
+    const findEvents = vi
       .fn()
       .mockResolvedValue([{ entity_id: 'booked', occurred_at: acceptedAt }]);
-    const findOrders = jest.fn().mockResolvedValue([
+    const findOrders = vi.fn().mockResolvedValue([
       order('booked', {
         createdAt: new Date('2026-02-20T07:00:00Z'),
         check_in: { status: 'COMPLETED' },
@@ -68,7 +69,7 @@ describe('loadIntakeDay (AUT-3923)', () => {
 
   it('lists a second-visit arrival by its own time and asks for customer orders only', async () => {
     const returnedAt = new Date('2026-03-02T11:00:00Z');
-    const findOrders = jest.fn().mockResolvedValue([
+    const findOrders = vi.fn().mockResolvedValue([
       order('back', {
         createdAt: new Date('2026-02-20T07:00:00Z'),
         status: 'IN_PROGRESS',
@@ -76,7 +77,7 @@ describe('loadIntakeDay (AUT-3923)', () => {
       }),
     ]);
     const prisma = {
-      domainEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      domainEvent: { findMany: vi.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: findOrders },
     } as unknown as PrismaService;
 

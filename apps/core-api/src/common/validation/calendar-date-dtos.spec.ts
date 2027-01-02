@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BadRequestException, type Type } from '@nestjs/common';
@@ -237,9 +238,9 @@ describe('HR and vehicle text limits (AUT-2574)', () => {
     [CorrectHrAttendanceDto, { reason: 'x'.repeat(501) }],
     [PunchClockDto, { type: 'CLOCK_IN', note: 'x'.repeat(501) }],
   ])(
-    '%p note/reason with 501 characters is HR_FIELD_TOO_LONG',
+    '%o note/reason with 501 characters is HR_FIELD_TOO_LONG',
     async (dto, body) => {
-      expect(await rejection(dto as Type<unknown>, body)).toMatchObject({
+      expect(await rejection(dto, body)).toMatchObject({
         code: 'HR_FIELD_TOO_LONG',
       });
     },

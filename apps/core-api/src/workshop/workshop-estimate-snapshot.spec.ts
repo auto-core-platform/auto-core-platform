@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomerType, LegalEntityCountry, WorkshopLineItemType } from '@prisma/client';
 import type { InvoiceSnapshotV2Branding } from '../invoices/invoice-snapshot-v2.js';
 import {

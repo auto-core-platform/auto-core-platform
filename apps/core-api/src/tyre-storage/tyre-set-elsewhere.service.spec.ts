@@ -1,9 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { TyreSetElsewhereService } from './tyre-set-elsewhere.service.js';
 
 function build({ role = 'SALES', siteIds = ['graz', 'wien'] } = {}) {
-  const findMany = jest
+  const findMany = vi
     .fn<(args: unknown) => Promise<unknown[]>>()
     .mockResolvedValue([
       {
@@ -15,7 +15,7 @@ function build({ role = 'SALES', siteIds = ['graz', 'wien'] } = {}) {
         location: { code: 'RL-A' },
       },
     ]);
-  const count = jest.fn(() => Promise.resolve(1));
+  const count = vi.fn(() => Promise.resolve(1));
   const service = new TyreSetElsewhereService(
     {
       tyreSet: { findMany, count },

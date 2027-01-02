@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleOldPayerService } from './vehicle-old-payer.service.js';
 
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
@@ -36,15 +36,15 @@ function partyRow(
 function setup(rows: ReturnType<typeof partyRow>[], role = 'OWNER') {
   const db = {
     vehicleParty: {
-      findMany: jest.fn(
+      findMany: vi.fn(
         async ({ where }: { where: { id?: { in: string[] } } }) =>
           rows.filter((row) => where.id?.in.includes(row.id) ?? true),
       ),
-      update: jest
+      update: vi
         .fn<(args: object) => Promise<object>>()
         .mockResolvedValue({}),
     },
-    vehicle: { updateMany: jest.fn(async () => ({ count: 1 })) },
+    vehicle: { updateMany: vi.fn(async () => ({ count: 1 })) },
   };
   const prisma = {
     ...db,

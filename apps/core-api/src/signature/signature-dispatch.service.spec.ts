@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignatureDispatchService } from './signature-dispatch.service.js';
 import { SignatureSubjectHandlerRegistry } from './signature-subject-handler.js';
 import type { SignatureSubjectHandler } from './signature-subject-handler.js';
@@ -35,7 +36,7 @@ function setup(
   const provider = createFakeProvider();
   const handler: SignatureSubjectHandler = {
     kind: 'WORKSHOP_ESTIMATE',
-    buildDocument: jest.fn().mockResolvedValue(
+    buildDocument: vi.fn().mockResolvedValue(
       options.build ?? {
         state: 'READY',
         payload: {
@@ -47,22 +48,22 @@ function setup(
         },
       },
     ),
-    applySigned: jest.fn(),
+    applySigned: vi.fn(),
   };
   const registry = new SignatureSubjectHandlerRegistry();
   registry.register(handler);
-  const domainEvents = { appendInTx: jest.fn().mockResolvedValue(null) };
+  const domainEvents = { appendInTx: vi.fn().mockResolvedValue(null) };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const transitions = new SignatureTransitionService(
     domainEvents,
     audit as never,
     { getTraceId: () => 'trace-1' } as never,
   );
-  const tasks = { enqueue: jest.fn().mockResolvedValue(true) };
+  const tasks = { enqueue: vi.fn().mockResolvedValue(true) };
   const credentials = {
-    resolve: jest.fn().mockReturnValue({
+    resolve: vi.fn().mockReturnValue({
       baseUrl: 'https://autosign.example.test',
       userId: 'acp',
       apiKey: 'key',
@@ -70,9 +71,9 @@ function setup(
     requireKek: () => Buffer.alloc(32, 7),
   };
   const health = {
-    recordProviderFailure: jest.fn().mockResolvedValue(undefined),
+    recordProviderFailure: vi.fn().mockResolvedValue(undefined),
   };
-  const telemetry = { metric: jest.fn(), alert: jest.fn() };
+  const telemetry = { metric: vi.fn(), alert: vi.fn() };
   const service = new SignatureDispatchService(
     db.prisma as never,
     provider,
@@ -102,8 +103,8 @@ const notFound = () => new SignatureProviderError('NOT_FOUND', 'HTTP_404', 404);
 describe('SignatureDispatchService', () => {
   beforeEach(() => freezeClock());
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('link channel: PUT, then pins the returned versionId and stores the signing URL only encrypted', async () => {
@@ -213,7 +214,7 @@ describe('SignatureDispatchService', () => {
     );
 
     // The PUT did reach autosign: the next attempt finds the folder and adopts it.
-    jest.setSystemTime(new Date(NOW.getTime() + 31_000));
+    vi.setSystemTime(new Date(NOW.getTime() + 31_000));
     provider.fetchStatus.mockResolvedValue(
       makeObservation({ status: 'PENDING', signingDetails: [] }),
     );

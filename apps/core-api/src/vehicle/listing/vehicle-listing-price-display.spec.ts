@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { VehicleListingVatDisplay } from '@prisma/client';
 import { buildVehicleListingPriceDisplay } from './vehicle-listing-price-display.js';
 

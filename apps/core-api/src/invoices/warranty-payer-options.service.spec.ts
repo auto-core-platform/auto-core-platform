@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer } from '@prisma/client';
 import { WarrantyPayerOptionsService } from './warranty-payer-options.service.js';
 
@@ -30,16 +30,16 @@ async function optionsOf(
 ) {
   const tx = {
     workshopOrder: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         site_id: 's1',
         vehicle_id: 'v1',
         vehicle: { make_brand_id: 7 },
         tasks,
       })),
     },
-    site: { findFirst: jest.fn(async () => ({ legal_entity_id: 'le-1' })) },
+    site: { findFirst: vi.fn(async () => ({ legal_entity_id: 'le-1' })) },
     costBearerPayer: {
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         [CostBearer.WARRANTY, CostBearer.GOODWILL].map((cost_bearer) => ({
           cost_bearer,
           brand_id: 7,
@@ -50,10 +50,10 @@ async function optionsOf(
       ),
     },
     vehicleParty: {
-      findMany: jest.fn(async () => [{ customer_id: 'insurer' }]),
+      findMany: vi.fn(async () => [{ customer_id: 'insurer' }]),
     },
-    warrantyApprovalRequest: { findMany: jest.fn(async () => approvals) },
-    customer: { findMany: jest.fn(async () => []) },
+    warrantyApprovalRequest: { findMany: vi.fn(async () => approvals) },
+    customer: { findMany: vi.fn(async () => []) },
   };
   const service = new WarrantyPayerOptionsService(
     {

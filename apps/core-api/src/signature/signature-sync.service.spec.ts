@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { SignatureProviderError } from './signature-provider.port.js';
 import { SignatureSyncService } from './signature-sync.service.js';
 import {
@@ -15,7 +24,7 @@ import {
 function setup(
   options: {
     connections?: ReturnType<typeof makeConnection>[];
-    process?: jest.Mock;
+    process?: Mock;
   } = {},
 ) {
   const connections = options.connections ?? [makeConnection()];
@@ -25,20 +34,20 @@ function setup(
   });
   const provider = createFakeProvider();
   const observations = {
-    process: options.process ?? jest.fn().mockResolvedValue('APPLIED'),
+    process: options.process ?? vi.fn().mockResolvedValue('APPLIED'),
   };
-  const dispatch = { requeueStale: jest.fn().mockResolvedValue(0) };
+  const dispatch = { requeueStale: vi.fn().mockResolvedValue(0) };
   const credentials = {
-    resolve: jest
+    resolve: vi
       .fn()
       .mockReturnValue({ baseUrl: 'b', userId: 'u', apiKey: 'k' }),
   };
   const health = {
-    probeDue: jest.fn().mockResolvedValue(undefined),
-    recordSyncSuccess: jest.fn().mockResolvedValue(undefined),
-    recordSyncFailure: jest.fn().mockResolvedValue(false),
+    probeDue: vi.fn().mockResolvedValue(undefined),
+    recordSyncSuccess: vi.fn().mockResolvedValue(undefined),
+    recordSyncFailure: vi.fn().mockResolvedValue(false),
   };
-  const telemetry = { metric: jest.fn(), alert: jest.fn() };
+  const telemetry = { metric: vi.fn(), alert: vi.fn() };
   const service = new SignatureSyncService(
     db.prisma as never,
     {} as never,
@@ -64,7 +73,7 @@ function setup(
 
 describe('SignatureSyncService', () => {
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('processes every pending folder of an active connection and records the run', async () => {
     const { db, provider, observations, dispatch, service } = setup();

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WORKSHOP_ESTIMATE_DECIDED_INTERNAL_NOTICE_CONSUMER } from '../domain-event-consumer/domain-event-consumer.constants.js';
 import {
   runEstimateDecidedConsumerAfterCommit,
@@ -7,13 +8,13 @@ import {
 describe('runEstimateDecidedConsumerAfterCommit', () => {
   it('does not throw when the inline batch fails and still schedules a wake-up', async () => {
     const consumer = {
-      processTenantBatch: jest
+      processTenantBatch: vi
         .fn()
         .mockRejectedValue(new Error('consumer database error')),
     };
     const wakeUps = {
-      isEnabled: jest.fn().mockReturnValue(true),
-      enqueueWakeUp: jest.fn().mockResolvedValue(undefined),
+      isEnabled: vi.fn().mockReturnValue(true),
+      enqueueWakeUp: vi.fn().mockResolvedValue(undefined),
     };
 
     await expect(
@@ -32,14 +33,14 @@ describe('runEstimateDecidedConsumerAfterCommit', () => {
 
   it('allows a later batch run after an inline failure', async () => {
     const consumer = {
-      processTenantBatch: jest
+      processTenantBatch: vi
         .fn()
         .mockRejectedValueOnce(new Error('transient'))
         .mockResolvedValueOnce(1),
     };
     const wakeUps = {
-      isEnabled: jest.fn().mockReturnValue(false),
-      enqueueWakeUp: jest.fn(),
+      isEnabled: vi.fn().mockReturnValue(false),
+      enqueueWakeUp: vi.fn(),
     };
 
     await runEstimateDecidedConsumerAfterCommit(
@@ -56,8 +57,8 @@ describe('runEstimateDecidedConsumerAfterCommit', () => {
 describe('wakeEstimateDecidedConsumerAfterCommit', () => {
   it('no-ops when cloud tasks are disabled', async () => {
     const wakeUps = {
-      isEnabled: jest.fn().mockReturnValue(false),
-      enqueueWakeUp: jest.fn(),
+      isEnabled: vi.fn().mockReturnValue(false),
+      enqueueWakeUp: vi.fn(),
     };
     await wakeEstimateDecidedConsumerAfterCommit(wakeUps as never, 'tenant-1');
     expect(wakeUps.enqueueWakeUp).not.toHaveBeenCalled();

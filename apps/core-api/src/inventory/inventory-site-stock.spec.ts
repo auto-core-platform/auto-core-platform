@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -9,8 +10,8 @@ import { findStockAtSite } from './inventory-site-stock.js';
 const dec = (value: number) => new Prisma.Decimal(value);
 
 describe('findStockAtSite', () => {
-  const site = { findFirst: jest.fn() };
-  const inventoryStock = { findMany: jest.fn() };
+  const site = { findFirst: vi.fn() };
+  const inventoryStock = { findMany: vi.fn() };
   const prisma = { site, inventoryStock } as unknown as PrismaService;
   const atp = new AtpService(
     prisma,
@@ -23,7 +24,7 @@ describe('findStockAtSite', () => {
     itemIds: ['item-1', 'item-2'],
   };
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   it('returns available stock per item, 0 for items without stock, tenant- and site-scoped', async () => {
     site.findFirst.mockResolvedValue({ id: 'site-vie' });

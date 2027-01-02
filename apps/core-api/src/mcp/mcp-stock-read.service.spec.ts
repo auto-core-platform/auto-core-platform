@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { CatalogService } from '../catalog/catalog.service.js';
@@ -78,7 +79,7 @@ const emptyMargin = {
 describe('McpStockReadService AUT-428 stock ids', () => {
   it('adds catalog_item_id and bin_id to inventory search rows', async () => {
     const inventoryService = {
-      findAll: jest.fn().mockResolvedValue({
+      findAll: vi.fn().mockResolvedValue({
         data: [
           {
             id: CATALOG_ITEM,
@@ -97,7 +98,7 @@ describe('McpStockReadService AUT-428 stock ids', () => {
     };
     const prisma = {
       inventoryStock: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             catalog_item_id: CATALOG_ITEM,
             location_id: BIN_ID,
@@ -109,12 +110,12 @@ describe('McpStockReadService AUT-428 stock ids', () => {
       },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue(TENANT_A),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
     };
-    const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
+    const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       {} as CatalogService,
       inventoryService as unknown as InventoryService,
@@ -136,7 +137,7 @@ describe('McpStockReadService AUT-428 stock ids', () => {
 
   it('returns catalog_item_id and per-bin levels for get_stock_level by SKU', async () => {
     const inventoryService = {
-      checkAvailability: jest.fn().mockResolvedValue({
+      checkAvailability: vi.fn().mockResolvedValue({
         sku: 'FILTER-DEMO-01',
         name: 'Oil filter',
         brand: 'Demo',
@@ -148,10 +149,10 @@ describe('McpStockReadService AUT-428 stock ids', () => {
     };
     const prisma = {
       catalogItem: {
-        findFirst: jest.fn().mockResolvedValue({ id: CATALOG_ITEM }),
+        findFirst: vi.fn().mockResolvedValue({ id: CATALOG_ITEM }),
       },
       inventoryStock: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             catalog_item_id: CATALOG_ITEM,
             location_id: BIN_ID,
@@ -163,9 +164,9 @@ describe('McpStockReadService AUT-428 stock ids', () => {
       },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_A),
     };
-    const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
+    const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       {} as CatalogService,
       inventoryService as unknown as InventoryService,
@@ -194,10 +195,10 @@ describe('McpStockReadService AUT-428 stock ids', () => {
     const OTHER_ITEM = '99999999-9999-4999-8999-999999999999';
     const build = (skuMatchId: string | null) => {
       const inventoryService = {
-        findBySku: jest
+        findBySku: vi
           .fn()
           .mockResolvedValue(skuMatchId ? { id: skuMatchId } : null),
-        checkAvailability: jest.fn().mockResolvedValue({
+        checkAvailability: vi.fn().mockResolvedValue({
           sku: 'FILTER-DEMO-01',
           name: 'Oil filter',
           brand: 'Demo',
@@ -209,19 +210,19 @@ describe('McpStockReadService AUT-428 stock ids', () => {
       };
       const prisma = {
         catalogItem: {
-          findFirst: jest.fn().mockResolvedValue({ id: CATALOG_ITEM }),
+          findFirst: vi.fn().mockResolvedValue({ id: CATALOG_ITEM }),
         },
-        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
       };
       const service = new McpStockReadService(
         {} as CatalogService,
         inventoryService as unknown as InventoryService,
         prisma as unknown as PrismaService,
         {
-          getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE),
+          getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE),
         } as unknown as SiteContextService,
         {
-          getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+          getTenantId: vi.fn().mockResolvedValue(TENANT_A),
         } as unknown as TenantContextService,
         {} as VehicleStockReportsService,
       );
@@ -267,7 +268,7 @@ describe('McpStockReadService AUT-428 stock ids', () => {
 
   it('enriches workshop catalog search parts with catalog_item_id and bin_id', async () => {
     const catalogService = {
-      search: jest.fn().mockResolvedValue({
+      search: vi.fn().mockResolvedValue({
         labor: [],
         parts: [
           {
@@ -298,10 +299,10 @@ describe('McpStockReadService AUT-428 stock ids', () => {
     };
     const prisma = {
       catalogItem: {
-        findMany: jest.fn().mockResolvedValue([{ id: CATALOG_ITEM }]),
+        findMany: vi.fn().mockResolvedValue([{ id: CATALOG_ITEM }]),
       },
       inventoryStock: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             catalog_item_id: CATALOG_ITEM,
             location_id: BIN_ID,
@@ -313,9 +314,9 @@ describe('McpStockReadService AUT-428 stock ids', () => {
       },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_A),
     };
-    const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
+    const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       catalogService as unknown as CatalogService,
       {} as InventoryService,
@@ -349,20 +350,20 @@ describe('McpStockReadService AUT-428 stock ids', () => {
 
   it('skips catalog item lookup when workshop catalog search returns no parts', async () => {
     const catalogService = {
-      search: jest.fn().mockResolvedValue({
+      search: vi.fn().mockResolvedValue({
         labor: [],
         parts: [],
         meta: { laborCount: 0, partCount: 0, limit: 25 },
       }),
     };
     const prisma = {
-      catalogItem: { findMany: jest.fn() },
-      inventoryStock: { findMany: jest.fn() },
+      catalogItem: { findMany: vi.fn() },
+      inventoryStock: { findMany: vi.fn() },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_A),
     };
-    const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
+    const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       catalogService as unknown as CatalogService,
       {} as InventoryService,
@@ -386,8 +387,8 @@ describe('McpStockReadService AUT-428 stock ids', () => {
 
 describe('McpStockReadService AUT-461 stock reports', () => {
   let service: McpStockReadService;
-  let siteContext: { getSiteId: jest.Mock };
-  let stockReports: { stockAge: jest.Mock; margin: jest.Mock };
+  let siteContext: { getSiteId: Mock };
+  let stockReports: { stockAge: Mock; margin: Mock };
   let role: string;
   const withRole = () =>
     ({
@@ -409,10 +410,10 @@ describe('McpStockReadService AUT-461 stock reports', () => {
 
   beforeEach(() => {
     role = 'ADMIN';
-    siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
+    siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE) };
     stockReports = {
-      stockAge: jest.fn().mockResolvedValue(emptyStockAge),
-      margin: jest.fn().mockResolvedValue(emptyMargin),
+      stockAge: vi.fn().mockResolvedValue(emptyStockAge),
+      margin: vi.fn().mockResolvedValue(emptyMargin),
     };
     service = build();
   });
@@ -576,7 +577,7 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
 
   it('returns 2.5 with unit l and passes the registered output schema', async () => {
     const inventoryService = {
-      findAll: jest.fn().mockResolvedValue({
+      findAll: vi.fn().mockResolvedValue({
         data: [
           row(ids[0], 'l', 2.5),
           row(ids[1], 'pcs', 2.5),
@@ -587,7 +588,7 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
     };
     const prisma = {
       inventoryStock: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             catalog_item_id: ids[0],
             location_id: BIN_ID,
@@ -603,11 +604,11 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
       inventoryService as unknown as InventoryService,
       prisma as unknown as PrismaService,
       {
-        getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE),
+        getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE),
       } as unknown as SiteContextService,
       {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_A),
-        getAuthenticatedUser: jest
+        getTenantId: vi.fn().mockResolvedValue(TENANT_A),
+        getAuthenticatedUser: vi
           .fn()
           .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
       } as unknown as TenantContextService,
@@ -629,7 +630,7 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
 
   it('omits purchase price fields from searchParts inventory branch when caller lacks stock.cost.read (S11)', async () => {
     const inventoryService = {
-      findAll: jest.fn().mockResolvedValue({
+      findAll: vi.fn().mockResolvedValue({
         data: [
           {
             id: CATALOG_ITEM,
@@ -643,10 +644,10 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
       }),
     };
     const prisma = {
-      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const permissionResolver = {
-      resolve: jest.fn().mockResolvedValue({
+      resolve: vi.fn().mockResolvedValue({
         role: 'SALES',
         permissions: new Set(['stock.read']),
       }),
@@ -656,11 +657,11 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
       inventoryService as unknown as InventoryService,
       prisma as unknown as PrismaService,
       {
-        getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE),
+        getSiteId: vi.fn().mockResolvedValue(SITE_ACTIVE),
       } as unknown as SiteContextService,
       {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_A),
-        getAuthenticatedUser: jest
+        getTenantId: vi.fn().mockResolvedValue(TENANT_A),
+        getAuthenticatedUser: vi
           .fn()
           .mockReturnValue({ role: 'SALES', userId: 'u-sales' }),
       } as unknown as TenantContextService,

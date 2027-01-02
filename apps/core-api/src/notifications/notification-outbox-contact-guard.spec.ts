@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   AuditLogAction,
   NotificationChannel,
@@ -44,23 +45,23 @@ function makeTx(overrides: {
 }) {
   return {
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ id: CONTROLLER }),
+      findFirst: vi.fn().mockResolvedValue({ id: CONTROLLER }),
     },
-    workshopOrder: { findFirst: jest.fn() },
+    workshopOrder: { findFirst: vi.fn() },
     customer: {
-      findFirst: jest.fn().mockResolvedValue(overrides.customer ?? null),
+      findFirst: vi.fn().mockResolvedValue(overrides.customer ?? null),
     },
     customerCommunicationState: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         overrides.processingStatus
           ? { processing_status: overrides.processingStatus }
           : null,
       ),
     },
     customerConsent: {
-      findMany: jest.fn().mockResolvedValue(overrides.events ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.events ?? []),
     },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
 }
 

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { ONLINE_BOOKING_NOT_FOUND } from './online-booking.constants.js';
 import { roundUpToSlotGrid } from '../workshop/workshop-planner.slot-data.js';
@@ -30,23 +31,23 @@ const OPENING_HOURS = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
 }));
 
 describe('PublicOnlineBookingService', () => {
-  const lookup = { findBySlug: jest.fn() };
-  const tenantContext = { setPublicOnlineBookingTenant: jest.fn() };
+  const lookup = { findBySlug: vi.fn() };
+  const tenantContext = { setPublicOnlineBookingTenant: vi.fn() };
   const prisma = {
-    workshopAppointmentType: { findFirst: jest.fn(), findMany: jest.fn() },
-    site: { findFirst: jest.fn() },
-    bay: { findMany: jest.fn(), count: jest.fn() },
-    workshopHoliday: { findMany: jest.fn() },
-    workshopBookingRequest: { findMany: jest.fn() },
-    workshopOrder: { findMany: jest.fn() },
+    workshopAppointmentType: { findFirst: vi.fn(), findMany: vi.fn() },
+    site: { findFirst: vi.fn() },
+    bay: { findMany: vi.fn(), count: vi.fn() },
+    workshopHoliday: { findMany: vi.fn() },
+    workshopBookingRequest: { findMany: vi.fn() },
+    workshopOrder: { findMany: vi.fn() },
   };
-  const settings = { getSettingsForSite: jest.fn() };
-  const planner = { listAvailableSlots: jest.fn() };
+  const settings = { getSettingsForSite: vi.fn() };
+  const planner = { listAvailableSlots: vi.fn() };
   let service: PublicOnlineBookingService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
-    jest.useFakeTimers({ now: new Date('2026-12-13T00:00:00.000Z') });
+    vi.resetAllMocks();
+    vi.useFakeTimers({ now: new Date('2026-12-13T00:00:00.000Z') });
     lookup.findBySlug.mockResolvedValue(site());
     prisma.workshopAppointmentType.findFirst.mockResolvedValue({
       id: TYPE_ID,
@@ -92,7 +93,7 @@ describe('PublicOnlineBookingService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('booking window (AUT-2516)', () => {

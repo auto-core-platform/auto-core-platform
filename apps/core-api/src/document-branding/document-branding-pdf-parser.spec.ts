@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 import { DocumentBrandingPdfParser } from './document-branding-pdf-parser.js';
 

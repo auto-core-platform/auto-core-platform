@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CustomFieldType, ImportEntityType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -126,10 +127,10 @@ describe('import-custom-fields.util', () => {
   it('rejects a column mapped to a reserved key, even with an existing field', async () => {
     const prisma = {
       tenant: {
-        findFirst: jest.fn().mockResolvedValue({ custom_fields_enabled: true }),
+        findFirst: vi.fn().mockResolvedValue({ custom_fields_enabled: true }),
       },
       customFieldDefinition: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             key: 'mail_stop',
             type: CustomFieldType.BOOLEAN,

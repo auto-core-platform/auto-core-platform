@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -33,10 +34,10 @@ const settings = {
 describe('WorkshopScheduleService', () => {
   let service: WorkshopScheduleService;
   const settingsService = {
-    getSettingsForSite: jest.fn(),
+    getSettingsForSite: vi.fn(),
   };
   const plannerService = {
-    effectiveHours: jest.fn().mockReturnValue({
+    effectiveHours: vi.fn().mockReturnValue({
       isClosed: false,
       openTime: '07:30',
       closeTime: '17:00',
@@ -47,9 +48,9 @@ describe('WorkshopScheduleService', () => {
   const NOW = new Date('2026-08-21T07:00:00.000Z');
 
   beforeEach(async () => {
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: NOW,
-      doNotFake: [
+      toNotFake: [
         'nextTick',
         'setImmediate',
         'clearImmediate',
@@ -86,7 +87,7 @@ describe('WorkshopScheduleService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('booking window errors (AUT-2477)', () => {
@@ -613,13 +614,13 @@ describe('WorkshopScheduleService', () => {
   });
 
   it('forwards transaction client through rescheduleOrder to assertCanBook', async () => {
-    const txBayUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const txBayUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
       bay: { updateMany: txBayUpdateMany },
-      employee: { findFirst: jest.fn().mockResolvedValue(null) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopBookingRequest: { findMany: jest.fn().mockResolvedValue([]) },
+      employee: { findFirst: vi.fn().mockResolvedValue(null) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopBookingRequest: { findMany: vi.fn().mockResolvedValue([]) },
     };
 
     mockPrisma.bay.updateMany.mockClear();
@@ -798,11 +799,11 @@ describe('WorkshopScheduleService', () => {
 
     it('assertBayHoldable locks the bay with the explicit site and checks holds', async () => {
       const tx = {
-        bay: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-        workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+        bay: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+        workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
         workshopBookingRequest: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'req-1',
               bay_id: 'bay-1',
@@ -1162,7 +1163,7 @@ describe('WorkshopScheduleService', () => {
         ['before opening', '2026-08-21T04:00:00.000Z'],
         ['after closing', '2026-08-21T18:00:00.000Z'],
       ])('keeps a car standing on the bay blocking it %s', async (_l, now) => {
-        jest.setSystemTime(new Date(now));
+        vi.setSystemTime(new Date(now));
         unscheduled(null);
         mockPrisma.workshopOrder.findMany.mockResolvedValue([onTheBay]);
 

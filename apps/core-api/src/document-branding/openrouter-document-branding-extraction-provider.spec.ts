@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HttpException,
   HttpStatus,
@@ -79,7 +80,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
   };
 
   it('returns structured JSON on success without logging secrets or image data', async () => {
-    const fetchImpl = jest.fn().mockResolvedValue(
+    const fetchImpl = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
           choices: [
@@ -153,7 +154,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
   });
 
   it('rejects extraction when the API key is missing', async () => {
-    const fetchImpl = jest.fn();
+    const fetchImpl = vi.fn();
     const provider = new OpenRouterDocumentBrandingExtractionProvider({
       apiKey: '   ',
       modelId: OPENROUTER_DEFAULT_MODEL,
@@ -174,7 +175,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
     const provider = new OpenRouterDocumentBrandingExtractionProvider({
       apiKey: 'secret-key',
       modelId: OPENROUTER_DEFAULT_MODEL,
-      fetchImpl: jest.fn().mockResolvedValue(
+      fetchImpl: vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
             choices: [{ message: { content: '{"confidence":' } }],
@@ -213,7 +214,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
     const provider = new OpenRouterDocumentBrandingExtractionProvider({
       apiKey: 'secret-key',
       modelId: OPENROUTER_DEFAULT_MODEL,
-      fetchImpl: jest.fn().mockResolvedValue(
+      fetchImpl: vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
             choices: [{ message: { content: undefined } }],
@@ -236,7 +237,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
     const provider = new OpenRouterDocumentBrandingExtractionProvider({
       apiKey: 'secret-key',
       modelId: OPENROUTER_DEFAULT_MODEL,
-      fetchImpl: jest
+      fetchImpl: vi
         .fn()
         .mockResolvedValue(new Response('rate limited', { status: 429 })),
     });
@@ -259,7 +260,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
     const provider = new OpenRouterDocumentBrandingExtractionProvider({
       apiKey: 'secret-key',
       modelId: OPENROUTER_DEFAULT_MODEL,
-      fetchImpl: jest.fn().mockRejectedValue(
+      fetchImpl: vi.fn().mockRejectedValue(
         Object.assign(new Error('Aborted'), { name: 'AbortError' }),
       ),
     });
@@ -282,7 +283,7 @@ describe('OpenRouterDocumentBrandingExtractionProvider', () => {
     const provider = new OpenRouterDocumentBrandingExtractionProvider({
       apiKey: 'secret-key',
       modelId: OPENROUTER_DEFAULT_MODEL,
-      fetchImpl: jest.fn().mockRejectedValue(
+      fetchImpl: vi.fn().mockRejectedValue(
         Object.assign(new Error('Timeout'), { name: 'TimeoutError' }),
       ),
     });

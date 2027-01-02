@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { AgentPolicyTier, AgentProposalStatus } from '@prisma/client';
 import { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
 import { AgentProposalService } from './agent-proposal.service.js';
@@ -18,8 +19,8 @@ export const commandId = '33333333-3333-3333-3333-333333333333';
  */
 export function createAgentProposalSpecHarness() {
   const mockTenantContext: any = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       userId: 'fb-user-1',
       email: 'supervisor@example.com',
       tenantId,
@@ -28,53 +29,53 @@ export function createAgentProposalSpecHarness() {
   };
 
   const mockSiteContext: any = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
-    resolveSiteId: jest.fn().mockResolvedValue('site-1'),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
+    resolveSiteId: vi.fn().mockResolvedValue('site-1'),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   };
   const mockWorkshopIntake: any = {
-    create: jest.fn().mockResolvedValue({ id: 'order-1' }),
+    create: vi.fn().mockResolvedValue({ id: 'order-1' }),
   };
   const mockPartsRequisition: any = {
-    createOnHandReservation: jest
+    createOnHandReservation: vi
       .fn()
       .mockResolvedValue({ id: 'reservation-1' }),
-    releaseReservation: jest.fn().mockResolvedValue({ id: 'reservation-1' }),
+    releaseReservation: vi.fn().mockResolvedValue({ id: 'reservation-1' }),
   };
-  const mockDryRun: any = { executeInRollbackTransaction: jest.fn() };
+  const mockDryRun: any = { executeInRollbackTransaction: vi.fn() };
 
   const mockPrisma: any = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $transaction: jest.fn().mockImplementation(async (callback) => {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn().mockImplementation(async (callback) => {
       return callback(mockPrisma);
     }),
-    brand: { findFirst: jest.fn().mockResolvedValue(null) },
-    vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+    brand: { findFirst: vi.fn().mockResolvedValue(null) },
+    vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
     agentProposal: {
-      updateMany: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
+      updateMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
     },
-    agentActionLog: { findMany: jest.fn().mockResolvedValue([]) },
+    agentActionLog: { findMany: vi.fn().mockResolvedValue([]) },
     user: {
-      findUnique: jest.fn().mockResolvedValue({ id: userId }),
-      findMany: jest.fn().mockResolvedValue([]),
+      findUnique: vi.fn().mockResolvedValue({ id: userId }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }),
     },
     site: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue({
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({
         id: 'wo-1',
         status: 'IN_PROGRESS',
         purpose: null,
@@ -82,40 +83,40 @@ export function createAgentProposalSpecHarness() {
       }),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi
         .fn()
         .mockResolvedValue({ id: 'task-1', line_items_version: 0 }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopTaskLineItem: {
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn().mockResolvedValue({ id: 'line-1' }),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn().mockResolvedValue({ id: 'line-1' }),
     },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
     customer: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: 'cust-1', phone: null, further_phones: [] }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-    invoice: { findMany: jest.fn().mockResolvedValue([]) },
-    bay: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicle: { findMany: vi.fn().mockResolvedValue([]) },
+    invoice: { findMany: vi.fn().mockResolvedValue([]) },
+    bay: { findMany: vi.fn().mockResolvedValue([]) },
     workshopCommandSession: {
-      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 
   const mockAgentPolicyService: any = {
-    evaluate: jest.fn().mockResolvedValue({
+    evaluate: vi.fn().mockResolvedValue({
       tier: AgentPolicyTier.PROPOSE,
       reasons: ['base_tier_propose'],
       rule_id: 'rule-1',
       rule_version: 1,
     }),
-    getEffectiveRule: jest.fn().mockResolvedValue({
+    getEffectiveRule: vi.fn().mockResolvedValue({
       action_type: 'known.action',
       tier: AgentPolicyTier.PROPOSE,
       enabled: true,
@@ -123,14 +124,14 @@ export function createAgentProposalSpecHarness() {
   };
 
   const mockAgentActionLog: any = {
-    recordInTransaction: jest
+    recordInTransaction: vi
       .fn()
       .mockImplementation(async (_input, _transaction, work) => ({
         id: 'log-1',
         traceId,
         workResult: work ? await work() : undefined,
       })),
-    record: jest.fn().mockImplementation(async (_input, work) => {
+    record: vi.fn().mockImplementation(async (_input, work) => {
       let workResult;
       if (work) {
         workResult = await work();
@@ -139,51 +140,51 @@ export function createAgentProposalSpecHarness() {
     }),
   };
 
-  const mockRegistrationIntakeApply = { apply: jest.fn() };
+  const mockRegistrationIntakeApply = { apply: vi.fn() };
   const mockWorkshopBookingPackage = {
-    applyPackage: jest.fn().mockResolvedValue({
+    applyPackage: vi.fn().mockResolvedValue({
       id: 'order-1',
       entityId: 'order-1',
       workshop_order_id: 'order-1',
     }),
-    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-    enrichInput: jest.fn(async (input: unknown) => input),
+    buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+    enrichInput: vi.fn(async (input: unknown) => input),
   };
   const mockPurchaseService = {
-    applyProposedPurchaseOrderDraft: jest.fn(),
-    buildProposedPurchaseOrderPolicyContext: jest
+    applyProposedPurchaseOrderDraft: vi.fn(),
+    buildProposedPurchaseOrderPolicyContext: vi
       .fn()
       .mockResolvedValue({ amount_eur: 60 }),
-    buildProposedPurchaseOrderExecutionContext: jest
+    buildProposedPurchaseOrderExecutionContext: vi
       .fn()
       .mockResolvedValue({ site_id: 'site-1' }),
   };
   const mockWorkshopOrderCompletion = {
-    applyCompletion: jest.fn(),
-    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-    enrichInput: jest.fn(async (input: unknown) => input),
+    applyCompletion: vi.fn(),
+    buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+    enrichInput: vi.fn(async (input: unknown) => input),
   };
   const mockInvoiceWorkshopDraftPropose = {
-    applyDraft: jest.fn(),
-    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-    buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 120 }),
-    enrichInput: jest.fn(async (input: unknown) => input),
+    applyDraft: vi.fn(),
+    buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+    buildPolicyContext: vi.fn().mockResolvedValue({ amount_eur: 120 }),
+    enrichInput: vi.fn(async (input: unknown) => input),
   };
   const mockWorkshopEstimateSendPropose = {
-    applySend: jest.fn(),
-    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-    buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 60 }),
-    enrichInput: jest.fn(async (input: unknown) => input),
+    applySend: vi.fn(),
+    buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+    buildPolicyContext: vi.fn().mockResolvedValue({ amount_eur: 60 }),
+    enrichInput: vi.fn(async (input: unknown) => input),
   };
   const mockWorkshopMediaUploadMcp = {
-    createUploadSlot: jest.fn(),
+    createUploadSlot: vi.fn(),
   };
   const mockMechanicFindingPropose = {
-    enrichInput: jest.fn(async (input: unknown) => input),
-    normalizeSubmitPayload: jest.fn(async (input: unknown) => input),
-    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
-    buildPreview: jest.fn(),
-    applyAcknowledgment: jest.fn().mockResolvedValue({
+    enrichInput: vi.fn(async (input: unknown) => input),
+    normalizeSubmitPayload: vi.fn(async (input: unknown) => input),
+    buildExecutionContext: vi.fn().mockResolvedValue({ site_id: 'site-1' }),
+    buildPreview: vi.fn(),
+    applyAcknowledgment: vi.fn().mockResolvedValue({
       id: 'task-1',
       entityId: 'task-1',
       workshop_order_id: 'order-1',
@@ -191,7 +192,7 @@ export function createAgentProposalSpecHarness() {
     }),
   };
   const mockWorkshopTasks = {
-    createTask: jest.fn().mockResolvedValue({ id: 'task-new' }),
+    createTask: vi.fn().mockResolvedValue({ id: 'task-new' }),
   };
   const mockPendingActionExecutors = new PendingActionExecutorService(
     mockPrisma,
@@ -220,8 +221,8 @@ export function createAgentProposalSpecHarness() {
     mockSiteContext,
   );
   const mockPushNotifier = {
-    enqueueUserInTx: jest.fn().mockResolvedValue([]),
-    wakeUp: jest.fn().mockResolvedValue(undefined),
+    enqueueUserInTx: vi.fn().mockResolvedValue([]),
+    wakeUp: vi.fn().mockResolvedValue(undefined),
   };
   const decisions = new AgentProposalDecisionService(
     mockPrisma,
@@ -234,7 +235,7 @@ export function createAgentProposalSpecHarness() {
     mockPushNotifier as never,
   );
   const submitPayloadNormalizer = {
-    normalize: jest.fn(async (actionType: string, payload: unknown) => {
+    normalize: vi.fn(async (actionType: string, payload: unknown) => {
       if (actionType === 'workshop_order.mechanic_finding') {
         return mockMechanicFindingPropose.normalizeSubmitPayload(payload);
       }

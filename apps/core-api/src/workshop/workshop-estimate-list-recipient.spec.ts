@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { attachEstimateListContact } from './workshop-estimate-list-contact.js';
 import { NO_ESTIMATE_DEVIATION } from './workshop-estimate-list-deviation.js';

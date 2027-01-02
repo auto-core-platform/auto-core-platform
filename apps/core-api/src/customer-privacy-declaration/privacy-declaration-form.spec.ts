@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { ManifestEntry } from '../settings/privacy-declaration/privacy-declaration-manifest.js';
 import {
   buildFormFields,

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { toWorkshopEstimateDto } from './workshop-estimate-response.mapper.js';
 
 const estimate = {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { BadRequestException } from '@nestjs/common';
 import { parseCsvFile, rowToRecord, serializeCsv } from './csv-parse.util.js';
 import { buildImportErrorReportCsv } from './import-job.serializer.js';

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -53,7 +54,7 @@ describe('AgentProposalService approve execution', () => {
       mockPrisma.agentProposal.findFirst.mockResolvedValue(finding);
       mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
       // The decision push finds no mechanic to notify.
-      mockPrisma.workshopTask.findFirst = jest.fn().mockResolvedValue(null);
+      mockPrisma.workshopTask.findFirst = vi.fn().mockResolvedValue(null);
     });
 
     const executedUpdate = () =>
@@ -416,14 +417,14 @@ describe('AgentProposalService approve execution', () => {
       });
       mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
       mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
-      const execute = jest
+      const execute = vi
         .fn()
         .mockRejectedValue(
           new ZodError([
             { code: 'custom', path: ['plate'], message: 'raw zod' },
           ]),
         );
-      jest.spyOn(mockPendingActionExecutors, 'resolve').mockReturnValue({
+      vi.spyOn(mockPendingActionExecutors, 'resolve').mockReturnValue({
         actionType: 'customer.update',
         buildPolicyContext: () => Promise.resolve({}),
         execute,

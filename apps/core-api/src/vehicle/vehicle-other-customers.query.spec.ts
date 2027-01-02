@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { VehiclePartyRole } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { loadVehicleOtherCustomers } from './vehicle-other-customers.query.js';
@@ -27,13 +28,13 @@ describe('loadVehicleOtherCustomers', () => {
     holderId: string | null = 'kombi',
   ) {
     const documents = (ids: (string | null)[]) =>
-      jest.fn().mockResolvedValue(ids.map((customer_id) => ({ customer_id })));
+      vi.fn().mockResolvedValue(ids.map((customer_id) => ({ customer_id })));
     const prisma = {
       workshopOrder: { findMany: documents(rows.map((entry) => entry.id)) },
       salesOrder: { findMany: documents(['kombi', null]) },
       invoice: { findMany: documents(rows.map((entry) => entry.id)) },
       legacyDocument: { findMany: documents([]) },
-      customer: { findMany: jest.fn().mockResolvedValue(rows) },
+      customer: { findMany: vi.fn().mockResolvedValue(rows) },
     };
     const result = await loadVehicleOtherCustomers(
       prisma as unknown as PrismaService,

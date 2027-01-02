@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   batchMatchStatuses,
   findCustomerMatch,
@@ -6,7 +7,7 @@ import { OnlineBookingDecisionService } from './online-booking-decision.service.
 
 /** AUT-4698: an erased record is no match and cannot be booked on; a returning person is a new customer. */
 const erased = {
-  findMany: jest.fn().mockResolvedValue([{ entity_id: 'c-erased' }]),
+  findMany: vi.fn().mockResolvedValue([{ entity_id: 'c-erased' }]),
 };
 const holder = {
   id: 'c-erased',
@@ -23,7 +24,7 @@ const request = {
 
 describe('online booking and an erased customer (AUT-4698)', () => {
   it('matches neither by e-mail nor by phone or plate', async () => {
-    const findMany = jest.fn().mockResolvedValue([holder]);
+    const findMany = vi.fn().mockResolvedValue([holder]);
 
     const result = await findCustomerMatch(
       { auditLog: erased, customer: { findMany } } as never,
@@ -46,8 +47,8 @@ describe('online booking and an erased customer (AUT-4698)', () => {
     const [status] = await batchMatchStatuses(
       {
         auditLog: erased,
-        customer: { findMany: jest.fn().mockResolvedValue([stored]) },
-        vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+        customer: { findMany: vi.fn().mockResolvedValue([stored]) },
+        vehicle: { findMany: vi.fn().mockResolvedValue([]) },
       } as never,
       't-1',
       [request],
@@ -59,11 +60,11 @@ describe('online booking and an erased customer (AUT-4698)', () => {
   it('refuses to accept a request onto an erased customer and creates no order', async () => {
     const tx = {
       auditLog: erased,
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
+      $queryRaw: vi.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
+      user: { findFirst: vi.fn().mockResolvedValue({ id: 'db-u-1' }) },
       workshopBookingRequest: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           ...request,
           id: 'r-1',
           bay_id: 'bay-1',
@@ -71,11 +72,11 @@ describe('online booking and an erased customer (AUT-4698)', () => {
           scheduled_end_at: new Date('2026-12-14T09:00:00Z'),
         }),
       },
-      workshopOrder: { create: jest.fn() },
+      workshopOrder: { create: vi.fn() },
     };
     const service = new OnlineBookingDecisionService(
       {
-        $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+        $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
       } as never,
       {
         getTenantId: () => Promise.resolve('t-1'),
@@ -85,7 +86,7 @@ describe('online booking and an erased customer (AUT-4698)', () => {
       {} as never,
       {} as never,
       {} as never,
-      { recordTenantMutation: jest.fn() } as never,
+      { recordTenantMutation: vi.fn() } as never,
     );
 
     await expect(

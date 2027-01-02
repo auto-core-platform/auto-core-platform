@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { getExplicitSiteId } from '../../common/services/explicit-site.storage.js';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 import { seedUiAuditHr } from './ui-audit-hr.js';
@@ -10,12 +11,12 @@ const master = {
 } as unknown as UiAuditMasterData;
 
 function buildContext(markedEmployeeIds: string[]) {
-  const attendance = { punchEmployee: jest.fn().mockResolvedValue({}) };
+  const attendance = { punchEmployee: vi.fn().mockResolvedValue({}) };
   const leave = {
-    createEmployeeLeave: jest.fn().mockResolvedValue({ id: 'leave-1' }),
-    cancelLeave: jest.fn().mockResolvedValue({}),
+    createEmployeeLeave: vi.fn().mockResolvedValue({ id: 'leave-1' }),
+    cancelLeave: vi.fn().mockResolvedValue({}),
   };
-  const schedules = { createForEmployee: jest.fn().mockResolvedValue({}) };
+  const schedules = { createForEmployee: vi.fn().mockResolvedValue({}) };
   const byName: Record<string, unknown> = {
     HrAttendanceService: attendance,
     HrLeaveService: leave,
@@ -23,28 +24,28 @@ function buildContext(markedEmployeeIds: string[]) {
   };
   const prisma = {
     employee: {
-      findMany: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
+      findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
         Promise.resolve(where.id.in.map((id) => ({ id, name: id }))),
       ),
     },
     attendanceEvent: {
-      count: jest.fn(({ where }: { where: { employee_id: string } }) =>
+      count: vi.fn(({ where }: { where: { employee_id: string } }) =>
         Promise.resolve(markedEmployeeIds.includes(where.employee_id) ? 3 : 0),
       ),
     },
     employeeWorkSchedule: {
-      count: jest.fn().mockResolvedValue(1),
-      findFirst: jest.fn().mockResolvedValue(null),
+      count: vi.fn().mockResolvedValue(1),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
-    leaveRequest: { findFirst: jest.fn().mockResolvedValue({ id: 'x' }) },
+    leaveRequest: { findFirst: vi.fn().mockResolvedValue({ id: 'x' }) },
   };
   const ctx = {
-    app: { get: jest.fn((token: { name: string }) => byName[token.name]) },
+    app: { get: vi.fn((token: { name: string }) => byName[token.name]) },
     prisma,
     tenantId: 'tenant-1',
     sites: { main: 'site-main', graz: 'site-graz' },
     admin: { firebaseUid: 'admin', email: 'admin@x', role: 'ADMIN' },
-    log: jest.fn(),
+    log: vi.fn(),
   } as unknown as UiAuditSeedContext;
   return { ctx, attendance, prisma };
 }

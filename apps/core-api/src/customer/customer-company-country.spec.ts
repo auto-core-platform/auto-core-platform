@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import {
@@ -9,14 +9,14 @@ import {
 function buildDb(siteCountry: string | null, entityCountry: string | null) {
   return {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<unknown>>()
         .mockResolvedValue(
           siteCountry ? { legal_entity: { country_iso: siteCountry } } : null,
         ),
     },
     legalEntity: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<unknown>>()
         .mockResolvedValue(
           entityCountry ? { country_iso: entityCountry } : null,

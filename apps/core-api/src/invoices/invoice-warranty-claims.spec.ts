@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { WarrantyClaimType } from '@prisma/client';
 import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
@@ -135,7 +135,7 @@ describe('warranty claims on the invoice (AUT-4228)', () => {
   });
 
   it('loads the claims of the invoice and its lines within the tenant', async () => {
-    const findMany = jest.fn(() =>
+    const findMany = vi.fn(() =>
       Promise.resolve([
         { id: 'claim-a', type: 'GARANTIE', external_reference: ' HER-1 ' },
         { id: 'claim-b', type: 'KULANZ', external_reference: '  ' },
@@ -166,7 +166,7 @@ describe('warranty claims on the invoice (AUT-4228)', () => {
   });
 
   it('does not query and adds no snapshot field without a claim', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
     const claims = await loadInvoiceWarrantyClaims(
       { warrantyClaim: { findMany } } as never,
       'tenant-1',

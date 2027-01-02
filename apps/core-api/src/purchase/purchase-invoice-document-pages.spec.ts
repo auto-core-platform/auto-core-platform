@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import sharp from 'sharp';
@@ -114,19 +115,19 @@ describe('assemblePurchaseDocument (AUT-3268)', () => {
 
   it('gives all pages together one wait limit', async () => {
     const photo = await largePhoto();
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
     try {
       await expect(
         runWhilePhotosWaitTwice(
           () => assemblePurchaseDocument([upload(photo), upload(photo)]),
-          (ms) => jest.advanceTimersByTime(ms),
+          (ms) => vi.advanceTimersByTime(ms),
         ),
       ).rejects.toMatchObject({
         status: 503,
         response: { code: 'VEHICLE_PHOTO_BUSY' },
       });
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   }, 30_000);
 

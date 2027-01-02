@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -7,8 +7,8 @@ import {
 } from './walk-in-customer.js';
 
 function fakePrisma(found: unknown[], createError?: Error) {
-  const findFirst = jest.fn(async () => found.shift() ?? null);
-  const create = jest.fn(async () => {
+  const findFirst = vi.fn(async () => found.shift() ?? null);
+  const create = vi.fn(async () => {
     if (createError) throw createError;
     return { id: 'new' };
   });

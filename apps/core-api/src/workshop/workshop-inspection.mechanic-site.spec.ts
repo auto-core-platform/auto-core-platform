@@ -1,16 +1,17 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 
 describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
-  const findFirst = jest.fn();
-  const getSiteId = jest.fn().mockResolvedValue('site-active');
+  const findFirst = vi.fn();
+  const getSiteId = vi.fn().mockResolvedValue('site-active');
   const service = new WorkshopInspectionService(
     { workshopInspection: { findFirst } } as never,
     { getTenantId: () => Promise.resolve('tenant-1') } as never,
     { getSiteId } as never,
   );
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('reads the checklist at the order site, not the active site, tenant and site scoped', async () => {
     findFirst.mockResolvedValue({ id: 'inspection-1' });
@@ -47,9 +48,9 @@ describe('WorkshopInspectionService mechanic checklist (AUT-2705)', () => {
   });
 
   describe('write (AUT-3191)', () => {
-    const updateMany = jest.fn();
-    const orderFindFirst = jest.fn();
-    const taskFindFirst = jest.fn();
+    const updateMany = vi.fn();
+    const orderFindFirst = vi.fn();
+    const taskFindFirst = vi.fn();
     const taskRecord = (status: string, orderStatus: string) => ({
       status,
       workshop_order: { status: orderStatus },

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UnprocessableEntityException } from '@nestjs/common';
@@ -158,12 +159,12 @@ async function validateHttpBody(
 
 describe('nova-eu-used-import cases.json', () => {
   let service: NovaCalculationService;
-  const prisma = { vehicle: { findFirst: jest.fn() } };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
-  const siteContext = { tryGetSite: jest.fn().mockResolvedValue({ id: 'site-1' }) };
+  const prisma = { vehicle: { findFirst: vi.fn() } };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue('tenant-1') };
+  const siteContext = { tryGetSite: vi.fn().mockResolvedValue({ id: 'site-1' }) };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NovaCalculationService,
@@ -183,7 +184,7 @@ describe('nova-eu-used-import cases.json', () => {
           const synthetic = caseRow.syntheticVehicle!;
           prisma.vehicle.findFirst.mockResolvedValue({
             first_registration_date: synthetic.first_registration_date
-              ? new Date(`${synthetic.first_registration_date}T00:00:00.000Z`)
+              ? new Date(`${synthetic.first_registration_date as string}T00:00:00.000Z`)
               : null,
             co2_wltp_g_km: synthetic.co2_wltp_g_km ?? null,
             co2_nedc_g_km: synthetic.co2_nedc_g_km ?? null,
@@ -279,14 +280,14 @@ describe('eu_used_m1 originalNewNetEuro validation', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NovaCalculationService,
-        { provide: PrismaService, useValue: { vehicle: { findFirst: jest.fn() } } },
+        { provide: PrismaService, useValue: { vehicle: { findFirst: vi.fn() } } },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
         },
         {
           provide: SiteContextService,
-          useValue: { tryGetSite: jest.fn().mockResolvedValue({ id: 'site-1' }) },
+          useValue: { tryGetSite: vi.fn().mockResolvedValue({ id: 'site-1' }) },
         },
       ],
     }).compile();

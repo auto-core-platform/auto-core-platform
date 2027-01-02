@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CostBearer } from '@prisma/client';
 import { groupPricingDb } from './group-db.spec.support.js';
 import { priceParts } from './parts-pricing.load.js';

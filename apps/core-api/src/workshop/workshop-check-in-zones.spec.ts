@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHECK_IN_ZONE_IDS } from './workshop-check-in-zones.js';

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -13,17 +14,17 @@ const ACTIVE_SITE_ID = '00000000-0000-0000-0000-000000000003';
 function createPrismaMock() {
   return {
     user: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     site: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     tenantMember: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     siteMembership: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
   };
 }
@@ -32,8 +33,8 @@ describe('SiteContextService', () => {
   let service: SiteContextService;
   let prisma: ReturnType<typeof createPrismaMock>;
   let tenantContext: {
-    getAuthenticatedUser: jest.Mock;
-    getRequiredTenantId: jest.Mock;
+    getAuthenticatedUser: Mock;
+    getRequiredTenantId: Mock;
   };
 
   const authUser = {
@@ -46,8 +47,8 @@ describe('SiteContextService', () => {
   beforeEach(async () => {
     prisma = createPrismaMock();
     tenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue(authUser),
-      getRequiredTenantId: jest.fn().mockReturnValue(TENANT_ID),
+      getAuthenticatedUser: vi.fn().mockReturnValue(authUser),
+      getRequiredTenantId: vi.fn().mockReturnValue(TENANT_ID),
     };
 
     const module: TestingModule = await Test.createTestingModule({

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { presentPassThrough } from './invoice-pass-through.js';
 
 const bucket = (rate: string, net: string, tax: string, gross: string) => ({

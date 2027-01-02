@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import {
   ForbiddenException,
@@ -9,45 +10,45 @@ import { WorkshopPartRequestsService } from './workshop-part-requests.service.js
 
 describe('WorkshopPartRequestsService', () => {
   const tx = {
-    auditLog: { create: jest.fn(), findFirst: jest.fn() },
-    invoiceItem: { findFirst: jest.fn() },
+    auditLog: { create: vi.fn(), findFirst: vi.fn() },
+    invoiceItem: { findFirst: vi.fn() },
     workshopTaskLineItem: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
-      findFirstOrThrow: jest.fn(),
-      deleteMany: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      findFirstOrThrow: vi.fn(),
+      deleteMany: vi.fn(),
+      updateMany: vi.fn(),
     },
-    workshopTask: { updateMany: jest.fn() },
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopTask: { updateMany: vi.fn() },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
     catalogItem: {
-      findFirst: jest.fn(),
-      findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+      findFirst: vi.fn(),
+      findMany: vi.fn((args?: { where?: { id?: { in?: string[] } } }) =>
         Promise.resolve(pricedCatalogRows(args?.where, '12.50')),
       ),
     },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn().mockResolvedValue({ id: 'res-1' }),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn().mockResolvedValue({ id: 'res-1' }),
     },
-    inventoryStock: { findMany: jest.fn() },
-    catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
+    inventoryStock: { findMany: vi.fn() },
+    catalogItemDefaultLocation: { findMany: vi.fn().mockResolvedValue([]) },
   };
-  const atp = { reserveOnHand: jest.fn().mockResolvedValue(undefined) };
+  const atp = { reserveOnHand: vi.fn().mockResolvedValue(undefined) };
   const prisma = {
-    workshopTaskLineItem: { findMany: jest.fn() },
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    workshopTaskLineItem: { findMany: vi.fn() },
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn(),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn(),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue('site-1') };
   let service: WorkshopPartRequestsService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'ADMIN' });
     service = new WorkshopPartRequestsService(
       prisma as never,
@@ -333,10 +334,10 @@ describe('WorkshopPartRequestsService', () => {
       quantity: new Prisma.Decimal(1),
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
     });
-    const create = jest.fn(async () => ({}));
+    const create = vi.fn(async () => ({}));
     Object.assign(tx.workshopTaskLineItem, {
       create,
-      findMany: jest.fn(async () => [
+      findMany: vi.fn(async () => [
         {
           id: 'li-1',
           workshop_task_id: 'task-1',
@@ -353,7 +354,7 @@ describe('WorkshopPartRequestsService', () => {
         },
       ]),
     });
-    Object.assign(tx, { site: { findFirst: jest.fn(async () => null) } });
+    Object.assign(tx, { site: { findFirst: vi.fn(async () => null) } });
 
     await service.assign('li-1', { catalogItemId: 'c-1' });
 

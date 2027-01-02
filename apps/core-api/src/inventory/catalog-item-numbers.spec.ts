@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -11,7 +12,7 @@ function fakeTx(
   successors: Record<string, string | null>,
   eans: Record<string, { id: string; sku: string }> = {},
 ) {
-  const findFirst = jest.fn(
+  const findFirst = vi.fn(
     ({
       where,
     }: {
@@ -26,8 +27,8 @@ function fakeTx(
   // The advisory lock and the row locks are raw statements whose result is not read.
   const tx = {
     catalogItem: { findFirst },
-    $executeRaw: jest.fn(),
-    $queryRaw: jest.fn(),
+    $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(),
   };
   return { tx: tx as unknown as Prisma.TransactionClient, findFirst };
 }

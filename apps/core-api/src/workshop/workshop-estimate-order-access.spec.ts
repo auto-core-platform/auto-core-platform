@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { loadOrderForWrite } from './workshop-estimate-order-access.js';
@@ -10,7 +11,7 @@ const SCOPE: EstimateScope = { tenantId: 't1', siteId: 's1' };
 function clientWithStatus(status: WorkshopOrderStatus): EstimateDbClient {
   return {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'o1', status }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'o1', status }),
     },
   } as unknown as EstimateDbClient;
 }

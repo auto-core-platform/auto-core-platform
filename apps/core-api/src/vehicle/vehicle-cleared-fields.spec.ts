@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { withClearedCustomFields } from './vehicle-cleared-fields.js';
 
 describe('withClearedCustomFields (AUT-4284)', () => {

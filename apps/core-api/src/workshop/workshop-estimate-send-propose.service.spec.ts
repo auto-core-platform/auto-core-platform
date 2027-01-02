@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   bindEstimateSendPreviewHost,
@@ -13,19 +14,19 @@ const ORDER_ID = '00000000-0000-4000-8000-000000000104';
 
 describe('WorkshopEstimateSendProposeService enrichInput', () => {
   const mockEstimates = {
-    createDraft: jest.fn(),
-    createRevision: jest.fn(),
+    createDraft: vi.fn(),
+    createRevision: vi.fn(),
   };
 
   const service = new WorkshopEstimateSendProposeService(
     {
-      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+      financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+      revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ id: SITE_ID }),
+        findFirst: vi.fn().mockResolvedValue({ id: SITE_ID }),
       },
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: ORDER_ID,
           site_id: SITE_ID,
           customer: {
@@ -52,24 +53,24 @@ describe('WorkshopEstimateSendProposeService enrichInput', () => {
         }),
       },
       workshopEstimate: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       workshopEstimateVersion: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
     } as never,
     {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     } as never,
     {
-      getSiteId: jest.fn().mockResolvedValue(SITE_ID),
+      getSiteId: vi.fn().mockResolvedValue(SITE_ID),
     } as never,
     mockEstimates as never,
   );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('pins customer id and recipient HMAC without storing the raw email', async () => {
@@ -118,19 +119,19 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
   const build = (items: ReturnType<typeof line>[]) =>
     new WorkshopEstimateSendProposeService(
       {
-        financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-        revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+        financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+        revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: SITE_ID, legal_entity: null }),
         },
-        user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+        user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
         tenantMember: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
         },
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: ORDER_ID,
             site_id: SITE_ID,
             customer: {
@@ -142,17 +143,17 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
             tasks: [{ line_items: items }],
           }),
         },
-        workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
-        workshopEstimateVersion: { findFirst: jest.fn() },
+        workshopEstimate: { findFirst: vi.fn().mockResolvedValue(null) },
+        workshopEstimateVersion: { findFirst: vi.fn() },
       } as never,
       {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-        getAuthenticatedUser: jest
+        getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+        getAuthenticatedUser: vi
           .fn()
           .mockReturnValue({ role: 'ADMIN', userId: 'uid-1' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue(SITE_ID) } as never,
-      { createDraft: jest.fn(), createRevision: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue(SITE_ID) } as never,
+      { createDraft: vi.fn(), createRevision: vi.fn() } as never,
     );
 
   it('previews the gross price of the FEE line and a total the lines add up to', async () => {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { DashboardEntityAction } from '../dashboard-realtime/dashboard-events.types.js';
 import {
   actionToDryRunOp,

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { CreditNoteStatus, InvoiceTaxMode, Prisma } from '@prisma/client';
 import {
   prepareCollective,
@@ -37,7 +37,7 @@ async function revenue(
   reversed: unknown[],
   findInvoices: unknown = () => Promise.resolve([]),
 ) {
-  const findMany = jest.fn(({ where }: CreditWhere) =>
+  const findMany = vi.fn(({ where }: CreditWhere) =>
     Promise.resolve(where.reversal_date ? reversed : dated),
   );
   const prisma = {
@@ -105,7 +105,7 @@ describe('DashboardRevenueService collective invoices (AUT-4537)', () => {
     const { snapshot } = await prepareCollective({
       lines: [returnedPennyLine()],
     });
-    const findMany = jest.fn(({ select }: { select: { snapshot?: true } }) =>
+    const findMany = vi.fn(({ select }: { select: { snapshot?: true } }) =>
       Promise.resolve(
         select.snapshot ? [{ id: 'invoice-1', snapshot }] : [invoice(origin)],
       ),

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -49,24 +50,24 @@ function customerRow(overrides: Record<string, unknown> = {}) {
 type Harness = {
   prisma: PrismaService;
   customer: {
-    findMany: jest.Mock;
-    findFirst: jest.Mock;
-    create: jest.Mock;
-    update: jest.Mock;
+    findMany: Mock;
+    findFirst: Mock;
+    create: Mock;
+    update: Mock;
   };
-  agentProposal: { findFirst: jest.Mock };
+  agentProposal: { findFirst: Mock };
 };
 
 function createHarness(rows: Record<string, unknown>[] = []): Harness {
   const customer = {
-    findMany: jest
+    findMany: vi
       .fn()
       .mockImplementation(async ({ where }) =>
         rows.filter(
           (row) => !where?.tenant_id || row.tenant_id === where.tenant_id,
         ),
       ),
-    findFirst: jest.fn().mockImplementation(async ({ where }) => {
+    findFirst: vi.fn().mockImplementation(async ({ where }) => {
       const found = rows.find(
         (row) =>
           (!where?.tenant_id || row.tenant_id === where.tenant_id) &&
@@ -74,25 +75,25 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
       );
       return found ?? null;
     }),
-    create: jest.fn().mockImplementation(async ({ data }) => customerRow(data)),
-    update: jest
+    create: vi.fn().mockImplementation(async ({ data }) => customerRow(data)),
+    update: vi
       .fn()
       .mockImplementation(async ({ data }) =>
         customerRow({ ...(rows[0] ?? {}), ...data }),
       ),
   };
-  const agentProposal = { findFirst: jest.fn().mockResolvedValue(null) };
+  const agentProposal = { findFirst: vi.fn().mockResolvedValue(null) };
   const prisma: PrismaService = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
     customer,
     agentProposal,
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $transaction: jest.fn((write: (tx: unknown) => unknown) => write(prisma)),
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn((write: (tx: unknown) => unknown) => write(prisma)),
   } as unknown as PrismaService;
   return { prisma, customer, agentProposal };
 }
@@ -411,7 +412,7 @@ describe('customer proposals (AUT-613)', () => {
       async (country) => {
         const harness = createHarness();
         (
-          harness.prisma.site.findFirst as unknown as jest.Mock
+          harness.prisma.site.findFirst as unknown as Mock
         ).mockResolvedValue({
           legal_entity: { country_iso: country },
         });
@@ -600,7 +601,7 @@ describe('customer bill-to proposals (AUT-638)', () => {
       billToInput,
     );
     harness.customer.findMany.mockResolvedValue([]);
-    Object.assign(harness.customer, { count: jest.fn().mockResolvedValue(0) });
+    Object.assign(harness.customer, { count: vi.fn().mockResolvedValue(0) });
 
     await applyCustomerUpdateProposal(ctx(harness), proposal);
 

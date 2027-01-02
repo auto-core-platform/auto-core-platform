@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { AdvanceLockDateDto } from './advance-lock-date.dto.js';
@@ -17,7 +18,7 @@ describe('AdvanceLockDateDto (AUT-2891)', () => {
     '2025-10-31T00:00:00.000Z',
     '',
     null,
-  ])('rejects %p', async (value) => {
+  ])('rejects %o', async (value) => {
     await expect(errorsFor(value)).resolves.toHaveLength(1);
   });
 });

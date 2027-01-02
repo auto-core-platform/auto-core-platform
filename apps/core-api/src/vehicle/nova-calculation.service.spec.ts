@@ -1,4 +1,4 @@
-import { afterEach } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -15,17 +15,17 @@ describe('NovaCalculationService', () => {
   const tenantId = 'tenant-1';
   let service: NovaCalculationService;
   const prisma = {
-    vehicle: { findFirst: jest.fn() },
+    vehicle: { findFirst: vi.fn() },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
   };
   const siteContext = {
-    tryGetSite: jest.fn().mockResolvedValue({ id: 'site-1' }),
+    tryGetSite: vi.fn().mockResolvedValue({ id: 'site-1' }),
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NovaCalculationService,
@@ -38,7 +38,7 @@ describe('NovaCalculationService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('returns the pure engine result for explicit inputs', async () => {
@@ -96,7 +96,7 @@ describe('NovaCalculationService', () => {
   });
 
   it('defaults taxable event dates using the Vienna calendar date', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2025-06-30T22:30:00.000Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2025-06-30T22:30:00.000Z'));
 
     const result = await service.calculate({
       co2GramsPerKm: 165,

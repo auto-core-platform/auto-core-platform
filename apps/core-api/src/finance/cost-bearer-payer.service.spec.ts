@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CostBearer } from '@prisma/client';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
@@ -5,20 +6,20 @@ import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 function build(overrides: Record<string, unknown> = {}, role = 'ADMIN') {
   const prisma = {
     costBearerPayer: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockResolvedValue({ id: 'p1', payer_customer: null }),
-      update: jest.fn().mockResolvedValue({ id: 'p1', payer_customer: null }),
-      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({ id: 'p1', payer_customer: null }),
+      update: vi.fn().mockResolvedValue({ id: 'p1', payer_customer: null }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
-    brand: { findFirst: jest.fn().mockResolvedValue({ id: 7 }) },
-    laborPriceGroup: { findFirst: jest.fn().mockResolvedValue({ id: 'g1' }) },
+    customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c1' }) },
+    brand: { findFirst: vi.fn().mockResolvedValue({ id: 7 }) },
+    laborPriceGroup: { findFirst: vi.fn().mockResolvedValue({ id: 'g1' }) },
     ...overrides,
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
   };
   const service = new CostBearerPayerService(
     prisma as never,
@@ -99,7 +100,7 @@ describe('CostBearerPayerService', () => {
 
   it('keeps one payer per company and make apart from the all-company one', async () => {
     const { prisma, service } = build({
-      legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-2' }) },
+      legalEntity: { findFirst: vi.fn().mockResolvedValue({ id: 'le-2' }) },
     });
     await service.upsert({
       cost_bearer: CostBearer.WARRANTY,
@@ -116,7 +117,7 @@ describe('CostBearerPayerService', () => {
 
   it('404s a company of another tenant', async () => {
     const { prisma, service } = build({
-      legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
+      legalEntity: { findFirst: vi.fn().mockResolvedValue(null) },
     });
     await expect(
       service.upsert({
@@ -131,7 +132,7 @@ describe('CostBearerPayerService', () => {
   it('404s a payer customer, brand or price group of another tenant', async () => {
     for (const missing of ['customer', 'brand', 'laborPriceGroup']) {
       const { prisma, service } = build();
-      (prisma as never as Record<string, { findFirst: jest.Mock }>)[
+      (prisma as never as Record<string, { findFirst: Mock }>)[
         missing
       ].findFirst.mockResolvedValue(null);
       await expect(

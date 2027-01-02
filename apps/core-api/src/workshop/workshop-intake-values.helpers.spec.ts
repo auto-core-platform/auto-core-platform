@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { WorkshopOrderStatus } from '@prisma/client';
 import {
@@ -19,25 +20,25 @@ const current = {
 };
 
 function build() {
-  const checkIn = jest.fn().mockResolvedValue({ count: 1 });
+  const checkIn = vi.fn().mockResolvedValue({ count: 1 });
   const tx = {
     workshopCheckIn: { updateMany: checkIn },
-    workshopRepairOrder: { deleteMany: jest.fn() },
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'wo-1' }]),
+    workshopRepairOrder: { deleteMany: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'wo-1' }]),
     workshopOrder: {
-      findFirstOrThrow: jest.fn().mockResolvedValue(current),
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue(current),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     vehicleMileageEntry: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
-  const audit = { recordTenantMutation: jest.fn() };
+  const audit = { recordTenantMutation: vi.fn() };
   const services = {
     prisma: { $transaction: (run: (client: unknown) => unknown) => run(tx) },
     auditService: audit,

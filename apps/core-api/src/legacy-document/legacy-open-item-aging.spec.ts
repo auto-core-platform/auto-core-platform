@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   legacyOpenItemAging,
@@ -23,7 +24,7 @@ describe('legacy open item age groups', () => {
   });
 
   it('keeps tenant scope in every read and reports empty groups as zero', async () => {
-    const read = jest.fn(() => Promise.resolve([]));
+    const read = vi.fn(() => Promise.resolve([]));
     await expect(
       legacyOpenItemAging(read, { tenant_id: 't1' }, '2020-03-31'),
     ).resolves.toEqual({

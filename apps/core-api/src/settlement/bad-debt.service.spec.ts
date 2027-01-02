@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { BadDebtService } from './bad-debt.service.js';
@@ -58,25 +59,25 @@ function build(
   const day = (value?: string) => (value ? new Date(value) : null);
   const db = {
     invoice: {
-      findFirst: jest.fn().mockResolvedValue(found),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(found),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     invoiceWriteOff: {
-      findFirst: jest.fn().mockResolvedValue(options.existing ?? null),
-      create: jest.fn().mockResolvedValue({}),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(options.existing ?? null),
+      create: vi.fn().mockResolvedValue({}),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     payment: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(options.openPayment ? { id: 'pay-open' } : null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     dunningNoticePosition: {
       // One letter per fee: the position's own 40.00-style fee, no per-letter fee.
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         (options.sentFees ?? []).map((fee) => ({
           notice: {
             snapshot: { fee, positions: [{ invoice_id: 'inv-1', fee }] },
@@ -85,37 +86,37 @@ function build(
       ),
     },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         closing_date: day(options.closingDay),
         lock_date: day(options.lockDay),
       }),
     },
-    auditLog: { create: jest.fn() },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 's1' }) },
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
-    $executeRaw: jest.fn(),
+    auditLog: { create: vi.fn() },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'u1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 's1' }) },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
+    $executeRaw: vi.fn(),
   };
   const prisma = {
     ...db,
-    $transaction: jest.fn((run: (tx: typeof db) => unknown) => run(db)),
+    $transaction: vi.fn((run: (tx: typeof db) => unknown) => run(db)),
   };
   const storage = {
-    store: jest.fn().mockResolvedValue({ bucket: 'b', key: 'k' }),
-    read: jest.fn(),
-    remove: jest.fn().mockResolvedValue(undefined),
+    store: vi.fn().mockResolvedValue({ bucket: 'b', key: 'k' }),
+    read: vi.fn(),
+    remove: vi.fn().mockResolvedValue(undefined),
   };
-  const settlement = { getSettlement: jest.fn().mockResolvedValue({}) };
+  const settlement = { getSettlement: vi.fn().mockResolvedValue({}) };
   const service = new BadDebtService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('t1'),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue('t1'),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue({ role: 'ACCOUNTING', userId: 'fb1' }),
     } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
     settlement as never,
     storage as never,
   );

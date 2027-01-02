@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertValidVersionInput } from './labor-package.validation.js';
 import type { LaborPackageVersionInputDto } from '../dto/labor-package.dto.js';
 

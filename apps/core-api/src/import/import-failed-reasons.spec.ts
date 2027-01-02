@@ -1,11 +1,11 @@
 import { ImportJobStatus } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { readFailedReasons } from './import-failed-reasons.js';
 
 function database(
   pages: Array<Array<{ row_no: number; errors_json: unknown }>>,
 ) {
-  const findMany = jest.fn<() => Promise<unknown>>();
+  const findMany = vi.fn<() => Promise<unknown>>();
   for (const page of pages) findMany.mockResolvedValueOnce(page);
   return {
     findMany,

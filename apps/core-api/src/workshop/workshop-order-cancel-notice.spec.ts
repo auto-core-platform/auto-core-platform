@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   findCancelNoticeRecipient,
@@ -14,13 +15,13 @@ function createDb(options: {
   status?: string;
   customer?: { email: string; contact_email_ok: boolean } | null;
 }) {
-  const findRequest = jest.fn().mockResolvedValue(null);
+  const findRequest = vi.fn().mockResolvedValue(null);
   for (const row of options.requests ?? []) {
     findRequest.mockResolvedValueOnce(row);
   }
   return {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         scheduled_start_at: options.startAt,
         online_booking_request_id: options.originRequestId ?? null,
         status: options.status ?? 'SCHEDULED',
@@ -153,7 +154,7 @@ describe('queueCancelNoticeInTx (AUT-3784)', () => {
       requests: [{ id: 'req-2', email: 'zweit@example.com' }],
     });
     const notifications = {
-      enqueueCancelledInTx: jest
+      enqueueCancelledInTx: vi
         .fn()
         .mockResolvedValue({ status: 'skipped', reason: 'NOT_BUILDABLE' }),
     };

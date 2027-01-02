@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { EnvValidationError, validateEnv } from './env.js';
 import { notificationEnvIssues } from './notification-env.js';
 

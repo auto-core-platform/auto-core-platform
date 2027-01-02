@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import type { VehiclePersistenceService } from './vehicle-persistence.service.js';
 import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
 
@@ -6,39 +15,39 @@ describe('VehiclePickerlDueService', () => {
   const siteId = 'site-1';
   const today = new Date('2026-10-13T12:00:00.000Z');
   let persistence: {
-    findPickerlContactDueMonths: jest.Mock;
-    findPickerlFollowUpDueMatches: jest.Mock;
-    findPhoneConsentCandidateVehicles: jest.Mock;
-    findPickerlDueRankedPage: jest.Mock;
-    findPickerlVehiclesByIds: jest.Mock;
-    findOpenPickerlOrders: jest.Mock;
-    findPickerlContactLogs: jest.Mock;
-    findPickerlHiddenVehicles: jest.Mock;
-    findPickerlHiddenRows: jest.Mock;
+    findPickerlContactDueMonths: Mock;
+    findPickerlFollowUpDueMatches: Mock;
+    findPhoneConsentCandidateVehicles: Mock;
+    findPickerlDueRankedPage: Mock;
+    findPickerlVehiclesByIds: Mock;
+    findOpenPickerlOrders: Mock;
+    findPickerlContactLogs: Mock;
+    findPickerlHiddenVehicles: Mock;
+    findPickerlHiddenRows: Mock;
   };
   let service: VehiclePickerlDueService;
   let pickerlBarriers: {
-    loadBarrierFlagsByVehicleIds: jest.Mock;
+    loadBarrierFlagsByVehicleIds: Mock;
   };
   let customerConsent: {
-    loadPhoneConsentBySite: jest.Mock;
-    loadPhoneContactStateBySite: jest.Mock;
-    revokePhonePickerlConsents: jest.Mock;
+    loadPhoneConsentBySite: Mock;
+    loadPhoneContactStateBySite: Mock;
+    revokePhonePickerlConsents: Mock;
   };
   let auditService: {
-    recordTenantMutation: jest.Mock;
+    recordTenantMutation: Mock;
   };
-  let contactHints: { loadHints: jest.Mock };
+  let contactHints: { loadHints: Mock };
   let prisma: {
-    legalEntity: { findMany: jest.Mock<any> };
-    vehicle: { findFirst: jest.Mock };
-    tenantMember: { findFirst: jest.Mock };
+    legalEntity: { findMany: Mock<(...args: any[]) => any> };
+    vehicle: { findFirst: Mock };
+    tenantMember: { findFirst: Mock };
     pickerlHiddenVehicle: {
-      upsert: jest.Mock;
-      findFirst: jest.Mock;
-      deleteMany: jest.Mock;
+      upsert: Mock;
+      findFirst: Mock;
+      deleteMany: Mock;
     };
-    $transaction: jest.Mock;
+    $transaction: Mock;
   };
 
   const overdueVehicle = {
@@ -70,50 +79,50 @@ describe('VehiclePickerlDueService', () => {
 
   beforeEach(() => {
     persistence = {
-      findPickerlContactDueMonths: jest.fn().mockResolvedValue([]),
-      findPickerlFollowUpDueMatches: jest.fn().mockResolvedValue([]),
-      findPhoneConsentCandidateVehicles: jest.fn().mockResolvedValue([]),
-      findPickerlDueRankedPage: jest.fn(),
-      findPickerlVehiclesByIds: jest.fn().mockResolvedValue([]),
-      findOpenPickerlOrders: jest.fn(),
-      findPickerlContactLogs: jest.fn().mockResolvedValue([]),
-      findPickerlHiddenVehicles: jest.fn().mockResolvedValue([]),
-      findPickerlHiddenRows: jest.fn().mockResolvedValue([]),
+      findPickerlContactDueMonths: vi.fn().mockResolvedValue([]),
+      findPickerlFollowUpDueMatches: vi.fn().mockResolvedValue([]),
+      findPhoneConsentCandidateVehicles: vi.fn().mockResolvedValue([]),
+      findPickerlDueRankedPage: vi.fn(),
+      findPickerlVehiclesByIds: vi.fn().mockResolvedValue([]),
+      findOpenPickerlOrders: vi.fn(),
+      findPickerlContactLogs: vi.fn().mockResolvedValue([]),
+      findPickerlHiddenVehicles: vi.fn().mockResolvedValue([]),
+      findPickerlHiddenRows: vi.fn().mockResolvedValue([]),
     };
     pickerlBarriers = {
-      loadBarrierFlagsByVehicleIds: jest.fn().mockResolvedValue(new Map()),
+      loadBarrierFlagsByVehicleIds: vi.fn().mockResolvedValue(new Map()),
     };
     customerConsent = {
-      loadPhoneContactStateBySite: jest
+      loadPhoneContactStateBySite: vi
         .fn()
         .mockImplementation(async (_tenant, rows) =>
           (rows as unknown[]).map(() => 'UNKNOWN'),
         ),
-      loadPhoneConsentBySite: jest
+      loadPhoneConsentBySite: vi
         .fn()
         .mockImplementation(async (_tenant, rows) =>
           (rows as unknown[]).map(() => false),
         ),
-      revokePhonePickerlConsents: jest.fn(),
+      revokePhonePickerlConsents: vi.fn(),
     };
     auditService = {
-      recordTenantMutation: jest.fn(),
+      recordTenantMutation: vi.fn(),
     };
     prisma = {
       legalEntity: {
-        findMany: jest.fn().mockResolvedValue([{ country_iso: 'AT' }]),
+        findMany: vi.fn().mockResolvedValue([{ country_iso: 'AT' }]),
       },
-      vehicle: { findFirst: jest.fn() },
-      tenantMember: { findFirst: jest.fn() },
+      vehicle: { findFirst: vi.fn() },
+      tenantMember: { findFirst: vi.fn() },
       pickerlHiddenVehicle: {
-        upsert: jest.fn(),
-        findFirst: jest.fn(),
-        deleteMany: jest.fn(),
+        upsert: vi.fn(),
+        findFirst: vi.fn(),
+        deleteMany: vi.fn(),
       },
-      $transaction: jest.fn(),
+      $transaction: vi.fn(),
     };
     contactHints = {
-      loadHints: jest
+      loadHints: vi
         .fn()
         .mockImplementation(async (_tenant, rows) =>
           (rows as unknown[]).map(() => null),
@@ -415,7 +424,7 @@ describe('VehiclePickerlDueService', () => {
         (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
             pickerlContactLog: {
-              create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+              create: vi.fn(({ data }: { data: Record<string, unknown> }) =>
                 Promise.resolve({
                   ...data,
                   created_at: new Date(),
@@ -428,11 +437,11 @@ describe('VehiclePickerlDueService', () => {
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('rejects a follow-up date in the past with PICKERL_FOLLOW_UP_IN_PAST', async () => {
-      jest.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
 
       await expect(
         service.recordContact(
@@ -459,7 +468,7 @@ describe('VehiclePickerlDueService', () => {
     });
 
     it('stores note and a follow-up of today or later, scoped by tenant', async () => {
-      jest.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
 
       const result = await service.recordContact(
         'vehicle-overdue',
@@ -542,14 +551,14 @@ describe('VehiclePickerlDueService', () => {
     let created: Record<string, unknown>[];
 
     beforeEach(() => {
-      jest.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
       created = [];
       prisma.vehicle.findFirst.mockResolvedValue(vehicle);
       prisma.$transaction.mockImplementation(
         (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
             pickerlContactLog: {
-              create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
+              create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
                 created.push(data);
                 return Promise.resolve({ ...data, created_at: new Date() });
               }),
@@ -559,7 +568,7 @@ describe('VehiclePickerlDueService', () => {
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     const record = (follow_up_on?: string | null) =>

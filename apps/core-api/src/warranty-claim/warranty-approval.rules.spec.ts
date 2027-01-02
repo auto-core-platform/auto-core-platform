@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
   approvalHints,
@@ -84,7 +85,7 @@ describe('bearerForCustomerShare', () => {
     ['GEWAEHRLEISTUNG', 0, 'WARRANTY', null],
     ['KULANZ', 0, 'GOODWILL', '0'],
     ['GARANTIE', 30, 'GOODWILL', '30'],
-  ] as const)('%s with %i %% customer share', (type, pct, bearer, share) => {
+  ] as const)('%s with %i % customer share', (type, pct, bearer, share) => {
     const result = bearerForCustomerShare(type, dec(pct));
 
     expect(result.costBearer).toBe(bearer);

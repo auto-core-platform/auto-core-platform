@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, type BankTransaction } from '@prisma/client';
 
 import type { AuditService } from '../audit/audit.service.js';
@@ -35,19 +36,19 @@ function database() {
     reversals: [],
     payments: [],
   };
-  const orderItemUpdate = jest.fn().mockResolvedValue({ count: 1 });
-  const any = () => jest.fn().mockResolvedValue({ count: 1 });
+  const orderItemUpdate = vi.fn().mockResolvedValue({ count: 1 });
+  const any = () => vi.fn().mockResolvedValue({ count: 1 });
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     vendorCreditNote: {
       updateMany: any(),
-      findMany: jest.fn().mockResolvedValue([credit]),
+      findMany: vi.fn().mockResolvedValue([credit]),
     },
     purchaseInvoice: {
       updateMany: any(),
-      findMany: jest.fn().mockResolvedValue([bill]),
-      findFirst: jest.fn().mockResolvedValue({ legal_entity_id: 'le' }),
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      findMany: vi.fn().mockResolvedValue([bill]),
+      findFirst: vi.fn().mockResolvedValue({ legal_entity_id: 'le' }),
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         id: 'bill',
         lines: [line],
         vendorCreditNotes: [],
@@ -62,19 +63,19 @@ function database() {
     },
     purchaseInvoicePayment: { createMany: any() },
     purchaseInvoiceLine: {
-      findMany: jest.fn().mockResolvedValue([line]),
+      findMany: vi.fn().mockResolvedValue([line]),
       updateMany: any(),
     },
     purchaseOrderItem: { updateMany: orderItemUpdate },
     financeSettings: {
-      upsert: jest.fn().mockResolvedValue({}),
-      findUnique: jest.fn().mockResolvedValue(null),
-      findFirst: jest.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     legalEntityFinanceSettings: {
-      upsert: jest.fn().mockResolvedValue({}),
-      findUnique: jest.fn().mockResolvedValue(null),
-      findFirst: jest.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   };
   return { tx, orderItemUpdate };

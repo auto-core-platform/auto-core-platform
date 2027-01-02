@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { applyOwnerChange } from './vehicle-owner-change.js';
 
 function buildTx(values: Record<string, unknown>, printable: string[]) {
   return {
     customFieldDefinition: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         printable.map((key) => ({
           key,
           label: `Label ${key}`,
@@ -13,10 +14,10 @@ function buildTx(values: Record<string, unknown>, printable: string[]) {
       ),
     },
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue({ custom_fields: values }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ custom_fields: values }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
 }
 

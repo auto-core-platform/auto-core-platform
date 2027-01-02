@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { LegalEntityCountry, RksvMode, VatTaxation } from '@prisma/client';
 import { assertFiscalModeSavable } from './fiscal-mode.validation.js';
 

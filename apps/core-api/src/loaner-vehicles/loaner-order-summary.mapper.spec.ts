@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { LoanerBookingStatus, LoanerVehicleStatus } from '@prisma/client';
 import { mapWorkshopOrderLoanerBookingSummary } from './loaner.mapper.js';
 

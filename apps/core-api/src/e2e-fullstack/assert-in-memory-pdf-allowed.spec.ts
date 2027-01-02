@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertE2eFullstackInMemoryPdfAllowed } from './assert-in-memory-pdf-allowed.js';
 
 describe('assertE2eFullstackInMemoryPdfAllowed', () => {

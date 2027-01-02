@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -27,13 +28,13 @@ function buildPrisma(
       return row[key] === value;
     });
   const storageLocation = {
-    findFirst: jest.fn(({ where }: { where: Row }) =>
+    findFirst: vi.fn(({ where }: { where: Row }) =>
       Promise.resolve(rows.find((row) => matches(row, where)) ?? null),
     ),
-    findMany: jest.fn(({ where }: { where: Row }) =>
+    findMany: vi.fn(({ where }: { where: Row }) =>
       Promise.resolve(rows.filter((row) => matches(row, where))),
     ),
-    updateMany: jest.fn(
+    updateMany: vi.fn(
       ({ where, data }: { where: Row; data: Record<string, unknown> }) => {
         const hits = rows.filter((row) => matches(row, where));
         for (const row of hits) {
@@ -47,13 +48,13 @@ function buildPrisma(
   };
   const creatable = withCreate
     ? {
-        create: jest.fn(({ data }: { data: Row }) =>
+        create: vi.fn(({ data }: { data: Row }) =>
           Promise.resolve({ id: 'new', ...data }),
         ),
       }
     : {};
   const inventoryStock = {
-    count: jest.fn(({ where }: { where: { location_id: string } }) =>
+    count: vi.fn(({ where }: { where: { location_id: string } }) =>
       Promise.resolve(stockCounts[where.location_id] ?? 0),
     ),
   };
@@ -240,10 +241,10 @@ describe('location code normalisation (AUT-2152)', () => {
   });
 
   it('stores the upper-case code on create', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'l1' });
+    const create = vi.fn().mockResolvedValue({ id: 'l1' });
     const prisma = {
       storageLocation: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
         create,
       },
     };
@@ -268,8 +269,8 @@ describe('location code normalisation (AUT-2152)', () => {
   it('rejects a differently cased duplicate with a 409 field error', async () => {
     const prisma = {
       storageLocation: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'existing' }),
-        create: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue({ id: 'existing' }),
+        create: vi.fn(),
       },
     };
     const attempt = createStorageLocation(prisma as never, scope, {
@@ -288,7 +289,7 @@ describe('location code normalisation (AUT-2152)', () => {
     'rejects code %j on create with a field error and stores nothing (AUT-2565)',
     async (code) => {
       const prisma = {
-        storageLocation: { findFirst: jest.fn(), create: jest.fn() },
+        storageLocation: { findFirst: vi.fn(), create: vi.fn() },
       };
       await expect(
         createStorageLocation(prisma as never, scope, {

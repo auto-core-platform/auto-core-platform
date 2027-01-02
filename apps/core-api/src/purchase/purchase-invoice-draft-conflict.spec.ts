@@ -1,17 +1,17 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { claimDraftRevision } from './purchase-invoice-draft-conflict.js';
 
 /** A bill that could not be claimed, in the given status. */
 function refusedClient(status: string) {
-  const findChange = jest.fn<(args: unknown) => Promise<null>>();
+  const findChange = vi.fn<(args: unknown) => Promise<null>>();
   findChange.mockResolvedValue(null);
   const tx = {
     purchaseInvoice: {
-      updateMany: jest.fn(() => Promise.resolve({ count: 0 })),
-      findFirst: jest.fn(() => Promise.resolve({ status })),
+      updateMany: vi.fn(() => Promise.resolve({ count: 0 })),
+      findFirst: vi.fn(() => Promise.resolve({ status })),
     },
     auditLog: { findFirst: findChange },
-    tenantMember: { findMany: jest.fn() },
+    tenantMember: { findMany: vi.fn() },
   };
   return {
     claim: () =>

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   lockIntPair,
   lockNamespacedTextKey,
@@ -13,7 +13,7 @@ describe('transaction advisory locks', () => {
 
   it('uses the same bigint key for exclusive and shared locks', async () => {
     const tx = {
-      $executeRaw: jest.fn<Prisma.TransactionClient['$executeRaw']>(),
+      $executeRaw: vi.fn<Prisma.TransactionClient['$executeRaw']>(),
     };
     await lockTextKey(tx, key);
     await lockSharedTextKey(tx, key);
@@ -32,7 +32,7 @@ describe('transaction advisory locks', () => {
   it.each([true, false])(
     'returns the non-blocking result %s without retrying',
     async (locked) => {
-      const query = jest.fn(async () => [{ locked }]);
+      const query = vi.fn(async () => [{ locked }]);
       const tx = {
         $queryRaw: query as unknown as Prisma.TransactionClient['$queryRaw'],
       };
@@ -51,7 +51,7 @@ describe('transaction advisory locks', () => {
 
   it('preserves signed int order and the authorization hash namespace', async () => {
     const tx = {
-      $executeRaw: jest.fn<Prisma.TransactionClient['$executeRaw']>(),
+      $executeRaw: vi.fn<Prisma.TransactionClient['$executeRaw']>(),
     };
     await lockIntPair(tx, -42, 17);
     await lockNamespacedTextKey(tx, 17, key);

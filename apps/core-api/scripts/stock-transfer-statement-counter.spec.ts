@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from 'pg';
 import { collectDbStatements } from '../test/helpers/db-statement-counter.js';
 import {
@@ -148,13 +148,13 @@ describe('stockTransferTransactionStatements', () => {
 
 describe('statement capture through the pg Client spy', () => {
   beforeEach(() => {
-    jest
+    vi
       .spyOn(Client.prototype, 'query')
-      .mockReturnValue(Promise.resolve({ rows: [] }));
+      .mockReturnValue(Promise.resolve({ rows: [] }) as never);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   // Regression: without the call context the counter cannot tell connections apart; Prisma's pg

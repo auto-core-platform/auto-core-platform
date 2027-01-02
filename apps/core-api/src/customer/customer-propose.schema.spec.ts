@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { toJSONSchema } from 'zod/v4-mini';
 import {
   proposeCustomerCreateInputSchema,

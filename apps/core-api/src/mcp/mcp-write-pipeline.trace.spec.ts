@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { AgentPolicyTier } from '@prisma/client';
 import { ForbiddenException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 type FakeSpan = {
   name: string;
@@ -16,7 +16,7 @@ type FakeSpan = {
 const activeSpan = new AsyncLocalStorage<FakeSpan>();
 const recordedSpans: FakeSpan[] = [];
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   getClient: () => ({}),
   getActiveSpan: () => activeSpan.getStore(),
   startSpan: (
@@ -50,7 +50,7 @@ const { McpWritePipelineService } = await import(
 
 function buildService(tier: AgentPolicyTier) {
   const agentPolicy = {
-    evaluateAction: jest.fn(async () => ({
+    evaluateAction: vi.fn(async () => ({
       tier,
       reasons: ['test_reason'],
       rule_id: 'rule-1',
@@ -58,7 +58,7 @@ function buildService(tier: AgentPolicyTier) {
     })),
   };
   const dryRun = {
-    executeInRollbackTransaction: jest.fn(
+    executeInRollbackTransaction: vi.fn(
       async (fn: () => Promise<unknown>) => ({
         result: await fn(),
         wouldChange: [],
@@ -66,43 +66,43 @@ function buildService(tier: AgentPolicyTier) {
     ),
   };
   const agentActionLog = {
-    record: jest.fn(async () => ({
+    record: vi.fn(async () => ({
       id: 'log-1',
       traceId: 'trace-1',
       workResult: { id: 'reservation-1' },
     })),
-    recordInTransaction: jest.fn(async () => ({
+    recordInTransaction: vi.fn(async () => ({
       id: 'log-1',
       traceId: 'trace-1',
       workResult: { id: 'reservation-1' },
     })),
   };
   const prisma = {
-    $transaction: jest.fn(
+    $transaction: vi.fn(
       async (
         callback: (tx: {
           tag: 'tx';
-          agentProposal: { create: jest.Mock };
+          agentProposal: { create: Mock };
         }) => unknown,
       ) =>
         callback({
           tag: 'tx',
           agentProposal: {
-            create: jest.fn(async () => ({ id: 'pending-1' })),
+            create: vi.fn(async () => ({ id: 'pending-1' })),
           },
         }),
     ),
   };
   const agentProposals = {
-    persistPendingAction: jest.fn(async () => ({ id: 'pending-1' })),
+    persistPendingAction: vi.fn(async () => ({ id: 'pending-1' })),
   };
   const commandIdempotency = {
-    beginOrReplay: jest.fn(async () => ({
+    beginOrReplay: vi.fn(async () => ({
       kind: 'execute',
       claim: { receiptId: 'receipt-1', originalTraceId: 'trace-claim' },
     })),
-    completeInTransaction: jest.fn(async () => undefined),
-    abandon: jest.fn(async () => undefined),
+    completeInTransaction: vi.fn(async () => undefined),
+    abandon: vi.fn(async () => undefined),
   };
   const requestContext = { getTraceId: () => 'trace-claim' };
   const tenantContext = { getTenantId: async () => 'tenant-1' };

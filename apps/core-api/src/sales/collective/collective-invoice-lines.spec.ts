@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { roundedLineNet } from '../../invoices/line-net.js';
 import { blockedCustomersOf } from './collective-invoice-block.js';
 import {

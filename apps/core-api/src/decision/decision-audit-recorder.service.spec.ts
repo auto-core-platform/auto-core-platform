@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { Logger } from '@nestjs/common';
 import { DecisionAuditRecorder } from './decision-audit-recorder.service.js';
 import type { LiveDecision } from './decision-live-apply.types.js';
@@ -29,11 +38,11 @@ function decision(): LiveDecision {
 
 function buildRecorder(options: { shadowEnabled: boolean }) {
   const actionLog = {
-    record: jest.fn().mockResolvedValue({ id: 'log-1' }),
+    record: vi.fn().mockResolvedValue({ id: 'log-1' }),
   };
   const shadow = {
-    isShadowEnabled: jest.fn().mockReturnValue(options.shadowEnabled),
-    writeShadowRecord: jest.fn().mockResolvedValue(undefined),
+    isShadowEnabled: vi.fn().mockReturnValue(options.shadowEnabled),
+    writeShadowRecord: vi.fn().mockResolvedValue(undefined),
   };
   const recorder = new DecisionAuditRecorder(
     actionLog as never,
@@ -43,20 +52,20 @@ function buildRecorder(options: { shadowEnabled: boolean }) {
 }
 
 describe('DecisionAuditRecorder', () => {
-  let warn: jest.SpyInstance;
-  let debug: jest.SpyInstance;
+  let warn: MockInstance;
+  let debug: MockInstance;
 
   beforeEach(() => {
-    warn = jest
+    warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
-    debug = jest
+    debug = vi
       .spyOn(Logger.prototype, 'debug')
       .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('writes one audit row and no shadow row when shadow logging is off', async () => {

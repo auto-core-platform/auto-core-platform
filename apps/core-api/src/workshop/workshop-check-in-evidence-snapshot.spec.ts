@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { WorkshopMediaPurpose } from '@prisma/client';
 import {
   buildWorkshopCheckInEvidenceSnapshot,

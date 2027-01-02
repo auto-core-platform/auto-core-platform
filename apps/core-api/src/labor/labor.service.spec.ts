@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -12,53 +13,53 @@ import { LaborService } from './labor.service.js';
 
 const mockPrisma = {
   laborOperation: {
-    findMany: jest.fn(),
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    count: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
   },
   laborFitment: {
-    deleteMany: jest.fn(),
-    createMany: jest.fn(),
-    findMany: jest.fn(),
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+    findMany: vi.fn(),
   },
-  vehicle: { findFirst: jest.fn() },
-  catalogProviderSettings: { findFirst: jest.fn() },
-  catalogOemConcernMake: { findFirst: jest.fn() },
-  customer: { findFirst: jest.fn() },
-  workshopTaskLineItem: { updateMany: jest.fn(), update: jest.fn() },
-  brand: { findMany: jest.fn() },
-  vehicleMakeAlias: { findMany: jest.fn() },
+  vehicle: { findFirst: vi.fn() },
+  catalogProviderSettings: { findFirst: vi.fn() },
+  catalogOemConcernMake: { findFirst: vi.fn() },
+  customer: { findFirst: vi.fn() },
+  workshopTaskLineItem: { updateMany: vi.fn(), update: vi.fn() },
+  brand: { findMany: vi.fn() },
+  vehicleMakeAlias: { findMany: vi.fn() },
   laborCategory: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    updateMany: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   laborRateChange: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    deleteMany: jest.fn(),
-    createMany: jest.fn(),
-    count: jest.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+    count: vi.fn(),
   },
   workshopOrder: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
   },
-  $transaction: jest.fn(),
+  $transaction: vi.fn(),
 };
 
 const mockTenantContextService = {
-  getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-  getAuthenticatedUser: jest.fn(),
+  getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+  getAuthenticatedUser: vi.fn(),
 };
 
 const mockSiteContextService = {
-  getSiteId: jest.fn().mockResolvedValue('site-1'),
+  getSiteId: vi.fn().mockResolvedValue('site-1'),
 };
 
 const baseOperation = {
@@ -80,11 +81,11 @@ describe('LaborService', () => {
   let service: LaborService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockTenantContextService.getTenantId.mockResolvedValue('tenant-1');
     mockPrisma.brand.findMany.mockResolvedValue([]);
     mockPrisma.vehicleMakeAlias.findMany.mockResolvedValue([]);
-    (mockPrisma.$transaction as jest.Mock).mockImplementation(
+    (mockPrisma.$transaction as Mock).mockImplementation(
       (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma),
     );
     service = new LaborService(

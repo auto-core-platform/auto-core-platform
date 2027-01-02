@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 import { buildRzlAllocationRules } from './accounting-export-allocation-rules.js';

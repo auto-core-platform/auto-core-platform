@@ -1,14 +1,15 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CustomerListService } from './customer-list.service.js';
 
 describe('CustomerListService cursor search', () => {
   it('uses the same search predicate as the offset list', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const tx = {
       customer: { findMany },
-      externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
+      externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const scopeContext = {
-      read: jest.fn((_header, _meta, fn) =>
+      read: vi.fn((_header, _meta, fn) =>
         fn({
           tx,
           tenantId: 'tenant-1',
@@ -36,13 +37,13 @@ describe('CustomerListService cursor search', () => {
   ])(
     'WHEN %s searches THEN list and count match custom fields: %s',
     async (role, searched) => {
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
       const tx = {
         customer: { findMany },
-        externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
+        externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
       };
       const scopeContext = {
-        read: jest.fn((_header, _meta, fn) =>
+        read: vi.fn((_header, _meta, fn) =>
           fn({
             tx,
             tenantId: 'tenant-1',
@@ -52,7 +53,7 @@ describe('CustomerListService cursor search', () => {
         ),
       };
       const customFields = {
-        loadVisibilityDefs: jest.fn().mockResolvedValue([
+        loadVisibilityDefs: vi.fn().mockResolvedValue([
           {
             key: 'flotte',
             type: 'TEXT',
@@ -61,7 +62,7 @@ describe('CustomerListService cursor search', () => {
             searchable: true,
           },
         ]),
-        projectVisibleCustomFieldsWithDefs: jest.fn(),
+        projectVisibleCustomFieldsWithDefs: vi.fn(),
       };
       const service = new CustomerListService(
         scopeContext as never,

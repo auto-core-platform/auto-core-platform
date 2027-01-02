@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { SCANNER_OPERATION_TABLE } from '../../../permissions/operation-table.scanner.js';
 import { createInventoryHandlers } from './inventory-handlers.js';
 import type { ScannerInventoryReadService } from './inventory-read.service.js';

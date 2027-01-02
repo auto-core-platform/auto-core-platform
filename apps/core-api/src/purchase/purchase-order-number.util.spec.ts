@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   allocatePurchaseOrderNumber,
@@ -32,11 +33,11 @@ describe('purchase order number helpers', () => {
   });
 
   it('formats PO-YYYY-NNNN from the tenant/year sequence counter', async () => {
-    const upsert = jest.fn().mockResolvedValue({ current: 42 });
+    const upsert = vi.fn().mockResolvedValue({ current: 42 });
     const tx = {
       purchaseOrderSequence: {
         upsert,
-        findFirst: jest.fn().mockResolvedValue({ id: 'seq-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'seq-1' }),
       },
     };
 
@@ -55,17 +56,17 @@ describe('purchase order number helpers', () => {
   });
 
   it('seeds a missing sequence row without a unique violation and only raises the counter', async () => {
-    const createMany = jest.fn().mockResolvedValue({ count: 1 });
-    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
     const tx = {
-      site: { findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]) },
+      site: { findMany: vi.fn().mockResolvedValue([{ id: 'site-1' }]) },
       purchaseOrder: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ order_number: 'PO-2026-7834' }),
       },
       purchaseOrderSequence: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
         createMany,
         updateMany,
       },
@@ -84,11 +85,11 @@ describe('purchase order number helpers', () => {
   });
 
   it('does not read purchase orders when the sequence row already exists', async () => {
-    const findFirstOrder = jest.fn();
+    const findFirstOrder = vi.fn();
     const tx = {
       purchaseOrder: { findFirst: findFirstOrder },
       purchaseOrderSequence: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'seq-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'seq-1' }),
       },
     };
 
@@ -102,7 +103,7 @@ describe('purchase order number helpers', () => {
     const used = new Set<string>([taken]);
     let current = 4;
     const purchaseOrder = {
-      create: jest.fn(({ data }: { data: { order_number: string } }) => {
+      create: vi.fn(({ data }: { data: { order_number: string } }) => {
         if (used.has(data.order_number)) {
           throw new Prisma.PrismaClientKnownRequestError('Unique', {
             code: 'P2002',
@@ -118,8 +119,8 @@ describe('purchase order number helpers', () => {
       }),
     };
     const purchaseOrderSequence = {
-      findFirst: jest.fn().mockImplementation(async () => ({ current })),
-      upsert: jest
+      findFirst: vi.fn().mockImplementation(async () => ({ current })),
+      upsert: vi
         .fn()
         .mockImplementation(
           async (args: {
@@ -141,7 +142,7 @@ describe('purchase order number helpers', () => {
         ),
     };
     const tx = {
-      site: { findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]) },
+      site: { findMany: vi.fn().mockResolvedValue([{ id: 'site-1' }]) },
       purchaseOrder,
       purchaseOrderSequence,
     };
@@ -161,10 +162,10 @@ describe('purchase order number helpers', () => {
   });
 
   it('bumps the sequence past a colliding order number', async () => {
-    const upsert = jest.fn().mockResolvedValue({ current: 99 });
+    const upsert = vi.fn().mockResolvedValue({ current: 99 });
     const tx = {
       purchaseOrderSequence: {
-        findFirst: jest.fn().mockResolvedValue({ current: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ current: 1 }),
         upsert,
       },
     };

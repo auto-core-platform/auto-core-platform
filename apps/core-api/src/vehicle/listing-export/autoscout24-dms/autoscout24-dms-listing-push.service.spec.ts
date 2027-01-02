@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadGatewayException,
   ConflictException,
@@ -73,29 +74,29 @@ function createSyncStore(
 
   const prisma = {
     vehicleListingPushSettings: {
-      findFirst: jest.fn().mockResolvedValue({ as24_dms_push_enabled: true }),
+      findFirst: vi.fn().mockResolvedValue({ as24_dms_push_enabled: true }),
     },
     vehiclePurchase: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'stock-purchase-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'stock-purchase-1' }),
     },
     vehicleListing: {
-      findFirst: jest.fn().mockResolvedValue(buildListingFixture()),
+      findFirst: vi.fn().mockResolvedValue(buildListingFixture()),
     },
     vehicleListingChannelDmsSync: {
-      findMany: jest.fn().mockResolvedValue([]),
-      upsert: jest.fn().mockImplementation(async () => ({ id: row.id })),
-      findFirstOrThrow: jest.fn().mockImplementation(async () => ({ ...row })),
-      findFirst: jest.fn().mockImplementation(async () => ({ ...row })),
-      update: jest.fn().mockImplementation(async ({ data }: { data: Partial<SyncRow> }) => {
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockImplementation(async () => ({ id: row.id })),
+      findFirstOrThrow: vi.fn().mockImplementation(async () => ({ ...row })),
+      findFirst: vi.fn().mockImplementation(async () => ({ ...row })),
+      update: vi.fn().mockImplementation(async ({ data }: { data: Partial<SyncRow> }) => {
         Object.assign(row, data);
         return { ...row };
       }),
     },
     vehicleListingChannel: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $transaction: jest.fn(),
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn(),
   };
 
   const tx = {
@@ -131,10 +132,10 @@ function createSyncStore(
 
 describe('Autoscout24DmsListingPushService', () => {
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
   };
   let publisher: FakeAutoscout24DmsListingPublisherAdapter;
   let service: Autoscout24DmsListingPushService;
@@ -251,14 +252,14 @@ describe('Autoscout24DmsListingPushService', () => {
 
   it('does not persist FAILED when the publisher returns rate_limit', async () => {
     const failingPublisher = {
-      upsertListing: jest.fn().mockRejectedValue(
+      upsertListing: vi.fn().mockRejectedValue(
         new Autoscout24DmsAdapterError(
           'rate_limit',
           'rate limited',
           429,
         ),
       ),
-      deactivateListing: jest.fn(),
+      deactivateListing: vi.fn(),
     };
     const rateLimitService = new Autoscout24DmsListingPushService(
       syncStore.prisma as unknown as PrismaService,
@@ -343,7 +344,7 @@ describe('Autoscout24DmsListingPushService', () => {
 
   it('uses only one remote create when two upserts run sequentially', async () => {
     const createCalls: string[] = [];
-    const upsertSpy = jest.spyOn(publisher, 'upsertListing');
+    const upsertSpy = vi.spyOn(publisher, 'upsertListing');
     upsertSpy.mockImplementation(async (key, body, externalId) => {
       if (!externalId) {
         createCalls.push(key);
@@ -375,7 +376,7 @@ describe('Autoscout24DmsListingPushService', () => {
     expect(syncStore.row.sync_state).toBe(VehicleListingDmsSyncState.SYNCED);
 
     const stalePublisher = {
-      upsertListing: jest.fn().mockImplementation(async () => {
+      upsertListing: vi.fn().mockImplementation(async () => {
         Object.assign(syncStore.row, {
           sync_state: VehicleListingDmsSyncState.SYNCED,
           last_idempotency_key: 'winner',
@@ -383,7 +384,7 @@ describe('Autoscout24DmsListingPushService', () => {
         });
         throw new Autoscout24DmsAdapterError('client_error', 'stale', 400);
       }),
-      deactivateListing: jest.fn(),
+      deactivateListing: vi.fn(),
     };
     const staleService = new Autoscout24DmsListingPushService(
       syncStore.prisma as unknown as PrismaService,
@@ -406,10 +407,10 @@ describe('Autoscout24DmsListingPushService', () => {
 
   it('maps rate_limit retry_after_seconds on the HTTP exception', async () => {
     const failingPublisher = {
-      upsertListing: jest.fn().mockRejectedValue(
+      upsertListing: vi.fn().mockRejectedValue(
         new Autoscout24DmsAdapterError('rate_limit', 'limited', 429, 120),
       ),
-      deactivateListing: jest.fn(),
+      deactivateListing: vi.fn(),
     };
     const rateLimitService = new Autoscout24DmsListingPushService(
       syncStore.prisma as unknown as PrismaService,
@@ -457,7 +458,7 @@ describe('Autoscout24DmsListingPushService', () => {
 
     it('no-ops when the env push flag is off', async () => {
       delete process.env.VEHICLE_LISTING_AS24_PUSH_ENABLED;
-      const deactivateSpy = jest.spyOn(publisher, 'deactivateListing');
+      const deactivateSpy = vi.spyOn(publisher, 'deactivateListing');
 
       await service.deactivateAfterVehicleSale(saleInput);
 
@@ -512,7 +513,7 @@ describe('Autoscout24DmsListingPushService', () => {
       syncStore.prisma.vehicleListing.findFirst.mockResolvedValue(
         listingWithInactiveChannel(),
       );
-      const rateLimited = jest
+      const rateLimited = vi
         .spyOn(publisher, 'deactivateListing')
         .mockRejectedValue(
           new Autoscout24DmsAdapterError('rate_limit', 'limited', 429, 30),
@@ -535,7 +536,7 @@ describe('Autoscout24DmsListingPushService', () => {
       syncStore.prisma.vehicleListing.findFirst.mockResolvedValue(
         listingWithInactiveChannel(),
       );
-      jest.spyOn(publisher, 'deactivateListing').mockRejectedValue(
+      vi.spyOn(publisher, 'deactivateListing').mockRejectedValue(
         new Autoscout24DmsAdapterError('client_error', 'bad', 400),
       );
 
@@ -589,7 +590,7 @@ describe('Autoscout24DmsListingPushService', () => {
     syncStore.row.sync_state = VehicleListingDmsSyncState.SYNCED;
     syncStore.row.external_listing_id = 'as24-fake-existing';
 
-    const deactivateSpy = jest
+    const deactivateSpy = vi
       .spyOn(publisher, 'deactivateListing')
       .mockRejectedValueOnce(
         new Autoscout24DmsAdapterError('rate_limit', 'limited', 429),

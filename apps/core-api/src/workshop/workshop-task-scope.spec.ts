@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
@@ -11,7 +12,7 @@ function mockTenantContextWithRole(
   role: string | null | undefined,
 ): TenantContextService {
   return {
-    getAuthenticatedUser: jest.fn().mockReturnValue(
+    getAuthenticatedUser: vi.fn().mockReturnValue(
       role !== undefined
         ? role !== null
           ? { role, userId: 'test-user', tenantId: 't-1' }

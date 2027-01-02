@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveImportUndoBaseline } from './import-undo.helpers.js';
 
 describe('resolveImportUndoBaseline', () => {

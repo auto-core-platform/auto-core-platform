@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 
 describe('isEarlyLoanerHandover', () => {

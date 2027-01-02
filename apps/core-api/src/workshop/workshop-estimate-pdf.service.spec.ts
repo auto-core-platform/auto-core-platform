@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   Logger,
@@ -104,21 +105,21 @@ function buildService() {
   tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
   tx.site.findFirst.mockResolvedValue({ legal_entity: readyAtLegalEntity() });
   const prisma = {
-    $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
+    $transaction: vi.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
     workshopEstimateVersion: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopEstimateBrandAssetReference: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   };
   const renderer = {
-    render: jest.fn().mockResolvedValue(PDF_BYTES),
-    renderDraft: jest.fn().mockResolvedValue(PDF_BYTES),
+    render: vi.fn().mockResolvedValue(PDF_BYTES),
+    renderDraft: vi.fn().mockResolvedValue(PDF_BYTES),
   };
   const storage = {
-    publishImmutableObject: jest.fn(
+    publishImmutableObject: vi.fn(
       async (input: {
         key: string;
         body: Buffer;
@@ -134,21 +135,21 @@ function buildService() {
         },
       }),
     ),
-    readImmutableObjectByKey: jest.fn(),
-    readImmutableObjectGeneration: jest.fn(),
+    readImmutableObjectByKey: vi.fn(),
+    readImmutableObjectGeneration: vi.fn(),
   };
   const cloudTasks = {
-    isEnabled: jest.fn().mockReturnValue(false),
-    enqueuePdfGeneration: jest.fn().mockResolvedValue({ taskId: 'task-1' }),
+    isEnabled: vi.fn().mockReturnValue(false),
+    enqueuePdfGeneration: vi.fn().mockResolvedValue({ taskId: 'task-1' }),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
   };
   const brandingStorage = {
-    readGeneration: jest.fn(),
+    readGeneration: vi.fn(),
   };
   const estimateRealtime = {
-    emitVersion: jest.fn().mockResolvedValue(undefined),
+    emitVersion: vi.fn().mockResolvedValue(undefined),
   };
   const service = new WorkshopEstimatePdfService(
     prisma as never,
@@ -176,12 +177,12 @@ describe('WorkshopEstimatePdfService', () => {
 
   beforeEach(() => {
     // The failure paths log by design. Keep the test output readable.
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     if (previousBucket === undefined) {
       delete process.env.INVOICE_PDF_BUCKET;
     } else {
@@ -657,7 +658,7 @@ describe('WorkshopEstimatePdfService', () => {
         active_logo_asset_id: LOGO_ASSET_ID,
       });
       (tx as unknown as Record<string, unknown>).documentBrandAsset = {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: LOGO_ASSET_ID,
           bucket: LOGO_FIXTURE.bucket,
           object_key: LOGO_FIXTURE.key,

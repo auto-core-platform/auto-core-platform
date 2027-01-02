@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -488,29 +489,29 @@ describe('purchase-order.helpers', () => {
 
   describe('reservation and requisition transaction helpers', () => {
     const mockTx: any = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
       partsReservation: {
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
       partsRequisition: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn(),
       },
       purchaseOrder: {
-        findFirst: jest.fn(),
-        updateMany: jest.fn(),
-        deleteMany: jest.fn(),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
+        deleteMany: vi.fn(),
       },
       purchaseOrderItem: {
-        findMany: jest.fn().mockResolvedValue([]),
-        deleteMany: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       mockTx.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
     });
 
@@ -788,17 +789,17 @@ describe('purchase-order.helpers', () => {
   describe('query execution helpers', () => {
     const mockPrisma: any = {
       purchaseOrder: {
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
-        count: jest.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
       },
       purchaseOrderItem: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('executeGetPurchaseOrderItems returns items when found', async () => {
@@ -942,7 +943,7 @@ describe('executeFindAllPurchaseOrdersByTotal', () => {
   });
   const makePrisma = (slim: ReturnType<typeof slimRow>[]) => ({
     purchaseOrder: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValueOnce(slim)
         .mockImplementationOnce((args: { where: { id: { in: string[] } } }) =>

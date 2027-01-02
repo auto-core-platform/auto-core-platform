@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS,
   documentBrandProfileCapabilities,

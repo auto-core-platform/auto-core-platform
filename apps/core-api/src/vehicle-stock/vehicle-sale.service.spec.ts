@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ordinaryEInvoiceIssuance } from '../e-invoice/e-invoice-issuance.spec.support.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -35,179 +36,179 @@ describe('VehicleSaleService', () => {
   let transitions: VehicleSaleTransitionService;
   let finalizer: VehicleSaleFinalizeService;
   let prisma: {
-    tenant: { findFirst: jest.Mock };
+    tenant: { findFirst: Mock };
     vehicleSale: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      updateMany: jest.Mock;
-      update: jest.Mock;
-      create: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      updateMany: Mock;
+      update: Mock;
+      create: Mock;
     };
-    vehicleDeposit: { findFirst: jest.Mock; findMany: jest.Mock };
+    vehicleDeposit: { findFirst: Mock; findMany: Mock };
     vehicleSaleLine: {
-      findMany: jest.Mock;
-      count: jest.Mock;
-      updateMany: jest.Mock;
-      create: jest.Mock;
+      findMany: Mock;
+      count: Mock;
+      updateMany: Mock;
+      create: Mock;
     };
-    vehicle: { findFirst: jest.Mock; updateMany: jest.Mock };
-    vehicleParty: { findMany: jest.Mock; create: jest.Mock };
-    loanerBooking: { findFirst: jest.Mock };
-    customer: { findFirst: jest.Mock };
-    employee: { findFirst: jest.Mock; count: jest.Mock };
-    workshopOrder: { count: jest.Mock; findFirst: jest.Mock };
-    vehicleLedgerEntry: { findMany: jest.Mock };
-    invoiceSequence: { upsert: jest.Mock };
-    invoiceDownPayment: { findMany: jest.Mock };
-    invoice: { create: jest.Mock; updateMany: jest.Mock; count: jest.Mock };
-    user: { findUnique: jest.Mock; findFirst: jest.Mock };
-    tenantMember: { findFirst: jest.Mock };
-    siteMembership: { findFirst: jest.Mock };
-    site: { findFirst: jest.Mock };
+    vehicle: { findFirst: Mock; updateMany: Mock };
+    vehicleParty: { findMany: Mock; create: Mock };
+    loanerBooking: { findFirst: Mock };
+    customer: { findFirst: Mock };
+    employee: { findFirst: Mock; count: Mock };
+    workshopOrder: { count: Mock; findFirst: Mock };
+    vehicleLedgerEntry: { findMany: Mock };
+    invoiceSequence: { upsert: Mock };
+    invoiceDownPayment: { findMany: Mock };
+    invoice: { create: Mock; updateMany: Mock; count: Mock };
+    user: { findUnique: Mock; findFirst: Mock };
+    tenantMember: { findFirst: Mock };
+    siteMembership: { findFirst: Mock };
+    site: { findFirst: Mock };
     financeSettings: {
-      upsert: jest.Mock;
-      update: jest.Mock;
-      updateMany: jest.Mock;
-      findFirst: jest.Mock;
+      upsert: Mock;
+      update: Mock;
+      updateMany: Mock;
+      findFirst: Mock;
     };
-    revenueGroup: { findMany: jest.Mock };
-    legalEntity: { findFirst: jest.Mock };
-    legalEntityFinanceSettings: { findFirst: jest.Mock; update: jest.Mock };
-    vehicleInspectionRecord: { findFirst: jest.Mock };
-    vehiclePurchase: { findFirst: jest.Mock; count: jest.Mock };
-    vehiclePurchaseLoan: { findFirst: jest.Mock };
-    vehicleListing: { findFirst: jest.Mock };
-    vehicleListingChannel: { update: jest.Mock };
-    $queryRaw: jest.Mock;
-    $transaction: jest.Mock;
+    revenueGroup: { findMany: Mock };
+    legalEntity: { findFirst: Mock };
+    legalEntityFinanceSettings: { findFirst: Mock; update: Mock };
+    vehicleInspectionRecord: { findFirst: Mock };
+    vehiclePurchase: { findFirst: Mock; count: Mock };
+    vehiclePurchaseLoan: { findFirst: Mock };
+    vehicleListing: { findFirst: Mock };
+    vehicleListingChannel: { update: Mock };
+    $queryRaw: Mock;
+    $transaction: Mock;
   };
   let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
   let siteContext: {
-    getSiteId: jest.Mock;
-    listAuthorizedSiteIds: jest.Mock;
+    getSiteId: Mock;
+    listAuthorizedSiteIds: Mock;
   };
-  let ledger: { listForVehicle: jest.Mock; append: jest.Mock };
+  let ledger: { listForVehicle: Mock; append: Mock };
   let snapshotCommit: {
-    lockCommitmentContext: jest.Mock;
-    lockInvoiceRow: jest.Mock;
-    prepareV2Snapshot: jest.Mock;
-    persistV2Snapshot: jest.Mock;
+    lockCommitmentContext: Mock;
+    lockInvoiceRow: Mock;
+    prepareV2Snapshot: Mock;
+    persistV2Snapshot: Mock;
   };
-  let auditService: { recordTenantMutation: jest.Mock };
-  let requestContext: { getSource: jest.Mock };
-  let autoscout24DmsPush: { deactivateAfterVehicleSale: jest.Mock };
+  let auditService: { recordTenantMutation: Mock };
+  let requestContext: { getSource: Mock };
+  let autoscout24DmsPush: { deactivateAfterVehicleSale: Mock };
 
   beforeEach(() => {
     prisma = {
       vehicleSale: {
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn(),
-        update: jest.fn(),
-        create: jest.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn(),
+        update: vi.fn(),
+        create: vi.fn(),
       },
       vehicleDeposit: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       vehicleSaleLine: {
-        findMany: jest.fn().mockResolvedValue([]),
-        count: jest.fn().mockResolvedValue(0),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        create: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        create: vi.fn(),
       },
       vehicle: {
-        findFirst: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       // setOwnerInTx: a vehicle without an OWNER party yet.
       vehicleParty: {
-        findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn().mockImplementation(async ({ data }) => data),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn().mockImplementation(async ({ data }) => data),
       },
-      vehicleInspectionRecord: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleInspectionRecord: { findFirst: vi.fn().mockResolvedValue(null) },
       vehiclePurchase: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        count: jest.fn().mockResolvedValue(0),
+        findFirst: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
       },
-      vehiclePurchaseLoan: { findFirst: jest.fn().mockResolvedValue(null) },
-      vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
-      vehicleListingChannel: { update: jest.fn() },
-      customer: { findFirst: jest.fn() },
-      tenant: { findFirst: jest.fn().mockResolvedValue(null) },
-      loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehiclePurchaseLoan: { findFirst: vi.fn().mockResolvedValue(null) },
+      vehicleListing: { findFirst: vi.fn().mockResolvedValue(null) },
+      vehicleListingChannel: { update: vi.fn() },
+      customer: { findFirst: vi.fn() },
+      tenant: { findFirst: vi.fn().mockResolvedValue(null) },
+      loanerBooking: { findFirst: vi.fn().mockResolvedValue(null) },
       employee: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        count: jest.fn().mockResolvedValue(1),
+        findFirst: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(1),
       },
-      workshopOrder: { count: jest.fn(), findFirst: jest.fn() },
-      vehicleLedgerEntry: { findMany: jest.fn() },
-      invoiceSequence: { upsert: jest.fn() },
-      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { count: vi.fn(), findFirst: vi.fn() },
+      vehicleLedgerEntry: { findMany: vi.fn() },
+      invoiceSequence: { upsert: vi.fn() },
+      invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
       invoice: {
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn(),
-        updateMany: jest.fn(),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn(),
+        updateMany: vi.fn(),
       },
-      user: { findUnique: jest.fn(), findFirst: jest.fn() },
-      tenantMember: { findFirst: jest.fn() },
-      siteMembership: { findFirst: jest.fn() },
-      site: { findFirst: jest.fn() },
+      user: { findUnique: vi.fn(), findFirst: vi.fn() },
+      tenantMember: { findFirst: vi.fn() },
+      siteMembership: { findFirst: vi.fn() },
+      site: { findFirst: vi.fn() },
       ...invoiceNumberTableMocks(),
       financeSettings: {
-        upsert: jest.fn(),
-        update: jest.fn().mockResolvedValue({ next_vehicle_sale_number: 2 }),
-        updateMany: jest.fn(),
-        findFirst: jest.fn().mockResolvedValue(null),
+        upsert: vi.fn(),
+        update: vi.fn().mockResolvedValue({ next_vehicle_sale_number: 2 }),
+        updateMany: vi.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
-      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+      revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
 
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
-      $transaction: jest.fn(),
+      $transaction: vi.fn(),
     };
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof prisma) => Promise<unknown>) =>
         callback(prisma),
     );
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-user-1' }),
     };
     siteContext = {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
     ledger = {
-      listForVehicle: jest.fn().mockResolvedValue([]),
-      append: jest.fn(),
+      listForVehicle: vi.fn().mockResolvedValue([]),
+      append: vi.fn(),
     };
     snapshotCommit = {
-      lockCommitmentContext: jest.fn().mockImplementation(async () => {
+      lockCommitmentContext: vi.fn().mockImplementation(async () => {
         await prisma.$queryRaw`SELECT id FROM sites FOR UPDATE`;
         return {
           tenantId,
           ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
         };
       }),
-      lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
-      prepareV2Snapshot: jest.fn().mockResolvedValue({
+      lockInvoiceRow: vi.fn().mockResolvedValue(undefined),
+      prepareV2Snapshot: vi.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
         ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
         dueDate: new Date('2026-09-12T12:00:00.000Z'),
         supplyFrom: new Date('2026-08-29T12:00:00.000Z'),
         supplyTo: new Date('2026-08-29T12:00:00.000Z'),
       }),
-      persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
+      persistV2Snapshot: vi.fn().mockResolvedValue(undefined),
     };
-    auditService = { recordTenantMutation: jest.fn() };
-    requestContext = { getSource: jest.fn().mockReturnValue('API') };
+    auditService = { recordTenantMutation: vi.fn() };
+    requestContext = { getSource: vi.fn().mockReturnValue('API') };
     autoscout24DmsPush = {
-      deactivateAfterVehicleSale: jest.fn().mockResolvedValue(undefined),
+      deactivateAfterVehicleSale: vi.fn().mockResolvedValue(undefined),
     };
     service = new VehicleSaleService(
       prisma as unknown as PrismaService,
@@ -240,7 +241,7 @@ describe('VehicleSaleService', () => {
   describe('Gewaehrleistung sale facts', () => {
     it('scopes the related vehicle when updating a draft sale', async () => {
       // pass-through: this test asserts the vehicle scope, not findOne's result
-      jest
+      vi
         .spyOn(service, 'findOne')
         .mockResolvedValue(
           passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
@@ -286,7 +287,7 @@ describe('VehicleSaleService', () => {
 
     it('scopes the related vehicle when correcting an invoiced sale', async () => {
       // pass-through: this test asserts the vehicle scope, not findOne's result
-      jest
+      vi
         .spyOn(service, 'findOne')
         .mockResolvedValue(
           passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { TenantMemberRole } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
@@ -39,37 +40,37 @@ function setup(
 ) {
   const calls: string[] = [];
   const tx = {
-    $executeRaw: jest.fn().mockResolvedValue(1),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     tenant: {
-      updateMany: jest.fn(() => {
+      updateMany: vi.fn(() => {
         calls.push('lock');
         return Promise.resolve({ count: 1 });
       }),
     },
     tenantMember: {
-      findFirst: jest.fn((args?: { select?: { roleAssignments?: unknown } }) =>
+      findFirst: vi.fn((args?: { select?: { roleAssignments?: unknown } }) =>
         Promise.resolve(
           roleHistoryRead(args) ??
             (args?.select?.roleAssignments ? null : target),
         ),
       ),
-      findUnique: jest.fn().mockResolvedValue(null),
-      findFirstOrThrow: jest.fn().mockResolvedValue(target),
-      count: jest.fn(() => {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findFirstOrThrow: vi.fn().mockResolvedValue(target),
+      count: vi.fn(() => {
         calls.push('count');
         return Promise.resolve(others);
       }),
-      update: jest.fn(),
-      upsert: jest.fn(),
-      delete: jest.fn(),
+      update: vi.fn(),
+      upsert: vi.fn(),
+      delete: vi.fn(),
     },
   };
-  const runTx = jest.fn((cb: (client: typeof tx) => unknown) => cb(tx));
+  const runTx = vi.fn((cb: (client: typeof tx) => unknown) => cb(tx));
   const systemPrisma = { tenantMember: tx.tenantMember, $transaction: runTx };
   const prisma = { $transaction: runTx };
   const tenantContext = {
-    getRequiredTenantId: jest.fn().mockReturnValue('tenant-a'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getRequiredTenantId: vi.fn().mockReturnValue('tenant-a'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       ...caller,
       email: 'c@x.de',
       tenantId: 'tenant-a',

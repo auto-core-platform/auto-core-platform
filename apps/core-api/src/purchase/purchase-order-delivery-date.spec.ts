@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertDeliveryDayPlausible,
   assertDeliveryDayPlausibleForOrder,
@@ -34,7 +35,7 @@ describe('delivery day plausibility (AUT-3305)', () => {
   });
 
   it('WHEN the order was created late in the evening THEN the order day is the day at the site, looked up within the tenant', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn()
       .mockResolvedValue({ timezone: 'Europe/Vienna' });
     const check = assertDeliveryDayPlausibleForOrder(

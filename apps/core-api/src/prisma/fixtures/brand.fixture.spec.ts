@@ -1,7 +1,7 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 
-jest.unstable_mockModule('../seed-vehicle-catalog-providers.js', () => ({
-  seedVehicleCatalogProviders: jest.fn<() => Promise<unknown>>().mockResolvedValue({
+vi.doMock('../seed-vehicle-catalog-providers.js', () => ({
+  seedVehicleCatalogProviders: vi.fn<() => Promise<unknown>>().mockResolvedValue({
     brandsCreated: 2,
     aliasesUpserted: 3,
     concernsUpserted: 1,
@@ -9,10 +9,10 @@ jest.unstable_mockModule('../seed-vehicle-catalog-providers.js', () => ({
   }),
 }));
 
-jest.unstable_mockModule(
+vi.doMock(
   '../../vehicle/equipment/seed-vehicle-equipment-options.js',
   () => ({
-    seedVehicleEquipmentOptions: jest
+    seedVehicleEquipmentOptions: vi
       .fn<() => Promise<unknown>>()
       .mockResolvedValue({ optionsUpserted: 14 }),
   }),
@@ -25,7 +25,7 @@ describe('brand.fixture', () => {
     const createdBrands: any[] = [];
     const mockPrisma: any = {
       brand: {
-        upsert: jest.fn(async ({ create }: { create: Record<string, unknown> }) => {
+        upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => {
           const record = { id: createdBrands.length + 1, ...create };
           createdBrands.push(record);
           return record;
@@ -50,7 +50,7 @@ describe('brand.fixture', () => {
     const createdVendors: any[] = [];
     const mockPrisma: any = {
       vendor: {
-        create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
           createdVendors.push(data);
           return { id: `vend-${createdVendors.length}`, ...data };
         }),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { ScopeContextResponseHeadersInterceptor } from './scope-context-response-headers.interceptor.js';
 
 describe('ScopeContextResponseHeadersInterceptor (AUT-937)', () => {

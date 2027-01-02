@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { refilledCustomerFields } from '../src/custom-fields/customer-erasure-refilled.js';
 import { reportRefilledErasedCustomers } from './report-refilled-erased-customers.js';
 
@@ -11,14 +12,14 @@ const emptied = {
 
 describe('report of erased customers that hold data again (AUT-4698)', () => {
   it('lists only the refilled ones, with field names and no values', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       { ...emptied, id: 'clean' },
       { ...emptied, id: 'back', first_name: 'Erika', email: 'e@example.com' },
     ]);
 
     const report = await reportRefilledErasedCustomers({
       auditLog: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ entity_id: 'clean' }, { entity_id: 'back' }]),
       },
@@ -31,11 +32,11 @@ describe('report of erased customers that hold data again (AUT-4698)', () => {
   });
 
   it('reads no customer when nobody was erased', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
 
     await expect(
       reportRefilledErasedCustomers({
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         customer: { findMany },
       } as never),
     ).resolves.toEqual([]);
@@ -95,10 +96,10 @@ describe('what counts as refilled, per source', () => {
     await expect(
       reportRefilledErasedCustomers({
         auditLog: {
-          findMany: jest.fn().mockResolvedValue([{ entity_id: 'c-1' }]),
+          findMany: vi.fn().mockResolvedValue([{ entity_id: 'c-1' }]),
         },
         customer: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([{ ...customer, id: 'c-1', tenant_id: 't-1' }]),
         },

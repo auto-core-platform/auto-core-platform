@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { StoredCustomerPhones } from '../customer-phones.js';
 import { mergeCustomerPhones } from './customer-merge.phones.js';
 

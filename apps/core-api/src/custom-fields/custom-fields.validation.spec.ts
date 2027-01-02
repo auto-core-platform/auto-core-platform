@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { CustomFieldType } from '@prisma/client';
 import {
@@ -221,7 +222,7 @@ describe('reserved keys in stored custom_fields', () => {
   }));
 
   it.each(['new', '', null])(
-    'keeps every flag and history value when %p is sent for it',
+    'keeps every flag and history value when %o is sent for it',
     (value) => {
       const incoming = Object.fromEntries(reserved.map((key) => [key, value]));
 

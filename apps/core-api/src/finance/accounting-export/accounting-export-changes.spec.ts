@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, PurchaseTaxCode } from '@prisma/client';
 import { DEFAULT_DE_PROFILE_CODE } from '../accounting-profile/accounting-profile.codes.js';
 import {
@@ -128,12 +128,12 @@ describe('AUT-2888: diffExportManifest', () => {
 describe('AUT-2888: tenant-scoped loads', () => {
   const emptyPrisma = () => ({
     siteMembership: {
-      findMany: jest.fn<(args: unknown) => Promise<unknown[]>>(async () => [
+      findMany: vi.fn<(args: unknown) => Promise<unknown[]>>(async () => [
         { site_id: 'site-1' },
       ]),
     },
     accountingExport: {
-      findMany: jest.fn<(args: unknown) => Promise<unknown[]>>(async () => []),
+      findMany: vi.fn<(args: unknown) => Promise<unknown[]>>(async () => []),
     },
   });
 
@@ -168,14 +168,14 @@ describe('AUT-2888: tenant-scoped loads', () => {
       where: Record<string, unknown>;
     }) => Promise<unknown[]>;
     const table = (rows: unknown[] = []) => ({
-      findMany: jest.fn<Find>(async () => rows),
+      findMany: vi.fn<Find>(async () => rows),
     });
     const prisma = {
       siteMembership: table(),
       legalEntityAccountingProfile: table(),
       legalEntity: table([{ id: 'le-1' }, { id: 'le-2' }]),
       invoice: table(),
-      invoiceDownPayment: { findMany: jest.fn(async () => []) },
+      invoiceDownPayment: { findMany: vi.fn(async () => []) },
       creditNote: table(),
       inventoryTransaction: table(),
       purchaseInvoice: table(),
@@ -232,7 +232,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
 
   it('counts a late-posted bill as new in its posting month only (AUT-4613)', async () => {
     const table = (rows: unknown[] = []) => ({
-      findMany: jest.fn(async () => rows),
+      findMany: vi.fn(async () => rows),
     });
     const lateBill = {
       id: 'late-bill',

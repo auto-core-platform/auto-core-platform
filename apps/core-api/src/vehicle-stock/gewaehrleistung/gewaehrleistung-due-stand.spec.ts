@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   findAttendedSaleIds,
   gewaehrleistungEntryStatus,
@@ -15,7 +15,7 @@ async function attended(order: {
   scheduled_start_at: Date | null;
   createdAt: Date;
 }) {
-  const findMany = jest.fn<() => Promise<unknown[]>>().mockResolvedValue([
+  const findMany = vi.fn<() => Promise<unknown[]>>().mockResolvedValue([
     {
       vehicle_sale_id: 'sale-1',
       created_at: agreedAt,
@@ -49,12 +49,12 @@ describe('findAttendedSaleIds (AUT-3663)', () => {
 describe('gewaehrleistungEntryStatus (AUT-3663)', () => {
   it('looks for the appointment at the site of the sale, not the active one', async () => {
     const workshopOrder = {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<{ id: string } | null>>()
         .mockResolvedValue(null),
     };
     const vehicleSale = {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<{ site_id: string; vehicle_id: string }>>()
         .mockResolvedValue({ site_id: 's-graz', vehicle_id: 'v-1' }),
     };
@@ -81,7 +81,7 @@ describe('resubmissions (AUT-3672)', () => {
   });
 
   it('filters due entries on the Vienna day, scoped to the tenant', async () => {
-    const findMany = jest.fn<() => Promise<unknown[]>>();
+    const findMany = vi.fn<() => Promise<unknown[]>>();
     const where = await resolveGewaehrleistungStandWhere(
       { followUpEntry: { findMany } as never },
       { tenantId: 't-1', siteIds: ['s-1'] },

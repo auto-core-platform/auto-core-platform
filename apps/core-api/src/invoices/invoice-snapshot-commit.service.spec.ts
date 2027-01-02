@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CustomerType,
   InvoiceStatus,
@@ -18,7 +19,7 @@ import { asMember } from '../finance/closing-permission.spec.support.js';
 describe('InvoiceSnapshotCommitService', () => {
   const originalWriterFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
   const siteContext = {
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   } as unknown as SiteContextService;
 
   const seller = {
@@ -66,27 +67,27 @@ describe('InvoiceSnapshotCommitService', () => {
   });
 
   const tx = {
-    $queryRaw: jest.fn(),
+    $queryRaw: vi.fn(),
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' as const }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' as const }),
     },
-    workshopOrder: { findFirst: jest.fn() },
-    site: { findFirst: jest.fn() },
+    workshopOrder: { findFirst: vi.fn() },
+    site: { findFirst: vi.fn() },
     legalEntity: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    legalEntityAccountingProfile: { findFirst: jest.fn() },
-    documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-    documentBrandAsset: { findFirst: jest.fn() },
-    invoiceBrandAssetReference: { create: jest.fn() },
-    catalogItem: { findMany: jest.fn() },
-    customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
+    legalEntityAccountingProfile: { findFirst: vi.fn() },
+    documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+    documentBrandAsset: { findFirst: vi.fn() },
+    invoiceBrandAssetReference: { create: vi.fn() },
+    catalogItem: { findMany: vi.fn() },
+    customFieldDefinition: { findMany: vi.fn().mockResolvedValue([]) },
     financeSettings: {
-      findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+      findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
     },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+      findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
     },
   };
 
@@ -94,9 +95,9 @@ describe('InvoiceSnapshotCommitService', () => {
 
   beforeEach(() => {
     service = new InvoiceSnapshotCommitService(siteContext);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     process.env.INVOICE_BRANDING_WRITER_ENABLED = 'true';
-    jest
+    vi
       .mocked(siteContext.listAuthorizedSiteIds)
       .mockResolvedValue(['site-1']);
     tx.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
@@ -189,11 +190,11 @@ describe('InvoiceSnapshotCommitService', () => {
     const altteilText =
       'zzgl. Umsatzsteuer 19 % auf den Wert des Altteils von EUR 50,00';
     const writes = {
-      invoice: { updateMany: jest.fn() },
-      invoiceItem: { updateMany: jest.fn(), deleteMany: jest.fn() },
+      invoice: { updateMany: vi.fn() },
+      invoiceItem: { updateMany: vi.fn(), deleteMany: vi.fn() },
       workshopTaskLineItem: {
-        count: jest.fn().mockResolvedValue(1),
-        findMany: jest.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(1),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
 
@@ -623,9 +624,9 @@ describe('InvoiceSnapshotCommitService', () => {
   });
 
   it('persists the retained logo reference with the frozen invoice snapshot', async () => {
-    const createReference = jest.fn();
-    const invoiceUpdateMany = jest.fn();
-    const itemUpdateMany = jest.fn();
+    const createReference = vi.fn();
+    const invoiceUpdateMany = vi.fn();
+    const itemUpdateMany = vi.fn();
     const tx = {
       invoice: { updateMany: invoiceUpdateMany },
       invoiceItem: { updateMany: itemUpdateMany },
@@ -731,7 +732,7 @@ describe('InvoiceSnapshotCommitService', () => {
       }),
       invoiceNumber: 'RE-2026-0001',
     });
-    const updateMany = jest.fn();
+    const updateMany = vi.fn();
 
     await expect(
       service.persistV2Snapshot(
@@ -1320,8 +1321,8 @@ describe('InvoiceSnapshotCommitService', () => {
     });
     const commitTx = {
       ...tx,
-      invoice: { updateMany: jest.fn() },
-      invoiceItem: { updateMany: jest.fn() },
+      invoice: { updateMany: vi.fn() },
+      invoiceItem: { updateMany: vi.fn() },
     };
     const lineItemBase = {
       tenant_id: 'tenant-1',

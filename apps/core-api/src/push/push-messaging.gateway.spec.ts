@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { BatchResponse, Messaging } from 'firebase-admin/messaging';
 import {
   classifyFcmError,
@@ -73,7 +74,7 @@ describe('push messaging gateway', () => {
   });
 
   it('sends data-only messages with a one hour time to live through firebase-admin', async () => {
-    const sendEach = jest.fn().mockResolvedValue({
+    const sendEach = vi.fn().mockResolvedValue({
       successCount: 3,
       failureCount: 0,
       responses: [{ success: true }, { success: true }, { success: true }],
@@ -105,7 +106,7 @@ describe('push messaging gateway', () => {
   });
 
   it('sends nothing for no device', async () => {
-    const sendEach = jest.fn();
+    const sendEach = vi.fn();
     class TestGateway extends FirebasePushMessagingGateway {
       protected override messaging(): Messaging {
         return { sendEach } as unknown as Messaging;

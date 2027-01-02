@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { DecisionShadowLogRecord } from './decision-shadow-log.types.js';
 import { mapDecisionShadowLog } from './decision-shadow-log.mapper.js';
 

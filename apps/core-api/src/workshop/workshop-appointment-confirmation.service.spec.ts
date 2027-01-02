@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -31,41 +32,41 @@ function build(options: {
   blocked?: boolean;
   created?: boolean;
 }) {
-  const findOrder = jest
+  const findOrder = vi
     .fn()
     .mockResolvedValue(options.order === undefined ? order() : options.order);
   const tx = {
     workshopOrder: { findFirst: findOrder },
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         timezone: 'Europe/Vienna',
         legal_entity: { id: 'le-1', name: 'Werkstatt Muster', email: null },
       }),
     },
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
     },
   };
   const prisma = {
     ...tx,
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm' }) },
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm' }) },
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({
       userId: 'fb-1',
       role: options.role ?? 'SALES',
     }),
-    getTenantId: jest.fn().mockResolvedValue(TENANT),
+    getTenantId: vi.fn().mockResolvedValue(TENANT),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE) };
   const outbox = {
-    enqueueInTx: jest.fn().mockResolvedValue(
+    enqueueInTx: vi.fn().mockResolvedValue(
       options.blocked
         ? { blocked: true, reason: 'NO_CONSENT' }
         : {
@@ -75,9 +76,9 @@ function build(options: {
           },
     ),
   };
-  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const service = new WorkshopAppointmentConfirmationService(
     prisma as never,
@@ -178,7 +179,7 @@ describe('WorkshopAppointmentConfirmationService.send', () => {
     expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
   });
 
-  const queuedText = (outbox: { enqueueInTx: jest.Mock }): string =>
+  const queuedText = (outbox: { enqueueInTx: Mock }): string =>
     (
       outbox.enqueueInTx.mock.calls[0] as [unknown, { email: { text: string } }]
     )[1].email.text;

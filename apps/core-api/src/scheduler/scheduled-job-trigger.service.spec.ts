@@ -1,4 +1,12 @@
-import { describe, expect, it, jest, beforeEach, afterEach } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockedFunction,
+} from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import {
   ScheduledJobTriggerService,
@@ -10,49 +18,49 @@ import type { ImportPurgeWorkerService } from '../import/import-purge-worker.ser
 describe('ScheduledJobTriggerService', () => {
   let service: ScheduledJobTriggerService;
   let mockScheduledJobService: {
-    tryClaimJob: jest.MockedFunction<any>;
+    tryClaimJob: MockedFunction<any>;
   };
   let mockPurgeWorkerService: {
-    dispatchPurgeTask: jest.MockedFunction<any>;
+    dispatchPurgeTask: MockedFunction<any>;
   };
   let mockLogger: {
-    log: jest.MockedFunction<any>;
-    error: jest.MockedFunction<any>;
-    warn: jest.MockedFunction<any>;
+    log: MockedFunction<any>;
+    error: MockedFunction<any>;
+    warn: MockedFunction<any>;
   };
   const savedSchedulerMode = process.env.SCHEDULER_MODE;
   const savedSchedulerEnabled = process.env.SCHEDULER_ENABLED;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-11-01T12:00:00.000Z'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-01T12:00:00.000Z'));
     process.env.SCHEDULER_MODE = 'in-process';
     delete process.env.SCHEDULER_ENABLED;
 
     mockScheduledJobService = {
-      tryClaimJob: jest
+      tryClaimJob: vi
         .fn<() => Promise<any>>()
         .mockResolvedValue({ claimed: false }),
     };
     mockPurgeWorkerService = {
-      dispatchPurgeTask: jest
+      dispatchPurgeTask: vi
         .fn<() => Promise<any>>()
         .mockResolvedValue(undefined),
     };
 
     const mockModuleRef = {
-      get: jest.fn().mockReturnValue(mockPurgeWorkerService),
+      get: vi.fn().mockReturnValue(mockPurgeWorkerService),
     };
 
     service = new ScheduledJobTriggerService(
       mockScheduledJobService as unknown as ScheduledJobService,
       mockModuleRef as unknown as any,
     );
-    jest.spyOn(service['logger'], 'debug').mockImplementation(() => {});
+    vi.spyOn(service['logger'], 'debug').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     if (savedSchedulerMode === undefined) {
       delete process.env.SCHEDULER_MODE;
     } else {
@@ -63,7 +71,7 @@ describe('ScheduledJobTriggerService', () => {
     } else {
       process.env.SCHEDULER_ENABLED = savedSchedulerEnabled;
     }
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('triggerOpportunisticFromRequest', () => {
@@ -78,21 +86,21 @@ describe('ScheduledJobTriggerService', () => {
       expect(mockScheduledJobService.tryClaimJob).toHaveBeenCalledTimes(1);
 
       // Second request 5 minutes later: throttled, no DB check
-      jest.advanceTimersByTime(5 * 60 * 1000);
+      vi.advanceTimersByTime(5 * 60 * 1000);
       const returnVal2 = service.triggerOpportunisticFromRequest();
       expect(returnVal2).toBeUndefined();
       await Promise.resolve();
       expect(mockScheduledJobService.tryClaimJob).toHaveBeenCalledTimes(1);
 
       // Third request 61 minutes later: checks again
-      jest.advanceTimersByTime(56 * 60 * 1000); // total 61 minutes
+      vi.advanceTimersByTime(56 * 60 * 1000); // total 61 minutes
       service.triggerOpportunisticFromRequest();
       await Promise.resolve();
       expect(mockScheduledJobService.tryClaimJob).toHaveBeenCalledTimes(2);
     });
 
     it('never delays or fails a request when trigger throws an error', async () => {
-      const errorSpy = jest
+      const errorSpy = vi
         .spyOn(service['logger'], 'error')
         .mockImplementation(() => {});
 
@@ -154,10 +162,10 @@ describe('ScheduledJobTriggerService', () => {
 
     it('runStartupScheduledJobTrigger invokes triggerStartupJobs on the app instance', () => {
       const mockTriggerService = {
-        triggerStartupJobs: jest.fn<any>(),
+        triggerStartupJobs: vi.fn<any>(),
       };
       const mockApp = {
-        get: jest.fn<any>().mockReturnValue(mockTriggerService),
+        get: vi.fn<any>().mockReturnValue(mockTriggerService),
       } as unknown as INestApplication;
 
       runStartupScheduledJobTrigger(mockApp);
@@ -197,7 +205,7 @@ describe('ScheduledJobTriggerService', () => {
     });
 
     it('WHEN the trigger is disabled with SCHEDULER_MODE=off THEN neither startup nor request paths reach the database and no trigger error is logged', async () => {
-      const errorSpy = jest
+      const errorSpy = vi
         .spyOn(service['logger'], 'error')
         .mockImplementation(() => {});
       mockScheduledJobService.tryClaimJob.mockRejectedValue(

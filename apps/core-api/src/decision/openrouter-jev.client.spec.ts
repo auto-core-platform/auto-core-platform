@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   OpenRouterJevClient,
   OpenRouterJevHttpError,
@@ -18,7 +19,7 @@ describe('OpenRouterJevClient', () => {
   };
 
   it('returns a parsed choice on success', async () => {
-    const fetchImpl = jest.fn().mockResolvedValue({
+    const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
@@ -42,7 +43,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('estimates serialized input tokens when provider usage is absent', async () => {
-    const fetchImpl = jest.fn().mockResolvedValue({
+    const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
@@ -79,7 +80,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('describes text_excerpt in document sort instructions only when an excerpt is sent', async () => {
-    const fetchImpl = jest.fn().mockResolvedValue({
+    const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
@@ -117,7 +118,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('retries once on 5xx', async () => {
-    const fetchImpl = jest
+    const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce({ ok: false, status: 503 })
       .mockResolvedValueOnce({
@@ -140,7 +141,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('retries once on timeout', async () => {
-    const fetchImpl = jest
+    const fetchImpl = vi
       .fn()
       .mockImplementationOnce(() => {
         const error = new Error('aborted');
@@ -168,7 +169,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('throws on malformed response', async () => {
-    const fetchImpl = jest.fn().mockResolvedValue({
+    const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({ model: 'typesafe/jev-1.13' }),
@@ -187,7 +188,7 @@ describe('OpenRouterJevClient', () => {
     const client = new OpenRouterJevClient({
       apiKey: 'test-key',
       timeoutMs: 1000,
-      fetchImpl: jest.fn(),
+      fetchImpl: vi.fn(),
     });
     const huge = 'x'.repeat(200_000);
     await expect(
@@ -199,7 +200,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('surfaces HTTP errors after retry', async () => {
-    const fetchImpl = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 503 });
     const client = new OpenRouterJevClient({
       apiKey: 'test-key',
       timeoutMs: 1000,
@@ -211,7 +212,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('throws timeout when both attempts abort', async () => {
-    const fetchImpl = jest.fn().mockImplementation(() => {
+    const fetchImpl = vi.fn().mockImplementation(() => {
       const error = new Error('aborted');
       error.name = 'AbortError';
       return Promise.reject(error);
@@ -228,7 +229,7 @@ describe('OpenRouterJevClient', () => {
 
   it('does not retry after the external signal aborted the call', async () => {
     const external = new AbortController();
-    const fetchImpl = jest.fn().mockImplementation(() => {
+    const fetchImpl = vi.fn().mockImplementation(() => {
       external.abort();
       const error = new Error('aborted');
       error.name = 'AbortError';
@@ -246,7 +247,7 @@ describe('OpenRouterJevClient', () => {
   });
 
   it('times out when the body does not arrive after the headers', async () => {
-    const fetchImpl = jest
+    const fetchImpl = vi
       .fn()
       .mockImplementation((_url: string, init: RequestInit) =>
         Promise.resolve({

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import { IMPORT_WORKER_CHUNK_TIME_BUDGET_MS } from './import-worker-handoff.constants.js';
 import { importDryRunReconcileProgress } from './import-job.worker-state.js';
@@ -35,7 +35,7 @@ function mockPersistResult(
   };
 }
 
-const replanImportDryRunUnit = jest.fn(
+const replanImportDryRunUnit = vi.fn(
   async ({ unit }: { unit: { replan_row_nos: number[] } }) =>
     unit.replan_row_nos.map((rowNo: number) => ({
       row_no: rowNo,
@@ -47,8 +47,8 @@ const replanImportDryRunUnit = jest.fn(
     })),
 );
 
-const enqueueImportWorkerContinuation = jest.fn();
-const extendWorkerLease = jest.fn(async () => true);
+const enqueueImportWorkerContinuation = vi.fn();
+const extendWorkerLease = vi.fn(async () => true);
 
 function mockReconcileJobStore(
   persist: PersistDryRunReconcileChunk,
@@ -59,14 +59,14 @@ function mockReconcileJobStore(
   } as never;
 }
 
-jest.unstable_mockModule('./import-dry-run-reconcile.plan-unit.js', () => ({
+vi.doMock('./import-dry-run-reconcile.plan-unit.js', () => ({
   replanImportDryRunUnit,
 }));
 
-jest.unstable_mockModule('./import-worker.flow.js', () => ({
+vi.doMock('./import-worker.flow.js', () => ({
   enqueueImportWorkerContinuation,
   importWorkerTaskClaimSeqForHandoff: (seq: number) => seq + 1,
-  requeueImportWorkerAfterLeaseSkip: jest.fn(),
+  requeueImportWorkerAfterLeaseSkip: vi.fn(),
 }));
 
 const { runBackgroundDryRunReconcileChunk } =
@@ -111,7 +111,7 @@ describe('runBackgroundDryRunReconcileChunk', () => {
   });
 
   it('stops before the next unit when the chunk budget is exhausted', async () => {
-    const persist = jest
+    const persist = vi
       .fn<PersistDryRunReconcileChunk>()
       .mockResolvedValue(mockPersistResult());
     let clockReads = 0;
@@ -160,7 +160,7 @@ describe('runBackgroundDryRunReconcileChunk', () => {
   });
 
   it('does not persist when the budget blocks every unit in the chunk', async () => {
-    const persist = jest.fn<PersistDryRunReconcileChunk>();
+    const persist = vi.fn<PersistDryRunReconcileChunk>();
     let clockReads = 0;
     const nowMs = () => {
       clockReads += 1;
@@ -194,7 +194,7 @@ describe('runBackgroundDryRunReconcileChunk', () => {
   });
 
   it('resumes at the next unit without replanning the committed unit', async () => {
-    const persist = jest
+    const persist = vi
       .fn<PersistDryRunReconcileChunk>()
       .mockResolvedValueOnce(
         mockPersistResult({
@@ -214,7 +214,7 @@ describe('runBackgroundDryRunReconcileChunk', () => {
           totals: { rows: 4, create: 4, update: 0, skip: 0, error: 0 },
         }),
       );
-    const completeDryRun = jest.fn(noopCompleteDryRun);
+    const completeDryRun = vi.fn(noopCompleteDryRun);
     let clockReads = 0;
     const nowMs = () => {
       clockReads += 1;
@@ -270,7 +270,7 @@ describe('runBackgroundDryRunReconcileChunk', () => {
       context_to_row: index * 2 + 2,
       replan_row_nos: [index * 2 + 1, index * 2 + 2],
     }));
-    const persist = jest
+    const persist = vi
       .fn<PersistDryRunReconcileChunk>()
       .mockImplementation(
         async (
@@ -292,7 +292,7 @@ describe('runBackgroundDryRunReconcileChunk', () => {
               : { rows: 10, create: 2, update: 0, skip: 0, error: 0 },
           }),
       );
-    const completeDryRun = jest.fn(noopCompleteDryRun);
+    const completeDryRun = vi.fn(noopCompleteDryRun);
     let cursor = 0;
     let chunks = 0;
     while (cursor < units.length) {
@@ -367,7 +367,7 @@ describe('runBackgroundDryRunReconcileChunk', () => {
       dry_run_reconcile_units: units,
     };
     const progressBefore = importDryRunReconcileProgress(worker);
-    const persist = jest.fn<PersistDryRunReconcileChunk>().mockResolvedValue(
+    const persist = vi.fn<PersistDryRunReconcileChunk>().mockResolvedValue(
       mockPersistResult({
         totals: { rows: 4, create: 2, update: 0, skip: 0, error: 0 },
       }),

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { fillImportJobApplySequences } from './import-apply-sequence-fill.js';
 import { ImportRowAction, VehiclePartyRole } from '@prisma/client';
@@ -53,7 +54,7 @@ describe('fillImportJobApplySequences SQL order', () => {
   });
 
   it('runs row_no and updates_first as separate fixed executeRaw statements', async () => {
-    const executeRaw = jest.fn(async () => 1);
+    const executeRaw = vi.fn(async () => 1);
     const tx = {
       $executeRaw: executeRaw,
     } as unknown as Prisma.TransactionClient;

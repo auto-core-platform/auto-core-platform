@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, TransactionType } from '@prisma/client';
 import { replayPoolsInBatches } from './inventory-value.calc.js';
 import { createRevaluationReplay } from './inventory-valuation-replay.js';
@@ -115,19 +116,19 @@ describe('supplier bill revaluation (AUT-3275)', () => {
       valued_quantity: d(7),
       last_booking_seq: 3n,
     };
-    const create = jest.fn().mockResolvedValue({});
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const create = vi.fn().mockResolvedValue({});
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
-      $executeRaw: jest.fn().mockResolvedValue(0),
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: vi.fn().mockResolvedValue(0),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       inventoryValuation: {
-        createMany: jest.fn().mockResolvedValue({ count: 0 }),
-        findMany: jest.fn().mockResolvedValue([stored]),
+        createMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findMany: vi.fn().mockResolvedValue([stored]),
         updateMany,
       },
       inventoryRevaluation: {
         // Newest first, as the reversal asks for them.
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             row('r7', 7, 28, -28),

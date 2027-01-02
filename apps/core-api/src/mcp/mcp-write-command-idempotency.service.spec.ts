@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { AgentPolicyTier, McpWriteCommandReceiptStatus } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -36,38 +37,38 @@ describe('McpWriteCommandIdempotencyService', () => {
   let service: McpWriteCommandIdempotencyService;
   let prisma: {
     mcpWriteCommandReceipt: {
-      findFirst: jest.Mock;
-      create: jest.Mock;
-      update: jest.Mock;
-      updateMany: jest.Mock;
-      deleteMany: jest.Mock;
+      findFirst: Mock;
+      create: Mock;
+      update: Mock;
+      updateMany: Mock;
+      deleteMany: Mock;
     };
-    agentProposal: { findFirst: jest.Mock };
+    agentProposal: { findFirst: Mock };
   };
   let siteContext: {
-    resolveSiteId: jest.Mock;
-    listAuthorizedSiteIds: jest.Mock;
+    resolveSiteId: Mock;
+    listAuthorizedSiteIds: Mock;
   };
-  let tenantContext: { getTenantId: jest.Mock };
+  let tenantContext: { getTenantId: Mock };
 
   const context = { agentId: 'mcp:other-session', onBehalfOfUserId: 'user-1' };
 
   beforeEach(async () => {
     prisma = {
       mcpWriteCommandReceipt: {
-        findFirst: jest.fn(),
-        create: jest.fn(),
-        update: jest.fn(),
-        updateMany: jest.fn(),
-        deleteMany: jest.fn(),
+        findFirst: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+        deleteMany: vi.fn(),
       },
-      agentProposal: { findFirst: jest.fn() },
+      agentProposal: { findFirst: vi.fn() },
     };
     siteContext = {
-      resolveSiteId: jest.fn().mockResolvedValue('site-1'),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      resolveSiteId: vi.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
-    tenantContext = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
+    tenantContext = { getTenantId: vi.fn().mockResolvedValue('tenant-1') };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

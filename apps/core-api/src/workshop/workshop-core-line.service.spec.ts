@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ForbiddenException,
   NotFoundException,
@@ -88,7 +88,7 @@ describe('AUT-644 manualCoreLine', () => {
 
 describe('AUT-644 WorkshopCoreLineService access', () => {
   const build = (role: string, task: object | null) => {
-    const findTask = jest.fn<() => Promise<object | null>>(async () => task);
+    const findTask = vi.fn<() => Promise<object | null>>(async () => task);
     const tx = { workshopTask: { findFirst: findTask } };
     const prisma = {
       $transaction: async (run: (client: unknown) => unknown) => run(tx),
@@ -158,22 +158,22 @@ describe('AUT-644 WorkshopCoreLineService writes', () => {
     line?: object;
     existing?: object | null;
   }) => {
-    const create = jest.fn(async () => ({ id: 'core-1' }));
-    const updateMany = jest.fn(async () => ({ count: 1 }));
+    const create = vi.fn(async () => ({ id: 'core-1' }));
+    const updateMany = vi.fn(async () => ({ count: 1 }));
     const tx = {
-      $queryRaw: jest.fn(async () => [{ id: 'task-1' }]),
+      $queryRaw: vi.fn(async () => [{ id: 'task-1' }]),
       workshopTask: {
-        findFirst: jest.fn(async () => ({
+        findFirst: vi.fn(async () => ({
           workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
         })),
-        updateMany: jest.fn(async () => ({ count: 1 })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
       },
       site: {
-        findFirst: jest.fn(async () => ({ legal_entity: options.entity })),
+        findFirst: vi.fn(async () => ({ legal_entity: options.entity })),
       },
       workshopTaskLineItem: {
         // The first read is the part line, the second the existing linked line.
-        findFirst: jest
+        findFirst: vi
           .fn<() => Promise<object | null>>()
           .mockResolvedValueOnce(options.line ?? parent)
           .mockResolvedValue(options.existing ?? null),
@@ -181,19 +181,19 @@ describe('AUT-644 WorkshopCoreLineService writes', () => {
         updateMany,
       },
       invoiceItem: {
-        findFirst: jest.fn(async () => null),
-        findMany: jest.fn(async () => []),
+        findFirst: vi.fn(async () => null),
+        findMany: vi.fn(async () => []),
       },
       invoice: {
-        findFirst: jest.fn(async () => null),
-        findMany: jest.fn(async () => []),
+        findFirst: vi.fn(async () => null),
+        findMany: vi.fn(async () => []),
       },
-      workshopOrder: { findFirst: jest.fn(async () => null) },
+      workshopOrder: { findFirst: vi.fn(async () => null) },
     };
     const service = new WorkshopCoreLineService(
       asFake<PrismaService>({
         $transaction: async (run: (client: unknown) => unknown) => run(tx),
-        workshopOrder: { findFirst: jest.fn(async () => null) },
+        workshopOrder: { findFirst: vi.fn(async () => null) },
       } as never),
       asFake<TenantContextService>({
         getTenantId: async () => 'tenant-1',

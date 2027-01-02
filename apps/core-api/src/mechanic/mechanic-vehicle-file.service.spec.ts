@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import {
   MechanicVehicleFileService,
@@ -11,7 +12,7 @@ function build(
 ) {
   const prisma = {
     workshopTask: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'task-1',
         mechanic_id: overrides.mechanicId ?? MECHANIC_ID,
         bay_id: null,
@@ -27,7 +28,7 @@ function build(
       }),
     },
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         engine_code: null,
         first_registration_date: null,
         fuel_type: null,
@@ -35,7 +36,7 @@ function build(
       }),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue(overrides.orders ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.orders ?? []),
     },
   };
   const service = new MechanicVehicleFileService(

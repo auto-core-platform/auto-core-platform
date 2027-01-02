@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isRzlSafeText } from './rzl-text-rules.js';
 
 describe('isRzlSafeText', () => {

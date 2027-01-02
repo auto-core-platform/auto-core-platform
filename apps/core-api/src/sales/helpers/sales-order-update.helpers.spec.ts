@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -23,7 +24,7 @@ const DE_POLICY = { allowedRates: [19, 7, 0], defaultRate: 19 };
 describe('resolveSalesOrderTaxPolicy', () => {
   const policyFor = (site: unknown) =>
     resolveSalesOrderTaxPolicy(
-      { site: { findFirst: jest.fn().mockResolvedValue(site) } } as never,
+      { site: { findFirst: vi.fn().mockResolvedValue(site) } } as never,
       'tenant-1',
       'site-1',
     );
@@ -315,12 +316,12 @@ describe('sales-order-update.helpers', () => {
   describe('prepareReplacementItems', () => {
     const prisma = {
       catalogItem: {
-        count: jest.fn(),
+        count: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('validates catalog items and returns formatted replacement data', async () => {
@@ -399,10 +400,10 @@ describe('sales-order-update.helpers', () => {
   describe('reconcileSalesOrderItems', () => {
     const tx = {
       salesOrderItem: {
-        findMany: jest.fn(),
-        deleteMany: jest.fn(),
-        updateMany: jest.fn(),
-        createMany: jest.fn(),
+        findMany: vi.fn(),
+        deleteMany: vi.fn(),
+        updateMany: vi.fn(),
+        createMany: vi.fn(),
       },
     };
     const make = (id: string, quantity: number) => ({
@@ -433,7 +434,7 @@ describe('sales-order-update.helpers', () => {
     });
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('updates matching ids, inserts new ids and deletes missing ones', async () => {
@@ -441,7 +442,7 @@ describe('sales-order-update.helpers', () => {
         stored('keep', 2),
         stored('gone', 1),
       ]);
-      const release = jest.fn();
+      const release = vi.fn();
 
       await reconcileSalesOrderItems(tx as never, {
         salesOrderId: 'so-1',
@@ -535,7 +536,7 @@ describe('sales-order-update.helpers', () => {
 
     it('does not release when quantity grows', async () => {
       tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
-      const release = jest.fn();
+      const release = vi.fn();
 
       await reconcileSalesOrderItems(tx as never, {
         salesOrderId: 'so-1',
@@ -551,7 +552,7 @@ describe('sales-order-update.helpers', () => {
 
     it('releases every pick of a line whose article is swapped', async () => {
       tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
-      const release = jest.fn();
+      const release = vi.fn();
 
       await reconcileSalesOrderItems(tx as never, {
         salesOrderId: 'so-1',
@@ -591,13 +592,13 @@ describe('sales-order-update.helpers', () => {
   describe('persistSalesOrderUpdate', () => {
     const tx = {
       salesOrder: {
-        updateMany: jest.fn(),
-        findFirst: jest.fn(),
+        updateMany: vi.fn(),
+        findFirst: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('uses guarded status update when status changes', async () => {

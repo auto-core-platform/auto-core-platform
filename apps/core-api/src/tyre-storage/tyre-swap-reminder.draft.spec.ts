@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import {
   buildTyreSwapBookingUrl,
   buildTyreSwapReminderDraft,
@@ -81,7 +81,7 @@ describe('buildTyreSwapReminderDraft (AUT-2100)', () => {
   });
 
   it.each([null, '', '   ', 'not-an-address', 'a@b.test, c@d.test'])(
-    'returns null for the address %p',
+    'returns null for the address %o',
     (email) => {
       expect(
         buildTyreSwapReminderDraft({

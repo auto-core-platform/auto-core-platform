@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   Prisma,
   StockAdjustmentReason,
@@ -33,7 +34,7 @@ function candidate(
 describe('planRevaluations (AUT-1050)', () => {
   // Catches a pair that changes net stock or values the Gegenbuchung instead of only the new booking.
   it.each([1, -2.5])(
-    'books a Gegenbuchung and a valued booking whose quantities cancel for original qty %p',
+    'books a Gegenbuchung and a valued booking whose quantities cancel for original qty %o',
     (qty) => {
       const { planned, gaps } = planRevaluations(
         [candidate('orig-1', qty)],
@@ -207,7 +208,7 @@ describe('isRevaluationGegenbuchung (AUT-1050)', () => {
       },
       false,
     ],
-  ])('classifies %o as %p', (row, expected) => {
+  ])('classifies %o as %o', (row, expected) => {
     expect(isRevaluationGegenbuchung(row)).toBe(expected);
   });
 });

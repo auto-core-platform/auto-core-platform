@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { createGlobalValidationPipe } from '../../common/index.js';
 import { DEFAULT_DUNNING_LEVELS } from './dunning.constants.js';

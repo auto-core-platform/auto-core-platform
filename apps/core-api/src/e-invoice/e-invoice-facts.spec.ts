@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, Prisma } from '@prisma/client';
 import { einvoiceProfiles } from '../finance/einvoice/einvoice-profile.registry.js';
 import {
@@ -13,15 +14,15 @@ import {
 
 function buildTx(order: object | null, override: object | null = null) {
   return {
-    legalEntity: { findFirstOrThrow: jest.fn().mockResolvedValue({}) },
+    legalEntity: { findFirstOrThrow: vi.fn().mockResolvedValue({}) },
     eInvoiceRecipientRequirement: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     invoiceEInvoiceOverride: {
-      findFirst: jest.fn().mockResolvedValue(override),
+      findFirst: vi.fn().mockResolvedValue(override),
     },
-    invoiceItem: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(order) },
+    invoiceItem: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(order) },
   } as unknown as Prisma.TransactionClient;
 }
 
@@ -94,7 +95,7 @@ describe('e-invoice unit of a labor line (AUT-4352)', () => {
       catalog_item: null,
       workshop_task_line_item: { type: 'LABOR', is_fixed_price: isFixed },
     });
-    jest
+    vi
       .mocked(tx.invoiceItem.findMany)
       .mockResolvedValue([row('fixed', true), row('timed', false)] as never);
 
@@ -175,7 +176,7 @@ describe('e-invoice order reference of a sales order (AUT-4910)', () => {
     override: object | null = null,
     billTo: string | null = null,
   ) => {
-    const findFirst = jest.fn().mockResolvedValue({
+    const findFirst = vi.fn().mockResolvedValue({
       payer_order_number: 'PO-4910',
       customer_id: 'leasing',
       bill_to_customer_id: billTo,

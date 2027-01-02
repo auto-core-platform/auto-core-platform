@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { customerNotFound } from './customer-not-found.js';
 

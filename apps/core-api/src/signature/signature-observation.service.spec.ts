@@ -1,3 +1,13 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { SignatureEvidenceService } from './signature-evidence.service.js';
 import { SignatureObservationService } from './signature-observation.service.js';
 import { SignatureProviderError } from './signature-provider.port.js';
@@ -45,15 +55,15 @@ function setup(request: Parameters<typeof makeRequest>[0] = SENT) {
   const storage = createFakePdfStorage();
   const handler: SignatureSubjectHandler = {
     kind: 'WORKSHOP_ESTIMATE',
-    buildDocument: jest.fn(),
-    applySigned: jest.fn().mockResolvedValue(undefined),
+    buildDocument: vi.fn(),
+    applySigned: vi.fn().mockResolvedValue(undefined),
   };
   const registry = new SignatureSubjectHandlerRegistry();
   registry.register(handler);
   const { transitions, domainEvents } = createTransitionHarness(
     SignatureTransitionService,
   );
-  const telemetry = { metric: jest.fn(), alert: jest.fn() };
+  const telemetry = { metric: vi.fn(), alert: vi.fn() };
   const service = new SignatureObservationService(
     db.prisma as never,
     provider,
@@ -81,8 +91,8 @@ describe('SignatureObservationService', () => {
   });
   beforeEach(() => freezeClock());
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   describe('a signed folder', () => {
@@ -185,7 +195,7 @@ describe('SignatureObservationService', () => {
     it('chaos: a failed commit rolls everything back and acknowledges RecoverableError', async () => {
       const logs = captureLogs();
       const { db, provider, handler, process } = setup();
-      handler.applySigned = jest.fn().mockRejectedValueOnce(new Error('boom'));
+      handler.applySigned = vi.fn().mockRejectedValueOnce(new Error('boom'));
 
       await expect(process()).resolves.toBe('RETRY');
 
@@ -470,7 +480,7 @@ describe('SignatureObservationService', () => {
 
     it('a retry adopts the objects an earlier attempt wrote instead of overwriting them', async () => {
       const { storage, handler, process } = setup();
-      handler.applySigned = jest
+      handler.applySigned = vi
         .fn()
         .mockRejectedValueOnce(new Error('commit failed'));
       await process();

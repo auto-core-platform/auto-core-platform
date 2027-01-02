@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleHuAuConversionService } from './vehicle-hu-au-conversion.service.js';
 
 type Row = Record<string, unknown>;
@@ -29,7 +29,7 @@ function setup(options: {
   taken?: Row[];
 }) {
   const candidates = options.candidates ?? [];
-  const findMany = jest.fn(async (args: any) => {
+  const findMany = vi.fn(async (args: any) => {
     if (args.where.type === 'HU_AU_DUE') return options.taken ?? [];
     const ids: string[] | undefined = args.where.id?.in;
     return ids
@@ -38,26 +38,26 @@ function setup(options: {
   });
   const vehicleNotice = {
     findMany,
-    updateMany: jest.fn(async () => ({ count: 1 })),
-    findFirstOrThrow: jest.fn(async (args: any) => ({
+    updateMany: vi.fn(async () => ({ count: 1 })),
+    findFirstOrThrow: vi.fn(async (args: any) => ({
       ...candidates.find((row) => row.id === args.where.id),
       type: 'HU_AU_DUE',
     })),
   };
   const db = {
     legalEntity: {
-      findMany: jest.fn(async () => [
+      findMany: vi.fn(async () => [
         { id: 'le-1', country_iso: options.country ?? 'DE' },
         ...(options.mixed ? [{ id: 'le-2', country_iso: 'AT' }] : []),
       ]),
     },
-    site: { findMany: jest.fn(async () => []) },
+    site: { findMany: vi.fn(async () => []) },
     vehicleNotice,
-    auditLog: { create: jest.fn(async () => ({})) },
+    auditLog: { create: vi.fn(async () => ({})) },
   };
   const prisma = {
     ...db,
-    $transaction: jest.fn(async (run: (tx: typeof db) => unknown) => run(db)),
+    $transaction: vi.fn(async (run: (tx: typeof db) => unknown) => run(db)),
   };
   const service = new VehicleHuAuConversionService(
     prisma as never,

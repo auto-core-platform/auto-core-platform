@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertCanCreatePickerlOrder,
   createPickerlTaskAndInspection,
@@ -20,13 +21,13 @@ describe('workshop-pickerl.helpers', () => {
         { id: 'item-2', label: 'Bremsen', unit: null },
       ],
     };
-    const workshopTaskCreate = jest.fn().mockResolvedValue({ id: 'task-1' });
-    const workshopInspectionCreate = jest.fn().mockResolvedValue({
+    const workshopTaskCreate = vi.fn().mockResolvedValue({ id: 'task-1' });
+    const workshopInspectionCreate = vi.fn().mockResolvedValue({
       id: 'inspection-1',
     });
     const tx: any = {
       inspectionTemplate: {
-        findFirst: jest.fn().mockResolvedValue(template),
+        findFirst: vi.fn().mockResolvedValue(template),
       },
       workshopTask: { create: workshopTaskCreate },
       workshopInspection: { create: workshopInspectionCreate },
@@ -86,15 +87,15 @@ describe('workshop-pickerl.helpers', () => {
       id: 'order-1',
       tasks: [{ title: '§57a Begutachtung' }],
     };
-    const findFirst = jest.fn().mockResolvedValue(existingOrder);
+    const findFirst = vi.fn().mockResolvedValue(existingOrder);
     const services: any = {
       prisma: {
-        vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'vehicle-1' }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'customer-1',
             type: 'PRIVATE',
             first_name: 'Max',
@@ -108,10 +109,10 @@ describe('workshop-pickerl.helpers', () => {
         workshopOrder: { findFirst },
       },
       tenantContext: {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'SALES' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'SALES' }),
       },
-      siteContext: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+      siteContext: { getSiteId: vi.fn().mockResolvedValue('site-1') },
       scheduleService: {},
     };
 
@@ -125,7 +126,7 @@ describe('workshop-pickerl.helpers', () => {
           fuelLevel: 50,
           createPickerlTask: true,
         },
-        jest.fn(),
+        vi.fn(),
       ),
     ).resolves.toBe(existingOrder);
     expect(findFirst).toHaveBeenCalledWith({

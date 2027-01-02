@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeFiskalyAt } from './fiskaly-at-fake.test-fixtures.js';
 import { FiskalyAtSetupAdapter } from './fiskaly-at-setup.adapter.js';
 
@@ -43,7 +44,7 @@ describe('FiskalyAtSetupAdapter (AUT-4498)', () => {
   });
 
   it.each([undefined, 'not json', '{"apiKey":"only"}'])(
-    'creates no organization with the management credentials %p',
+    'creates no organization with the management credentials %o',
     async (raw) => {
       const unconfigured = new FiskalyAtSetupAdapter(fake.fetchImpl, {
         FISKALY_MANAGEMENT_CREDENTIALS_JSON: raw,

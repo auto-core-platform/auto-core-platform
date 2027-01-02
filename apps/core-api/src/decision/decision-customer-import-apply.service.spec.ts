@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import type {
   DryRunRowResult,
@@ -47,46 +48,46 @@ function buildApplier(options: {
 }) {
   const prisma = {
     importJobRow: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      groupBy: jest
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      groupBy: vi
         .fn()
         .mockResolvedValue([{ action: 'UPDATE', _count: { _all: 1 } }]),
     },
     importJob: {
-      findFirst: jest.fn().mockResolvedValue({ totals_json: TOTALS }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ totals_json: TOTALS }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    $transaction: jest.fn(
+    $transaction: vi.fn(
       async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma),
     ),
   };
   const shadow = {
     resolveTraceId: () => TRACE_ID,
-    isShadowEnabled: jest.fn().mockReturnValue(false),
+    isShadowEnabled: vi.fn().mockReturnValue(false),
   };
   const hooks = {
-    buildCustomerImportMatchingCases: jest
+    buildCustomerImportMatchingCases: vi
       .fn()
       .mockResolvedValue(options.cases ?? [matchingCase(1), matchingCase(2)]),
   };
   const policy = {
-    evaluateAction: jest.fn().mockResolvedValue({
+    evaluateAction: vi.fn().mockResolvedValue({
       tier: options.tier ?? 'AUTO',
       reasons: ['base_tier_auto'],
     }),
   };
   const proposals = {
-    persistPendingAction: jest.fn().mockResolvedValue({ id: 'proposal-1' }),
+    persistPendingAction: vi.fn().mockResolvedValue({ id: 'proposal-1' }),
   };
   const modes = {
-    resolveEffectiveMode: jest.fn().mockResolvedValue(options.mode ?? 'live'),
-    isLiveForTenant: jest.fn(),
+    resolveEffectiveMode: vi.fn().mockResolvedValue(options.mode ?? 'live'),
+    isLiveForTenant: vi.fn(),
   };
   const providerClient = {
     providerId: 'openrouter-jev',
-    ask: jest.fn().mockResolvedValue(MATCHED),
+    ask: vi.fn().mockResolvedValue(MATCHED),
   };
-  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const applier = new DecisionCustomerImportApplier(
     prisma as never,
     shadow as never,

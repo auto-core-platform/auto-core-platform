@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { LeaveType } from '@prisma/client';
 import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
@@ -39,21 +40,21 @@ const leave = (from: string, to: string, type: LeaveType, minutes: number) => ({
 
 describe('HrAttendanceCalendarService (AUT-3015)', () => {
   const prisma = {
-    employee: { findMany: jest.fn() },
-    leaveRequest: { findMany: jest.fn() },
-    employeeWorkSchedule: { findMany: jest.fn() },
-    site: { findMany: jest.fn() },
+    employee: { findMany: vi.fn() },
+    leaveRequest: { findMany: vi.fn() },
+    employeeWorkSchedule: { findMany: vi.fn() },
+    site: { findMany: vi.fn() },
   };
-  const identity = { assertAttendanceReportReader: jest.fn() };
+  const identity = { assertAttendanceReportReader: vi.fn() };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
   const workdays = new HrWorkdayService(
     prisma as never,
     {} as never,
     {} as never,
   );
-  jest.spyOn(workdays, 'loadTenantCalendar').mockResolvedValue({
+  vi.spyOn(workdays, 'loadTenantCalendar').mockResolvedValue({
     timezone: 'Europe/Vienna',
     openingHours: [],
     holidays: [holiday as never],
@@ -169,14 +170,14 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
 
 describe('HrAttendanceCalendarService home sites (AUT-3027)', () => {
   const prisma = {
-    employee: { findMany: jest.fn() },
-    site: { findMany: jest.fn() },
+    employee: { findMany: vi.fn() },
+    site: { findMany: vi.fn() },
   };
-  const identity = { assertAttendanceReportReader: jest.fn() };
+  const identity = { assertAttendanceReportReader: vi.fn() };
   const service = new HrAttendanceCalendarService(
     prisma as never,
     identity as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
     {} as never,
     allSitesScope(),
   );

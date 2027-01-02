@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   customerNameTermWhere,
   MAX_CUSTOMER_NAME_TERMS,

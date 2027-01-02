@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { importJobOptionsWithFailure } from './import-apply-failure.util.js';
 

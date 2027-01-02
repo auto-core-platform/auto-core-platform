@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType } from '@prisma/client';
 import { computeImportDryRunReconcileUnits } from './import-dry-run-reconcile.units.js';
 import {
@@ -16,7 +17,7 @@ describe('computeImportDryRunReconcileUnits (key components)', () => {
   ) {
     return {
       importJobRow: {
-        findMany: jest.fn().mockResolvedValue(rows),
+        findMany: vi.fn().mockResolvedValue(rows),
       },
     };
   }

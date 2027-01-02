@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedDemoUsers } from './demo-users.fixture.js';
 
 function createDemoFoundation(): any {
@@ -23,49 +24,49 @@ function createSeedStatePrisma(): {
 
   const prisma: any = {
     user: {
-      findUnique: jest.fn(({ where }: any) => {
+      findUnique: vi.fn(({ where }: any) => {
         const found =
           'firebaseUid' in where
             ? users.find((u) => u.firebaseUid === where.firebaseUid)
             : users.find((u) => u.email === where.email);
         return Promise.resolve(found ?? null);
       }),
-      create: jest.fn(({ data }: any) => {
+      create: vi.fn(({ data }: any) => {
         const row = { id: nextRowId('user'), ...data };
         users.push(row);
         return Promise.resolve(row);
       }),
-      update: jest.fn(({ where, data }: any) => {
+      update: vi.fn(({ where, data }: any) => {
         const row = users.find((u) => u.id === where.id);
         Object.assign(row, data);
         return Promise.resolve(row);
       }),
     },
-    platformAdmin: { upsert: jest.fn().mockResolvedValue({}) },
-    $executeRaw: jest.fn().mockResolvedValue(1),
+    platformAdmin: { upsert: vi.fn().mockResolvedValue({}) },
+    $executeRaw: vi.fn().mockResolvedValue(1),
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findUnique: jest.fn().mockResolvedValue(null),
-      upsert: jest.fn().mockResolvedValue({}),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findUnique: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     tenant: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     siteMembership: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockResolvedValue({ id: 'sm-1' }),
-      update: jest.fn().mockResolvedValue({ id: 'sm-1' }),
-      upsert: jest.fn().mockResolvedValue({}),
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({ id: 'sm-1' }),
+      update: vi.fn().mockResolvedValue({ id: 'sm-1' }),
+      upsert: vi.fn().mockResolvedValue({}),
     },
     employee: {
-      findFirst: jest.fn(({ where }: any) => {
+      findFirst: vi.fn(({ where }: any) => {
         const found = employees.find(
           (e) => e.tenant_id === where.tenant_id && e.name === where.name,
         );
         return Promise.resolve(found ?? null);
       }),
-      create: jest.fn(({ data }: any) => {
+      create: vi.fn(({ data }: any) => {
         if (
           employees.some(
             (e) =>
@@ -80,14 +81,14 @@ function createSeedStatePrisma(): {
         employees.push(row);
         return Promise.resolve(row);
       }),
-      update: jest.fn(({ where, data }: any) => {
+      update: vi.fn(({ where, data }: any) => {
         const row = employees.find((e) => e.id === where.id);
         Object.assign(row, data);
         return Promise.resolve(row);
       }),
     },
   };
-  prisma.$transaction = jest.fn((work: (tx: unknown) => unknown) => work(prisma));
+  prisma.$transaction = vi.fn((work: (tx: unknown) => unknown) => work(prisma));
 
   return { prisma, users, employees };
 }
@@ -96,41 +97,41 @@ describe('seedDemoUsers', () => {
   function createMockPrisma(): any {
     const mock: any = {
       user: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockImplementation(({ data }) =>
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockImplementation(({ data }) =>
           Promise.resolve({ id: `user-${data.email}`, ...data })
         ),
-        update: jest.fn().mockImplementation(({ where, data }) =>
+        update: vi.fn().mockImplementation(({ where, data }) =>
           Promise.resolve({ id: where.id, ...data })
         ),
       },
       platformAdmin: {
-        upsert: jest.fn().mockResolvedValue({ id: 'pa-1', role: 'SUPER_ADMIN' }),
+        upsert: vi.fn().mockResolvedValue({ id: 'pa-1', role: 'SUPER_ADMIN' }),
       },
-      $executeRaw: jest.fn().mockResolvedValue(1),
+      $executeRaw: vi.fn().mockResolvedValue(1),
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findUnique: jest.fn().mockResolvedValue(null),
-        upsert: jest.fn().mockImplementation(({ create }) =>
+        findFirst: vi.fn().mockResolvedValue(null),
+        findUnique: vi.fn().mockResolvedValue(null),
+        upsert: vi.fn().mockImplementation(({ create }) =>
           Promise.resolve({ id: `tm-${create.user_id}`, ...create })
         ),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       tenant: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue({ id: 'sm-1' }),
-        update: jest.fn().mockResolvedValue({ id: 'sm-1' }),
-        upsert: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 'sm-1' }),
+        update: vi.fn().mockResolvedValue({ id: 'sm-1' }),
+        upsert: vi.fn().mockResolvedValue({ id: 'sm-1' }),
       },
       employee: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue({ id: 'emp-1' }),
-        update: jest.fn().mockResolvedValue({ id: 'emp-1' }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 'emp-1' }),
+        update: vi.fn().mockResolvedValue({ id: 'emp-1' }),
       },
-      $transaction: jest.fn((work) => work(mock)),
+      $transaction: vi.fn((work) => work(mock)),
     };
     return mock;
   }
@@ -145,7 +146,7 @@ describe('seedDemoUsers', () => {
     const mockPrisma = createMockPrisma();
 
     const mockFirebaseAuth: any = {
-      setCustomUserClaims: jest.fn().mockResolvedValue(undefined),
+      setCustomUserClaims: vi.fn().mockResolvedValue(undefined),
     };
 
     await seedDemoUsers(mockPrisma, foundation, {

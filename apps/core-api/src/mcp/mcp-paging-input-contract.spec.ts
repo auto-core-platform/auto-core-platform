@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MCP_REGISTERED_TOOL_INPUT_SCHEMAS } from './mcp-server.factory.js';
 
 /** MCP read tools whose input exposes a top-level page size (AUT-429). */

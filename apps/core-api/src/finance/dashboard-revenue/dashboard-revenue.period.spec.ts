@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { dashboardRevenuePeriods } from './dashboard-revenue.period.js';
 
 describe('dashboardRevenuePeriods', () => {

@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { createHash } from 'node:crypto';
 import { Storage, type Bucket } from '@google-cloud/storage';
 import { readFile } from 'node:fs/promises';
@@ -63,25 +64,25 @@ describe('DocumentBrandingAssetStorage', () => {
       code: 412,
     });
 
-    function setup(file: Record<string, jest.Mock>) {
+    function setup(file: Record<string, Mock>) {
       process.env.DOCUMENT_BRANDING_BUCKET = 'bucket-1';
-      const fileFn = jest.fn().mockReturnValue(file);
-      jest
+      const fileFn = vi.fn().mockReturnValue(file);
+      vi
         .spyOn(Storage.prototype, 'bucket')
         .mockReturnValue(asBucket({ file: fileFn }));
       return { storage: new DocumentBrandingAssetStorage(), fileFn };
     }
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
       delete process.env.DOCUMENT_BRANDING_BUCKET;
     });
 
     it('deletes the written object and rethrows when getMetadata fails after save', async () => {
       const failure = new Error('metadata unavailable');
       const file = {
-        save: jest.fn().mockResolvedValue(undefined),
-        getMetadata: jest.fn().mockRejectedValue(failure),
-        delete: jest.fn().mockResolvedValue(undefined),
+        save: vi.fn().mockResolvedValue(undefined),
+        getMetadata: vi.fn().mockRejectedValue(failure),
+        delete: vi.fn().mockResolvedValue(undefined),
       };
       const { storage } = setup(file);
 
@@ -91,11 +92,11 @@ describe('DocumentBrandingAssetStorage', () => {
 
     it('adopts an identical existing object after a 412 without a second write', async () => {
       const file = {
-        save: jest.fn().mockRejectedValue(precondition),
-        getMetadata: jest
+        save: vi.fn().mockRejectedValue(precondition),
+        getMetadata: vi
           .fn()
           .mockResolvedValue([{ md5Hash: md5, generation: 900 }]),
-        delete: jest.fn(),
+        delete: vi.fn(),
       };
       const { storage } = setup(file);
 
@@ -109,15 +110,15 @@ describe('DocumentBrandingAssetStorage', () => {
 
     it('replaces an existing object with different content', async () => {
       const file = {
-        save: jest
+        save: vi
           .fn()
           .mockRejectedValueOnce(precondition)
           .mockResolvedValueOnce(undefined),
-        getMetadata: jest
+        getMetadata: vi
           .fn()
           .mockResolvedValueOnce([{ md5Hash: 'other', generation: 900 }])
           .mockResolvedValueOnce([{ generation: 901 }]),
-        delete: jest.fn().mockResolvedValue(undefined),
+        delete: vi.fn().mockResolvedValue(undefined),
       };
       const { storage, fileFn } = setup(file);
 
@@ -138,9 +139,9 @@ describe('DocumentBrandingAssetStorage', () => {
     it('rethrows non-412 save errors untouched', async () => {
       const failure = new Error('boom');
       const file = {
-        save: jest.fn().mockRejectedValue(failure),
-        getMetadata: jest.fn(),
-        delete: jest.fn(),
+        save: vi.fn().mockRejectedValue(failure),
+        getMetadata: vi.fn(),
+        delete: vi.fn(),
       };
       const { storage } = setup(file);
       await expect(storage.storeImmutableOrAdopt(params)).rejects.toBe(failure);
@@ -148,7 +149,7 @@ describe('DocumentBrandingAssetStorage', () => {
     });
 
     it('deleteObjectIfPresent ignores missing objects and skips the demo bucket', async () => {
-      const file = { delete: jest.fn().mockResolvedValue(undefined) };
+      const file = { delete: vi.fn().mockResolvedValue(undefined) };
       const { storage } = setup(file);
       await storage.deleteObjectIfPresent('bucket-1', 'assets/a.png');
       expect(file.delete).toHaveBeenCalledWith({ ignoreNotFound: true });

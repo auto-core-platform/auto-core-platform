@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { DecisionShadowService } from './decision-shadow.service.js';
 import { DECISION_PROVIDER_TOKEN } from './decision.constants.js';
@@ -6,11 +7,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 
 describe('DecisionShadowService', () => {
-  const createMock = jest.fn();
-  const decide = jest.fn();
+  const createMock = vi.fn();
+  const decide = vi.fn();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete process.env.DECISION_SHADOW_ENABLED;
   });
 

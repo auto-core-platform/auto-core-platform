@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { applyTenantIsolation } from '../prisma/tenant-isolation.extension.js';
 
@@ -19,7 +20,7 @@ export function callTenantIsolatedQuery(
   model: string,
   operation: string,
   args: Record<string, unknown> | undefined,
-  queryFn: jest.Mock,
+  queryFn: Mock,
 ) {
   return applyTenantIsolation.call({}, {}, model, operation, args, queryFn);
 }

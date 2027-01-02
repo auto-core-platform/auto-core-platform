@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -23,8 +23,8 @@ const ENV = 'MCP_E2E_LEGACY_STACK';
 const previousEnv = process.env[ENV];
 
 const handlerMock = () => ({
-  executeTool: jest.fn(async () => ({ ok: true })),
-  recordInvalidWriteArguments: jest.fn(async () => undefined),
+  executeTool: vi.fn(async () => ({ ok: true })),
+  recordInvalidWriteArguments: vi.fn(async () => undefined),
 });
 
 async function buildStack(value: string | undefined) {

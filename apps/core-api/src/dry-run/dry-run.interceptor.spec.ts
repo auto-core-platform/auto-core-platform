@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException, ExecutionContext, CallHandler } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { of, firstValueFrom } from 'rxjs';
@@ -13,12 +13,12 @@ import {
 describe('DryRunInterceptor', () => {
   let interceptor: DryRunInterceptor;
   let mockReflector: {
-    getAllAndOverride: jest.Mock<
+    getAllAndOverride: Mock<
       (key: string, targets: [unknown, unknown]) => unknown
     >;
   };
   let mockDryRunService: {
-    executeInRollbackTransaction: jest.Mock<
+    executeInRollbackTransaction: Mock<
       (work: () => Promise<unknown>) => Promise<{ result: unknown; wouldChange: unknown[] }>
     >;
   };
@@ -29,18 +29,18 @@ describe('DryRunInterceptor', () => {
     headers: Record<string, string>;
   };
   let mockResponse: {
-    setHeader: jest.Mock<(name: string, val: string) => void>;
+    setHeader: Mock<(name: string, val: string) => void>;
   };
   let handlerFn: () => void;
   let classFn: () => void;
 
   beforeEach(() => {
     mockReflector = {
-      getAllAndOverride: jest.fn(),
+      getAllAndOverride: vi.fn(),
     };
 
     mockDryRunService = {
-      executeInRollbackTransaction: jest.fn(),
+      executeInRollbackTransaction: vi.fn(),
     };
 
     mockRequest = {
@@ -49,15 +49,15 @@ describe('DryRunInterceptor', () => {
     };
 
     mockResponse = {
-      setHeader: jest.fn(),
+      setHeader: vi.fn(),
     };
 
     handlerFn = function mockHandler() {};
     classFn = function MockClass() {};
 
     mockExecutionContext = {
-      getType: jest.fn().mockReturnValue('http'),
-      switchToHttp: jest.fn().mockReturnValue({
+      getType: vi.fn().mockReturnValue('http'),
+      switchToHttp: vi.fn().mockReturnValue({
         getRequest: () => mockRequest,
         getResponse: () => mockResponse,
       }),
@@ -66,7 +66,7 @@ describe('DryRunInterceptor', () => {
     } as unknown as ExecutionContext;
 
     mockCallHandler = {
-      handle: jest.fn<CallHandler['handle']>(),
+      handle: vi.fn<CallHandler['handle']>(),
     };
 
     interceptor = new DryRunInterceptor(
@@ -77,7 +77,7 @@ describe('DryRunInterceptor', () => {
 
   describe('when dry_run is NOT requested', () => {
     it('passes through to next.handle() when no dry_run query or header is present', async () => {
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ success: true }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ success: true }));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const result = await firstValueFrom(result$);
@@ -89,7 +89,7 @@ describe('DryRunInterceptor', () => {
 
     it('passes through to next.handle() when dry_run=false', async () => {
       mockRequest.query.dry_run = 'false';
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ success: true }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ success: true }));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const result = await firstValueFrom(result$);
@@ -100,8 +100,8 @@ describe('DryRunInterceptor', () => {
     });
 
     it('passes through if execution context is not http', async () => {
-      (mockExecutionContext.getType as jest.Mock).mockReturnValue('rpc');
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of('rpc-data'));
+      (mockExecutionContext.getType as Mock).mockReturnValue('rpc');
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of('rpc-data'));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const result = await firstValueFrom(result$);
@@ -128,7 +128,7 @@ describe('DryRunInterceptor', () => {
         state.insideTransaction = false;
         return { result, wouldChange: [] };
       });
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockImplementation(() => {
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockImplementation(() => {
         state.handledInside = state.insideTransaction;
         return of({ ok: true });
       });
@@ -170,7 +170,7 @@ describe('DryRunInterceptor', () => {
       if (f.query !== undefined) mockRequest.query.dry_run = f.query;
       if (f.header !== undefined) mockRequest.headers['x-dry-run'] = f.header;
       supported();
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
 
       const err = await run().catch((e: unknown) => e);
 
@@ -187,7 +187,7 @@ describe('DryRunInterceptor', () => {
       mockReflector.getAllAndOverride.mockImplementation((key: string) =>
         key === DRY_RUN_SELF_HANDLED_KEY ? true : undefined,
       );
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
 
       const err = await run().catch((e: unknown) => e);
 
@@ -201,7 +201,7 @@ describe('DryRunInterceptor', () => {
 
     it.each(['0', 'false'])('passes dry_run=%s through as a real write', async (val) => {
       mockRequest.query.dry_run = val;
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ ok: true }));
 
       expect(await run()).toEqual({ ok: true });
       expect(mockDryRunService.executeInRollbackTransaction).not.toHaveBeenCalled();
@@ -285,7 +285,7 @@ describe('DryRunInterceptor', () => {
         const result = await work();
         return { result, wouldChange: [] };
       });
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ created: true }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ created: true }));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const res = await firstValueFrom(result$);
@@ -310,7 +310,7 @@ describe('DryRunInterceptor', () => {
         const result = await work();
         return { result, wouldChange: [] };
       });
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ headerTest: true }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ headerTest: true }));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const res = await firstValueFrom(result$);
@@ -334,7 +334,7 @@ describe('DryRunInterceptor', () => {
         result: { id: 'cust-1', name: 'Sample' },
         wouldChange: [{ entity: 'Customer', id: 'cust-1', op: 'create' }],
       });
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of({ id: 'cust-1', name: 'Sample' }));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of({ id: 'cust-1', name: 'Sample' }));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const res = await firstValueFrom(result$);
@@ -359,7 +359,7 @@ describe('DryRunInterceptor', () => {
         result: [{ id: '1' }, { id: '2' }],
         wouldChange: [],
       });
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of([{ id: '1' }, { id: '2' }]));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of([{ id: '1' }, { id: '2' }]));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const res = await firstValueFrom(result$);
@@ -382,7 +382,7 @@ describe('DryRunInterceptor', () => {
         result: 'deleted-successfully',
         wouldChange: [{ entity: 'Task', id: 'task-1', op: 'delete' }],
       });
-      mockCallHandler.handle = jest.fn<CallHandler['handle']>().mockReturnValue(of('deleted-successfully'));
+      mockCallHandler.handle = vi.fn<CallHandler['handle']>().mockReturnValue(of('deleted-successfully'));
 
       const result$ = interceptor.intercept(mockExecutionContext, mockCallHandler);
       const res = await firstValueFrom(result$);

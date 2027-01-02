@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { applyTenantIsolation } from './tenant-isolation.extension.js';
 
@@ -21,7 +21,7 @@ function call(
   model: string,
   operation: string,
   args: unknown,
-  query = jest.fn(async (a: Record<string, unknown>) => a),
+  query = vi.fn(async (a: Record<string, unknown>) => a),
 ) {
   return applyTenantIsolation.call(
     undefined,
@@ -36,7 +36,7 @@ function call(
 describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', () => {
   describe('S1: NOT / relation / non-compound tenant_id spoofing in where', () => {
     it('always injects top-level tenant_id on update when where contains NOT: { tenant_id }', async () => {
-      const query = jest.fn(async (a: Record<string, unknown>) => a);
+      const query = vi.fn(async (a: Record<string, unknown>) => a);
       await runWithTenant(() =>
         call(
           'Customer',
@@ -59,7 +59,7 @@ describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', (
     });
 
     it('always injects top-level tenant_id on delete when where contains OR/relation with tenant_id', async () => {
-      const query = jest.fn(async (a: Record<string, unknown>) => a);
+      const query = vi.fn(async (a: Record<string, unknown>) => a);
       await runWithTenant(() =>
         call(
           'Customer',
@@ -183,7 +183,7 @@ describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', (
 
   describe('S20: nested User.employees read scoping & GLOBAL_MODELS nested writes', () => {
     it('injects tenant_id into nested User.employees select on tenant-scoped model reads', async () => {
-      const query = jest.fn(async (a: Record<string, unknown>) => a);
+      const query = vi.fn(async (a: Record<string, unknown>) => a);
       await runWithTenant(() =>
         call(
           'InventoryTransaction',
@@ -218,7 +218,7 @@ describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', (
     });
 
     it('injects tenant_id into User.employees select when querying GLOBAL_MODELS inside tenant context', async () => {
-      const query = jest.fn(async (a: Record<string, unknown>) => a);
+      const query = vi.fn(async (a: Record<string, unknown>) => a);
       await runWithTenant(() =>
         call(
           'User',
@@ -256,7 +256,7 @@ describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', (
     });
 
     it('allows GLOBAL_MODEL scalar reads outside tenant context (prisma-warmup)', async () => {
-      const query = jest.fn(async () => ({ id: TENANT_ID }));
+      const query = vi.fn(async () => ({ id: TENANT_ID }));
       const result = await call(
         'Tenant',
         'findFirst',

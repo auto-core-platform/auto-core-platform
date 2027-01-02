@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import {

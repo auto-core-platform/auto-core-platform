@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { assertInventoryUnit, INVENTORY_UNITS } from './inventory-unit.js';
 

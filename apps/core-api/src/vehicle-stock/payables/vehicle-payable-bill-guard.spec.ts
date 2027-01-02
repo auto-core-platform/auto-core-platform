@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { assertNotSettledVehiclePurchase } from './vehicle-payable-bill-guard.js';
@@ -7,8 +7,8 @@ function setup(
   sellerNumber: string,
   settled: { purchase_number: string } | null,
 ) {
-  const updateMany = jest.fn(async () => ({ count: 1 }));
-  const findFirst = jest.fn(async () => settled);
+  const updateMany = vi.fn(async () => ({ count: 1 }));
+  const findFirst = vi.fn(async () => settled);
   const tx = {
     site: { findMany: async () => [{ id: 's1' }] },
     vehiclePurchase: {

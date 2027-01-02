@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import { laborMakeKey } from './labor-operation-make.js';
 import {
@@ -119,7 +120,7 @@ describe('labor standard time import logic', () => {
   });
 
   it.each(['0', '-1', 'abc', '', '1,555'])(
-    'rejects standard_aw %p as a row error',
+    'rejects standard_aw %o as a row error',
     (value) => {
       const { row, issues } = normalizeStandardTimeRow(
         record({ standard_aw: value }),
@@ -130,7 +131,7 @@ describe('labor standard time import logic', () => {
     },
   );
 
-  it.each(['abc', '1800', '12345'])('rejects year %p', (value) => {
+  it.each(['abc', '1800', '12345'])('rejects year %o', (value) => {
     const { row } = normalizeStandardTimeRow(
       record({ year_from: value }),
       MAPPING,

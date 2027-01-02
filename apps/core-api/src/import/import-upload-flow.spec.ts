@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Readable } from 'node:stream';
 import { ForbiddenException } from '@nestjs/common';
 import { ImportEntityType, ImportJobStatus } from '@prisma/client';
@@ -138,7 +139,7 @@ describe('ImportUploadFlow', () => {
       h.prisma.importJob.findFirst.mockResolvedValue(
         importJobRecord({ status: ImportJobStatus.APPLYING }),
       );
-      const noRows = { findMany: jest.fn().mockResolvedValue([]) };
+      const noRows = { findMany: vi.fn().mockResolvedValue([]) };
       h.prisma.site = { ...h.prisma.site, ...noRows };
       h.prisma.catalogItemStockLevel = noRows;
     });
@@ -304,7 +305,7 @@ describe('ImportUploadFlow', () => {
     it.each([
       [{ cutover_date: '31.12.2026' }, 'IMPORT_INVALID_CUTOVER_DATE'],
       [{ cut_over_date: '2026-12-31' }, 'IMPORT_UNKNOWN_OPTIONS'],
-    ])('refuses %p before any job exists', async (optionsJson, code) => {
+    ])('refuses %o before any job exists', async (optionsJson, code) => {
       await expect(upload(optionsJson)).rejects.toMatchObject({
         response: { code },
       });
@@ -313,7 +314,7 @@ describe('ImportUploadFlow', () => {
     });
 
     it('stores the cutover date of the option on the job', async () => {
-      const noRows = { findMany: jest.fn().mockResolvedValue([]) };
+      const noRows = { findMany: vi.fn().mockResolvedValue([]) };
       h.prisma.site = { ...h.prisma.site, ...noRows };
       h.prisma.externalIdMapping = { ...h.prisma.externalIdMapping, ...noRows };
       h.prisma.storageLocation = noRows;

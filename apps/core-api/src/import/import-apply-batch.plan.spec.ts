@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { IMPORT_APPLY_BATCH_SIZE } from './import.constants.js';
 import { planImportApplyBatch } from './import-apply-batch.plan.js';
 import { ImportRowAction } from '@prisma/client';

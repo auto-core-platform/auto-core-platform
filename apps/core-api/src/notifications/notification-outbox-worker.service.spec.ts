@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { EmailProviderError } from './email/email-provider.js';
 import {
   NOTIFICATION_CLAIM_TOLERANCE_MS,
@@ -34,14 +35,14 @@ function makeRow(overrides: Record<string, unknown> = {}) {
 
 describe('NotificationOutboxWorkerService', () => {
   let prisma: {
-    notificationOutbox: { updateMany: jest.Mock; findFirst: jest.Mock };
-    customer: { findFirst: jest.Mock; updateMany: jest.Mock };
+    notificationOutbox: { updateMany: Mock; findFirst: Mock };
+    customer: { findFirst: Mock; updateMany: Mock };
   };
-  let provider: { name: string; send: jest.Mock };
-  let providers: { resolve: jest.Mock };
-  let wakeUps: { enqueueWakeUp: jest.Mock };
-  let systemPrisma: { tenant: { findFirst: jest.Mock } };
-  let push: { deliver: jest.Mock };
+  let provider: { name: string; send: Mock };
+  let providers: { resolve: Mock };
+  let wakeUps: { enqueueWakeUp: Mock };
+  let systemPrisma: { tenant: { findFirst: Mock } };
+  let push: { deliver: Mock };
   let service: NotificationOutboxWorkerService;
 
   /** Claim succeeds, the row is found, and the final write succeeds unless a test overrides it. */
@@ -63,22 +64,22 @@ describe('NotificationOutboxWorkerService', () => {
 
   beforeEach(() => {
     prisma = {
-      notificationOutbox: { updateMany: jest.fn(), findFirst: jest.fn() },
+      notificationOutbox: { updateMany: vi.fn(), findFirst: vi.fn() },
       customer: {
-        findFirst: jest.fn().mockResolvedValue({ email: 'kunde@example.at' }),
-        updateMany: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue({ email: 'kunde@example.at' }),
+        updateMany: vi.fn(),
       },
     };
     provider = {
       name: 'fake',
-      send: jest.fn().mockResolvedValue({ providerMessageId: 'fake-1' }),
+      send: vi.fn().mockResolvedValue({ providerMessageId: 'fake-1' }),
     };
-    providers = { resolve: jest.fn().mockReturnValue(provider) };
-    wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+    providers = { resolve: vi.fn().mockReturnValue(provider) };
+    wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
     systemPrisma = {
-      tenant: { findFirst: jest.fn().mockResolvedValue({ is_active: true }) },
+      tenant: { findFirst: vi.fn().mockResolvedValue({ is_active: true }) },
     };
-    push = { deliver: jest.fn() };
+    push = { deliver: vi.fn() };
     service = new NotificationOutboxWorkerService(
       prisma as never,
       providers as never,
@@ -192,9 +193,9 @@ describe('NotificationOutboxWorkerService', () => {
 
     it('closes a push of the quiet hours as held and queues the digest for their end', async () => {
       arrange(pushRow());
-      const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      const createMany = vi.fn().mockResolvedValue({ count: 1 });
       Object.assign(prisma, {
-        $transaction: jest.fn((run: (tx: unknown) => unknown) =>
+        $transaction: vi.fn((run: (tx: unknown) => unknown) =>
           run({
             notificationOutbox: {
               updateMany: prisma.notificationOutbox.updateMany,
@@ -412,7 +413,7 @@ describe('NotificationOutboxWorkerService', () => {
     arrange();
     const logger = (service as unknown as { logger: { error: () => void } })
       .logger;
-    const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
     provider.send.mockRejectedValueOnce(
       new EmailProviderError('permanent', 'BAD_REQUEST', 'kunde@example.at'),
     );
@@ -789,16 +790,16 @@ describe('NotificationOutboxWorkerService', () => {
   });
 
   it('gives up on a provider that ignores its abort signal, and retries before the lease runs out', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       arrange();
       provider.send.mockReturnValueOnce(new Promise<never>(() => undefined));
 
       const delivery = service.deliver('outbox-1', 'tenant-1', NOW, LIVE_OFF);
-      await jest.advanceTimersByTimeAsync(NOTIFICATION_PROVIDER_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(NOTIFICATION_PROVIDER_TIMEOUT_MS);
       await delivery;
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
 
     expect(outcome()).toMatchObject({

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
@@ -234,7 +235,7 @@ describe('per-constraint codes and date/range fields (AUT-2477)', () => {
   ])(
     'flags scheduledStartAt "morgen" on the real %s, not on the end',
     async (_n, dto) => {
-      const answer = await refuse(dto as new () => object, {
+      const answer = await refuse(dto, {
         vehicleId: '0b6b3f1e-5c2a-4f6e-9c3a-6a1d3f8f2b11',
         scheduledStartAt: 'morgen',
         scheduledEndAt: '2026-12-20T10:00:00.000Z',

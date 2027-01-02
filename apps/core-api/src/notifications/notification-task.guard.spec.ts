@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { signNotificationTaskPayload } from './notification-task.payload.js';
 import { NotificationTaskGuard } from './notification-task.guard.js';
@@ -20,7 +21,7 @@ function contextFor(options: {
 }
 
 describe('NotificationTaskGuard', () => {
-  const tenantContext = { setTenantIdForWorker: jest.fn() };
+  const tenantContext = { setTenantIdForWorker: vi.fn() };
   const guard = new NotificationTaskGuard(tenantContext as never);
   const signed = signNotificationTaskPayload(
     { outboxId: 'outbox-1', tenantId: 'tenant-1' },

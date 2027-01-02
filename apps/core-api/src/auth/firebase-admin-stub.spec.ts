@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'vitest';
 import { resolveFirebaseUser } from '../tenant-member/tenant-member.firebase.js';
 import { getFirebaseAdminAuth } from './firebase-admin.js';
 import {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertMaySign } from './loaner-protocol.service.js';
 
 const booking = (

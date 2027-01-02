@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { assertDocumentTotalsWithinCap } from './workshop-document-total-cap.js';
 import {
@@ -58,16 +59,16 @@ describe('workshop line total cap (AUT-2495)', () => {
   );
 
   it('counts the lines of the other tasks of the order', async () => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValue([
         { quantity: '1.000', unit_price: '6000000.00', gross_unit_price: null },
       ]);
-    const queryRaw = jest.fn().mockResolvedValue([]);
+    const queryRaw = vi.fn().mockResolvedValue([]);
     const prisma = {
       $queryRaw: queryRaw,
       workshopTask: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'task-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'task-1' }]),
       },
       workshopTaskLineItem: { findMany },
     } as never;
@@ -104,11 +105,11 @@ describe('workshop line total cap (AUT-2495)', () => {
   });
 
   it('leaves cancelled part lines out of the sum, as estimate and invoice do', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const prisma = {
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       workshopTask: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'task-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'task-1' }]),
       },
       workshopTaskLineItem: { findMany },
     } as never;

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { resolveOrderPayer } from './order-payer.js';
 import { collectPayerMissingFields } from '../../workshop/workshop-payer-proposal.js';
 
@@ -23,10 +23,10 @@ function party(
 function db(parties: unknown[], billTo: unknown = null) {
   return {
     vehicleParty: {
-      findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(parties),
+      findMany: vi.fn<() => Promise<unknown>>().mockResolvedValue(parties),
     },
     customer: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue(billTo),
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue(billTo),
     },
   };
 }

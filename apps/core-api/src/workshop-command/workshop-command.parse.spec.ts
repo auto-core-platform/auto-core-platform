@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parseCommandText, resolveCommandDay } from './workshop-command.parse.js';
 import { resolveWallClock } from './workshop-command.time.js';
 

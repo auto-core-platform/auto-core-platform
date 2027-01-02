@@ -1,12 +1,13 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { VehiclePartyService } from './vehicle-party.service.js';
 
 describe('VehiclePartyService write access', () => {
   function build(role: string | undefined) {
-    const prisma = { $transaction: jest.fn() };
+    const prisma = { $transaction: vi.fn() };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
     };
     const service = new VehiclePartyService(
       prisma as never,

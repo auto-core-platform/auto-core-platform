@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isSingleLineText } from './header-text.js';
 
 describe('isSingleLineText()', () => {

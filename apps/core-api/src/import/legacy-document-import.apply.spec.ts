@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction, type Prisma } from '@prisma/client';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -52,19 +53,19 @@ function toApplyRow(plan: {
 function fakeTx(country: 'AT' | 'DE' = 'AT') {
   return {
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ country_iso: country }),
+      findFirst: vi.fn().mockResolvedValue({ country_iso: country }),
     },
     legacyDocument: {
-      create: jest.fn().mockResolvedValue({ id: 'doc-new' }),
-      findFirst: jest.fn().mockResolvedValue({ id: 'doc-1' }),
+      create: vi.fn().mockResolvedValue({ id: 'doc-new' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'doc-1' }),
     },
-    legacyDocumentLine: { create: jest.fn().mockResolvedValue({}) },
-    externalIdMapping: { create: jest.fn().mockResolvedValue({}) },
-    importJobRow: { update: jest.fn().mockResolvedValue({}) },
+    legacyDocumentLine: { create: vi.fn().mockResolvedValue({}) },
+    externalIdMapping: { create: vi.fn().mockResolvedValue({}) },
+    importJobRow: { update: vi.fn().mockResolvedValue({}) },
   };
 }
 
-const writer = { writeEntityAudit: jest.fn() } as unknown as ImportAuditWriter;
+const writer = { writeEntityAudit: vi.fn() } as unknown as ImportAuditWriter;
 const apply = (tx: ReturnType<typeof fakeTx>, row: ImportApplyRow) =>
   applyLegacyDocumentImportRow(
     tx as unknown as Prisma.TransactionClient,
@@ -177,8 +178,8 @@ describe('createLegacyDocumentImportRows (AUT-4308)', () => {
   });
   const create = (parents: Array<{ id: string }>) => {
     const tx = {
-      legacyDocument: { findMany: jest.fn().mockResolvedValue(parents) },
-      legacyDocumentLine: { createMany: jest.fn() },
+      legacyDocument: { findMany: vi.fn().mockResolvedValue(parents) },
+      legacyDocumentLine: { createMany: vi.fn() },
     };
     const result = createLegacyDocumentImportRows(
       tx as unknown as Prisma.TransactionClient,

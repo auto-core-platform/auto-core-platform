@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Reflector } from '@nestjs/core';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
 import {

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BayKind } from '@prisma/client';
 import {
   bayRequirementOf,
@@ -50,7 +51,7 @@ describe('bayRequirementOf (AUT-4141)', () => {
   });
 
   it('loads the types only for an order that has tasks', async () => {
-    const findMany = jest.fn().mockResolvedValue(types);
+    const findMany = vi.fn().mockResolvedValue(types);
     const db = { workshopAppointmentType: { findMany } } as never;
 
     await expect(loadBayRequirement(db, 't', [])).resolves.toBeUndefined();

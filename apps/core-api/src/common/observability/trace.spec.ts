@@ -1,13 +1,13 @@
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockStartSpan = jest.fn();
-const mockGetClient = jest.fn();
-const mockGetActiveSpan = jest.fn();
-const mockGetCurrentScope = jest.fn();
-const mockGetIsolationScope = jest.fn();
-const mockGetTraceData = jest.fn();
+const mockStartSpan = vi.fn();
+const mockGetClient = vi.fn();
+const mockGetActiveSpan = vi.fn();
+const mockGetCurrentScope = vi.fn();
+const mockGetIsolationScope = vi.fn();
+const mockGetTraceData = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   startSpan: mockStartSpan,
   getClient: mockGetClient,
   getActiveSpan: mockGetActiveSpan,
@@ -34,8 +34,8 @@ function sentryInitialised(): void {
 
 function fakeSpan(traceId = 'a'.repeat(32)) {
   return {
-    setAttribute: jest.fn(),
-    setAttributes: jest.fn(),
+    setAttribute: vi.fn(),
+    setAttributes: vi.fn(),
     spanContext: () => ({ traceId, spanId: 'b'.repeat(16) }),
   };
 }
@@ -245,7 +245,7 @@ describe('linkAppTraceIdToSentry', () => {
 
   it('tags the request isolation scope with the app trace id', () => {
     sentryInitialised();
-    const setTag = jest.fn();
+    const setTag = vi.fn();
     mockGetIsolationScope.mockReturnValue({ setTag });
 
     linkAppTraceIdToSentry('e1e2e3e4-0000-4000-8000-000000000002');

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { PatchVehicleStockDto } from './patch-vehicle-stock.dto.js';

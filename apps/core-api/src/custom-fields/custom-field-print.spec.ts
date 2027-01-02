@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CustomFieldEntity } from '@prisma/client';
 import {
   enforcePrintRules,
@@ -20,14 +21,14 @@ const off = definition({ print_on_invoice: false });
 
 function makeTx({ printable = 1, holding = 0 } = {}) {
   return {
-    customFieldDefinition: { count: jest.fn().mockResolvedValue(printable) },
+    customFieldDefinition: { count: vi.fn().mockResolvedValue(printable) },
     vehicle: {
-      count: jest.fn().mockResolvedValue(holding),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      count: vi.fn().mockResolvedValue(holding),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
-    customer: { findMany: jest.fn().mockResolvedValue([]) },
-    $executeRaw: jest.fn(),
+    customer: { findMany: vi.fn().mockResolvedValue([]) },
+    $executeRaw: vi.fn(),
   };
 }
 

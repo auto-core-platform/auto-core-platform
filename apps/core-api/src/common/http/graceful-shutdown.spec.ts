@@ -1,6 +1,6 @@
 import { connect, type AddressInfo, type Socket } from 'node:net';
 import type { Server } from 'node:http';
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Controller,
   Get,
@@ -60,7 +60,7 @@ describe('enableGracefulShutdown', () => {
     gate.resolve();
     client?.destroy();
     await app.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   async function start(limits = LIMITS, close = () => app.close()) {
@@ -68,7 +68,7 @@ describe('enableGracefulShutdown', () => {
     arrived = deferred();
     gate = deferred();
     const exit = deferred<number>();
-    const exitSpy = jest
+    const exitSpy = vi
       .spyOn(process, 'exit')
       .mockImplementation(((code: number) => exit.resolve(code)) as never);
 

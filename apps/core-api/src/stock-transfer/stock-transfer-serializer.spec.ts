@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma, StockTransferStatus } from '@prisma/client';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import {

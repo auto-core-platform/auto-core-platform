@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, type StockAdjustmentValueSource } from '@prisma/client';
 import { planRevaluations } from '../../../inventory/revalue-unvalued-adjustments.plan.js';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
@@ -21,7 +22,7 @@ function scope(prisma: Record<string, unknown>): NotExportedScope {
 }
 
 const findMany = (rows: unknown[]) => ({
-  findMany: jest.fn().mockResolvedValue(rows),
+  findMany: vi.fn().mockResolvedValue(rows),
 });
 
 const movement = (part: Record<string, unknown>) => ({

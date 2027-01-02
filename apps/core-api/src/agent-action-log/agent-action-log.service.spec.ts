@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AgentActionLogService } from './agent-action-log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -10,28 +11,28 @@ describe('AgentActionLogService', () => {
   let service: AgentActionLogService;
   const prisma = {
     agentActionLog: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      create: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
     auditLog: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     user: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     tenantMember: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
 
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
 
   const requestContext = {
-    getTraceId: jest
+    getTraceId: vi
       .fn()
       .mockReturnValue('00000000-0000-4000-8000-00000000aa01'),
   };
@@ -43,7 +44,7 @@ describe('AgentActionLogService', () => {
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AgentActionLogService,
@@ -201,7 +202,7 @@ describe('AgentActionLogService', () => {
   it('writes a decision log through the supplied transaction with agent attribution', async () => {
     const transaction = {
       agentActionLog: {
-        create: jest.fn().mockResolvedValue({
+        create: vi.fn().mockResolvedValue({
           id: 'decision-log-1',
           trace_id: '00000000-0000-4000-8000-00000000aa01',
         }),
@@ -236,7 +237,7 @@ describe('AgentActionLogService', () => {
     const traceId = '00000000-0000-4000-8000-00000000ee05';
     const transaction = {
       agentActionLog: {
-        create: jest.fn().mockResolvedValue({ id: 'decision-log-2' }),
+        create: vi.fn().mockResolvedValue({ id: 'decision-log-2' }),
       },
     } as any;
     let observedAuditTrace: string | undefined;

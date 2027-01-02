@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { ForbiddenException } from '@nestjs/common';
@@ -46,21 +47,21 @@ describe('OnlineBookingService.updateSettings rules', () => {
       online_share_percent: 50,
       hold_ttl_hours: 24,
     };
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const prisma = {
       tenant: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ online_booking_enabled: enabled }),
       },
-      workshopBookingRequest: { count: jest.fn().mockResolvedValue(0) },
+      workshopBookingRequest: { count: vi.fn().mockResolvedValue(0) },
       site: {
-        findMany: jest.fn().mockResolvedValue([{ id: 's1', name: 'Wien' }]),
-        findFirst: jest.fn().mockResolvedValue({ slot_minutes: 30 }),
+        findMany: vi.fn().mockResolvedValue([{ id: 's1', name: 'Wien' }]),
+        findFirst: vi.fn().mockResolvedValue({ slot_minutes: 30 }),
       },
       workshopOnlineBookingSettings: {
-        findFirst: jest.fn().mockResolvedValue(row),
-        findMany: jest
+        findFirst: vi.fn().mockResolvedValue(row),
+        findMany: vi
           .fn()
           .mockResolvedValue([{ site_id: 's1', public_slug: row.public_slug }]),
         updateMany,
@@ -69,12 +70,12 @@ describe('OnlineBookingService.updateSettings rules', () => {
     const service = new OnlineBookingService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('t1'),
+        getTenantId: vi.fn().mockResolvedValue('t1'),
         getAuthenticatedUser: () => ({ role }),
       } as never,
       {
-        findSiteId: jest.fn().mockResolvedValue('s1'),
-        getSiteId: jest.fn().mockResolvedValue('s1'),
+        findSiteId: vi.fn().mockResolvedValue('s1'),
+        getSiteId: vi.fn().mockResolvedValue('s1'),
       } as never,
       {} as never,
     );

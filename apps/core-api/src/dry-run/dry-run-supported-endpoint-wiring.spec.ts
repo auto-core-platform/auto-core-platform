@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DRY_RUN_SUPPORTED_KEY } from './dry-run.constants.js';
 import { CustomerController } from '../customer/customer.controller.js';
 import { VehicleController } from '../vehicle/vehicle.controller.js';

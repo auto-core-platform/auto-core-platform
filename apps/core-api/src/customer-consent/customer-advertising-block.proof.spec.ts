@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { provenConsentsSince } from './customer-advertising-block.proof.js';
 
 describe('provenConsentsSince (AUT-4333)', () => {

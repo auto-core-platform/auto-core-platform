@@ -1,17 +1,18 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopPartLineExecutionStatus } from '@prisma/client';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
 
 describe('cancelOpenPartRequest', () => {
   const tx = {
-    invoiceItem: { findFirst: jest.fn() },
+    invoiceItem: { findFirst: vi.fn() },
     workshopTaskLineItem: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(async () => []),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(async () => []),
+      updateMany: vi.fn(),
     },
-    workshopTask: { updateMany: jest.fn() },
-    auditLog: { create: jest.fn() },
+    workshopTask: { updateMany: vi.fn() },
+    auditLog: { create: vi.fn() },
   };
   const audit = tx.auditLog.create;
   const params = {
@@ -30,7 +31,7 @@ describe('cancelOpenPartRequest', () => {
     workshop_task: { workshop_order_id: 'wo-1' },
   };
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('sets REQUESTED to CANCELLED and writes an audit row with the status change', async () => {
     tx.workshopTaskLineItem.findFirst.mockResolvedValue(line);

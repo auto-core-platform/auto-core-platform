@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { AccountingExportSite } from './accounting-export-scope.js';
 import { UNLISTED_BLOCKER_CODES } from './accounting-export-codes.js';
 import type {

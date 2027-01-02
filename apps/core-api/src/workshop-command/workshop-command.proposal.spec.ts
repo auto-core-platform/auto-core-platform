@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildProposalPreview } from './workshop-command.proposal.js';
 import type { WorkshopIntent } from './workshop-command.types.js';

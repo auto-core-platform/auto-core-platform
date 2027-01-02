@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { candidateSearch } from './bank-candidates.service.js';
 import type { BankInvoice } from './bank-matching.query.js';

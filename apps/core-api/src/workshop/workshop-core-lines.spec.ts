@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   InvoiceLineKind,
   LegalEntityCountry,
@@ -96,12 +96,12 @@ describe('AUT-644 proposed core lines', () => {
 describe('AUT-644 writing core lines', () => {
   const fakeTx = (lines: object[]) => {
     const workshopTaskLineItem = {
-      findMany: jest.fn(async () => lines),
-      updateMany: jest.fn(async () => ({ count: 1 })),
-      create: jest.fn(async () => ({})),
+      findMany: vi.fn(async () => lines),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+      create: vi.fn(async () => ({})),
     };
     const site = {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         legal_entity: { country_iso: LegalEntityCountry.AT },
       })),
     };

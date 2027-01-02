@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { loadBankIgnoreInfo } from './bank-ignore-info.js';
 
 type Db = Parameters<typeof loadBankIgnoreInfo>[0];
@@ -15,10 +16,10 @@ function fakeDb(
     email: string;
   }>,
 ) {
-  const userFindMany = jest.fn().mockResolvedValue(users);
+  const userFindMany = vi.fn().mockResolvedValue(users);
   const db = {
     auditLog: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         events.map((event) => ({
           ...event,
           occurred_at: new Date('2026-12-09T09:00:00Z'),

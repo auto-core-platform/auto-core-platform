@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { SignatureRequestService } from '../signature/signature-request.service.js';
 import { SignatureSubjectHandlerRegistry } from '../signature/signature-subject-handler.js';
 import { SignatureTransitionService } from '../signature/signature-transition.service.js';
@@ -99,7 +99,7 @@ function setup(orderFacts: Record<string, unknown> = {}) {
   const requests = new SignatureRequestService(
     prisma as never,
     transitions,
-    { enqueue: jest.fn(() => Promise.resolve(true)) } as never,
+    { enqueue: vi.fn(() => Promise.resolve(true)) } as never,
     registry,
   );
   const service = new WorkshopEstimateSignatureService(

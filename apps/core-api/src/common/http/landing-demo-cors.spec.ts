@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { All, Controller, type INestApplication, Module } from '@nestjs/common';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   NotificationChannel,
   NotificationEventType,
@@ -24,18 +25,18 @@ function makeTx(overrides: {
 }) {
   return {
     notificationOutbox: {
-      createMany: jest.fn().mockResolvedValue({
+      createMany: vi.fn().mockResolvedValue({
         count: overrides.createCount ?? 1,
       }),
-      findFirst: jest.fn().mockResolvedValue(overrides.existing ?? null),
+      findFirst: vi.fn().mockResolvedValue(overrides.existing ?? null),
     },
   };
 }
 
 describe('NotificationOutboxService.enqueueInTx()', () => {
   const marketingUnsubscribe = {
-    mintTokenForMarketingMessage: jest.fn(),
-    buildUnsubscribePostUrl: jest.fn(),
+    mintTokenForMarketingMessage: vi.fn(),
+    buildUnsubscribePostUrl: vi.fn(),
   };
   const service = new NotificationOutboxService(
     marketingUnsubscribe as never,
@@ -125,8 +126,8 @@ describe('NotificationOutboxService.enqueueInternalManyInTx()', () => {
   });
   const makeManyTx = (createCount: number, existing: unknown[] = []) => ({
     notificationOutbox: {
-      createMany: jest.fn().mockResolvedValue({ count: createCount }),
-      findMany: jest.fn().mockResolvedValue(existing),
+      createMany: vi.fn().mockResolvedValue({ count: createCount }),
+      findMany: vi.fn().mockResolvedValue(existing),
     },
   });
 

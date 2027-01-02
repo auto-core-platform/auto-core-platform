@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema of every core output schema 1`] = `
+exports[`MCP tool output schema registry snapshot (AUT-743) > pins the JSON schema of every core output schema 1`] = `
 "{
   "draft_workshop_order": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10393,7 +10393,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
 }"
 `;
 
-exports[`MCP tool output schema registry snapshot (AUT-743) pins the core tool names 1`] = `
+exports[`MCP tool output schema registry snapshot (AUT-743) > pins the core tool names 1`] = `
 [
   "draft_workshop_order",
   "generate_weekly_report_pdf",
@@ -10458,7 +10458,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the core tool n
 ]
 `;
 
-exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names and JSON schemas of the full composed registry 1`] = `
+exports[`MCP tool output schema registry snapshot (AUT-743) > pins the tool names and JSON schemas of the full composed registry 1`] = `
 [
   "check_contact_permission",
   "draft_workshop_order",
@@ -10534,7 +10534,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
 ]
 `;
 
-exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names and JSON schemas of the full composed registry 2`] = `
+exports[`MCP tool output schema registry snapshot (AUT-743) > pins the tool names and JSON schemas of the full composed registry 2`] = `
 "{
   "check_contact_permission": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

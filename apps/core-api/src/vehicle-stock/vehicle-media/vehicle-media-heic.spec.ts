@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';

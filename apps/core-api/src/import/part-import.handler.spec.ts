@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -7,10 +8,10 @@ import { PartImportHandler } from './part-import.handler.js';
 
 describe('PartImportHandler apply', () => {
   it('links supersession from every persisted row after the job is applied', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const prisma = {
       importJobRow: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             row_no: 1,
             apply_seq: 1,
@@ -25,17 +26,17 @@ describe('PartImportHandler apply', () => {
         ]),
       },
       externalIdMapping: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { external_id: 'P-OLD', entity_id: 'item-old' },
           { external_id: 'P-NEW', entity_id: 'item-new' },
         ]),
       },
-      $transaction: jest.fn((fn: (tx: unknown) => Promise<void>) =>
+      $transaction: vi.fn((fn: (tx: unknown) => Promise<void>) =>
         fn({ catalogItem: { updateMany } }),
       ),
     };
     const rowRunner = {
-      run: jest.fn().mockResolvedValue({ status: ImportJobStatus.APPLIED }),
+      run: vi.fn().mockResolvedValue({ status: ImportJobStatus.APPLIED }),
     };
     const handler = new PartImportHandler(
       prisma as unknown as PrismaService,

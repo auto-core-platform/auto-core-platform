@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { HrSiteScopeService } from './hr-site-scope.service.js';
 
@@ -33,16 +34,16 @@ function setup(authorized: string[], me: string | null = null) {
   const only = (id: string | undefined) => (row: string) => !id || row === id;
   const prisma = {
     site: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'vie' }, { id: 'grz' }]),
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findMany: vi.fn().mockResolvedValue([{ id: 'vie' }, { id: 'grz' }]),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     employee: {
-      findMany: jest.fn(({ where }: { where: { id?: string } }) =>
+      findMany: vi.fn(({ where }: { where: { id?: string } }) =>
         Promise.resolve(EMPLOYEES.filter(only(where.id)).map((id) => ({ id }))),
       ),
     },
     employeeWorkSchedule: {
-      findMany: jest.fn(({ where }: { where: { employee_id?: string } }) =>
+      findMany: vi.fn(({ where }: { where: { employee_id?: string } }) =>
         Promise.resolve(
           SCHEDULES.filter((row) => only(where.employee_id)(row.employee_id)),
         ),
@@ -51,9 +52,9 @@ function setup(authorized: string[], me: string | null = null) {
   };
   const service = new HrSiteScopeService(
     prisma as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(authorized) } as never,
-    { findMyEmployeeId: jest.fn().mockResolvedValue(me) } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+    { listAuthorizedSiteIds: vi.fn().mockResolvedValue(authorized) } as never,
+    { findMyEmployeeId: vi.fn().mockResolvedValue(me) } as never,
   );
   return { prisma, service };
 }

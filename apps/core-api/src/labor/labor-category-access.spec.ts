@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forbiddenPermission } from '../permissions/forbidden-permission.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -10,7 +11,7 @@ import type { LaborService } from './labor.service.js';
 
 /** AUT-3443: the built-in roles hold both labor rights together, so the split is tested here. */
 describe('bulk rate with categories needs labor.category.manage', () => {
-  const bulkUpdateRate = jest.fn();
+  const bulkUpdateRate = vi.fn();
   const controllerFor = (permissions: string[]) =>
     new LaborController(
       { bulkUpdateRate } as unknown as LaborService,

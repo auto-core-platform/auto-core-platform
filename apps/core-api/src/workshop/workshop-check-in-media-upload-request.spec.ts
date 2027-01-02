@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { fillImageDecodeSlot } from '../common/media/image-decode-slot.spec.support.js';
 import {

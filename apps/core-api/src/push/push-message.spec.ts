@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { NotificationEventType } from '@prisma/client';
 import {
   buildPushDigestMessage,

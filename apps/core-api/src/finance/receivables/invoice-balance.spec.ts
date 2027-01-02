@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CreditNoteStatus, PaymentStatus, Prisma } from '@prisma/client';
 import {
   computeInvoiceBalance,

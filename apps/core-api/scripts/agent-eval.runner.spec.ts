@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { DECISION_USE_CASES } from '../src/decision/decision.constants.js';
 import type { DecisionProvider } from '../src/decision/decision-provider.js';
 import { evaluateExamples } from './agent-eval.runner.js';
@@ -33,7 +34,7 @@ describe('agent evaluation runner', () => {
   });
 
   it('uses rules as final when they have one unambiguous signal', async () => {
-    const decide = jest.fn().mockResolvedValue({
+    const decide = vi.fn().mockResolvedValue({
       choice: 'Sonstiges',
       confidence: 0.99,
       latency_ms: 15,
@@ -60,7 +61,7 @@ describe('agent evaluation runner', () => {
   });
 
   it('uses Jev only for ambiguous hybrid cases and re-checks the choice', async () => {
-    const decide = jest.fn().mockResolvedValue({
+    const decide = vi.fn().mockResolvedValue({
       choice: 'Rechnung',
       confidence: 0.9,
       latency_ms: 12,
@@ -101,7 +102,7 @@ describe('agent evaluation runner', () => {
   it('removes secret-shaped strings from provider errors', async () => {
     const provider: DecisionProvider = {
       providerId: 'mock-jev',
-      decide: jest.fn().mockRejectedValue(new Error('request failed sk-abcdefghij123456')),
+      decide: vi.fn().mockRejectedValue(new Error('request failed sk-abcdefghij123456')),
     };
 
     const results = await evaluateExamples({

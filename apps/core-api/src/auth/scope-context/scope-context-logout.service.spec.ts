@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
@@ -10,8 +10,8 @@ import { SESSION_ENDED_EVENT } from './session-ended.event.js';
 import { SCOPE_CONTEXT_IDP_PORT } from './scope-context-idp.port.js';
 
 describe('ScopeContextLogoutService (AUT-937)', () => {
-  const markEnded = jest.fn((..._args: unknown[]) => undefined);
-  const emitAsync = jest.fn(async (..._args: unknown[]) => []);
+  const markEnded = vi.fn((..._args: unknown[]) => undefined);
+  const emitAsync = vi.fn(async (..._args: unknown[]) => []);
 
   it('returns 503 when scope context HMAC is not configured', async () => {
     const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET;
@@ -22,18 +22,18 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
           ScopeContextLogoutService,
           {
             provide: EndedSessionLineageService,
-            useValue: { recordEndedLineageForMemberships: jest.fn() },
+            useValue: { recordEndedLineageForMemberships: vi.fn() },
           },
           {
             provide: SystemPrismaService,
-            useValue: { tenantMember: { findMany: jest.fn() } },
+            useValue: { tenantMember: { findMany: vi.fn() } },
           },
           { provide: SessionLineageGate, useValue: { markEnded } },
           { provide: EventEmitter2, useValue: { emitAsync } },
           {
             provide: SCOPE_CONTEXT_IDP_PORT,
             useValue: {
-              verifyIdTokenWithRevocation: jest.fn(async () => ({
+              verifyIdTokenWithRevocation: vi.fn(async () => ({
                 sub: 'uid',
                 authTimeSeconds: 1_700_000_000,
               })),
@@ -70,8 +70,8 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
     process.env.SCOPE_CONTEXT_HMAC_SECRET =
       'aut-1269-test-hmac-secret-0123456789';
     try {
-      const revokeRefreshTokens = jest.fn(async (_sub: string) => undefined);
-      const recordEndedLineageForMemberships = jest.fn(async () => undefined);
+      const revokeRefreshTokens = vi.fn(async (_sub: string) => undefined);
+      const recordEndedLineageForMemberships = vi.fn(async () => undefined);
       const moduleRef = await Test.createTestingModule({
         providers: [
           ScopeContextLogoutService,
@@ -83,9 +83,9 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
             provide: SystemPrismaService,
             useValue: {
               tenantMember: {
-                findMany: jest.fn(async () => [{ tenant_id: 'tenant-a' }]),
+                findMany: vi.fn(async () => [{ tenant_id: 'tenant-a' }]),
               },
-              user: { findFirst: jest.fn(async () => null) },
+              user: { findFirst: vi.fn(async () => null) },
             },
           },
           { provide: SessionLineageGate, useValue: { markEnded } },
@@ -93,7 +93,7 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
           {
             provide: SCOPE_CONTEXT_IDP_PORT,
             useValue: {
-              verifyIdTokenWithRevocation: jest.fn(async () => ({
+              verifyIdTokenWithRevocation: vi.fn(async () => ({
                 sub: 'uid',
                 authTimeSeconds: 1_700_000_000,
               })),

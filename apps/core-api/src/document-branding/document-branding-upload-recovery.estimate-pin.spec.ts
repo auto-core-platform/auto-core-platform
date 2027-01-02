@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
@@ -34,40 +35,40 @@ describe('DocumentBrandingUploadRecoveryService estimate pin', () => {
   };
   const pinFilter = { workshopEstimateReferences: { none: {} } };
   const systemPrisma = {
-    tenant: { findMany: jest.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
+    tenant: { findMany: vi.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
     ...cronJobLockTestStub(),
   } as unknown as SystemPrismaService;
   const prisma = {
     documentBrandQuotaEvent: {
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
     documentBrandAsset: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn(),
     },
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
   } as unknown as PrismaService;
   const storage = {
-    deleteGeneration: jest.fn(),
+    deleteGeneration: vi.fn(),
   } as unknown as DocumentBrandingAssetStorage;
   const tasks = {
-    enqueue: jest.fn().mockResolvedValue(undefined),
+    enqueue: vi.fn().mockResolvedValue(undefined),
   } as unknown as DocumentBrandingUploadTaskService;
 
-  let txAssetUpdateMany: jest.Mock;
-  let txAssetFindFirst: jest.Mock;
+  let txAssetUpdateMany: Mock;
+  let txAssetFindFirst: Mock;
 
   /** One cleanup pass over the expired asset. `markCount` is what the DELETING transition reports. */
   async function runCleanup(options: { markCount: number; confirmRow: boolean }) {
-    (prisma.documentBrandAsset.findMany as jest.Mock)
+    (prisma.documentBrandAsset.findMany as Mock)
       .mockReset()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         { id: 'asset-1', tenant_id: 'tenant-1', legal_entity_id: 'entity-1' },
       ])
       .mockResolvedValue([]);
-    txAssetUpdateMany = jest.fn().mockResolvedValue({ count: options.markCount });
-    txAssetFindFirst = jest.fn(({ where }) => {
+    txAssetUpdateMany = vi.fn().mockResolvedValue({ count: options.markCount });
+    txAssetFindFirst = vi.fn(({ where }) => {
       if (where.source_asset_id) return Promise.resolve(null);
       if (where.state === 'DELETING') {
         return Promise.resolve(
@@ -76,26 +77,26 @@ describe('DocumentBrandingUploadRecoveryService estimate pin', () => {
       }
       return Promise.resolve(expiredAsset);
     });
-    (prisma.$transaction as jest.Mock).mockImplementation(async (callback) =>
+    (prisma.$transaction as Mock).mockImplementation(async (callback) =>
       callback({
         legalEntity: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'entity-1', is_active: true }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         documentBrandAsset: {
           findFirst: txAssetFindFirst,
           updateMany: txAssetUpdateMany,
         },
-        documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
+        documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
         invoiceBrandAssetReference: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
-        dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
+        dunningNotice: { findFirst: vi.fn().mockResolvedValue(null) },
         documentBrandExtraction: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       }),
     );
@@ -110,7 +111,7 @@ describe('DocumentBrandingUploadRecoveryService estimate pin', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('marks and confirms an expired logo only while no sent estimate version pins it', async () => {
@@ -137,7 +138,7 @@ describe('DocumentBrandingUploadRecoveryService estimate pin', () => {
   it('keeps pinned logos out of the expired scan so they are not re-selected on every run', async () => {
     await runCleanup({ markCount: 1, confirmRow: true });
 
-    const expiredScan = (prisma.documentBrandAsset.findMany as jest.Mock).mock.calls.find(
+    const expiredScan = (prisma.documentBrandAsset.findMany as Mock).mock.calls.find(
       ([query]) => query.where.expires_at !== undefined,
     );
     expect(expiredScan?.[0].where).toMatchObject(pinFilter);

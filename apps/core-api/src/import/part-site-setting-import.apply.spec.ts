@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AuditLogAction, ImportRowAction, Prisma } from '@prisma/client';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import { applyPartSiteSettingRow } from './part-site-setting-import.apply.js';
@@ -21,9 +22,9 @@ function setup(
   part: Record<string, unknown> | null = {},
 ) {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     catalogItem: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         part && {
           unit: 'pcs',
           deactivated_at: null,
@@ -31,23 +32,23 @@ function setup(
           ...part,
         },
       ),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
+    site: { findFirst: vi.fn().mockResolvedValue({ id: 'site-1' }) },
     catalogItemStockLevel: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         current && {
           min_quantity: new Prisma.Decimal(current.min),
           refill_to:
             current.refill === null ? null : new Prisma.Decimal(current.refill),
         },
       ),
-      upsert: jest.fn().mockResolvedValue({}),
-      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      upsert: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    externalIdMapping: { create: jest.fn(), upsert: jest.fn() },
+    externalIdMapping: { create: vi.fn(), upsert: vi.fn() },
   };
-  const audit = { writeEntityAudit: jest.fn().mockResolvedValue(undefined) };
+  const audit = { writeEntityAudit: vi.fn().mockResolvedValue(undefined) };
   const apply = (
     overrides: Partial<
       Record<keyof typeof payload, string | number | null>

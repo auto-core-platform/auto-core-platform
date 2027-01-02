@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, Prisma, SalesOrderStatus } from '@prisma/client';
 import { computeStandardInvoiceTotals } from '../invoices/invoice-snapshot-v2.js';
 import { loanerFeeGrossUnitPrices } from '../sales/helpers/sales-order-loaner-fee.helpers.js';
@@ -36,12 +37,12 @@ function setup(
   };
   const prisma = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: country } }),
     },
     financeSettings: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         feeGroupRate === undefined
           ? null
           : {
@@ -52,34 +53,34 @@ function setup(
             },
       ),
     },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([feeGroup]) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([feeGroup]) },
     loanerBooking: {
-      findFirst: jest.fn().mockResolvedValue(booking),
-      findMany: jest
+      findFirst: vi.fn().mockResolvedValue(booking),
+      findMany: vi
         .fn()
         .mockResolvedValue(rentalOpen ? [{ id: booking.id }] : []),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    loanerCharge: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    invoiceItem: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    $transaction: jest.fn(),
+    loanerCharge: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    invoiceItem: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    $transaction: vi.fn(),
   };
   prisma.$transaction.mockImplementation(
     (run: (tx: typeof prisma) => Promise<unknown>) => run(prisma),
   );
   prisma.revenueGroup = {
     ...prisma.revenueGroup,
-    findFirst: jest.fn().mockResolvedValue({ id: 7, name: 'Nicht steuerbar' }),
+    findFirst: vi.fn().mockResolvedValue({ id: 7, name: 'Nicht steuerbar' }),
   } as never;
   const salesOrders = {
-    create: jest.fn().mockResolvedValue({ id: 'so-new' }),
-    createInvoiceFromOrder: jest.fn().mockResolvedValue({ id: 'inv-1' }),
+    create: vi.fn().mockResolvedValue({ id: 'so-new' }),
+    createInvoiceFromOrder: vi.fn().mockResolvedValue({ id: 'inv-1' }),
   };
   const service = new LoanerFeesService(
     prisma as never,
     { getTenantId: () => Promise.resolve('t-1') } as never,
     { getSiteId: () => Promise.resolve('s-1') } as never,
-    { assertWriteAccess: jest.fn() } as never,
+    { assertWriteAccess: vi.fn() } as never,
     salesOrders as never,
   );
   return { service, salesOrders, prisma };
@@ -250,7 +251,7 @@ describe('LoanerFeesService open charges (AUT-3993)', () => {
         ),
     );
     Object.assign(service, {
-      authorization: { assertReadAccess: jest.fn() },
+      authorization: { assertReadAccess: vi.fn() },
       tenantContext: {
         getTenantId: () => Promise.resolve('t-1'),
         getAuthenticatedUser: () => ({ role: 'ADMIN' }),
@@ -289,7 +290,7 @@ describe('LoanerFeesService open charges (AUT-3993)', () => {
           Promise.resolve(select ? [{ id: booking.id }] : [booking]),
       );
       Object.assign(service, {
-        authorization: { assertReadAccess: jest.fn() },
+        authorization: { assertReadAccess: vi.fn() },
         tenantContext: {
           getTenantId: () => Promise.resolve('t-1'),
           getAuthenticatedUser: () => ({ role: 'ADMIN' }),
@@ -314,7 +315,7 @@ describe('LoanerFeesService open charges (AUT-3993)', () => {
     Object.assign(prisma, {
       $transaction: (writes: Promise<unknown>[]) => Promise.all(writes),
     });
-    Object.assign(salesOrders, { remove: jest.fn() });
+    Object.assign(salesOrders, { remove: vi.fn() });
 
     await expect(service.waive('b-1', 'Kulanz')).resolves.toEqual({
       id: 'b-1',

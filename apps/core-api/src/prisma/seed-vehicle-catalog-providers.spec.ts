@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CatalogOemConcernCode } from '@prisma/client';
 import { SANDBOX_CATALOG_ADAPTER_IDS } from '../catalog/catalog-adapter-ids.js';
 import {
@@ -36,7 +37,7 @@ function buildBrandMock(
   getNextId: () => number,
 ) {
   return {
-    findMany: jest.fn(
+    findMany: vi.fn(
       async ({
         where,
       }: {
@@ -48,7 +49,7 @@ function buildBrandMock(
             (where.name === undefined || where.name.in.includes(brand.name)),
         ),
     ),
-    create: jest.fn(
+    create: vi.fn(
       async ({
         data,
       }: {
@@ -72,7 +73,7 @@ function buildBrandMock(
         return brand;
       },
     ),
-    upsert: jest.fn(
+    upsert: vi.fn(
       async ({
         where,
         create,
@@ -117,7 +118,7 @@ function buildBrandMock(
         return brand;
       },
     ),
-    updateMany: jest.fn(
+    updateMany: vi.fn(
       async ({
         where,
         data,
@@ -144,7 +145,7 @@ function buildVehicleMakeAliasMock(
   brands: Map<string, BrandRecord>,
 ) {
   return {
-    upsert: jest.fn(
+    upsert: vi.fn(
       async ({
         where,
         create,
@@ -163,7 +164,7 @@ function buildVehicleMakeAliasMock(
         return next;
       },
     ),
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async ({
         where,
         include,
@@ -194,7 +195,7 @@ function buildCatalogOemConcernMock(
   getNextId: () => number,
 ) {
   return {
-    findMany: jest.fn(
+    findMany: vi.fn(
       async ({
         where,
       }: {
@@ -209,7 +210,7 @@ function buildCatalogOemConcernMock(
             where.code.in.includes(concern.code),
         ),
     ),
-    upsert: jest.fn(
+    upsert: vi.fn(
       async ({
         where,
         create,
@@ -246,7 +247,7 @@ function buildCatalogOemConcernMakeMock(
   concerns: Map<CatalogOemConcernCode, ConcernRecord>,
 ) {
   return {
-    upsert: jest.fn(
+    upsert: vi.fn(
       async ({
         where,
         create,
@@ -265,7 +266,7 @@ function buildCatalogOemConcernMakeMock(
         return next;
       },
     ),
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async ({
         where,
         include,
@@ -293,14 +294,14 @@ function buildCatalogOemConcernMakeMock(
 
 function buildCatalogProviderSettingsMock(state: { count: number }) {
   return {
-    findFirst: jest.fn(async () =>
+    findFirst: vi.fn(async () =>
       state.count > 0 ? { id: 'settings-1' } : null,
     ),
-    create: jest.fn(async () => {
+    create: vi.fn(async () => {
       state.count += 1;
       return { id: 'settings-1' };
     }),
-    upsert: jest.fn(
+    upsert: vi.fn(
       async ({
         create,
       }: {
@@ -527,7 +528,7 @@ describe('seedVehicleCatalogProviders', () => {
     };
     const prisma = {
       vehicleMakeAlias: {
-        findFirst: jest.fn(
+        findFirst: vi.fn(
           async ({
             where,
           }: {
@@ -540,7 +541,7 @@ describe('seedVehicleCatalogProviders', () => {
         ),
       },
       catalogOemConcernMake: {
-        findFirst: jest.fn(
+        findFirst: vi.fn(
           async ({
             where,
           }: {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildInvoiceSnapshot } from './invoice-snapshot.js';
 import { customerRow } from './invoice-fixtures.spec.support.js';
 import {

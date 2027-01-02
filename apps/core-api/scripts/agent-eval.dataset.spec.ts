@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { hashAgentEvalDataset } from './agent-eval.dataset.js';
 

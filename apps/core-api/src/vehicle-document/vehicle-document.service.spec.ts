@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { VehicleDocumentService } from './vehicle-document.service.js';
 
 const TARGET = {
@@ -13,9 +13,9 @@ const row = (id: string, mime: string) => ({
   storage_key: `old/${id}`,
 });
 
-type Mock = jest.Mock<(...args: unknown[]) => Promise<unknown>>;
-const mock = (value?: unknown): Mock =>
-  jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(value);
+type AsyncMock = Mock<(...args: unknown[]) => Promise<unknown>>;
+const mock = (value?: unknown): AsyncMock =>
+  vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(value);
 
 function build(
   vehicle: { customer_id: string | null } | null = { customer_id: 'holder' },

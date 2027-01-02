@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parseTyreSetResolveInput } from './tyre-set-resolve.parser.js';
 
 const ID = '3f2b8c1e-4d5a-4e6f-8a7b-9c0d1e2f3a4b';

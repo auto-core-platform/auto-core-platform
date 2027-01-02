@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, of } from 'rxjs';
 import { ScheduledJobTriggerInterceptor } from './scheduled-job-trigger.interceptor.js';
@@ -7,7 +7,7 @@ import type { ScheduledJobTriggerService } from './scheduled-job-trigger.service
 describe('ScheduledJobTriggerInterceptor', () => {
   it('calls triggerOpportunisticFromRequest on HTTP requests without awaiting or blocking', async () => {
     const mockTriggerService = {
-      triggerOpportunisticFromRequest: jest.fn(),
+      triggerOpportunisticFromRequest: vi.fn(),
     };
 
     const interceptor = new ScheduledJobTriggerInterceptor(
@@ -30,7 +30,7 @@ describe('ScheduledJobTriggerInterceptor', () => {
 
   it('ignores non-HTTP execution contexts', async () => {
     const mockTriggerService = {
-      triggerOpportunisticFromRequest: jest.fn(),
+      triggerOpportunisticFromRequest: vi.fn(),
     };
 
     const interceptor = new ScheduledJobTriggerInterceptor(

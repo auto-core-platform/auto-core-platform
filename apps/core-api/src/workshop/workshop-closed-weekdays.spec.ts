@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recalcChangedClosedWeekdays } from './workshop-closed-weekdays.js';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 
@@ -16,17 +17,17 @@ describe('recalcChangedClosedWeekdays', () => {
 
   function hooksWithHandler() {
     const hooks = new WorkshopHolidayChangeHooks();
-    const handler = jest.fn().mockResolvedValue(result);
+    const handler = vi.fn().mockResolvedValue(result);
     hooks.register(handler);
     return { hooks, handler };
   }
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('re-charges from today in the site timezone when a rest day changes', async () => {
-    jest.useFakeTimers({ now: new Date('2030-03-04T23:30:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2030-03-04T23:30:00.000Z') });
     const { hooks, handler } = hooksWithHandler();
 
     await expect(

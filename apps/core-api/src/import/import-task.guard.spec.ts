@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ExecutionContext,
   InternalServerErrorException,
@@ -24,7 +25,7 @@ function contextFor(options: {
 }
 
 describe('ImportTaskGuard', () => {
-  const tenantContext = { setTenantIdForWorker: jest.fn() };
+  const tenantContext = { setTenantIdForWorker: vi.fn() };
   const guard = new ImportTaskGuard(tenantContext as never);
   const signed = signImportTaskPayload(
     { tenantId: 'tenant-a', jobId: 'job-1', phase: 'dry_run' },

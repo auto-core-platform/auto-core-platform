@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { NotificationRecipientKind } from '@prisma/client';
 import {
@@ -20,10 +21,10 @@ function makePrisma(
 ) {
   return {
     customer: {
-      findFirst: jest.fn().mockResolvedValue(stored),
+      findFirst: vi.fn().mockResolvedValue(stored),
       updateMany: updateError
-        ? jest.fn().mockRejectedValue(updateError)
-        : jest.fn().mockResolvedValue({ count: 1 }),
+        ? vi.fn().mockRejectedValue(updateError)
+        : vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }
@@ -98,7 +99,7 @@ describe('withdrawConfirmationAfterRefusal (ADR-0025 §8)', () => {
   });
 
   it('logs a failed update and does not throw, because the row outcome is already recorded', async () => {
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const prisma = makePrisma(

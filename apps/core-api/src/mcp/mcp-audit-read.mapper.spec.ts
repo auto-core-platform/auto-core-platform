@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { AgentActionLog, AuditLog } from '@prisma/client';
 import {
   MCP_ACTION_PREVIEW_MAX_BYTES,

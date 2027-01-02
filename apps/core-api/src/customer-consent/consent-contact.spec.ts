@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { encryptContactAddress } from './customer-consent-address-crypto.js';
 import { contactKey, eventsForPresentContact } from './consent-contact.js';
 import { grantsOfEarlierAddress } from './customer-consent-new-address.service.js';

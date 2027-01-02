@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertBinFree,
   binKey,
@@ -81,15 +81,15 @@ describe('assertBinFree (AUT-4187)', () => {
   function tx(used: string[]) {
     return {
       storageLocation: {
-        updateMany: jest
+        updateMany: vi
           .fn<(args: unknown) => Promise<unknown>>()
           .mockResolvedValue({ count: 1 }),
       },
       tyreSet: {
-        findMany: jest
+        findMany: vi
           .fn<() => Promise<unknown>>()
           .mockResolvedValue(used.map((bin_label) => ({ bin_label }))),
-        findFirst: jest
+        findFirst: vi
           .fn<(args: { where: unknown }) => Promise<unknown>>()
           .mockResolvedValue({ number: 'TS-000002', customer }),
       },

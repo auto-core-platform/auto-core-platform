@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   calculateRetail,
   findMatchingMarginRule,
@@ -383,7 +384,7 @@ describe('rounding on the gross price (AUT-3495)', () => {
     [10, 19.0, 20.9],
     [13, 19.38, 21.9],
   ])(
-    'EK 12.35 + 50 %% at %i %% VAT: %d net, customer pays %d',
+    'EK 12.35 + 50 % at %i % VAT: %d net, customer pays %d',
     (taxRatePercent, net, gross) => {
       const calc = calculateRetail(12.35, null, rule(), { taxRatePercent });
       expect(calc.rawPrice).toBeCloseTo(18.525, 3);
@@ -400,7 +401,7 @@ describe('rounding on the gross price (AUT-3495)', () => {
   });
 
   it.each([10, 13, 20])(
-    'every ROUND_90 and ROUND_99 customer price keeps its ending at %i %%',
+    'every ROUND_90 and ROUND_99 customer price keeps its ending at %i %',
     (taxRatePercent) => {
       for (const [rounding, ending] of [
         ['ROUND_90', 90],

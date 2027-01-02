@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -10,21 +11,21 @@ const SITE = '11111111-1111-4111-8111-111111111111';
 function setup(options: { authorized?: string[]; siteExists?: boolean } = {}) {
   const prisma = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(options.siteExists === false ? null : { id: SITE }),
     },
     workshopKpiTarget: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         utilisation_target_percent: new Prisma.Decimal('85'),
         productivity_target_percent: null,
       }),
-      upsert: jest.fn().mockResolvedValue({}),
+      upsert: vi.fn().mockResolvedValue({}),
     },
   };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t1') };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue('t1') };
   const siteContext = {
-    listAuthorizedSiteIds: jest
+    listAuthorizedSiteIds: vi
       .fn()
       .mockResolvedValue(options.authorized ?? [SITE]),
   };
@@ -45,7 +46,7 @@ describe('parseKpiTarget', () => {
   });
 
   it.each([0, 0.5, 201, -3, 85.123, Number.NaN, '85'])(
-    'rejects %p with WORKSHOP_KPI_TARGET_INVALID',
+    'rejects %o with WORKSHOP_KPI_TARGET_INVALID',
     (value) => {
       try {
         parseKpiTarget(value);

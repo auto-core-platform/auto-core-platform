@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { resolveDuplicateCommittedCreateLegacy } from './import-apply-duplicate-create.js';
 
@@ -14,12 +15,12 @@ describe('duplicate CREATE in the same import job', () => {
   function committedTx(earliestCommittedRowNo: number) {
     return {
       externalIdMapping: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           first_seen_import_job_id: 'job-1',
         }),
       },
       importJobRow: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           row_no: earliestCommittedRowNo,
         }),
       },

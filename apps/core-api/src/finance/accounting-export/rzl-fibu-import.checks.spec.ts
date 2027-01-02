@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import type {
   AccountingExportBookingRow,

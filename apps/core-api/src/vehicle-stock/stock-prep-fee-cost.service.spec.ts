@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import { StockPrepFeeCostService } from './stock-prep-fee-cost.service.js';
@@ -18,7 +19,7 @@ const feeLine = (id: string, cost: Prisma.Decimal | null) => ({
 function setup(status: WorkshopOrderStatus = 'IN_PROGRESS', found = true) {
   const db = {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         found
           ? {
               status,
@@ -35,15 +36,15 @@ function setup(status: WorkshopOrderStatus = 'IN_PROGRESS', found = true) {
           : null,
       ),
     },
-    workshopTaskLineItem: { updateMany: jest.fn() },
+    workshopTaskLineItem: { updateMany: vi.fn() },
   };
   const service = new StockPrepFeeCostService(
     {
       ...db,
       $transaction: (run: (tx: unknown) => unknown) => run(db),
     } as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
   );
   return { db, service };
 }

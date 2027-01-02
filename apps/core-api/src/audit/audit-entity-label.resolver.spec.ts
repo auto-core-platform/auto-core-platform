@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { resolveAuditEntityLabels } from './audit-entity-label.resolver.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
@@ -11,10 +12,10 @@ const task = (id: string, title: string, order: string) => ({
 
 function makePrisma() {
   return {
-    workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
-    laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
-    creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopTask: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopTaskLineItem: { findMany: vi.fn().mockResolvedValue([]) },
+    laborEntry: { findMany: vi.fn().mockResolvedValue([]) },
+    creditNote: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 

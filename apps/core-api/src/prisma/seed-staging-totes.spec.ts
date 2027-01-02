@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedFixedStagingTotes } from './seed-staging-totes.js';
 
 type MockLocation = {
@@ -16,7 +17,7 @@ describe('seedFixedStagingTotes', () => {
     );
 
     const storageLocation = {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockImplementation(
           async (args: {
@@ -35,12 +36,12 @@ describe('seedFixedStagingTotes', () => {
               }));
           },
         ),
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockImplementation(async (args: { where: { code: string } }) => {
           return locationMap.get(args.where.code) ?? null;
         }),
-      update: jest.fn().mockImplementation(
+      update: vi.fn().mockImplementation(
         async (args: {
           where: { id: string };
           data: {
@@ -67,7 +68,7 @@ describe('seedFixedStagingTotes', () => {
           return next;
         },
       ),
-      create: jest.fn().mockImplementation(
+      create: vi.fn().mockImplementation(
         async (args: {
           data: {
             code: string;

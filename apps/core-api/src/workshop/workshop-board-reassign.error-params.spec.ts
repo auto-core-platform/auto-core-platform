@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { HttpException, type ArgumentsHost } from '@nestjs/common';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter.js';
 import { WORKSHOP_BOARD_ERROR_CODES as CODES } from './workshop-board-handover.helpers.js';
@@ -6,7 +6,7 @@ import { applyReassignMoves } from './workshop-board-reassign.write.js';
 
 /** What the client receives: the production filter drops every field the catalog does not list. */
 function clientBody(error: unknown): Record<string, unknown> {
-  const json = jest.fn<(body: Record<string, unknown>) => void>();
+  const json = vi.fn<(body: Record<string, unknown>) => void>();
   const host = {
     switchToHttp: () => ({
       getResponse: () => ({
@@ -51,7 +51,7 @@ describe('reassign errors name the failing row (AUT-3753)', () => {
   it('sends the orderId of an order that is no longer there', async () => {
     const tx = {
       workshopOrder: {
-        findFirst: jest.fn<() => Promise<null>>().mockResolvedValue(null),
+        findFirst: vi.fn<() => Promise<null>>().mockResolvedValue(null),
       },
     };
     const move = {

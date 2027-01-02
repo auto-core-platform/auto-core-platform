@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ObjectStoragePort } from '../common/storage/object-storage.port.js';
 import { ObjectRegistrationIntakeByteStorage } from './registration-intake-byte-storage.js';
 
@@ -9,10 +10,10 @@ const ENV_KEYS = [
 
 function fakePort() {
   return {
-    putObject: jest.fn().mockResolvedValue(undefined),
-    getObject: jest.fn(),
-    deleteObject: jest.fn(),
-    deletePrefix: jest.fn().mockResolvedValue(undefined),
+    putObject: vi.fn().mockResolvedValue(undefined),
+    getObject: vi.fn(),
+    deleteObject: vi.fn(),
+    deletePrefix: vi.fn().mockResolvedValue(undefined),
   } satisfies ObjectStoragePort;
 }
 

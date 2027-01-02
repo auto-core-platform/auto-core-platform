@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { mcpWorkshopOutputSchemas } from './mcp-tool-output-schemas.workshop.js';
 
 const order = (odometer: number | null, fuel_level: number | null) => ({

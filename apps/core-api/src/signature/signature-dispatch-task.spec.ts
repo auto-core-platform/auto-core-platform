@@ -1,3 +1,4 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
 import {
@@ -44,7 +45,7 @@ describe('signature dispatch task payload', () => {
 });
 
 describe('SignatureDispatchTaskGuard', () => {
-  const tenantContext = { setTenantIdForWorker: jest.fn() };
+  const tenantContext = { setTenantIdForWorker: vi.fn() };
   const guard = new SignatureDispatchTaskGuard(tenantContext as never);
   const previous = process.env.CLOUD_TASKS_WORKER_SECRET;
 

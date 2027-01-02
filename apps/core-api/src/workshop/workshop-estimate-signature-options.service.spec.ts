@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-signature-options.service.js';
 
@@ -6,11 +7,11 @@ const TABLET = { id: 'c1', name: 'Annahme 1', active: true, type: 'CLIENT' };
 function setup(input: {
   version?: unknown;
   connection?: unknown;
-  clients?: jest.Mock;
+  clients?: Mock;
 }) {
   const prisma = {
     workshopEstimateVersion: {
-      findFirst: jest.fn().mockResolvedValue(
+      findFirst: vi.fn().mockResolvedValue(
         input.version === undefined
           ? {
               legal_entity_id: 'le1',
@@ -27,24 +28,24 @@ function setup(input: {
       ),
     },
     autosignConnection: {
-      findFirst: jest.fn().mockResolvedValue(input.connection ?? null),
+      findFirst: vi.fn().mockResolvedValue(input.connection ?? null),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const provider = {
-    listClients: input.clients ?? jest.fn().mockResolvedValue([TABLET]),
+    listClients: input.clients ?? vi.fn().mockResolvedValue([TABLET]),
   };
   const service = new WorkshopEstimateSignatureOptionsService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('t1'),
+      getTenantId: vi.fn().mockResolvedValue('t1'),
       getAuthenticatedUser: () => ({ role: 'ADMIN', userId: 'u-1' }),
     } as never,
-    { getSiteId: jest.fn().mockResolvedValue('s1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('s1') } as never,
     provider as never,
-    { resolve: jest.fn().mockReturnValue({}) } as never,
+    { resolve: vi.fn().mockReturnValue({}) } as never,
   );
   return { service, provider };
 }
@@ -100,7 +101,7 @@ describe('WorkshopEstimateSignatureOptionsService (AUT-2735)', () => {
   it('WHEN autosign is unreachable THEN the dialog gets an empty list and a flag, not an error', async () => {
     const { service } = setup({
       connection: connection(),
-      clients: jest.fn().mockRejectedValue(new Error('down')),
+      clients: vi.fn().mockRejectedValue(new Error('down')),
     });
     await expect(service.options('v1')).resolves.toMatchObject({
       connection: 'READY',

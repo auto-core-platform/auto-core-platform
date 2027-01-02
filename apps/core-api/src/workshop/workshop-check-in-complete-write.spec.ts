@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
@@ -46,8 +47,8 @@ describe('AUT-3912: not readable km and fuel', () => {
 
   it('writes the flags to the order and leaves the vehicle mileage alone', async () => {
     const tx = {
-      workshopOrder: { updateMany: jest.fn() },
-      vehicle: { updateMany: jest.fn() },
+      workshopOrder: { updateMany: vi.fn() },
+      vehicle: { updateMany: vi.fn() },
     };
     await applySignedVehicleValues(tx as never, {
       tenantId: 't-1',
@@ -71,7 +72,7 @@ describe('AUT-3912: not readable km and fuel', () => {
 
 describe('requireCheckInChecklistAnswered', () => {
   const txWith = (open: number) => {
-    const count = jest.fn().mockResolvedValue(open);
+    const count = vi.fn().mockResolvedValue(open);
     return {
       count,
       tx: {
@@ -117,8 +118,8 @@ describe('requireCheckInChecklistAnswered', () => {
 
 describe('applySignedVehicleValues', () => {
   it('writes the signed values to the order and only raises the vehicle mileage, tenant-scoped', async () => {
-    const orderUpdate = jest.fn().mockResolvedValue({ count: 1 });
-    const vehicleUpdate = jest.fn().mockResolvedValue({ count: 1 });
+    const orderUpdate = vi.fn().mockResolvedValue({ count: 1 });
+    const vehicleUpdate = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
       workshopOrder: { updateMany: orderUpdate },
       vehicle: { updateMany: vehicleUpdate },

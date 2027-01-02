@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ordinaryEInvoiceIssuance } from '../../e-invoice/e-invoice-issuance.spec.support.js';
 import { prepareCollective } from '../../invoices/collective/collective-invoice.spec.support.js';
 import { CollectiveInvoiceService } from './collective-invoice.service.js';
@@ -32,7 +32,7 @@ const databaseError = (code: string) =>
 /** `$transaction` stands for the whole issue; its body has its own spec. */
 async function setup() {
   const resolves = (value: unknown) =>
-    jest
+    vi
       .fn<(...args: unknown[]) => Promise<unknown>>()
       .mockResolvedValue(value);
   const source = sourceDb();
@@ -67,7 +67,7 @@ async function setup() {
   return {
     prisma,
     fingerprint,
-    checkEInvoice: jest.spyOn(eInvoiceIssuance, 'run'),
+    checkEInvoice: vi.spyOn(eInvoiceIssuance, 'run'),
     service,
     issue: (change: object = {}, key = 'key-1') =>
       service.issue({ ...scope, fingerprint, ...change }, key),
@@ -78,7 +78,7 @@ const refusal = (code: string) => ({ response: { code } });
 
 describe('CollectiveInvoiceService (AUT-4537)', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('answers with the issued invoice', async () => {
@@ -182,7 +182,7 @@ describe('CollectiveInvoiceService (AUT-4537)', () => {
   it('starts no new attempt after the total time limit', async () => {
     const { prisma, issue } = await setup();
     const start = Date.now();
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
     prisma.$transaction.mockImplementation(async () => {
       clock.mockReturnValue(start + 40_001);
       throw databaseError('P2034');

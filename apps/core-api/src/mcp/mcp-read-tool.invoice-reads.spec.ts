@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { McpInvoiceReadService } from './mcp-invoice-read.service.js';
@@ -19,14 +20,14 @@ describe('McpToolHandlerService invoice reads', () => {
   const emptyPage = HANDLER_SPEC_EMPTY_PAGE;
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
-  let invoiceReads: { listInvoices: jest.Mock; getInvoice: jest.Mock };
+  let agentActionLog: { record: Mock };
+  let invoiceReads: { listInvoices: Mock; getInvoice: Mock };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     invoiceReads = {
-      listInvoices: jest.fn().mockResolvedValue(emptyPage),
-      getInvoice: jest.fn().mockResolvedValue({ id: INVOICE_ID }),
+      listInvoices: vi.fn().mockResolvedValue(emptyPage),
+      getInvoice: vi.fn().mockResolvedValue({ id: INVOICE_ID }),
     };
     const unused = {} as never;
 

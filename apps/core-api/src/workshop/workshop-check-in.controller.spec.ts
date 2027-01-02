@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   ForbiddenException,
@@ -16,10 +25,10 @@ const ORDER_ID = '11111111-1111-4111-8111-111111111111';
 
 describe('WorkshopCheckInController (AUT-1034)', () => {
   let app: INestApplication;
-  let getMock: jest.Mock<Promise<WorkshopCheckInResponseDto | null>, [string]>;
+  let getMock: Mock<(...args: [string]) => Promise<WorkshopCheckInResponseDto | null>>;
 
   beforeEach(async () => {
-    getMock = jest.fn();
+    getMock = vi.fn();
     const moduleRef = await Test.createTestingModule({
       controllers: [WorkshopCheckInController],
       providers: [

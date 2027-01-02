@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { LoanerBookingStatus, WorkshopEstimateStatus } from '@prisma/client';
 import { paginateCommunications } from './mcp-wave2-read.mapper.js';
@@ -17,7 +18,7 @@ function createFacade(overrides: Partial<Record<string, unknown>> = {}) {
     overrides.inspections as never,
     overrides.staffAvailability as never,
     {
-      getSiteId: jest.fn().mockResolvedValue(SITE_ID),
+      getSiteId: vi.fn().mockResolvedValue(SITE_ID),
     } as never,
   );
 }
@@ -40,7 +41,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
       };
       const facade = createFacade({
         loaners: {
-          listBookings: jest.fn().mockResolvedValue({ data: [booking] }),
+          listBookings: vi.fn().mockResolvedValue({ data: [booking] }),
         },
       });
 
@@ -56,7 +57,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('returns an empty page when nothing matches', async () => {
       const facade = createFacade({
         loaners: {
-          listBookings: jest.fn().mockResolvedValue({ data: [] }),
+          listBookings: vi.fn().mockResolvedValue({ data: [] }),
         },
       });
       const page = await facade.listLoanerBookings({});
@@ -69,7 +70,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('returns an empty page from the estimate service', async () => {
       const facade = createFacade({
         estimateSiteVersions: {
-          listPageWithDeviations: jest.fn().mockResolvedValue({
+          listPageWithDeviations: vi.fn().mockResolvedValue({
             rows: [],
             nextCursor: null,
             deviations: new Map(),
@@ -98,7 +99,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
       };
       const facade = createFacade({
         estimateSiteVersions: {
-          listPageWithDeviations: jest.fn().mockResolvedValue({
+          listPageWithDeviations: vi.fn().mockResolvedValue({
             rows: [row],
             nextCursor: null,
             deviations: new Map([
@@ -165,7 +166,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     };
 
     it('reads a draft with its preview total and without customer data', async () => {
-      const getVersion = jest.fn().mockResolvedValue({
+      const getVersion = vi.fn().mockResolvedValue({
         ...draftVersion,
         snapshot: null,
         customer: { email: 'x@example.test' },
@@ -186,7 +187,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
 
     it('pages the lines read only', async () => {
       const facade = createFacade({
-        estimates: { getVersion: jest.fn().mockResolvedValue(draftVersion) },
+        estimates: { getVersion: vi.fn().mockResolvedValue(draftVersion) },
       });
       const first = await facade.listEstimateLines({
         versionId: VERSION_ID,
@@ -207,7 +208,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
       'WHEN cursor=%s THEN list_estimate_lines answers 400 LIST_CURSOR_INVALID, never page 1 (AUT-2538)',
       async (cursor) => {
         const facade = createFacade({
-          estimates: { getVersion: jest.fn().mockResolvedValue(draftVersion) },
+          estimates: { getVersion: vi.fn().mockResolvedValue(draftVersion) },
         });
         await expect(
           facade.listEstimateLines({ versionId: VERSION_ID, cursor }),
@@ -228,7 +229,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
       };
       const facade = createFacade({
         estimates: {
-          getVersion: jest
+          getVersion: vi
             .fn()
             .mockResolvedValueOnce(sent)
             .mockResolvedValueOnce({ ...draftVersion, draft_preview: null }),
@@ -245,7 +246,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('answers a version of another tenant or site with not found', async () => {
       const facade = createFacade({
         estimates: {
-          getVersion: jest
+          getVersion: vi
             .fn()
             .mockRejectedValue(new NotFoundException('not found')),
         },
@@ -263,7 +264,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('masks bodies and recipients', async () => {
       const facade = createFacade({
         estimates: {
-          listCommunicationsForOrder: jest.fn().mockResolvedValue({
+          listCommunicationsForOrder: vi.fn().mockResolvedValue({
             data: [
               {
                 id: '00000000-0000-4000-8000-000000000020',
@@ -292,18 +293,18 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('rethrows unexpected checklist errors', async () => {
       const facade = createFacade({
         checkIns: {
-          get: jest.fn().mockResolvedValue({
+          get: vi.fn().mockResolvedValue({
             status: 'DRAFT',
             damage_markers_json: [],
           }),
         },
         inspections: {
-          getOrderCheckInChecklist: jest
+          getOrderCheckInChecklist: vi
             .fn()
             .mockRejectedValue(new Error('database offline')),
         },
         checkInMedia: {
-          list: jest.fn().mockResolvedValue({ data: [] }),
+          list: vi.fn().mockResolvedValue({ data: [] }),
         },
       });
       await expect(facade.getCheckIn({ orderId: ORDER_ID })).rejects.toThrow(
@@ -314,7 +315,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('omits signature image and hash fields', async () => {
       const facade = createFacade({
         checkIns: {
-          get: jest.fn().mockResolvedValue({
+          get: vi.fn().mockResolvedValue({
             status: 'COMPLETED',
             damage_markers_json: [],
             signed_at: '2026-10-01T12:00:00.000Z',
@@ -323,10 +324,10 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
           }),
         },
         inspections: {
-          getOrderCheckInChecklist: jest.fn().mockResolvedValue({ items: [] }),
+          getOrderCheckInChecklist: vi.fn().mockResolvedValue({ items: [] }),
         },
         checkInMedia: {
-          list: jest.fn().mockResolvedValue({
+          list: vi.fn().mockResolvedValue({
             data: [{ id: 'media-1', purpose: 'SIGNATURE' }],
           }),
         },
@@ -341,7 +342,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('throws NotFoundException when the order has no check-in yet', async () => {
       const facade = createFacade({
         checkIns: {
-          get: jest.fn().mockResolvedValue(null),
+          get: vi.fn().mockResolvedValue(null),
         },
       });
       await expect(facade.getCheckIn({ orderId: ORDER_ID })).rejects.toThrow(
@@ -354,7 +355,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('surfaces MCP not_permitted from the HR service', async () => {
       const facade = createFacade({
         staffAvailability: {
-          getStaffAvailability: jest.fn().mockRejectedValue(
+          getStaffAvailability: vi.fn().mockRejectedValue(
             new ForbiddenException({
               code: 'not_permitted',
               message: 'Tenant admin access is required.',
@@ -370,7 +371,7 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('returns an empty roster without leave or clock detail fields', async () => {
       const facade = createFacade({
         staffAvailability: {
-          getStaffAvailability: jest.fn().mockResolvedValue({
+          getStaffAvailability: vi.fn().mockResolvedValue({
             date: '2026-10-01',
             site_id: SITE_ID,
             employees: [],

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { verifyDocumentBrandingUploadTask } from '../../document-branding/document-branding-upload-task.js';
 import {
   buildDocumentBrandingAssetValidationRequest,
@@ -15,9 +15,9 @@ const ENV = {
 };
 
 function createClient() {
-  const createTask = jest.fn<(request: unknown) => Promise<unknown[]>>();
-  const getTask = jest.fn<(request: unknown) => Promise<unknown[]>>();
-  const taskPath = jest.fn(
+  const createTask = vi.fn<(request: unknown) => Promise<unknown[]>>();
+  const getTask = vi.fn<(request: unknown) => Promise<unknown[]>>();
+  const taskPath = vi.fn(
     (_project: string, _location: string, _queue: string, task: string) =>
       `${QUEUE_PATH}/tasks/${task}`,
   );

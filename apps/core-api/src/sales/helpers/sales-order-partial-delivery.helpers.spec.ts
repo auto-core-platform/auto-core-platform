@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { DiscountType, Prisma } from '@prisma/client';
 import {
   deliverableQuantities,
@@ -96,17 +96,17 @@ describe('deliverableQuantities (AUT-3373)', () => {
 describe('splitOffMissingQuantities of a delivered order (AUT-4530)', () => {
   it('refuses the split and writes nothing', async () => {
     const tx = {
-      $queryRaw: jest.fn(async () => []),
+      $queryRaw: vi.fn(async () => []),
       salesOrder: {
-        findFirstOrThrow: jest.fn(async () => ({
+        findFirstOrThrow: vi.fn(async () => ({
           status: 'DELIVERED',
           invoice: null,
           items: [],
         })),
-        create: jest.fn(),
+        create: vi.fn(),
       },
-      salesOrderItem: { findMany: jest.fn(async () => []) },
-      salesOrderItemReservation: { findMany: jest.fn(async () => []) },
+      salesOrderItem: { findMany: vi.fn(async () => []) },
+      salesOrderItemReservation: { findMany: vi.fn(async () => []) },
     };
 
     await expect(
@@ -114,7 +114,7 @@ describe('splitOffMissingQuantities of a delivered order (AUT-4530)', () => {
         tenantId: 'tenant-1',
         siteId: 'site-1',
         orderId: 'order-1',
-        auditService: { recordTenantMutation: jest.fn() } as never,
+        auditService: { recordTenantMutation: vi.fn() } as never,
       }),
     ).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_ALREADY_DELIVERED' },
@@ -175,38 +175,38 @@ describe('splitOffMissingQuantities with a reservation (AUT-3363)', () => {
         'order-2': 'line-2',
       };
       const tx = {
-        $queryRaw: jest.fn(async () => []),
+        $queryRaw: vi.fn(async () => []),
         salesOrder: {
-          findFirstOrThrow: jest.fn(async () => order),
-          findFirst: jest.fn(async ({ where }: { where: { id: string } }) =>
+          findFirstOrThrow: vi.fn(async () => order),
+          findFirst: vi.fn(async ({ where }: { where: { id: string } }) =>
             where.id === 'order-2' ? followUp : order,
           ),
-          create: jest.fn(async (_args: object) => ({
+          create: vi.fn(async (_args: object) => ({
             id: 'order-2',
             order_number: 'SO-2',
             items: [{ id: 'line-2' }],
           })),
-          updateMany: jest.fn(),
+          updateMany: vi.fn(),
         },
         financeSettings: {
-          upsert: jest.fn(),
-          update: jest.fn(async () => ({
+          upsert: vi.fn(),
+          update: vi.fn(async () => ({
             sales_order_prefix: 'SO-',
             next_sales_order_number: 2,
           })),
         },
-        invoiceDownPayment: { findMany: jest.fn(async () => []) },
-        purchaseOrderItem: { updateMany: jest.fn(), fields: { quantity: 0 } },
+        invoiceDownPayment: { findMany: vi.fn(async () => []) },
+        purchaseOrderItem: { updateMany: vi.fn(), fields: { quantity: 0 } },
         salesOrderItem: {
-          findMany: jest.fn(async () => [
+          findMany: vi.fn(async () => [
             { catalog_item_id: 'part', sales_order: { site_id: 'site-1' } },
           ]),
-          updateMany: jest.fn(async () => ({ count: 1 })),
-          aggregate: jest.fn(async () => ({ _sum: { total: d(20) } })),
+          updateMany: vi.fn(async () => ({ count: 1 })),
+          aggregate: vi.fn(async () => ({ _sum: { total: d(20) } })),
         },
-        salesOrderItemPick: { findMany: jest.fn(async () => []) },
+        salesOrderItemPick: { findMany: vi.fn(async () => []) },
         salesOrderItemReservation: {
-          findMany: jest.fn(
+          findMany: vi.fn(
             async ({
               where,
             }: {
@@ -218,20 +218,20 @@ describe('splitOffMissingQuantities with a reservation (AUT-3363)', () => {
                   lineOf[where.sales_order_item.sales_order_id],
               ),
           ),
-          deleteMany: jest.fn(
+          deleteMany: vi.fn(
             async ({ where }: { where: { id: { in: string[] } } }) => {
               reservations = reservations.filter(
                 (row) => !where.id.in.includes(row.id),
               );
             },
           ),
-          create: jest.fn(async ({ data }: { data: typeof held }) => {
+          create: vi.fn(async ({ data }: { data: typeof held }) => {
             reservations.push(data);
           }),
         },
         inventoryStock: {
-          findMany: jest.fn(async () => [{ ...stock }]),
-          updateMany: jest.fn(
+          findMany: vi.fn(async () => [{ ...stock }]),
+          updateMany: vi.fn(
             async ({
               data,
             }: {
@@ -252,7 +252,7 @@ describe('splitOffMissingQuantities with a reservation (AUT-3363)', () => {
           tenantId: 'tenant-1',
           siteId: 'site-1',
           orderId: 'order-1',
-          auditService: { recordTenantMutation: jest.fn() } as never,
+          auditService: { recordTenantMutation: vi.fn() } as never,
         },
       );
 
@@ -277,7 +277,7 @@ describe('splitOffMissingQuantities with a reservation (AUT-3363)', () => {
 
 describe('withListPrices (AUT-4908)', () => {
   it('gives each delivered part the list price of its article, which the old-part VAT counts from', async () => {
-    const findMany = jest.fn(() =>
+    const findMany = vi.fn(() =>
       Promise.resolve([{ id: 'starter', retail_price: d(1000) }]),
     );
     const listed = await withListPrices(

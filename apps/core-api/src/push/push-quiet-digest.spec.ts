@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotificationEventType } from '@prisma/client';
 import {
   claimHeldRows,
@@ -12,15 +13,15 @@ const UNTIL = new Date('2026-12-02T06:00:00.000Z');
 function db(found: { line?: unknown; task?: unknown } = {}, created = 1): any {
   return {
     notificationOutbox: {
-      createMany: jest.fn().mockResolvedValue({ count: created }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn().mockResolvedValue([]),
+      createMany: vi.fn().mockResolvedValue({ count: created }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     workshopTaskLineItem: {
-      findFirst: jest.fn().mockResolvedValue(found.line ?? null),
+      findFirst: vi.fn().mockResolvedValue(found.line ?? null),
     },
     workshopTask: {
-      findFirst: jest.fn().mockResolvedValue(found.task ?? null),
+      findFirst: vi.fn().mockResolvedValue(found.task ?? null),
     },
   };
 }

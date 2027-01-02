@@ -1,3 +1,12 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -56,22 +65,22 @@ function tenantContext(tenantId = TENANT_ID): TenantContextService {
 }
 
 type StorageStub = {
-  signResumableUpload: jest.Mock;
-  statStagingObject: jest.Mock;
-  copyStagingToJobObject: jest.Mock;
-  deleteStagingObject: jest.Mock;
+  signResumableUpload: Mock;
+  statStagingObject: Mock;
+  copyStagingToJobObject: Mock;
+  deleteStagingObject: Mock;
 };
 
 function storageStub(
   overrides: Partial<DirectImportUploadStorage> = {},
 ): StorageStub {
   const stub: StorageStub = {
-    signResumableUpload: jest.fn(async () => ({
+    signResumableUpload: vi.fn(async () => ({
       signedUrl: 'https://storage.googleapis.com/signed',
     })),
-    statStagingObject: jest.fn(async () => null),
-    copyStagingToJobObject: jest.fn(async () => undefined),
-    deleteStagingObject: jest.fn(async () => undefined),
+    statStagingObject: vi.fn(async () => null),
+    copyStagingToJobObject: vi.fn(async () => undefined),
+    deleteStagingObject: vi.fn(async () => undefined),
   };
   return Object.assign(stub, overrides);
 }
@@ -92,11 +101,11 @@ function serviceWith(params: {
 
 describe('GcsDirectImportUploadStorage signing', () => {
   it('signs a V4 resumable URL with a fixed content type', async () => {
-    const getSignedUrl = jest.fn(async () => [
+    const getSignedUrl = vi.fn(async () => [
       'https://storage.googleapis.com/signed',
     ]);
-    const file = jest.fn(() => ({ getSignedUrl }));
-    const bucket = jest.fn(() => ({ file }));
+    const file = vi.fn(() => ({ getSignedUrl }));
+    const bucket = vi.fn(() => ({ file }));
     const storage = new StorageUnderTest({ bucket });
     const expiresAt = new Date('2026-10-28T12:15:00.000Z');
 
@@ -131,18 +140,18 @@ describe('GcsDirectImportUploadStorage copy', () => {
   const destinationKey = `tenants/${TENANT_ID}/imports/job-1/report.csv`;
   const sourceGeneration = '1712345678901234';
 
-  function storageWithCopy(copy: jest.Mock) {
+  function storageWithCopy(copy: Mock) {
     const source = { copy };
     const destination = { name: destinationKey };
-    const file = jest.fn((name: string) =>
+    const file = vi.fn((name: string) =>
       name === destinationKey ? destination : source,
     );
-    const bucket = jest.fn(() => ({ file }));
+    const bucket = vi.fn(() => ({ file }));
     return { storage: new StorageUnderTest({ bucket }), file, source };
   }
 
   it('copies the exact generation that was validated', async () => {
-    const copy = jest.fn(async () => undefined);
+    const copy = vi.fn(async () => undefined);
     const { storage, file, source } = storageWithCopy(copy);
 
     await storage.copyStagingToJobObject({
@@ -163,7 +172,7 @@ describe('GcsDirectImportUploadStorage copy', () => {
   });
 
   it('treats a failed source precondition as a changed upload', async () => {
-    const copy = jest.fn(async () => {
+    const copy = vi.fn(async () => {
       throw Object.assign(new Error('precondition failed'), { code: 412 });
     });
     const { storage } = storageWithCopy(copy);
@@ -273,7 +282,7 @@ describe('ImportDirectUploadService.finalize', () => {
 
   it('rejects an upload whose staging object is missing', async () => {
     const storage = storageStub({
-      statStagingObject: jest.fn(async () => null),
+      statStagingObject: vi.fn(async () => null),
     });
     const service = serviceWith({ storage });
 
@@ -290,7 +299,7 @@ describe('ImportDirectUploadService.finalize', () => {
       fileName: 'report.csv',
     });
     const storage = storageStub({
-      statStagingObject: jest.fn(async () => ({
+      statStagingObject: vi.fn(async () => ({
         size: MAX_BYTES + 1,
         generation: 'gen-1',
       })),
@@ -316,16 +325,16 @@ describe('ImportDirectUploadService.finalize', () => {
       fileName: 'report.csv',
     });
     const storage = storageStub({
-      statStagingObject: jest.fn(async () => ({
+      statStagingObject: vi.fn(async () => ({
         size: csv.byteLength,
         generation: 'gen-1',
       })),
     });
     const fileStorage = {
-      openReadStream: jest.fn(() => Readable.from([csv])),
-      deleteUpload: jest.fn(async () => undefined),
+      openReadStream: vi.fn(() => Readable.from([csv])),
+      deleteUpload: vi.fn(async () => undefined),
     };
-    const createDryRunFromStoredUpload = jest.fn(async () => ({
+    const createDryRunFromStoredUpload = vi.fn(async () => ({
       id: 'job-1',
     }));
     const service = serviceWith({
@@ -370,19 +379,19 @@ describe('ImportDirectUploadService.finalize', () => {
       fileName: 'report.csv',
     });
     const storage = storageStub({
-      statStagingObject: jest.fn(async () => ({
+      statStagingObject: vi.fn(async () => ({
         size: 10,
         generation: 'gen-1',
       })),
-      copyStagingToJobObject: jest.fn(async () => {
+      copyStagingToJobObject: vi.fn(async () => {
         throw new DirectUploadSourceChangedError();
       }),
     });
     const fileStorage = {
-      openReadStream: jest.fn(),
-      deleteUpload: jest.fn(async () => undefined),
+      openReadStream: vi.fn(),
+      deleteUpload: vi.fn(async () => undefined),
     };
-    const createDryRunFromStoredUpload = jest.fn();
+    const createDryRunFromStoredUpload = vi.fn();
     const service = serviceWith({
       storage,
       fileStorage,
@@ -413,20 +422,20 @@ describe('ImportDirectUploadService.finalize', () => {
   it('deletes the promoted object when the dry-run cannot be started', async () => {
     const csv = Buffer.from('Kunden-Nr\nK-1\n', 'utf8');
     const storage = storageStub({
-      statStagingObject: jest.fn(async () => ({
+      statStagingObject: vi.fn(async () => ({
         size: csv.byteLength,
         generation: 'gen-1',
       })),
     });
     const fileStorage = {
-      openReadStream: jest.fn(() => Readable.from([csv])),
-      deleteUpload: jest.fn(async () => undefined),
+      openReadStream: vi.fn(() => Readable.from([csv])),
+      deleteUpload: vi.fn(async () => undefined),
     };
     const service = serviceWith({
       storage,
       fileStorage,
       importService: {
-        createDryRunFromStoredUpload: jest.fn(async () => {
+        createDryRunFromStoredUpload: vi.fn(async () => {
           throw new Error('enqueue failed');
         }),
       },

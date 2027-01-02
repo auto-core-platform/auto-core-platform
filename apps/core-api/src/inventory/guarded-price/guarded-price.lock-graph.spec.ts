@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 /**
  * ADR-0037 D8 lock graph (PATCH slice): Tx-A A→J; Tx-E J→I; legacy PATCH I only.
  * No I→J path; Tx-A/fence advisory keys differ per (tenant, principal, key).

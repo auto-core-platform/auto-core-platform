@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { effectiveMcpWriteTier } from './mcp-write-tier.util.js';
 

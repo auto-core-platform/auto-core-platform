@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -19,78 +20,78 @@ describe('VehicleService', () => {
   const tenantId = 'tenant-1';
   const vehicleId = 'vehicle-1';
   let service: VehicleService;
-  let pickerlBarriers: { loadBarrierFlags: jest.Mock };
+  let pickerlBarriers: { loadBarrierFlags: Mock };
   let prisma: {
     vehicle: {
-      create: jest.Mock;
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      count: jest.Mock;
-      updateMany: jest.Mock;
-      findFirstOrThrow: jest.Mock;
+      create: Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      count: Mock;
+      updateMany: Mock;
+      findFirstOrThrow: Mock;
     };
-    customer: { findFirst: jest.Mock; findMany: jest.Mock };
-    brand: { findFirst: jest.Mock };
-    vehicleMakeAlias: { findFirst: jest.Mock };
-    externalIdMapping: { findMany: jest.Mock };
-    vehicleParty: { findMany: jest.Mock; create: jest.Mock };
+    customer: { findFirst: Mock; findMany: Mock };
+    brand: { findFirst: Mock };
+    vehicleMakeAlias: { findFirst: Mock };
+    externalIdMapping: { findMany: Mock };
+    vehicleParty: { findMany: Mock; create: Mock };
     workshopOrder: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      count: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      count: Mock;
     };
-    salesOrder: { findMany: jest.Mock };
-    invoice: { count: jest.Mock; findMany: jest.Mock };
-    legacyDocument: { findMany: jest.Mock };
-    pickerlContactLog: { findMany: jest.Mock };
-    $transaction: jest.Mock;
+    salesOrder: { findMany: Mock };
+    invoice: { count: Mock; findMany: Mock };
+    legacyDocument: { findMany: Mock };
+    pickerlContactLog: { findMany: Mock };
+    $transaction: Mock;
   };
-  let tenantContext: { getTenantId: jest.Mock };
+  let tenantContext: { getTenantId: Mock };
 
   beforeEach(async () => {
     prisma = {
       vehicle: {
-        create: jest.fn(),
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
-        count: jest.fn(),
-        updateMany: jest.fn(),
-        findFirstOrThrow: jest.fn(),
+        create: vi.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
+        updateMany: vi.fn(),
+        findFirstOrThrow: vi.fn(),
       },
       customer: {
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      brand: { findFirst: jest.fn().mockResolvedValue(null) },
-      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
-      externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
+      brand: { findFirst: vi.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
+      externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
       vehicleParty: {
-        findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn().mockImplementation(async ({ data }) => data),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn().mockImplementation(async ({ data }) => data),
       },
       workshopOrder: {
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
-        count: jest.fn().mockResolvedValue(0),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
       },
-      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrder: { findMany: vi.fn().mockResolvedValue([]) },
       invoice: {
-        count: jest.fn().mockResolvedValue(0),
-        findMany: jest.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
-      pickerlContactLog: { findMany: jest.fn().mockResolvedValue([]) },
-      $transaction: jest.fn(),
+      legacyDocument: { findMany: vi.fn().mockResolvedValue([]) },
+      pickerlContactLog: { findMany: vi.fn().mockResolvedValue([]) },
+      $transaction: vi.fn(),
     };
     prisma.$transaction.mockImplementation(
       (callback: (tx: typeof prisma) => unknown) => callback(prisma),
     );
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
     };
 
     pickerlBarriers = {
-      loadBarrierFlags: jest.fn().mockResolvedValue({}),
+      loadBarrierFlags: vi.fn().mockResolvedValue({}),
     };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -101,7 +102,7 @@ describe('VehicleService', () => {
         {
           provide: InvoiceReadScopeService,
           useValue: {
-            siteWhere: jest
+            siteWhere: vi
               .fn()
               .mockResolvedValue({ site_id: { in: ['site-1'] } }),
           },
@@ -109,28 +110,28 @@ describe('VehicleService', () => {
         {
           provide: CustomerConsentService,
           useValue: {
-            loadPhoneConsentBySite: jest.fn().mockResolvedValue([]),
-            loadPhoneContactStateBySite: jest.fn().mockResolvedValue([]),
-            revokePhonePickerlConsents: jest.fn(),
+            loadPhoneConsentBySite: vi.fn().mockResolvedValue([]),
+            loadPhoneContactStateBySite: vi.fn().mockResolvedValue([]),
+            revokePhonePickerlConsents: vi.fn(),
           },
         },
         {
           provide: CustomerContactHintService,
           useValue: {
-            loadHints: jest.fn().mockResolvedValue([]),
+            loadHints: vi.fn().mockResolvedValue([]),
           },
         },
         {
           provide: AuditService,
           useValue: {
-            recordTenantMutation: jest.fn(),
+            recordTenantMutation: vi.fn(),
           },
         },
         {
           provide: VehiclePickerlBarrierService,
           useValue: {
             ...pickerlBarriers,
-            loadBarrierFlagsByVehicleIds: jest
+            loadBarrierFlagsByVehicleIds: vi
               .fn()
               .mockImplementation(async (_tenantId, ids: string[]) => {
                 const map = new Map<string, Record<string, never>>();
@@ -146,9 +147,9 @@ describe('VehicleService', () => {
         {
           provide: SiteContextService,
           useValue: {
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
-            resolveSiteId: jest.fn().mockResolvedValue('site-1'),
-            getSiteId: jest.fn().mockResolvedValue('site-1'),
+            listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
+            resolveSiteId: vi.fn().mockResolvedValue('site-1'),
+            getSiteId: vi.fn().mockResolvedValue('site-1'),
           },
         },
       ],

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Readable, Writable } from 'node:stream';
@@ -17,40 +18,40 @@ describe('ImportController', () => {
   let controller: ImportController;
 
   const mockImportService = {
-    createDryRunFromUpload: jest.fn(),
-    getJob: jest.fn(),
-    listJobRows: jest.fn(),
-    downloadErrorRowsCsv: jest.fn(),
-    applyJob: jest.fn(),
-    applyJobHttp: jest.fn(),
-    getTemplate: jest.fn(),
-    listEntityTypes: jest.fn(),
+    createDryRunFromUpload: vi.fn(),
+    getJob: vi.fn(),
+    listJobRows: vi.fn(),
+    downloadErrorRowsCsv: vi.fn(),
+    applyJob: vi.fn(),
+    applyJobHttp: vi.fn(),
+    getTemplate: vi.fn(),
+    listEntityTypes: vi.fn(),
   };
 
   const mockMappingProfileService = {
-    listProfiles: jest.fn(),
-    createProfile: jest.fn(),
+    listProfiles: vi.fn(),
+    createProfile: vi.fn(),
   };
 
   const mockDirectUploadService = {
-    start: jest.fn(),
-    finalize: jest.fn(),
+    start: vi.fn(),
+    finalize: vi.fn(),
   };
 
   const mockImportSourceService = {
-    listSources: jest.fn(),
-    createSource: jest.fn(),
-    updateSource: jest.fn(),
-    deleteSource: jest.fn(),
-    assertSourceExists: jest.fn(),
+    listSources: vi.fn(),
+    createSource: vi.fn(),
+    updateSource: vi.fn(),
+    deleteSource: vi.fn(),
+    assertSourceExists: vi.fn(),
   };
 
   const mockImportUndoPreviewService = {
-    previewUndo: jest.fn(),
+    previewUndo: vi.fn(),
   };
 
   const mockImportUndoService = {
-    undoJob: jest.fn(),
+    undoJob: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -85,7 +86,7 @@ describe('ImportController', () => {
       .compile();
 
     controller = module.get<ImportController>(ImportController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('createDryRun', () => {
@@ -160,7 +161,7 @@ describe('ImportController', () => {
             callback();
           },
         }),
-        { setHeader: jest.fn() },
+        { setHeader: vi.fn() },
       );
       mockImportService.downloadErrorRowsCsv.mockResolvedValue(
         Readable.from([
@@ -194,7 +195,7 @@ describe('ImportController', () => {
         fields: [],
         csv: 'Kunden-Nr;Straße\n',
       });
-      const res = { setHeader: jest.fn(), send: jest.fn() };
+      const res = { setHeader: vi.fn(), send: vi.fn() };
 
       controller.downloadTemplateCsv(entityType, res as unknown as Response);
 
@@ -304,7 +305,7 @@ describe('ImportController', () => {
         httpStatus: 202,
         job: { id: 'job-1', status: 'APPLYING' },
       });
-      const res = { status: jest.fn() };
+      const res = { status: vi.fn() };
 
       const body = {
         accept_all_price_jumps: true,
@@ -326,7 +327,7 @@ describe('ImportController', () => {
         httpStatus: 200,
         job: { id: 'job-1', status: 'APPLIED' },
       });
-      const res = { status: jest.fn() };
+      const res = { status: vi.fn() };
 
       const result = await controller.apply('job-1', undefined, res as never);
 

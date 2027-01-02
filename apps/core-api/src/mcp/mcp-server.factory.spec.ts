@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { MCP_TOOL_NAMES, MCP_WRITE_TOOL_NAMES } from './mcp.constants.js';
@@ -42,9 +43,9 @@ describe('MCP registered tool input schemas', () => {
 });
 
 it.each([createMcpServer, createMcpServerWithWave2Reads])(
-  '%p refuses a tool call before handing it to the pipeline',
+  '%o refuses a tool call before handing it to the pipeline',
   async (createServer) => {
-    const executeTool = jest.fn().mockResolvedValue({});
+    const executeTool = vi.fn().mockResolvedValue({});
     const server = createServer(
       { executeTool },
       {

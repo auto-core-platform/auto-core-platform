@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { withPayerNames } from './customer-activity.payer-names.js';
 
 describe('withPayerNames (AUT-4447)', () => {
@@ -10,12 +11,12 @@ describe('withPayerNames (AUT-4447)', () => {
   });
   const prisma = (erased: string[] = []) => ({
     auditLog: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(erased.map((entity_id) => ({ entity_id }))),
     },
     customer: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([payer('a', 'Leasing A'), payer('b', 'Flotte B')]),
     },

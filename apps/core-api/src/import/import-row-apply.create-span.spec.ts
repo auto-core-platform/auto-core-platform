@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -36,14 +36,14 @@ function setup(written = 0) {
   };
   const tx = {
     importJob: {
-      findFirst: jest.fn(async () => job),
-      update: jest.fn(async (_args: { data: Record<string, unknown> }) => job),
+      findFirst: vi.fn(async () => job),
+      update: vi.fn(async (_args: { data: Record<string, unknown> }) => job),
     },
     externalIdMapping: {
-      findMany: jest.fn(async (): Promise<Array<{ id: string }>> => []),
+      findMany: vi.fn(async (): Promise<Array<{ id: string }>> => []),
     },
     importJobRow: {
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         rows.map(({ row_no }) => ({
           row_no,
           entity_id: null,
@@ -53,8 +53,8 @@ function setup(written = 0) {
           before_snapshot_json: null,
         })),
       ),
-      deleteMany: jest.fn(async () => ({ count: 2 })),
-      createMany: jest.fn(
+      deleteMany: vi.fn(async () => ({ count: 2 })),
+      createMany: vi.fn(
         async (_args: { data: Array<Record<string, unknown>> }) => ({
           count: 2,
         }),
@@ -62,12 +62,12 @@ function setup(written = 0) {
     },
   };
   const prisma = {
-    $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<void>) =>
+    $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<void>) =>
       fn(tx),
     ),
-    importJobRow: { count: jest.fn(async () => written) },
+    importJobRow: { count: vi.fn(async () => written) },
   };
-  const createRows = jest.fn(
+  const createRows = vi.fn(
     async (): Promise<ReadonlyMap<number, string>> =>
       new Map([
         [1, 'doc-1'],
@@ -99,7 +99,7 @@ function setup(written = 0) {
 }
 
 describe('applyCreateRowsTogether', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('commits records, row ids, cursor and totals in one transaction', async () => {
     const { tx, prisma, totals, apply } = setup();
@@ -176,7 +176,7 @@ describe('applyCreateRowsTogether', () => {
   });
 
   it('warns and leaves the rows to the row-by-row path when every attempt ends in a write conflict', async () => {
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const { createRows, totals, apply } = setup();

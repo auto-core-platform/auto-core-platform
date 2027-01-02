@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -14,15 +15,15 @@ const NOW = new Date('2026-01-01T00:00:00.000Z');
 
 const mockPrisma = {
   laborPriceGroup: {
-    findMany: jest.fn(),
-    create: jest.fn(),
-    findFirst: jest.fn(),
-    update: jest.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    findFirst: vi.fn(),
+    update: vi.fn(),
   },
-  laborPriceGroupRate: { create: jest.fn(), upsert: jest.fn() },
-  workshopTaskLineItem: { updateMany: jest.fn(), count: jest.fn() },
-  invoiceItem: { updateMany: jest.fn() },
-  $transaction: jest.fn(),
+  laborPriceGroupRate: { create: vi.fn(), upsert: vi.fn() },
+  workshopTaskLineItem: { updateMany: vi.fn(), count: vi.fn() },
+  invoiceItem: { updateMany: vi.fn() },
+  $transaction: vi.fn(),
 };
 
 const TODAY = '2026-12-11';
@@ -44,11 +45,11 @@ function row(overrides: Record<string, unknown> = {}) {
 
 describe('LaborPriceGroupService', () => {
   let service: LaborPriceGroupService;
-  const getAuthenticatedUser = jest.fn();
+  const getAuthenticatedUser = vi.fn();
 
   beforeEach(() => {
-    jest.resetAllMocks();
-    jest.useFakeTimers({ now: new Date(`${TODAY}T10:00:00.000Z`) });
+    vi.resetAllMocks();
+    vi.useFakeTimers({ now: new Date(`${TODAY}T10:00:00.000Z`) });
     mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(mockPrisma),
     );
@@ -56,13 +57,13 @@ describe('LaborPriceGroupService', () => {
     service = new LaborPriceGroupService(
       mockPrisma as unknown as PrismaService,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
         getAuthenticatedUser,
       } as unknown as TenantContextService,
     );
   });
 
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('lists the tenant groups with numeric rates', async () => {
     mockPrisma.laborPriceGroup.findMany.mockResolvedValue([row()]);

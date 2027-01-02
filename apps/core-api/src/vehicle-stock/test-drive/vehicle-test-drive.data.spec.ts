@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { eraseCustomerTestDrives } from './vehicle-test-drive.data.js';
 
 const drive = (id: string, endsAt: Date) => ({
@@ -17,10 +17,10 @@ describe('eraseCustomerTestDrives', () => {
     const now = new Date();
     const old = new Date(now);
     old.setUTCFullYear(old.getUTCFullYear() - 2);
-    const findMany = jest
+    const findMany = vi
       .fn<() => Promise<unknown>>()
       .mockResolvedValue([drive('old', old), drive('young', now)]);
-    const updateMany = jest
+    const updateMany = vi
       .fn<(args: unknown) => Promise<unknown>>()
       .mockResolvedValue({ count: 1 });
 

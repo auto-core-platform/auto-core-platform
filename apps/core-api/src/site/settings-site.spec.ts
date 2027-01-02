@@ -1,15 +1,16 @@
+import { describe, expect, it, vi } from 'vitest';
 import { findSettingsSite } from './settings-site.js';
 
 type SiteArgs = { where: { id?: string } };
 
 function client(activeSiteIds: string[], employeeSiteId: string | null) {
-  const findSite = jest.fn().mockImplementation(({ where }: SiteArgs) => {
+  const findSite = vi.fn().mockImplementation(({ where }: SiteArgs) => {
     if (where.id === undefined) return Promise.resolve({ id: 'default' });
     return Promise.resolve(
       activeSiteIds.includes(where.id) ? { id: where.id } : null,
     );
   });
-  const findSchedule = jest.fn().mockResolvedValue({ site_id: employeeSiteId });
+  const findSchedule = vi.fn().mockResolvedValue({ site_id: employeeSiteId });
   return {
     findSite,
     findSchedule,

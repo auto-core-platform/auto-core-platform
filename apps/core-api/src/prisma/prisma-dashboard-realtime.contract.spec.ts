@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { DashboardEntityType } from '../dashboard-realtime/dashboard-events.types.js';
 import { emitRealtimeForOperation } from './prisma-dashboard-realtime.extension.js';
 import { PrismaTransactionContext } from './prisma-transaction-context.js';
@@ -79,8 +80,8 @@ function siteRowOf(type: DashboardEntityType): object {
 }
 
 function delegateWith(rows: unknown[]) {
-  const findMany = jest.fn().mockResolvedValue(rows);
-  const findFirst = jest.fn().mockResolvedValue(null);
+  const findMany = vi.fn().mockResolvedValue(rows);
+  const findFirst = vi.fn().mockResolvedValue(null);
   return { findMany, findFirst };
 }
 
@@ -111,7 +112,7 @@ describe('entity_updated contract (AUT-2508)', () => {
           },
         ]);
         const key = model.charAt(0).toLowerCase() + model.slice(1);
-        const query = jest.fn().mockResolvedValue({ count: 2 });
+        const query = vi.fn().mockResolvedValue({ count: 2 });
 
         await runWithTenant(() =>
           handlers[operation].call(
@@ -162,7 +163,7 @@ describe('entity_updated contract (AUT-2508)', () => {
           {
             model,
             args: { where: {} },
-            query: jest.fn().mockResolvedValue({ count: 1 }),
+            query: vi.fn().mockResolvedValue({ count: 1 }),
           },
         ),
       );
@@ -177,11 +178,11 @@ describe('entity_updated contract (AUT-2508)', () => {
   it('reads ids before the write, so deleteMany still names the deleted rows', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
     const order: string[] = [];
-    const findMany = jest.fn().mockImplementation(() => {
+    const findMany = vi.fn().mockImplementation(() => {
       order.push('read');
       return Promise.resolve([{ id: 'pay-1', site_id: 'site-a' }]);
     });
-    const query = jest.fn().mockImplementation(() => {
+    const query = vi.fn().mockImplementation(() => {
       order.push('write');
       return Promise.resolve({ count: 1 });
     });
@@ -209,8 +210,8 @@ describe('entity_updated contract (AUT-2508)', () => {
 
   it('reads through the transaction client when the write runs in a transaction', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-    const outsideFindMany = jest.fn().mockResolvedValue([]);
-    const txFindMany = jest.fn().mockResolvedValue([{ id: 'wo-1' }]);
+    const outsideFindMany = vi.fn().mockResolvedValue([]);
+    const txFindMany = vi.fn().mockResolvedValue([{ id: 'wo-1' }]);
 
     await runWithTenant(() =>
       PrismaTransactionContext.run(
@@ -221,7 +222,7 @@ describe('entity_updated contract (AUT-2508)', () => {
             {
               model: 'WorkshopOrder',
               args: { where: { status: 'OPEN' } },
-              query: jest.fn().mockResolvedValue({ count: 1 }),
+              query: vi.fn().mockResolvedValue({ count: 1 }),
             },
           ),
       ),
@@ -244,7 +245,7 @@ describe('entity_updated contract (AUT-2508)', () => {
         {
           model: 'WorkshopOrder',
           args: { where: {} },
-          query: jest.fn().mockResolvedValue({ count: 0 }),
+          query: vi.fn().mockResolvedValue({ count: 0 }),
         },
       ),
     );
@@ -260,7 +261,7 @@ describe('entity_updated contract (AUT-2508)', () => {
     }));
     const delegate = {
       ...delegateWith(rows),
-      groupBy: jest
+      groupBy: vi
         .fn()
         .mockResolvedValue([{ site_id: 'site-a' }, { site_id: 'site-b' }]),
     };
@@ -271,7 +272,7 @@ describe('entity_updated contract (AUT-2508)', () => {
         {
           model: 'Payment',
           args: { where: {} },
-          query: jest.fn().mockResolvedValue({ count: 500 }),
+          query: vi.fn().mockResolvedValue({ count: 500 }),
         },
       ),
     );
@@ -293,7 +294,7 @@ describe('entity_updated contract (AUT-2508)', () => {
 
   it('reports the status read after the write on bulk PAYMENT events (payment reversal)', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([{ id: 'pay-1', site_id: 'site-a' }])
       .mockResolvedValueOnce([{ id: 'pay-1', status: 'REVERSED' }]);
@@ -304,7 +305,7 @@ describe('entity_updated contract (AUT-2508)', () => {
         {
           model: 'Payment',
           args: { where: { id: 'pay-1' }, data: { status: 'REVERSED' } },
-          query: jest.fn().mockResolvedValue({ count: 1 }),
+          query: vi.fn().mockResolvedValue({ count: 1 }),
         },
       ),
     );
@@ -324,7 +325,7 @@ describe('entity_updated contract (AUT-2508)', () => {
 
   it('looks up the site of a created fiscal receipt through its payment', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-    const findFirst = jest
+    const findFirst = vi
       .fn()
       .mockResolvedValue({ id: 'fr-1', payment: { site_id: 'site-a' } });
 
@@ -334,7 +335,7 @@ describe('entity_updated contract (AUT-2508)', () => {
         {
           model: 'FiscalReceipt',
           args: { where: { id: 'fr-1' }, data: {} },
-          query: jest.fn().mockResolvedValue({ id: 'fr-1' }),
+          query: vi.fn().mockResolvedValue({ id: 'fr-1' }),
         },
       ),
     );
@@ -359,7 +360,7 @@ describe('entity_updated contract (AUT-2508)', () => {
         {
           model: 'Customer',
           args: { where: { id: 'c-1' } },
-          query: jest.fn().mockResolvedValue({ id: 'c-1' }),
+          query: vi.fn().mockResolvedValue({ id: 'c-1' }),
         },
       ),
     );
@@ -381,7 +382,7 @@ describe('entity_updated contract (AUT-2508)', () => {
           {
             model,
             args: { where: {} },
-            query: jest.fn().mockResolvedValue({ count: 1 }),
+            query: vi.fn().mockResolvedValue({ count: 1 }),
           },
         ),
       );
@@ -396,7 +397,7 @@ describe('entity_updated contract (AUT-2508)', () => {
 
     it('reads site and recipient with the ids in one bounded select', async () => {
       const { handlers } = buildAllModelsHandlers();
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
 
       await runWithTenant(() =>
         handlers.updateMany.call(
@@ -404,7 +405,7 @@ describe('entity_updated contract (AUT-2508)', () => {
           {
             model: 'WorkshopTask',
             args: { where: {} },
-            query: jest.fn().mockResolvedValue({ count: 0 }),
+            query: vi.fn().mockResolvedValue({ count: 0 }),
           },
         ),
       );
@@ -482,7 +483,7 @@ describe('entity_updated contract (AUT-2508)', () => {
             {
               model,
               args: { where: {} },
-              query: jest.fn().mockResolvedValue({ count: 1 }),
+              query: vi.fn().mockResolvedValue({ count: 1 }),
             },
           ),
         );
@@ -514,7 +515,7 @@ describe('entity_updated contract (AUT-2508)', () => {
             {
               model,
               args: { where: {} },
-              query: jest.fn().mockResolvedValue({ count: 1 }),
+              query: vi.fn().mockResolvedValue({ count: 1 }),
             },
           ),
         );
@@ -530,7 +531,7 @@ describe('entity_updated contract (AUT-2508)', () => {
 
     it('looks up site and recipient of a created task in one query', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findFirst = jest.fn().mockResolvedValue({
+      const findFirst = vi.fn().mockResolvedValue({
         id: 'task-1',
         mechanic: uid('task-mech'),
         workshop_order: { site_id: 'site-a' },
@@ -542,7 +543,7 @@ describe('entity_updated contract (AUT-2508)', () => {
           {
             model: 'WorkshopTask',
             args: { data: {} },
-            query: jest.fn().mockResolvedValue({ id: 'task-1' }),
+            query: vi.fn().mockResolvedValue({ id: 'task-1' }),
           },
         ),
       );
@@ -559,7 +560,7 @@ describe('entity_updated contract (AUT-2508)', () => {
 
     it('reads site and recipient of a labor entry before it is deleted', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findMany = jest.fn().mockResolvedValue([
+      const findMany = vi.fn().mockResolvedValue([
         {
           id: 'le-1',
           employee: uid('emp-1'),
@@ -573,7 +574,7 @@ describe('entity_updated contract (AUT-2508)', () => {
           {
             model: 'LaborEntry',
             args: { where: { id: 'le-1' } },
-            query: jest.fn().mockResolvedValue({ id: 'le-1' }),
+            query: vi.fn().mockResolvedValue({ id: 'le-1' }),
           },
         ),
       );
@@ -600,7 +601,7 @@ describe('entity_updated contract (AUT-2508)', () => {
           {
             model: 'VehicleSale',
             args: { where: {} },
-            query: jest.fn().mockResolvedValue({ count: 1 }),
+            query: vi.fn().mockResolvedValue({ count: 1 }),
           },
         ),
       );
@@ -615,7 +616,7 @@ describe('entity_updated contract (AUT-2508)', () => {
   });
 
   it('never emits an id-less event for a single write result', () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
 
     runWithTenant(() =>
       emitRealtimeForOperation(

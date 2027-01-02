@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   addCalendarYearsPreservingDate,
   consentProofRetainUntil,
@@ -20,11 +21,11 @@ describe('consent proof retention', () => {
   });
 
   it('stamps retain_until on held rows in the proof chain', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 2 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 2 });
     const tx = {
       customerConsent: { updateMany },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
     const cessation = new Date('2024-06-01T12:00:00.000Z');

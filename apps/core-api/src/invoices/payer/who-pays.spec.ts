@@ -1,5 +1,5 @@
 import { CostBearer, Prisma, VehiclePartyRole } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { assertInvoicePayerMatchesOrder } from '../invoice-issue.helpers.js';
 import { persistDraftInvoice } from '../invoice-creation.helpers.js';
 import { checkPayerBlock } from '../../workshop/workshop-payer-block.helpers.js';
@@ -36,7 +36,7 @@ const propose = (
 ) =>
   resolveOrderPayer(
     {
-      vehicleParty: { findMany: jest.fn(async () => parties) },
+      vehicleParty: { findMany: vi.fn(async () => parties) },
     } as never,
     't1',
     { vehicleId: 'v1' },
@@ -92,10 +92,10 @@ const setting = (payer: string) => ({
 function bookOf(rows: ReturnType<typeof setting>[]) {
   return loadPayerBook(
     {
-      site: { findFirst: jest.fn(async () => ({ legal_entity_id: 'le' })) },
-      costBearerPayer: { findMany: jest.fn(async () => rows) },
-      vehicleParty: { findMany: jest.fn(async () => []) },
-      customer: { findMany: jest.fn(async () => []) },
+      site: { findFirst: vi.fn(async () => ({ legal_entity_id: 'le' })) },
+      costBearerPayer: { findMany: vi.fn(async () => rows) },
+      vehicleParty: { findMany: vi.fn(async () => []) },
+      customer: { findMany: vi.fn(async () => []) },
     } as unknown as Prisma.TransactionClient,
     { tenantId: 't1', siteId: 's1', vehicleId: 'v1', brandId: 7 },
   );
@@ -234,17 +234,17 @@ describe('who pays: an order that exists (AUT-4641)', () => {
   it('WHEN one order has a payer THEN price, block check and invoice use that customer', async () => {
     const stored = { customer_id: DRIVER, bill_to_customer_id: LEASING };
     const read: string[] = [];
-    const findCustomer = jest.fn(async (args: { where: { id: string } }) => {
+    const findCustomer = vi.fn(async (args: { where: { id: string } }) => {
       read.push(args.where.id);
       return null;
     });
-    const create = jest.fn(async (args: { data: { customer_id: string } }) => ({
+    const create = vi.fn(async (args: { data: { customer_id: string } }) => ({
       ...args.data,
       vehicle: null,
     }));
     const db = {
       workshopOrder: {
-        findFirst: jest.fn(async () => ({
+        findFirst: vi.fn(async () => ({
           ...stored,
           vehicle_id: 'v1',
           site_id: null,
@@ -252,10 +252,10 @@ describe('who pays: an order that exists (AUT-4641)', () => {
         })),
       },
       customer: { findFirst: findCustomer },
-      partsPriceGroup: { findFirst: jest.fn(async () => null) },
-      catalogItem: { findMany: jest.fn(async () => []) },
+      partsPriceGroup: { findFirst: vi.fn(async () => null) },
+      catalogItem: { findMany: vi.fn(async () => []) },
       site: {
-        findFirst: jest.fn(async () => ({ id: 's1', legal_entity_id: 'le' })),
+        findFirst: vi.fn(async () => ({ id: 's1', legal_entity_id: 'le' })),
       },
       invoice: { create },
     };

@@ -1,3 +1,4 @@
+import { expect, vi } from 'vitest';
 import { z } from 'zod';
 import { CloudTasksService } from '../common/services/cloud-tasks.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
@@ -68,7 +69,7 @@ export type OutboundSideEffectSpies = {
 export function installOutboundSideEffectSpies(): OutboundSideEffectSpies {
   const blockedCalls: SideEffectType[] = [];
   const assertAllowed = SideEffectGuard.assertAllowed.bind(SideEffectGuard);
-  const assertAllowedSpy = jest
+  const assertAllowedSpy = vi
     .spyOn(SideEffectGuard, 'assertAllowed')
     .mockImplementation((effect: SideEffectType) => {
       if (BLOCKED_OUTBOUND_EFFECTS.includes(effect)) {
@@ -77,16 +78,16 @@ export function installOutboundSideEffectSpies(): OutboundSideEffectSpies {
       return assertAllowed(effect);
     });
 
-  const cloudTasksSpy = jest
+  const cloudTasksSpy = vi
     .spyOn(CloudTasksService.prototype, 'enqueuePdfGeneration')
     .mockResolvedValue({ taskId: 'task-1' });
-  const gcsSpy = jest
+  const gcsSpy = vi
     .spyOn(MechanicMediaStorage.prototype, 'generateUploadPolicy')
     .mockRejectedValue(new Error('GCS signing must not run during dry_run tests'));
-  const emailSpy = jest
+  const emailSpy = vi
     .spyOn(NotificationOutboxWorkerService.prototype, 'deliver')
     .mockRejectedValue(new Error('Email deliver must not run during dry_run tests'));
-  const notificationQueueSpy = jest
+  const notificationQueueSpy = vi
     .spyOn(NotificationCloudTasksService.prototype, 'enqueueWakeUp')
     .mockResolvedValue(undefined);
 

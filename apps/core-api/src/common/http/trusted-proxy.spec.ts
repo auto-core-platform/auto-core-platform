@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Controller, Get, Module, Req } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -103,7 +104,7 @@ describe('trusted proxy parsing', () => {
     ['  ', 1],
     ['0', 0],
     ['2', 2],
-  ])('hops %p -> %p', (raw, expected) => {
+  ])('hops %o -> %o', (raw, expected) => {
     expect(parseTrustedProxyHops(raw)).toBe(expected);
   });
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DECISION_USE_CASES } from './decision.constants.js';
 import { evaluateExampleWithRules } from './agent-eval.rules.js';
 

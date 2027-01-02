@@ -1,17 +1,18 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
 import { NotificationOutboxRecoveryService } from './notification-outbox-recovery.service.js';
 
 describe('NotificationOutboxRecoveryService', () => {
   let prisma: {
     notificationOutbox: {
-      findMany: jest.Mock;
-      updateMany: jest.Mock;
-      updateManyAndReturn: jest.Mock;
+      findMany: Mock;
+      updateMany: Mock;
+      updateManyAndReturn: Mock;
     };
   };
-  let systemPrisma: { tenant: { findMany: jest.Mock } };
-  let requestContext: { runAsWorker: jest.Mock };
-  let wakeUps: { isEnabled: jest.Mock; enqueueWakeUp: jest.Mock };
+  let systemPrisma: { tenant: { findMany: Mock } };
+  let requestContext: { runAsWorker: Mock };
+  let wakeUps: { isEnabled: Mock; enqueueWakeUp: Mock };
   let service: NotificationOutboxRecoveryService;
 
   /** The writes in call order: the stale-unsent pass is always first, then one write per row touched. */
@@ -24,25 +25,25 @@ describe('NotificationOutboxRecoveryService', () => {
   beforeEach(() => {
     prisma = {
       notificationOutbox: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        updateManyAndReturn: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        updateManyAndReturn: vi.fn().mockResolvedValue([]),
       },
     };
     systemPrisma = {
       tenant: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ id: 'tenant-1', is_active: true }]),
       },
       ...cronJobLockTestStub(),
     };
     requestContext = {
-      runAsWorker: jest.fn((_tenantId: string, run: () => unknown) => run()),
+      runAsWorker: vi.fn((_tenantId: string, run: () => unknown) => run()),
     };
     wakeUps = {
-      isEnabled: jest.fn().mockReturnValue(true),
-      enqueueWakeUp: jest.fn().mockResolvedValue(undefined),
+      isEnabled: vi.fn().mockReturnValue(true),
+      enqueueWakeUp: vi.fn().mockResolvedValue(undefined),
     };
     service = new NotificationOutboxRecoveryService(
       prisma as never,
@@ -56,7 +57,7 @@ describe('NotificationOutboxRecoveryService', () => {
   const mailFailures = () => {
     const logger = (service as unknown as { logger: { error: () => void } })
       .logger;
-    return jest.spyOn(logger, 'error').mockImplementation(() => {});
+    return vi.spyOn(logger, 'error').mockImplementation(() => {});
   };
 
   const mailFailureLine = (id: string, code: string) =>

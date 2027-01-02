@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { LegalEntityCountry } from '@prisma/client';
 import { loanerDriverRetentionEnd } from './loaner-driver-retention.js';
 

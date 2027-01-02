@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { HrLeaveYearEndService } from './hr-leave-year-end.service.js';
 import { loadOpenReminder } from './hr-leave-ledger.js';
 import { allSitesScope } from './hr-site-scope.spec.support.js';
@@ -134,7 +134,7 @@ function setup(
       getTenantId: async () => 't1',
       getAuthenticatedUser: () => undefined,
     } as never,
-    { assertOwnerAdmin: jest.fn() } as never,
+    { assertOwnerAdmin: vi.fn() } as never,
     {
       loadTenantCalendar: async () => ({ timezone: 'Europe/Vienna' }),
     } as never,

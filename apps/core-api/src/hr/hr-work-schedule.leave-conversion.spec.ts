@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   convertLeaveMinutes,
@@ -114,11 +123,11 @@ describe('HrWorkScheduleLeaveConversion', () => {
   function build(prismaOverrides: Record<string, unknown> = {}) {
     const prisma = {
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi
           .fn()
           .mockImplementation(
             (args: { where: { effective_from: { gt?: Date } } }) =>
@@ -128,32 +137,32 @@ describe('HrWorkScheduleLeaveConversion', () => {
           ),
       },
       employee: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           annual_leave_minutes: 12000,
           hired_on: null,
         }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       employeeLeaveCarryover: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn(),
       },
       employeeLeaveForfeiture: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn(),
       },
       employeeLeaveBalance: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           allowance_minutes: 12000,
           carryover_minutes: 0,
         }),
-        upsert: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn(),
+        upsert: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn(),
       },
       leaveRequest: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn(),
       },
       ...prismaOverrides,
     };
@@ -164,9 +173,9 @@ describe('HrWorkScheduleLeaveConversion', () => {
   }
 
   beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-06-15T10:00:00.000Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2026-06-15T10:00:00.000Z'));
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('previews before and after and scopes every query to the tenant', async () => {
     const { prisma, service } = build();
@@ -190,8 +199,8 @@ describe('HrWorkScheduleLeaveConversion', () => {
       prisma.leaveRequest,
     ]) {
       const call = Object.values(model).find(
-        (fn) => (fn as jest.Mock).mock.calls.length > 0,
-      ) as jest.Mock;
+        (fn) => (fn as Mock).mock.calls.length > 0,
+      ) as Mock;
       expect(call.mock.calls[0][0].where.tenant_id).toBe('tenant-1');
     }
   });
@@ -374,8 +383,8 @@ describe('HrWorkScheduleLeaveConversion', () => {
   it('refuses creating a version before a planned successor with other weekly minutes', async () => {
     const { prisma, service } = build({
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([{ days: FULL }]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([{ days: FULL }]),
       },
     });
     await expect(
@@ -393,8 +402,8 @@ describe('HrWorkScheduleLeaveConversion', () => {
   it('writes nothing without a previous version', async () => {
     const first = build({
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     });
     await first.service.applyOnCreate(
@@ -414,8 +423,8 @@ describe('HrWorkScheduleLeaveConversion', () => {
   function buildAfter(earlier: ReturnType<typeof week>[]) {
     return build({
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi
           .fn()
           .mockImplementation(
             (args: { where: { effective_from: { gt?: Date } } }) =>
@@ -511,7 +520,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
       prisma.leaveRequest.findMany,
     ]) {
       expect(locked).toBeLessThan(
-        (read as jest.Mock).mock.invocationCallOrder[0],
+        (read as Mock).mock.invocationCallOrder[0],
       );
     }
   });
@@ -519,8 +528,8 @@ describe('HrWorkScheduleLeaveConversion', () => {
   it('previews the refusal of a planned successor with other weekly minutes', async () => {
     const { service } = build({
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([{ days: FULL }]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([{ days: FULL }]),
       },
     });
     const result = await service.preview('tenant-1', 'employee-1', JUNE, HALF);

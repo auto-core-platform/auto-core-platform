@@ -1,10 +1,10 @@
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
-import { jest as esmJest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
 import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
-esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
+vi.doMock('./invoice-draft-staleness.helpers.js', () => ({
   loadLockedOrderForDraft: async () => ({ id: 'wo-1', status: 'COMPLETED' }),
   assertDraftMatchesOrder: async () => undefined,
   executeRegenerateDraftInvoice: async () => undefined,
@@ -90,45 +90,45 @@ describe('invoice-issue.helpers', () => {
 
   describe('executeIssueInvoice', () => {
     const mockSnapshotCommit = {
-      lockCommitmentContext: jest.fn().mockResolvedValue({
+      lockCommitmentContext: vi.fn().mockResolvedValue({
         tenantId: 'tenant-1',
         ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
       }),
-      lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
-      prepareV2Snapshot: jest.fn().mockResolvedValue({
+      lockInvoiceRow: vi.fn().mockResolvedValue(undefined),
+      prepareV2Snapshot: vi.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
         ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
         supplyTo: new Date(),
       }),
-      persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
+      persistV2Snapshot: vi.fn().mockResolvedValue(undefined),
     };
 
     const mockTx = {
-      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
       invoice: {
-        count: jest.fn().mockResolvedValue(0),
-        findFirst: jest.fn(),
-        updateMany: jest.fn(),
+        count: vi.fn().mockResolvedValue(0),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
       },
       workshopOrder: {
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
       workshopEstimate: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       ...invoiceNumberTableMocks(),
-      financeSettings: { updateMany: jest.fn(), findFirst: jest.fn() },
+      financeSettings: { updateMany: vi.fn(), findFirst: vi.fn() },
       invoiceSequence: {
-        upsert: jest.fn(),
+        upsert: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('throws NotFoundException when invoice does not exist', async () => {
@@ -140,7 +140,7 @@ describe('invoice-issue.helpers', () => {
           tenantId: 'tenant-1',
           invoiceId: 'inv-not-found',
           snapshotCommit: mockSnapshotCommit as any,
-          domainEventStore: { appendInTx: jest.fn() },
+          domainEventStore: { appendInTx: vi.fn() },
         }),
       ).rejects.toThrow(NotFoundException);
     });
@@ -154,7 +154,7 @@ describe('invoice-issue.helpers', () => {
           tenantId: 'tenant-1',
           invoiceId: 'inv-site-b',
           snapshotCommit: mockSnapshotCommit as any,
-          domainEventStore: { appendInTx: jest.fn() },
+          domainEventStore: { appendInTx: vi.fn() },
         }),
       ).rejects.toThrow(NotFoundException);
 
@@ -171,7 +171,7 @@ describe('invoice-issue.helpers', () => {
     });
 
     it('reloads invoice header and items after lockInvoiceRow before preparing snapshot', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
       const initialDraft = {
         id: 'inv-1',
         tenant_id: 'tenant-1',
@@ -210,7 +210,7 @@ describe('invoice-issue.helpers', () => {
         tenantId: 'tenant-1',
         invoiceId: 'inv-1',
         snapshotCommit: mockSnapshotCommit as any,
-        domainEventStore: { appendInTx: jest.fn() },
+        domainEventStore: { appendInTx: vi.fn() },
       });
 
       expect(mockSnapshotCommit.lockInvoiceRow).toHaveBeenCalledWith(
@@ -290,7 +290,7 @@ describe('invoice-issue.helpers', () => {
         tenantId: 'tenant-1',
         invoiceId: 'inv-1',
         snapshotCommit: mockSnapshotCommit as any,
-        domainEventStore: { appendInTx: jest.fn() },
+        domainEventStore: { appendInTx: vi.fn() },
       });
 
       expect(mockTx.invoice.count).toHaveBeenCalledWith({

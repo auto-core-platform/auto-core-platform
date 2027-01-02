@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { LaborCostRateWriteGuard } from './labor-cost-rate-write.guard.js';

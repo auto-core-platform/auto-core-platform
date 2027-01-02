@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { settleOtherSetAssignment } from './tyre-outbound-checkout-guard.js';
 
@@ -15,8 +16,8 @@ describe('settleOtherSetAssignment (AUT-4162)', () => {
   function tx(other: { id: string } | null) {
     return {
       tyreSetOutboundAssignment: {
-        findFirst: jest.fn().mockResolvedValue(other),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(other),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
   }

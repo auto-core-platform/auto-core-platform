@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { recordEditedBinChange } from './tyre-set-bin-change.js';
 
 const stored = {
@@ -9,13 +9,13 @@ const stored = {
 };
 
 function setup(updatedCount = 1) {
-  const updateMany = jest
+  const updateMany = vi
     .fn<() => Promise<{ count: number }>>()
     .mockResolvedValue({ count: updatedCount });
-  const create = jest
+  const create = vi
     .fn<(args: unknown) => Promise<unknown>>()
     .mockResolvedValue({});
-  const closeMarks = jest
+  const closeMarks = vi
     .fn<(args: unknown) => Promise<unknown>>()
     .mockResolvedValue({ count: 1 });
   const run = (binLabel: string | null | undefined, existing: object = {}) =>

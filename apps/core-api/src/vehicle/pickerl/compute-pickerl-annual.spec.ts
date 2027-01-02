@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computePickerlDue } from './compute-pickerl-due.js';
 import { computePickerlNextSuggestion } from './compute-pickerl-next-suggestion.js';
 

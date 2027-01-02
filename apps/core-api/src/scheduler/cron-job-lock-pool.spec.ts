@@ -1,8 +1,8 @@
-import { jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const poolConstructor = jest.fn();
+const poolConstructor = vi.fn();
 
-jest.unstable_mockModule('pg', () => ({
+vi.doMock('pg', () => ({
   Pool: class {
     constructor(options: unknown) {
       poolConstructor(options);
@@ -16,7 +16,7 @@ jest.unstable_mockModule('pg', () => ({
   },
 }));
 
-jest.unstable_mockModule('../prisma/runtime-database-url.js', () => ({
+vi.doMock('../prisma/runtime-database-url.js', () => ({
   resolveDirectDatabaseUrl: () => 'postgresql://direct.example/db',
 }));
 

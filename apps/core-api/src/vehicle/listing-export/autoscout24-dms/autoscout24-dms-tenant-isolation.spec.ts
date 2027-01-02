@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { VehicleListingDmsProvider } from '@prisma/client';
 import { applyTenantIsolation } from '../../../prisma/tenant-isolation.extension.js';
 import { TenantContextStorage } from '../../../common/services/tenant-context.storage.js';
@@ -21,7 +22,7 @@ function call(
   model: string,
   operation: string,
   args: Record<string, unknown> | undefined,
-  queryFn: jest.Mock,
+  queryFn: Mock,
 ) {
   return applyTenantIsolation.call({}, {}, model, operation, args, queryFn);
 }
@@ -38,7 +39,7 @@ describe('AutoScout24 DMS reads under tenant isolation', () => {
           'VehicleListingPushSettings',
           'findUnique',
           { where: { tenant_id: TENANT_ID } },
-          jest.fn(),
+          vi.fn(),
         ),
       ),
     ).rejects.toThrow(/findUnique/);
@@ -59,7 +60,7 @@ describe('AutoScout24 DMS reads under tenant isolation', () => {
               },
             },
           },
-          jest.fn(),
+          vi.fn(),
         ),
       ),
     ).rejects.toThrow(/findUnique/);
@@ -67,10 +68,10 @@ describe('AutoScout24 DMS reads under tenant isolation', () => {
 
   it('loads push settings via findFirst for assertVehicleListingAs24PushEnabled', async () => {
     process.env.VEHICLE_LISTING_AS24_PUSH_ENABLED = 'true';
-    const query = jest.fn().mockResolvedValue({ as24_dms_push_enabled: true });
+    const query = vi.fn().mockResolvedValue({ as24_dms_push_enabled: true });
     const prisma = {
       vehicleListingPushSettings: {
-        findFirst: jest.fn().mockImplementation(
+        findFirst: vi.fn().mockImplementation(
           (args: Record<string, unknown>) =>
             runWithTenant(() =>
               call('VehicleListingPushSettings', 'findFirst', args, query),
@@ -88,7 +89,7 @@ describe('AutoScout24 DMS reads under tenant isolation', () => {
   });
 
   it('loads sale deactivate settings via findFirst under tenant isolation', async () => {
-    const query = jest.fn().mockResolvedValue({ as24_dms_push_enabled: true });
+    const query = vi.fn().mockResolvedValue({ as24_dms_push_enabled: true });
     const args = {
       where: { tenant_id: TENANT_ID },
       select: { as24_dms_push_enabled: true },
@@ -105,7 +106,7 @@ describe('AutoScout24 DMS reads under tenant isolation', () => {
   });
 
   it('loads DMS sync rows via findFirst with explicit tenant scope', async () => {
-    const query = jest.fn().mockResolvedValue({ id: 'sync-1' });
+    const query = vi.fn().mockResolvedValue({ id: 'sync-1' });
     const args = {
       where: {
         tenant_id: TENANT_ID,

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import type { SignRepairOrderDto } from './dto/workshop-repair-order.dto.js';
 import { WorkshopRepairOrderService } from './workshop-repair-order.service.js';
@@ -91,13 +91,13 @@ function setup(world: World = {}) {
     repair_order_waived_at: null,
     repair_order_waived_by_user_id: null,
   });
-  const create = jest.fn((_args: { data: Record<string, unknown> }) =>
+  const create = vi.fn((_args: { data: Record<string, unknown> }) =>
     Promise.resolve({ id: 'ro1' }),
   );
-  const updateRow = jest.fn((_args: { data: Record<string, unknown> }) =>
+  const updateRow = vi.fn((_args: { data: Record<string, unknown> }) =>
     Promise.resolve({ count: 1 }),
   );
-  const updateOrder = jest.fn((_args: { data: Record<string, unknown> }) =>
+  const updateOrder = vi.fn((_args: { data: Record<string, unknown> }) =>
     Promise.resolve({ count: 1 }),
   );
   const prisma = {
@@ -147,12 +147,12 @@ function setup(world: World = {}) {
     $transaction: (work: (tx: unknown) => unknown) =>
       Promise.resolve(work(prisma)),
   };
-  const audit = jest.fn((_entry: object, _tx: unknown) => Promise.resolve());
+  const audit = vi.fn((_entry: object, _tx: unknown) => Promise.resolve());
   const renderer = {
-    renderRepairOrder: jest.fn(() => Promise.resolve(Buffer.from('%PDF-1'))),
+    renderRepairOrder: vi.fn(() => Promise.resolve(Buffer.from('%PDF-1'))),
   };
   const storage = {
-    publishImmutableObject: jest.fn((_object: object) => Promise.resolve({})),
+    publishImmutableObject: vi.fn((_object: object) => Promise.resolve({})),
   };
   const tenantContext = {
     getTenantId: () => Promise.resolve('t1'),
@@ -179,7 +179,7 @@ function setup(world: World = {}) {
   return { service, create, updateRow, updateOrder, audit, renderer, storage };
 }
 
-jest.setTimeout(30_000);
+vi.setConfig({ testTimeout: 30_000 });
 process.env.INVOICE_PDF_BUCKET ??= 'test-bucket';
 
 const signature = async () =>

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { closingPayload, type PayloadMovement } from './closing-payload.js';
 
 const movement = (

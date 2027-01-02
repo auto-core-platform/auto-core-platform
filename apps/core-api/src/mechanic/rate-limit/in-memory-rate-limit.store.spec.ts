@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InMemoryRateLimitStore } from './in-memory-rate-limit.store.js';
 import type { Clock } from './rate-limit.store.js';
 

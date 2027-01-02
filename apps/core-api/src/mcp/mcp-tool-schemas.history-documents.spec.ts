@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MCP_TOOL_NAMES } from './mcp.constants.js';
 import { encodeMcpCursor, encodeMcpKeysetCursor } from './mcp-output.util.js';
 import {

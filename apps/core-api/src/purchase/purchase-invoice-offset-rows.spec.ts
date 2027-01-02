@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchPurchaseInvoiceOffsetRows,
   payWeekOrder,
@@ -54,8 +54,8 @@ describe('payWeekOrder (AUT-2768)', () => {
 });
 
 describe('fetchPurchaseInvoiceOffsetRows (AUT-2768)', () => {
-  const findMany = jest.fn<(args: unknown) => Promise<unknown[]>>();
-  const count = jest.fn<() => Promise<number>>();
+  const findMany = vi.fn<(args: unknown) => Promise<unknown[]>>();
+  const count = vi.fn<() => Promise<number>>();
   const prisma = { purchaseInvoice: { findMany, count } } as never;
   const query = {
     tenantId: 't1',
@@ -69,7 +69,7 @@ describe('fetchPurchaseInvoiceOffsetRows (AUT-2768)', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     count.mockResolvedValue(7);
   });
 
@@ -106,8 +106,8 @@ describe('fetchPurchaseInvoiceOffsetRows (AUT-2768)', () => {
 
 describe('fetchPurchaseInvoiceOffsetRows with the Skonto deadline sort (AUT-2766)', () => {
   it('WHEN pay_week is active THEN the deadline buckets page the list and keep its filter', async () => {
-    const findMany = jest.fn<(args: unknown) => Promise<unknown[]>>();
-    const count = jest.fn<(args: unknown) => Promise<number>>();
+    const findMany = vi.fn<(args: unknown) => Promise<unknown[]>>();
+    const count = vi.fn<(args: unknown) => Promise<number>>();
     findMany.mockResolvedValue([{ id: 'running' }]);
     count.mockResolvedValue(1);
 

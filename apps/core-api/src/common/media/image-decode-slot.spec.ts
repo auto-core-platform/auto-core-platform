@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import {
   createSingleSlot,
@@ -97,10 +98,10 @@ describe('single slot', () => {
 
   describe('shared wait', () => {
     beforeEach(() => {
-      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+      vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
     });
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     /** Lets `run` wait `ms` for another task and then run for `taskMs`. */
@@ -112,11 +113,11 @@ describe('single slot', () => {
       const other = deferred();
       const running = run('heic', () => other.promise);
       const waited = run('photo', async () => {
-        jest.advanceTimersByTime(taskMs);
+        vi.advanceTimersByTime(taskMs);
         return 'decoded';
       });
       waited.catch(() => undefined);
-      jest.advanceTimersByTime(ms);
+      vi.advanceTimersByTime(ms);
       other.resolve();
       await running;
       return waited;
@@ -156,7 +157,7 @@ describe('withImageDecodeSlot', () => {
   it('lets a large photo wait for a running HEIC conversion', async () => {
     const conversion = deferred();
     const heic = imageDecodeSlot.run('heic', () => conversion.promise);
-    const decode = jest.fn(async () => 'decoded');
+    const decode = vi.fn(async () => 'decoded');
 
     const photo = withImageDecodeSlot(await largePhoto(), decode);
     while (imageDecodeSlot.waitingCount() === 0) {

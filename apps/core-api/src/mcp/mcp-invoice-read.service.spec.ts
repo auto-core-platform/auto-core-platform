@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, Prisma } from '@prisma/client';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
@@ -188,22 +189,22 @@ function build(
   const store = options.store ?? [];
   const prisma = {
     invoice: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(
         async ({ where }: { where: Record<string, unknown> }) =>
           store.find((row) =>
             Object.entries(where).every(([key, value]) => row[key] === value),
           ) ?? null,
       ),
     },
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
-    salesOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
+    salesOrder: { findFirst: vi.fn().mockResolvedValue(null) },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
+    getTenantId: vi.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(options.siteId ?? SITE_A),
+    getSiteId: vi.fn().mockResolvedValue(options.siteId ?? SITE_A),
   };
   const service = new McpInvoiceReadService(
     prisma as unknown as PrismaService,

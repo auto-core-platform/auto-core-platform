@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`customer email templates golden text (AUT-588) renders English estimate-sent copy from locales/en/email.json 1`] = `
+exports[`customer email templates golden text (AUT-588) > renders English estimate-sent copy from locales/en/email.json 1`] = `
 {
   "documentLocale": "en",
   "recipientEmail": "max.muster@example.at",
@@ -22,7 +22,7 @@ Werkstatt Muster",
 }
 `;
 
-exports[`customer email templates golden text (AUT-588) renders German and English order-ready emails from email.json 1`] = `
+exports[`customer email templates golden text (AUT-588) > renders German and English order-ready emails from email.json 1`] = `
 {
   "documentLocale": "de",
   "recipientEmail": "max.muster@example.at",
@@ -44,7 +44,7 @@ Werkstatt Muster",
 }
 `;
 
-exports[`customer email templates golden text (AUT-588) renders German and English order-ready emails from email.json 2`] = `
+exports[`customer email templates golden text (AUT-588) > renders German and English order-ready emails from email.json 2`] = `
 {
   "documentLocale": "en",
   "recipientEmail": "max.muster@example.at",
@@ -66,7 +66,7 @@ Werkstatt Muster",
 }
 `;
 
-exports[`customer email templates golden text (AUT-588) renders German estimate-sent copy from locales/de/email.json 1`] = `
+exports[`customer email templates golden text (AUT-588) > renders German estimate-sent copy from locales/de/email.json 1`] = `
 {
   "documentLocale": "de",
   "recipientEmail": "max.muster@example.at",
@@ -88,7 +88,7 @@ Werkstatt Muster",
 }
 `;
 
-exports[`customer email templates golden text (AUT-588) renders approval confirmation dates from email.json in de and en 1`] = `
+exports[`customer email templates golden text (AUT-588) > renders approval confirmation dates from email.json in de and en 1`] = `
 {
   "documentLocale": "de",
   "recipientEmail": "max.muster@example.at",
@@ -108,7 +108,7 @@ Werkstatt Muster",
 }
 `;
 
-exports[`customer email templates golden text (AUT-588) renders approval confirmation dates from email.json in de and en 2`] = `
+exports[`customer email templates golden text (AUT-588) > renders approval confirmation dates from email.json in de and en 2`] = `
 {
   "documentLocale": "en",
   "recipientEmail": "max.muster@example.at",
@@ -128,7 +128,7 @@ Werkstatt Muster",
 }
 `;
 
-exports[`customer email templates golden text (AUT-588) renders landing demo magic-link emails from email.json 1`] = `
+exports[`customer email templates golden text (AUT-588) > renders landing demo magic-link emails from email.json 1`] = `
 {
   "documentLocale": "de",
   "recipientEmail": "demo@example.com",
@@ -151,7 +151,7 @@ Auto Core Platform",
 }
 `;
 
-exports[`customer email templates golden text (AUT-588) renders landing demo magic-link emails from email.json 2`] = `
+exports[`customer email templates golden text (AUT-588) > renders landing demo magic-link emails from email.json 2`] = `
 {
   "documentLocale": "en",
   "recipientEmail": "demo@example.com",

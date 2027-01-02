@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   PartsReservationKind,
   PartsReservationStatus,
@@ -43,9 +44,9 @@ const slice = (id: string, overrides: Record<string, unknown> = {}) => ({
 
 /** A line of 6 pieces on an order of billing round 1; the slices follow the writes. */
 function setup(order: Order, slices = [slice('a')], lineFound = true) {
-  const updateLine = jest.fn().mockResolvedValue({ count: 1 });
-  const createAudit = jest.fn().mockResolvedValue({});
-  const recordTransactions = jest.fn().mockResolvedValue([]);
+  const updateLine = vi.fn().mockResolvedValue({ count: 1 });
+  const createAudit = vi.fn().mockResolvedValue({});
+  const recordTransactions = vi.fn().mockResolvedValue([]);
   const line = {
     id: 'li-1',
     description: 'Spark plug',
@@ -55,14 +56,14 @@ function setup(order: Order, slices = [slice('a')], lineFound = true) {
     workshop_task: { workshop_order: { purpose: 'CUSTOMER_REPAIR', ...order } },
   };
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    invoice: { findMany: jest.fn().mockResolvedValue([]) },
-    invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
-    storageLocation: { findFirst: jest.fn().mockResolvedValue({ id: 'bin' }) },
-    standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    invoice: { findMany: vi.fn().mockResolvedValue([]) },
+    invoiceItem: { findFirst: vi.fn().mockResolvedValue(null) },
+    storageLocation: { findFirst: vi.fn().mockResolvedValue({ id: 'bin' }) },
+    standardFee: { findFirst: vi.fn().mockResolvedValue(null) },
     auditLog: { create: createAudit },
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         billing_round: 1,
         invoices: (order.invoiceRounds ?? []).map((round) => ({
           billing_round: round,
@@ -71,11 +72,11 @@ function setup(order: Order, slices = [slice('a')], lineFound = true) {
       }),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'task-1' }]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([{ id: 'task-1' }]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopTaskLineItem: {
-      findFirst: jest.fn(({ where }: { where: object }) =>
+      findFirst: vi.fn(({ where }: { where: object }) =>
         Promise.resolve(
           'line_discount_type' in where
             ? { quantity: D(6), line_discount_value: D(30) }
@@ -84,11 +85,11 @@ function setup(order: Order, slices = [slice('a')], lineFound = true) {
               : null,
         ),
       ),
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
       updateMany: updateLine,
     },
     partsReservation: {
-      findMany: jest.fn(({ where }: { where: object }) =>
+      findMany: vi.fn(({ where }: { where: object }) =>
         Promise.resolve(
           slices
             .filter(
@@ -98,7 +99,7 @@ function setup(order: Order, slices = [slice('a')], lineFound = true) {
             .map((row) => ({ ...row })),
         ),
       ),
-      updateMany: jest.fn(
+      updateMany: vi.fn(
         ({
           where,
           data,
@@ -119,7 +120,7 @@ function setup(order: Order, slices = [slice('a')], lineFound = true) {
       ),
     },
     inventoryTransaction: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'row-a',
           seq: 1n,
@@ -144,7 +145,7 @@ function setup(order: Order, slices = [slice('a')], lineFound = true) {
       lineItemId: 'li-1',
       dto: body,
       ledger,
-      valuation: { resolveLastEk: jest.fn() },
+      valuation: { resolveLastEk: vi.fn() },
       atp: {} as never,
     });
   const service = new WorkshopPartLineActionsService(

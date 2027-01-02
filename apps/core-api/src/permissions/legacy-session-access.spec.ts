@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { assertLegacySessionAccess } from './legacy-session-access.js';
 import { OPERATION_TABLE } from './operation-table.js';

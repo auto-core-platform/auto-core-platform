@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
 import {
   getSharedRuntimePool,
@@ -42,7 +43,7 @@ describe('getSharedRuntimePool', () => {
     const first = getSharedRuntimePool();
     getSharedRuntimePool();
 
-    const end = jest.spyOn(first, 'end');
+    const end = vi.spyOn(first, 'end');
 
     await releaseSharedRuntimePool();
     expect(end).not.toHaveBeenCalled();
@@ -57,7 +58,7 @@ describe('getSharedRuntimePool', () => {
     expect(sharedRuntimePoolStats()).toBeUndefined();
 
     const pool = getSharedRuntimePool();
-    const end = jest.spyOn(pool, 'end');
+    const end = vi.spyOn(pool, 'end');
     expect(sharedRuntimePoolStats()).toEqual({ total: 0, idle: 0, waiting: 0 });
 
     await releaseSharedRuntimePool();

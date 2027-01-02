@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotificationEventType } from '@prisma/client';
 import { resolvePushRecipients } from './push-recipients.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
@@ -14,7 +15,7 @@ function setup(options: {
 }) {
   const tx = {
     pushPreference: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValueOnce([
           ...(options.optedIn ?? []).map((user_id) => ({
@@ -31,7 +32,7 @@ function setup(options: {
         ),
     },
     pushRoleDefault: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         ...(options.roleDefaults ?? []).map((role) => ({
           role,
           enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
@@ -40,14 +41,14 @@ function setup(options: {
       ]),
     },
     employee: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(
           (options.employees ?? []).map((user_id) => ({ user_id })),
         ),
     },
     siteMembership: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(
           (options.members ?? []).map((user_id) => ({ user_id })),
@@ -288,7 +289,7 @@ function orderTx(options: {
   ) => (rule?.in?.includes(value) ?? true) && !rule?.notIn?.includes(value);
   return {
     pushPreference: {
-      findMany: jest.fn(async ({ where }) =>
+      findMany: vi.fn(async ({ where }) =>
         where.customized && roleDefaults.length === 0
           ? []
           : optedIn.map((person) => ({
@@ -298,7 +299,7 @@ function orderTx(options: {
       ),
     },
     pushRoleDefault: {
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         roleDefaults.map((role) => ({
           role,
           enabled_events: [NotificationEventType.CUSTOMER_ESTIMATE_DECIDED],
@@ -306,14 +307,14 @@ function orderTx(options: {
       ),
     },
     workshopOrder: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         service_advisor_id: advisor?.id ?? null,
         site: { timezone: 'Europe/Vienna' },
       })),
     },
     employee: {
-      findFirst: jest.fn(async ({ where }) => ({ user_id: `u-${where.id}` })),
-      findMany: jest.fn(async ({ where }) =>
+      findFirst: vi.fn(async ({ where }) => ({ user_id: `u-${where.id}` })),
+      findMany: vi.fn(async ({ where }) =>
         where.OR
           ? people
               .filter((person) =>
@@ -342,10 +343,10 @@ function orderTx(options: {
       ),
     },
     tenantMember: {
-      findFirst: jest.fn(async ({ where }) =>
+      findFirst: vi.fn(async ({ where }) =>
         memberRow('SALES', { id: `m-${where.user_id}` }),
       ),
-      findMany: jest.fn(async ({ where }) =>
+      findMany: vi.fn(async ({ where }) =>
         where.id.in.map((id: string) =>
           memberRow('SALES', {
             id,
@@ -357,7 +358,7 @@ function orderTx(options: {
       ),
     },
     siteMembership: {
-      findMany: jest.fn(async ({ where }) =>
+      findMany: vi.fn(async ({ where }) =>
         byUser(where.user_id.in).map((person) => ({
           user_id: userOf(person),
           site_id: 'site-1',
@@ -365,7 +366,7 @@ function orderTx(options: {
       ),
     },
     pushDevice: {
-      findFirst: jest.fn(async ({ where }) => {
+      findFirst: vi.fn(async ({ where }) => {
         const [person] = byUser([where.user_id]);
         return person && person.device !== false ? { id: 'device-1' } : null;
       }),

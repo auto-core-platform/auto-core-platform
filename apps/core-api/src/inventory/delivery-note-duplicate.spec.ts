@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { Prisma as PrismaValue } from '@prisma/client';
 import {
@@ -21,13 +22,13 @@ function fakeTx(data: {
 }) {
   const tx = {
     inventoryTransaction: {
-      findMany: jest.fn().mockResolvedValue(data.ledger ?? []),
+      findMany: vi.fn().mockResolvedValue(data.ledger ?? []),
     },
     purchaseReceipt: {
-      findMany: jest.fn().mockResolvedValue(data.receipts ?? []),
+      findMany: vi.fn().mockResolvedValue(data.receipts ?? []),
     },
     purchaseOrder: {
-      findFirst: jest.fn().mockResolvedValue(data.order ?? null),
+      findFirst: vi.fn().mockResolvedValue(data.order ?? null),
     },
   };
   return { tx, client: tx as unknown as Prisma.TransactionClient };

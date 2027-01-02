@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readCount } from './inventory-input.js';
 
 describe('readCount (AUT-1198)', () => {

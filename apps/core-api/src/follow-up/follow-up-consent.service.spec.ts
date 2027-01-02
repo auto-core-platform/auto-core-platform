@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { FollowUpConsentService } from './follow-up-consent.service.js';
 import type { RecordGewaehrleistungFollowUpDto } from './follow-up.dto.js';
 
@@ -12,13 +12,13 @@ const TARGET = {
 };
 
 function build(permissions: string[] = ['customer.consent.record']) {
-  const grant = jest
+  const grant = vi
     .fn<(params: unknown) => Promise<void>>()
     .mockResolvedValue(undefined);
-  const revoke = jest
+  const revoke = vi
     .fn<(params: unknown) => Promise<void>>()
     .mockResolvedValue(undefined);
-  const findFirstOrThrow = jest
+  const findFirstOrThrow = vi
     .fn<(args: unknown) => Promise<object>>()
     .mockResolvedValue({ customer_id: 'customer-1', site_id: 'site-1' });
   const tx = { vehicleSale: { findFirstOrThrow } } as never;

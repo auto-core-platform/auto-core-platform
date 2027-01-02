@@ -1,9 +1,9 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ReplenishmentService } from './replenishment.service.js';
 
 describe('ReplenishmentService.findProposals (AUT-3142)', () => {
   it('asks only for articles that may still be ordered, of one tenant and site', async () => {
-    const findMany = jest.fn<(args: object) => Promise<never[]>>();
+    const findMany = vi.fn<(args: object) => Promise<never[]>>();
     findMany.mockResolvedValue([]);
     const service = new ReplenishmentService(
       { catalogItemStockLevel: { findMany } } as never,

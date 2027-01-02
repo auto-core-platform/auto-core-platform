@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import errorsDe from '../../../../locales/de/errors.json' with { type: 'json' };
 import errorsEn from '../../../../locales/en/errors.json' with { type: 'json' };
 import { resolveCustomerCountry } from './customer-import.contact.js';
@@ -41,14 +42,14 @@ describe('customer import: country, e-mail, phone and type (AUT-3489)', () => {
     ['Schweden', 'SE'],
     ['united kingdom', 'GB'],
     ['UK', 'GB'],
-  ])('converts country %p to %s', (input, expected) => {
+  ])('converts country %o to %s', (input, expected) => {
     const result = normalize({ address_country: input });
     expect(result.row?.address_country).toBe(expected);
     expect(result.warnings).toEqual([]);
   });
 
   it.each(['XX', 'ZZ', 'EU', 'Nirgendwo'])(
-    'does not know country %p',
+    'does not know country %o',
     (input) => {
       expect(resolveCustomerCountry(input)).toBeNull();
     },
@@ -64,7 +65,7 @@ describe('customer import: country, e-mail, phone and type (AUT-3489)', () => {
     ['email', 'keineemail', 'email', 'IMPORT_CUSTOMER_EMAIL_INVALID'],
     ['phone', 'kein telefon', 'phone', 'IMPORT_CUSTOMER_PHONE_INVALID'],
   ] as const)(
-    'warns about %s %p and does not store it',
+    'warns about %s %o and does not store it',
     (column, value, field, code) => {
       const result = normalize({ [column]: value });
       expect(result.issues).toEqual([]);
@@ -81,7 +82,7 @@ describe('customer import: country, e-mail, phone and type (AUT-3489)', () => {
     ['SLO', 'SI12345678', false],
     ['SLO', 'SI12345678', true],
   ])(
-    'keeps the UID of unknown country %p (%s, strict: %p)',
+    'keeps the UID of unknown country %o (%s, strict: %o)',
     (country, vatId, strict) => {
       const result = normalize(
         { address_country: country, vat_id: vatId },

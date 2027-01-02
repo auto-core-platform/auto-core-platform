@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   claimPickKey,
@@ -20,12 +21,12 @@ const request = {
 function createTx() {
   return {
     httpIdempotencyKey: {
-      deleteMany: jest.fn(),
-      createMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
-    inventoryTransaction: { findMany: jest.fn() },
+    inventoryTransaction: { findMany: vi.fn() },
   };
 }
 const asTx = (tx: ReturnType<typeof createTx>) =>

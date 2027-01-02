@@ -1,15 +1,15 @@
 import { NotFoundException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { FollowUpCallReasonService } from './follow-up-call-reason.service.js';
 import { CALL_REASONS } from './follow-up.dto.js';
 
 const SALE_ID = '00000000-0000-4000-8000-000000000002';
 
 function build(sale: { id: string; customer_id: string } | null) {
-  const findFirst = jest
+  const findFirst = vi
     .fn<(args: unknown) => Promise<typeof sale>>()
     .mockResolvedValue(sale);
-  const recordTenantMutation = jest
+  const recordTenantMutation = vi
     .fn<(params: unknown) => Promise<void>>()
     .mockResolvedValue(undefined);
   const service = new FollowUpCallReasonService(

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   inspectRuntimeDatabaseUrls,
   logRuntimeDatabaseUrlStatus,
@@ -111,8 +112,8 @@ describe('requireRuntimePooler', () => {
 describe('logRuntimeDatabaseUrlStatus', () => {
   it('logs a credential-free warning for a production mismatch', () => {
     const logger = {
-      log: jest.fn(),
-      warn: jest.fn(),
+      log: vi.fn(),
+      warn: vi.fn(),
     };
 
     logRuntimeDatabaseUrlStatus(
@@ -132,8 +133,8 @@ describe('logRuntimeDatabaseUrlStatus', () => {
 
   it('keeps host fields in the structured event when a URL is invalid', () => {
     const logger = {
-      log: jest.fn(),
-      warn: jest.fn(),
+      log: vi.fn(),
+      warn: vi.fn(),
     };
 
     logRuntimeDatabaseUrlStatus(

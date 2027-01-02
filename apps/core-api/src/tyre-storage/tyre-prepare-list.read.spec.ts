@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   loadPrepareRows,
   localMidnightUtc,
@@ -37,7 +38,7 @@ describe('localMidnightUtc', () => {
 describe('loadPrepareRows customer name (AUT-2493)', () => {
   const prisma = {
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'order-1',
           order_number: 'WO-1',
@@ -54,7 +55,7 @@ describe('loadPrepareRows customer name (AUT-2493)', () => {
       ]),
     },
     tyreSet: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'set-1',
           vehicle_id: 'veh-1',
@@ -65,14 +66,14 @@ describe('loadPrepareRows customer name (AUT-2493)', () => {
         },
       ]),
     },
-    tyreSetEvent: { findMany: jest.fn().mockResolvedValue([]) },
-    tyreSetOutboundAssignment: { findMany: jest.fn().mockResolvedValue([]) },
-    tyreSetPreparation: { findMany: jest.fn().mockResolvedValue([]) },
+    tyreSetEvent: { findMany: vi.fn().mockResolvedValue([]) },
+    tyreSetOutboundAssignment: { findMany: vi.fn().mockResolvedValue([]) },
+    tyreSetPreparation: { findMany: vi.fn().mockResolvedValue([]) },
     tyreMeasurement: {
-      groupBy: jest.fn().mockResolvedValue([]),
-      findMany: jest.fn().mockResolvedValue([]),
+      groupBy: vi.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopAppointmentType: { findFirst: vi.fn().mockResolvedValue(null) },
   };
   const swap = {
     summer_swap_month: 3,
@@ -160,7 +161,7 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
   }) {
     const prisma = {
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'order-1',
             order_number: 'WO-1',
@@ -173,9 +174,9 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
           },
         ]),
       },
-      tyreSet: { findMany: jest.fn().mockResolvedValue(input.stored) },
+      tyreSet: { findMany: vi.fn().mockResolvedValue(input.stored) },
       tyreSetOutboundAssignment: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue(
             input.assigned
@@ -184,7 +185,7 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
           ),
       },
       tyreSetEvent: {
-        findMany: jest.fn(async ({ where }) =>
+        findMany: vi.fn(async ({ where }) =>
           where.event_type && input.gone
             ? [
                 {
@@ -196,12 +197,12 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
             : [],
         ),
       },
-      tyreSetPreparation: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSetPreparation: { findMany: vi.fn().mockResolvedValue([]) },
       tyreMeasurement: {
-        groupBy: jest.fn().mockResolvedValue([]),
-        findMany: jest.fn().mockResolvedValue([]),
+        groupBy: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopAppointmentType: { findFirst: vi.fn().mockResolvedValue(null) },
     };
     const rows = await loadPrepareRows(
       prisma as never,
@@ -293,7 +294,7 @@ describe('loadPrepareRows main list or maybe (AUT-4163)', () => {
   }) {
     const prisma = {
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'order-1',
             order_number: 'WO-1',
@@ -311,7 +312,7 @@ describe('loadPrepareRows main list or maybe (AUT-4163)', () => {
         ]),
       },
       tyreSet: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'set-1',
             vehicle_id: 'veh-1',
@@ -323,7 +324,7 @@ describe('loadPrepareRows main list or maybe (AUT-4163)', () => {
         ]),
       },
       tyreSetOutboundAssignment: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue(
             input.assigned
@@ -332,14 +333,14 @@ describe('loadPrepareRows main list or maybe (AUT-4163)', () => {
           ),
       },
       tyreSetEvent: {
-        findMany: jest.fn(async ({ where }) =>
+        findMany: vi.fn(async ({ where }) =>
           !where.event_type && input.linked
             ? [{ workshop_order_id: 'order-1', tyre_set_id: 'set-1' }]
             : [],
         ),
       },
       tyreSetPreparation: {
-        findMany: jest.fn().mockResolvedValue(
+        findMany: vi.fn().mockResolvedValue(
           input.prepared
             ? [
                 {
@@ -352,11 +353,11 @@ describe('loadPrepareRows main list or maybe (AUT-4163)', () => {
         ),
       },
       tyreMeasurement: {
-        groupBy: jest.fn().mockResolvedValue([]),
-        findMany: jest.fn().mockResolvedValue([]),
+        groupBy: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       workshopAppointmentType: {
-        findFirst: jest.fn().mockResolvedValue({ name: 'Saisonwechsel' }),
+        findFirst: vi.fn().mockResolvedValue({ name: 'Saisonwechsel' }),
       },
     };
     const rows = await loadPrepareRows(
@@ -408,7 +409,7 @@ describe('loadPrepareRows set number and size (AUT-4202)', () => {
     const measuredAt = new Date('2030-01-01T08:00:00Z');
     const prisma = {
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'order-1',
             order_number: 'WO-1',
@@ -421,7 +422,7 @@ describe('loadPrepareRows set number and size (AUT-4202)', () => {
         ]),
       },
       tyreSet: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'set-1',
             number: 'TS-000036',
@@ -434,22 +435,22 @@ describe('loadPrepareRows set number and size (AUT-4202)', () => {
           },
         ]),
       },
-      tyreSetOutboundAssignment: { findMany: jest.fn().mockResolvedValue([]) },
-      tyreSetEvent: { findMany: jest.fn().mockResolvedValue([]) },
-      tyreSetPreparation: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSetOutboundAssignment: { findMany: vi.fn().mockResolvedValue([]) },
+      tyreSetEvent: { findMany: vi.fn().mockResolvedValue([]) },
+      tyreSetPreparation: { findMany: vi.fn().mockResolvedValue([]) },
       tyreMeasurement: {
-        groupBy: jest
+        groupBy: vi
           .fn()
           .mockResolvedValue(
             wheels.length
               ? [{ tyre_set_id: 'set-1', _max: { measured_at: measuredAt } }]
               : [],
           ),
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ tyre_set_id: 'set-1', wheels }]),
       },
-      workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopAppointmentType: { findFirst: vi.fn().mockResolvedValue(null) },
     };
     const rows = await loadPrepareRows(
       prisma as never,

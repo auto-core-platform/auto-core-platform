@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -6,8 +6,8 @@ import {
 import { Prisma, WorkshopTaskStatus } from '@prisma/client';
 
 const executeConsumeReservation =
-  jest.fn<(...args: unknown[]) => Promise<unknown>>();
-jest.unstable_mockModule(
+  vi.fn<(...args: unknown[]) => Promise<unknown>>();
+vi.doMock(
   '../parts-requisition/parts-requisition-lifecycle.helpers.js',
   () => ({ executeConsumeReservation }),
 );
@@ -22,29 +22,29 @@ const LINE_ID = 'line-1';
 
 describe('MechanicPartHandoverService', () => {
   const tx = {
-    invoiceItem: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    invoiceItem: { findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>() },
     workshopTask: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      updateMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     workshopTaskLineItem: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      findMany: jest.fn(async () => []),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findMany: vi.fn(async () => []),
+      updateMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
-    auditLog: { create: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    auditLog: { create: vi.fn<(...args: unknown[]) => Promise<unknown>>() },
     partsReservation: {
-      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
   };
   const prisma = {
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const ledger = {};
   const service = new MechanicPartHandoverService(
     prisma as never,
     {
-      getTenantId: jest
+      getTenantId: vi
         .fn<() => Promise<string>>()
         .mockResolvedValue(TENANT_ID),
     } as never,
@@ -62,7 +62,7 @@ describe('MechanicPartHandoverService', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx.workshopTask.findFirst.mockResolvedValue(assignedTask());
     tx.workshopTaskLineItem.findFirst.mockResolvedValue({ id: LINE_ID });
   });

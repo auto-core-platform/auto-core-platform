@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   I18N_TRANSLATION_BUNDLE_VERSION,
   type DisplayLanguage,
@@ -112,7 +113,7 @@ describe('invoice document golden text', () => {
     [undefined, 'USt-IdNr.'],
     [null, 'USt-IdNr.'],
   ])(
-    'keeps localized German customer VAT labels for seller %p',
+    'keeps localized German customer VAT labels for seller %o',
     (country, label) => {
       const snapshot = createV2Snapshot();
       snapshot.seller!.country_iso = country as never;

@@ -1,18 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recipientRow } from './collective-source.spec.support.js';
 
-// This path is read by jest at run time, before the module under test is loaded.
-jest.unstable_mockModule('../../site/document-retarget.helpers.js', () => ({
-  lockLegalEntityAndAssertActive: jest.fn(async () => undefined),
-  lockSitesBeforeFinanceSettings: jest.fn(async () => undefined),
+// This path is read by Vitest at run time, before the module under test is loaded.
+vi.doMock('../../site/document-retarget.helpers.js', () => ({
+  lockLegalEntityAndAssertActive: vi.fn(async () => undefined),
+  lockSitesBeforeFinanceSettings: vi.fn(async () => undefined),
 }));
 
 const { CollectiveInvoiceRecipientService } =
@@ -39,10 +32,10 @@ function setup(
           vat_id: null,
           ...options.recipient,
         });
-  const reads = <T>(value: T) => jest.fn(async (_args: unknown) => value);
-  const writes = () => jest.fn(async (_args: unknown) => ({ count: 1 }));
+  const reads = <T>(value: T) => vi.fn(async (_args: unknown) => value);
+  const writes = () => vi.fn(async (_args: unknown) => ({ count: 1 }));
   const tx = {
-    $queryRaw: jest.fn(async () => []),
+    $queryRaw: vi.fn(async () => []),
     salesDelivery: { findMany: reads(deliveries), updateMany: writes() },
     salesOrder: { updateMany: writes() },
     salesOrderItem: { count: reads(0) },
@@ -55,7 +48,7 @@ function setup(
     },
   };
   const prisma = {
-    $transaction: jest.fn(async (run: (client: typeof tx) => unknown) =>
+    $transaction: vi.fn(async (run: (client: typeof tx) => unknown) =>
       run(tx),
     ),
     creditNote: {
@@ -66,7 +59,7 @@ function setup(
     },
   };
   const audit = {
-    recordTenantMutation: jest.fn(async (_row: object, _tx: unknown) => {}),
+    recordTenantMutation: vi.fn(async (_row: object, _tx: unknown) => {}),
   };
   const service = new CollectiveInvoiceRecipientService(
     prisma as never,
@@ -81,10 +74,10 @@ const refusal = (code: string) => ({ response: { code } });
 
 describe('CollectiveInvoiceRecipientService (AUT-4541)', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-12-15T10:00:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-15T10:00:00.000Z') });
   });
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('writes the recipient on the orders and the deliveries and logs old and new', async () => {

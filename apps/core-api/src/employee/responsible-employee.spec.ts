@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   EMPLOYEE_IDS_PATTERN,
   PERSON_IDS_PATTERN,
@@ -32,7 +33,7 @@ describe('person filter (AUT-4906)', () => {
   describe('resolveOwnPersonFilter', () => {
     const user = { userId: 'u-1', email: 'eva@example.com' };
     const resolve = (employee: { id: string } | null, value: string) => {
-      const findFirst = jest.fn().mockResolvedValue(employee);
+      const findFirst = vi.fn().mockResolvedValue(employee);
       const result = resolveOwnPersonFilter(
         { employee: { findFirst } } as never,
         user,
@@ -62,7 +63,7 @@ describe('person filter (AUT-4906)', () => {
 
 describe('assertActiveEmployee (AUT-4906)', () => {
   const check = (found: number) => {
-    const count = jest.fn().mockResolvedValue(found);
+    const count = vi.fn().mockResolvedValue(found);
     const result = assertActiveEmployee(
       { employee: { count } } as never,
       'tenant-1',

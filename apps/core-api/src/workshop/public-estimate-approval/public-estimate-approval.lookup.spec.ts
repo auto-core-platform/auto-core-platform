@@ -1,8 +1,9 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PublicEstimateApprovalLookup } from './public-estimate-approval.lookup.js';
 
 describe('PublicEstimateApprovalLookup', () => {
   it('only finds tokens of active tenants', async () => {
-    const findFirst = jest.fn().mockResolvedValue(null);
+    const findFirst = vi.fn().mockResolvedValue(null);
     const lookup = new PublicEstimateApprovalLookup({
       workshopEstimateApprovalToken: { findFirst },
     } as never);

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   diffDraftLines,
   executeRegenerateDraftInvoice,
@@ -182,7 +182,7 @@ describe('withDraftDiscount (AUT-4354)', () => {
 describe('executeRegenerateDraftInvoice estimate gate (AUT-3894)', () => {
   it('refuses a never approved estimate without limit cover or a recorded reason', async () => {
     const find = (value: unknown) =>
-      jest.fn<() => Promise<unknown>>().mockResolvedValue(value);
+      vi.fn<() => Promise<unknown>>().mockResolvedValue(value);
     const tx = {
       $queryRaw: find([{ id: 'inv-1' }]),
       invoice: {
@@ -211,7 +211,7 @@ describe('executeRegenerateDraftInvoice estimate gate (AUT-3894)', () => {
         }),
       },
       auditLog: { findFirst: find(null) },
-      invoiceItem: { deleteMany: jest.fn() },
+      invoiceItem: { deleteMany: vi.fn() },
     };
 
     await expect(

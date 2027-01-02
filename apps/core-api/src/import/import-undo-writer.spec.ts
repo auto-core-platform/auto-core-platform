@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import type { CustomerPhone } from '../customer/customer-phones.js';
 import { restoreUpdatedEntity } from './import-undo-writer.js';
@@ -6,15 +7,15 @@ const WORK: CustomerPhone = { phone: '0316 555', kind: 'WORK', note: null };
 
 async function restoreCustomer(snapshot: Record<string, unknown>) {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     customer: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         phone: '0664 1234567',
         phone_kind: 'MOBILE',
         phone_note: null,
         further_phones: [WORK],
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   await restoreUpdatedEntity(

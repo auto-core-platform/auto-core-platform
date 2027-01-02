@@ -1,18 +1,27 @@
 import { Logger } from '@nestjs/common';
-import { jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+  type MockedFunction,
+} from 'vitest';
 import { ImportRecoveryService } from './import-recovery.service.js';
 import type { ImportWorkerService } from './import-worker.service.js';
 
 describe('ImportRecoveryService', () => {
-  let warnSpy: jest.SpiedFunction<Logger['warn']>;
-  let recoverStaleJobs: jest.MockedFunction<
+  let warnSpy: MockInstance<Logger['warn']>;
+  let recoverStaleJobs: MockedFunction<
     ImportWorkerService['recoverStaleJobs']
   >;
   let service: ImportRecoveryService;
 
   beforeEach(() => {
-    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-    recoverStaleJobs = jest.fn();
+    warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    recoverStaleJobs = vi.fn();
     service = new ImportRecoveryService({
       recoverStaleJobs,
     } as unknown as ImportWorkerService);

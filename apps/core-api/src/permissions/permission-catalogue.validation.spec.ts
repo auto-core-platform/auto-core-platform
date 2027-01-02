@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   PERMISSION_CATALOGUE,
   PERMISSION_CATALOGUE_VERSION,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { loadAccountingExportCandidates } from './accounting-export-candidates.js';
 import {
@@ -155,22 +156,22 @@ const creditNotes = [creditRecord('cn-v2-de', 'CN-2026-0001')];
 
 function prismaFixture(): PrismaService {
   return {
-    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
-    invoice: { findMany: jest.fn().mockResolvedValue(invoices) },
-    creditNote: { findMany: jest.fn().mockResolvedValue(creditNotes) },
-    invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
-    inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-    vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
-    site: { findMany: jest.fn().mockResolvedValue([]) },
-    vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
-    vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
-    payment: { findMany: jest.fn().mockResolvedValue([]) },
-    purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
-    legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-    accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+    invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
+    invoice: { findMany: vi.fn().mockResolvedValue(invoices) },
+    creditNote: { findMany: vi.fn().mockResolvedValue(creditNotes) },
+    invoiceWriteOff: { findMany: vi.fn().mockResolvedValue([]) },
+    inventoryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+    vendorCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+    site: { findMany: vi.fn().mockResolvedValue([]) },
+    vehiclePurchase: { findMany: vi.fn().mockResolvedValue([]) },
+    vehiclePurchasePayment: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleTradeInRevaluation: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleSale: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleLedgerEntry: { findMany: vi.fn().mockResolvedValue([]) },
+    payment: { findMany: vi.fn().mockResolvedValue([]) },
+    purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
+    legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+    accountingExport: { findMany: vi.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
 }
 

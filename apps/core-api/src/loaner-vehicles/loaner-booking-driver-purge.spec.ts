@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { purgeExpiredLoanerBookingDrivers } from './loaner-booking-driver-purge.js';
 
 const now = new Date();
@@ -7,8 +8,8 @@ function prismaWith(notes: {
   damage_notes_out: string | null;
   damage_notes_in: string | null;
 }) {
-  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-  const findMany = jest
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+  const findMany = vi
     .fn()
     .mockResolvedValueOnce([{ id: 'b1', ...notes }])
     .mockResolvedValue([]);

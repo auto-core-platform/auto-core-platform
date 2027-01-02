@@ -1,5 +1,5 @@
 import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiRootModule } from '../../api-root.module.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { PermissionResolver } from '../../permissions/permission-resolver.js';
@@ -30,7 +30,7 @@ const reads = Object.keys(READS) as HandlerName[];
 function canActivate(role: LegacyRole, handler: HandlerName): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(memberRow(role)),
     },

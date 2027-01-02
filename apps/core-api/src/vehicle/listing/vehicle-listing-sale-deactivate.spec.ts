@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   VehicleListingDesiredState,
   VehicleListingExportState,
@@ -56,7 +57,7 @@ describe('deactivateVehicleListingsOnSale', () => {
     desired_state?: VehicleListingDesiredState;
   }[]) => {
     const channelUpdates: unknown[] = [];
-    const listingFindFirst = jest.fn().mockResolvedValue(
+    const listingFindFirst = vi.fn().mockResolvedValue(
       channels.length === 0
         ? null
         : {
@@ -73,13 +74,13 @@ describe('deactivateVehicleListingsOnSale', () => {
     return {
       channelUpdates,
       vehiclePurchase: {
-        findFirst: jest.fn().mockResolvedValue({ id: stockPurchaseId }),
+        findFirst: vi.fn().mockResolvedValue({ id: stockPurchaseId }),
       },
       vehicleListing: {
         findFirst: listingFindFirst,
       },
       vehicleListingChannel: {
-        update: jest.fn().mockImplementation(async ({ data }) => {
+        update: vi.fn().mockImplementation(async ({ data }) => {
           channelUpdates.push(data);
           return {};
         }),

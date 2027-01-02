@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { Prisma, PurchaseOrderStatus } from '@prisma/client';
 import { isOpen, walkChain } from './supplier-e-invoice-match.loader.js';
 

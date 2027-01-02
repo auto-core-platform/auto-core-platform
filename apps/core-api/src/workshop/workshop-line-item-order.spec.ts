@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
 import { ORDER_FOR_ESTIMATE_SELECT } from './workshop-estimate-order.select.js';
 import { buildOrderDetailInclude, ORDER_WITH_RELATIONS } from './workshop-intake-query.helpers.js';
@@ -17,7 +18,7 @@ describe('workshop line item capture order (AUT-1934)', () => {
   });
 
   it('stamps strictly increasing createdAt in submitted order', async () => {
-    const createMany = jest.fn().mockResolvedValue({ count: 3 });
+    const createMany = vi.fn().mockResolvedValue({ count: 3 });
     const tx = { workshopTaskLineItem: { createMany } };
     const item = (itemNo: string) => ({
       type: 'LABOR' as const,

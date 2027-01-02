@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { ExecutionContext, CallHandler, HttpException, HttpStatus } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
 import { HttpLoggingInterceptor } from './http-logging.interceptor.js';
@@ -5,25 +14,25 @@ import { TenantContextStorage } from '../services/tenant-context.storage.js';
 
 describe('HttpLoggingInterceptor', () => {
   let interceptor: HttpLoggingInterceptor;
-  let mockLoggerLog: jest.SpyInstance;
-  let mockLoggerWarn: jest.SpyInstance;
-  let mockLoggerError: jest.SpyInstance;
+  let mockLoggerLog: MockInstance;
+  let mockLoggerWarn: MockInstance;
+  let mockLoggerError: MockInstance;
 
   beforeEach(() => {
     interceptor = new HttpLoggingInterceptor();
-    mockLoggerLog = jest
+    mockLoggerLog = vi
       .spyOn((interceptor as any).logger, 'log')
       .mockImplementation(() => undefined);
-    mockLoggerWarn = jest
+    mockLoggerWarn = vi
       .spyOn((interceptor as any).logger, 'warn')
       .mockImplementation(() => undefined);
-    mockLoggerError = jest
+    mockLoggerError = vi
       .spyOn((interceptor as any).logger, 'error')
       .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   function createMockExecutionContext(options: {

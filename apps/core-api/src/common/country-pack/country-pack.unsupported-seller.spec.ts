@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { LegalEntityCountry } from '@prisma/client';
 import { defaultProfileCodeForCountry } from '../../finance/accounting-profile/accounting-profile.codes.js';
 import { computeSellerReadiness } from '../../site/legal-entity-readiness.js';

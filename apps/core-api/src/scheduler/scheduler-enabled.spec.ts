@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isSchedulerEnabled } from './scheduler-enabled.js';
 
 describe('isSchedulerEnabled', () => {

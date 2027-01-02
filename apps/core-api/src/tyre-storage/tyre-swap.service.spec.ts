@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { TyreSwapService } from './tyre-swap.service.js';
 
 const OUTGOING = '11111111-1111-4111-8111-111111111111';
@@ -7,9 +7,9 @@ const INCOMING = '22222222-2222-4222-8222-222222222222';
 function setup() {
   const write = () => Promise.resolve({ id: 'created' });
   const tyreStorage = {
-    planLocationEvent: jest.fn((..._args: unknown[]) => Promise.resolve(write)),
-    planSetCreate: jest.fn((..._args: unknown[]) => Promise.resolve(write)),
-    findOne: jest.fn((id: string) => Promise.resolve({ id })),
+    planLocationEvent: vi.fn((..._args: unknown[]) => Promise.resolve(write)),
+    planSetCreate: vi.fn((..._args: unknown[]) => Promise.resolve(write)),
+    findOne: vi.fn((id: string) => Promise.resolve({ id })),
   };
   const prisma = {
     $transaction: (run: (tx: object) => unknown) =>

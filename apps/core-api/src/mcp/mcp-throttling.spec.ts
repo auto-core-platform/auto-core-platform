@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import { MCP_THROTTLER_OPTIONS, isMcpRequest } from './mcp-throttling.js';
 

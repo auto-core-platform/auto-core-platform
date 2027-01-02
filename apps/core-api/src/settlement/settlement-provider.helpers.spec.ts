@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { FiscalRegisterEnv, PaymentStatus } from '@prisma/client';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
@@ -18,10 +19,10 @@ describe('assertProductiveReceiptEnv', () => {
 
 describe('markFiscalReceiptUnknown', () => {
   it('skips payment updates when touchPayment is false', async () => {
-    const paymentUpdate = jest.fn();
+    const paymentUpdate = vi.fn();
     await markFiscalReceiptUnknown(
       {
-        fiscalReceipt: { update: jest.fn() },
+        fiscalReceipt: { update: vi.fn() },
         payment: { update: paymentUpdate },
       } as never,
       {
@@ -35,10 +36,10 @@ describe('markFiscalReceiptUnknown', () => {
   });
 
   it('updates payment to UNKNOWN by default', async () => {
-    const paymentUpdate = jest.fn();
+    const paymentUpdate = vi.fn();
     await markFiscalReceiptUnknown(
       {
-        fiscalReceipt: { update: jest.fn() },
+        fiscalReceipt: { update: vi.fn() },
         payment: { update: paymentUpdate },
       } as never,
       {

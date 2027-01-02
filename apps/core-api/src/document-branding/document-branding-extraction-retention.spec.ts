@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   startDerivedLogoGraceIfUnreferenced,
   startDraftSourceGraceIfUnreferenced,
@@ -9,10 +10,10 @@ describe('startDerivedLogoGraceIfUnreferenced', () => {
 
   beforeEach(() => {
     tx = {
-      documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-      invoiceBrandAssetReference: { findFirst: jest.fn().mockResolvedValue(null) },
-      documentBrandExtraction: { findFirst: jest.fn().mockResolvedValue(null) },
-      documentBrandAsset: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+      invoiceBrandAssetReference: { findFirst: vi.fn().mockResolvedValue(null) },
+      documentBrandExtraction: { findFirst: vi.fn().mockResolvedValue(null) },
+      documentBrandAsset: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
   });
 
@@ -64,11 +65,11 @@ describe('startDraftSourceGraceIfUnreferenced', () => {
 
   beforeEach(() => {
     tx = {
-      documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-      documentBrandExtraction: { findFirst: jest.fn().mockResolvedValue(null) },
+      documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+      documentBrandExtraction: { findFirst: vi.fn().mockResolvedValue(null) },
       documentBrandAsset: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
   });

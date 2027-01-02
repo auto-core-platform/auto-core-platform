@@ -59,20 +59,21 @@ test('every test that scans folders has a rule', () => {
 })
 
 test('ESLint config: its architecture tests', () => {
-  assertPlanned(['apps/core-api/eslint.config.mjs'], 'api-test', [
+  assertPlanned(['apps/core-api/eslint.config.mjs'], 'api-test-related', [
     'scripts/backend-ci-eslint.spec.ts',
     'scripts/eslint-architecture.spec.ts',
     'scripts/eslint-fast-config.spec.ts',
     'scripts/eslint-production-files.spec.ts',
+    'scripts/eslint-vitest-rules.spec.ts',
   ])
 })
 
 test('permissions: all permission tests, also the ones that load the complete API', () => {
   const plan = planVerify(['apps/core-api/src/permissions/route-inventory.ts'])
-  const { extraArgs } = plan.groups.flat().find((command) => command.name === 'api-test')
+  const { extraArgs } = plan.groups.flat().find((command) => command.name === 'api-test-related')
   assert.ok(extraArgs.includes('src/permissions/permission-coverage.spec.ts'))
   assert.ok(extraArgs.includes('src/permissions/decision-matrix.spec.ts'))
-  assert.ok(!extraArgs.includes('--testPathIgnorePatterns'))
+  assert.ok(!extraArgs.some((argument) => argument.startsWith('--exclude')))
 })
 
 test('Prisma: tenant isolation, raw SQL and the generated client', () => {
@@ -80,15 +81,15 @@ test('Prisma: tenant isolation, raw SQL and the generated client', () => {
   const isolation = ['src/prisma/tenant-isolation-raw-sql.spec.ts', 'src/prisma/tenant-isolation.extension.spec.ts']
   assert.equal(namesOf(schema)[0], 'prisma-generate')
   assert.ok(namesOf(schema).includes('lint:prisma-tenant@core-api'))
-  assertPlanned(schema, 'api-test', [...isolation, 'src/prisma/tenant-composite-fk-guard.spec.ts'])
-  assertPlanned(['apps/core-api/src/prisma/tenant-isolation.extension.ts'], 'api-test', isolation)
+  assertPlanned(schema, 'api-test-related', [...isolation, 'src/prisma/tenant-composite-fk-guard.spec.ts'])
+  assertPlanned(['apps/core-api/src/prisma/tenant-isolation.extension.ts'], 'api-test-related', isolation)
 })
 
 test('controllers, DTOs and MCP: route guards and the API contract', () => {
   const controller = ['apps/core-api/src/customer/customer.controller.ts']
-  assertPlanned(controller, 'api-test', ['src/customer/customer.controller.ts', 'src/permissions/permission-coverage.spec.ts'])
+  assertPlanned(controller, 'api-test-related', ['src/customer/customer.controller.ts', 'src/permissions/permission-coverage.spec.ts'])
   for (const name of ['openapi', 'api-types-of-web']) assert.ok(namesOf(controller).includes(name), name)
-  assertPlanned(['apps/core-api/src/mcp/mcp.controller.ts'], 'api-test', [
+  assertPlanned(['apps/core-api/src/mcp/mcp.controller.ts'], 'api-test-related', [
     'src/mcp/mcp-docs-coverage.contract.spec.ts',
     'src/permissions/mcp-tool-role-parity.spec.ts',
   ])
@@ -96,15 +97,14 @@ test('controllers, DTOs and MCP: route guards and the API contract', () => {
 
 test('services: related tests and source guards, without the specs that load the complete API', () => {
   const file = 'apps/core-api/src/customer/customer.service.ts'
-  assertPlanned([file], 'api-test', ['--findRelatedTests', 'src/customer/customer.service.ts', 'src/prisma/tenant-isolation-raw-sql.spec.ts'])
-  const planned = argumentsOf([file], 'api-test')
-  const ignored = planned.slice(planned.indexOf('--testPathIgnorePatterns'))
-  assert.ok(ignored.includes('src/permissions/permission-coverage.spec.ts'))
+  assertPlanned([file], 'api-test-related', ['src/customer/customer.service.ts', 'src/prisma/tenant-isolation-raw-sql.spec.ts'])
+  const planned = argumentsOf([file], 'api-test-related')
+  assert.ok(planned.includes('--exclude=src/permissions/permission-coverage.spec.ts'))
   assert.match(planVerify([file]).leftToCi.join(), /specs that load the complete API/)
 })
 
 test('workflows and frontend files', () => {
-  assertPlanned(['.github/workflows/build.yaml'], 'api-test', ['scripts/backend-ci-eslint.spec.ts'])
+  assertPlanned(['.github/workflows/build.yaml'], 'api-test-related', ['scripts/backend-ci-eslint.spec.ts'])
   assert.ok(namesOf(['.github/workflows/build.yaml']).includes('ci-path-filter:test'))
   const component = ['apps/core-web/src/components/AddItemDialog.tsx']
   assertPlanned(component, 'web-test-related', ['src/components/AddItemDialog.tsx', 'src/features/actions/registry-parity.test.ts'])
@@ -120,11 +120,11 @@ test('files that most of the app uses are left to CI by name', () => {
 
 test('cheap checks come first, --quick leaves out the slow ones, no change means no check', () => {
   const file = ['apps/core-api/src/customer/customer.service.ts']
-  const order = ['api-format', 'api-test', 'api-lint', 'api-types', 'api-types-spec', 'fallow'].map((name) => namesOf(file).indexOf(name))
+  const order = ['api-format', 'api-test-related', 'api-lint', 'api-types', 'api-types-spec', 'fallow'].map((name) => namesOf(file).indexOf(name))
   assert.ok(!order.includes(-1))
   assert.deepEqual(order, order.toSorted((a, b) => a - b))
   const quick = namesOf(file, { quick: true })
-  assert.ok(quick.includes('api-test') && quick.includes('api-lint-fast'))
+  assert.ok(quick.includes('api-test-related') && quick.includes('api-lint-fast'))
   for (const slow of ['api-lint', 'api-types', 'fallow']) assert.ok(!quick.includes(slow), slow)
   assert.deepEqual(planVerify([]), { groups: [], leftToCi: [] })
 })
@@ -156,12 +156,12 @@ test('Windows leaves out the tests that need bash or python3 and says so', () =>
 test('error catalog, texts, templates and test helpers select their specs', () => {
   assert.ok(namesOf(['apps/core-api/src/common/errors/catalog/workshop.json']).includes('error-codes:check'))
   const locale = ['locales/de/pdf.json']
-  assertPlanned(locale, 'api-test', ['src/vehicle-stock/kaufvertrag/kaufvertrag-pdf.document.spec.ts'])
+  assertPlanned(locale, 'api-test-related', ['src/vehicle-stock/kaufvertrag/kaufvertrag-pdf.document.spec.ts'])
   assert.match(planVerify(locale).leftToCi.join(), /locales\/de\/pdf\.json/)
-  assertPlanned(['apps/core-api/src/pdf-typst/assets/templates/standard-v1/brand.typ'], 'api-test', ['src/pdf-typst/typst-compile.spec.ts'])
-  const helper = argumentsOf(['apps/core-api/test/support/supplier-e-invoice-samples.ts'], 'api-test')
+  assertPlanned(['apps/core-api/src/pdf-typst/assets/templates/standard-v1/brand.typ'], 'api-test-related', ['src/pdf-typst/typst-compile.spec.ts'])
+  const helper = argumentsOf(['apps/core-api/test/support/supplier-e-invoice-samples.ts'], 'api-test-related')
   assert.ok(helper.some((file) => file.startsWith('src/e-invoice/inbound/')), helper.join())
-  assert.match(planVerify(['apps/core-api/test/jest-esm-setup.ts']).leftToCi.join(), /jest-esm-setup/)
+  assert.match(planVerify(['apps/core-api/test/vitest-setup.ts']).leftToCi.join(), /vitest-setup/)
 })
 
 test('packages and compiler options start the type checks, unknown files are named', () => {

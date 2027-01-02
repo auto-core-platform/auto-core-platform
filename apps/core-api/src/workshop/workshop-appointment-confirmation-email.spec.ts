@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildAppointmentConfirmationEmail } from './workshop-appointment-confirmation-email.js';
 
 const base = {

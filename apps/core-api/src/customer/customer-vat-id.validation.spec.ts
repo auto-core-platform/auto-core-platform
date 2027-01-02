@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   assertCustomerVatIdFormat,
@@ -19,7 +20,7 @@ describe('customer-vat-id.validation', () => {
 
   describe('assertCustomerVatIdFormat', () => {
     it.each(['CH', null, undefined, '', '  '])(
-      'bypasses invalid VAT for country %p',
+      'bypasses invalid VAT for country %o',
       (country) => {
         expect(() =>
           assertCustomerVatIdFormat(country, 'invalid'),

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-/** AUT-4788: own money rounding in the web may only get fewer (the API side runs the same check in Jest). */
+/** AUT-4788: own money rounding in the web may only get fewer (a unit test of the API runs the same check). */
 const REPO = join(__dirname, '..', '..', '..')
 
 function check(...args: string[]) {

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { SignatureRequest } from '@prisma/client';
 import {
@@ -35,20 +36,20 @@ function request(extra: Partial<SignatureRequest> = {}): SignatureRequest {
 function create(row: SignatureRequest | null, claimed = 1) {
   const tx = {
     signatureRequest: {
-      findFirst: jest.fn().mockResolvedValue(row),
-      updateMany: jest.fn().mockResolvedValue({ count: claimed }),
-      findFirstOrThrow: jest.fn().mockResolvedValue(row),
+      findFirst: vi.fn().mockResolvedValue(row),
+      updateMany: vi.fn().mockResolvedValue({ count: claimed }),
+      findFirstOrThrow: vi.fn().mockResolvedValue(row),
     },
   };
-  const queueSigningLink = jest.fn().mockResolvedValue('outbox-1');
-  const recordEvent = jest.fn();
+  const queueSigningLink = vi.fn().mockResolvedValue('outbox-1');
+  const recordEvent = vi.fn();
   const service = new SignatureReminderService(
     { $transaction: (fn: (t: unknown) => unknown) => fn(tx) } as never,
     { requireKek: () => KEK } as never,
     { find: () => ({ queueSigningLink }) } as never,
     { recordEvent } as never,
   );
-  const authorize = jest.fn();
+  const authorize = vi.fn();
   const remind = () =>
     service.remind('req-1', 'tenant-1', authorize, 'u1', NOW);
   return { tx, queueSigningLink, recordEvent, authorize, remind };

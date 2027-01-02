@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import {
   CostBearer,
@@ -78,7 +79,7 @@ function setup(opts: {
   let seq = 0;
   const tx = {
     warrantyClaimLine: {
-      findMany: jest.fn(
+      findMany: vi.fn(
         async ({
           where,
         }: {
@@ -99,21 +100,21 @@ function setup(opts: {
       ),
     },
     warrantyBrandSetting: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         config: { invoicePerClaim: opts.invoicePerClaim === true },
       }),
     },
-    workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(opts.order) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopEstimate: { findFirst: vi.fn().mockResolvedValue(null) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(opts.order) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
     financeSettings: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ split_invoicing_enabled: opts.splitEnabled }),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'site-1',
         legal_entity_id: 'le-1',
         legal_entity: opts.shopSupplies
@@ -127,9 +128,9 @@ function setup(opts: {
           : null,
       }),
     },
-    legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
+    legalEntity: { findFirst: vi.fn().mockResolvedValue(null) },
     costBearerPayer: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         // A payer of the fixture serves warranty and goodwill alike.
         (opts.payers ?? []).flatMap((payer) =>
           [CostBearer.WARRANTY, CostBearer.GOODWILL].map((cost_bearer) => ({
@@ -140,11 +141,11 @@ function setup(opts: {
         ),
       ),
     },
-    vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
-    warrantyApprovalRequest: { findMany: jest.fn().mockResolvedValue([]) },
-    customer: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
+    warrantyApprovalRequest: { findMany: vi.fn().mockResolvedValue([]) },
+    customer: { findMany: vi.fn().mockResolvedValue([]) },
     invoice: {
-      create: jest.fn(async ({ data }: { data: CreateData }) => ({
+      create: vi.fn(async ({ data }: { data: CreateData }) => ({
         id: `inv-${++seq}`,
         snapshot: null,
         ...data,
@@ -513,7 +514,7 @@ describe('executeCreateDraftInvoice split invoicing (AUT-640)', () => {
     ['2', '100', '50', '100.00', '80.00'],
     ['1.5', '99.99', '33.33', '49.99', '80.00'],
   ])(
-    'flag ON: a goodwill labor line with a share is billed at the shop price to the customer and at the payer rate to the goodwill payer (%s h x %s at %s %%)',
+    'flag ON: a goodwill labor line with a share is billed at the shop price to the customer and at the payer rate to the goodwill payer (%s h x %s at %s %)',
     async (hours, price, share, customerNet, goodwillNet) => {
       const wo = order({
         tasks: [
@@ -684,7 +685,7 @@ describe('two payers of one cost bearer (AUT-4587)', () => {
         payers: [manufacturer],
       });
       tx.vehicleParty.findMany.mockResolvedValue(
-        providers.map((customer_id) => ({ customer_id })) as never,
+        providers.map((customer_id) => ({ customer_id })),
       );
       await run();
       expect(

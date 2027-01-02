@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InventoryPriceOperationState } from '@prisma/client';
 
-const mockCaptureCheckIn = jest.fn<(...args: unknown[]) => string>();
-const mockCaptureMessage = jest.fn<(...args: unknown[]) => string>();
+const mockCaptureCheckIn = vi.fn<(...args: unknown[]) => string>();
+const mockCaptureMessage = vi.fn<(...args: unknown[]) => string>();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   captureCheckIn: mockCaptureCheckIn,
   captureMessage: mockCaptureMessage,
 }));
@@ -20,36 +20,36 @@ const { testUuidV7At } = await import('./guarded-price.test-keys.js');
 
 function createServiceMocks() {
   const tx = {
-    $executeRaw: jest.fn(async () => 0),
-    $queryRaw: jest.fn(async () => [] as Array<{ id: string }>),
+    $executeRaw: vi.fn(async () => 0),
+    $queryRaw: vi.fn(async () => [] as Array<{ id: string }>),
     inventoryPriceOperation: {
-      updateMany: jest.fn(async () => ({ count: 0 })),
+      updateMany: vi.fn(async () => ({ count: 0 })),
     },
   };
 
   const prisma = {
-    $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
+    $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
       fn(tx),
     ),
     inventoryPriceOperation: {
-      findMany: jest.fn(async () => []),
-      deleteMany: jest.fn(async () => ({ count: 0 })),
-      count: jest.fn(async () => 0),
+      findMany: vi.fn(async () => []),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+      count: vi.fn(async () => 0),
     },
   };
 
   const systemPrisma = {
-    withCronJobLock: jest.fn(async (_name: string, fn: () => Promise<void>) => {
+    withCronJobLock: vi.fn(async (_name: string, fn: () => Promise<void>) => {
       await fn();
       return true;
     }),
     tenant: {
-      findMany: jest.fn(async () => [{ id: 'tenant-1' }]),
+      findMany: vi.fn(async () => [{ id: 'tenant-1' }]),
     },
   };
 
   const requestContext = {
-    runAsWorker: jest.fn(
+    runAsWorker: vi.fn(
       async (_tenantId: string, fn: () => Promise<unknown>) => fn(),
     ),
   };

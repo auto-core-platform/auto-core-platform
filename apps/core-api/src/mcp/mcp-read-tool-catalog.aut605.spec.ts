@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   MCP_READ_TOOL_NAMES,
   MCP_WRITE_TOOL_NAMES,

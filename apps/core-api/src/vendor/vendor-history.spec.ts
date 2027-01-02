@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { toVendorHistory, type VendorHistoryRow } from './vendor-history.js';
 
 const IBAN = 'AT611904300234573201';

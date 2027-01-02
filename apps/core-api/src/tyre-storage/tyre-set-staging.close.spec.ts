@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { TyreSetEventType } from '@prisma/client';
 import { closePreparationsOnPlacing } from './tyre-set-staging.close.js';
 
 const AT = new Date('2030-03-05T08:00:00Z');
 
 function close(eventType: TyreSetEventType) {
-  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   return closePreparationsOnPlacing(
     { tyreSetPreparation: { updateMany } } as never,
     { tenantId: 't1', tyreSetId: 'set-1', eventType, userId: 'u1', at: AT },

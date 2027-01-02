@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isWarrantyOrder } from './workshop-board-warranty.js';
 
 describe('isWarrantyOrder (AUT-3741)', () => {

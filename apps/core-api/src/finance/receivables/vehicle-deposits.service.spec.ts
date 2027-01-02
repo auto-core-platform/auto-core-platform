@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { VehicleDepositsService } from './vehicle-deposits.service.js';
@@ -6,14 +6,14 @@ import { VehicleDepositsService } from './vehicle-deposits.service.js';
 function setup(updated: number, existing: { id: string } | null) {
   const prisma = {
     tenantMember: {
-      findFirst: jest.fn(() => Promise.resolve({ user_id: 'u1' })),
+      findFirst: vi.fn(() => Promise.resolve({ user_id: 'u1' })),
     },
     siteMembership: {
-      findMany: jest.fn(() => Promise.resolve([{ site_id: 's1' }])),
+      findMany: vi.fn(() => Promise.resolve([{ site_id: 's1' }])),
     },
     vehicleDeposit: {
-      updateMany: jest.fn(() => Promise.resolve({ count: updated })),
-      findFirst: jest.fn(() => Promise.resolve(existing)),
+      updateMany: vi.fn(() => Promise.resolve({ count: updated })),
+      findFirst: vi.fn(() => Promise.resolve(existing)),
     },
   };
   const tenant = {
@@ -75,7 +75,7 @@ describe('the open deposit list (AUT-4688)', () => {
   it('marks cash and card at an ACP register site as outside the register', async () => {
     const { service, prisma } = setup(0, null);
     Object.assign(prisma.vehicleDeposit, {
-      findMany: jest.fn(() =>
+      findMany: vi.fn(() =>
         Promise.resolve([
           row('CASH', 'REQUIRED_ACP_TSE'),
           row('CARD', 'REQUIRED_ACP_RKSV'),

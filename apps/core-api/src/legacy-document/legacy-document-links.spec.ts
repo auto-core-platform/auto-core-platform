@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   loadLegacyCorrectionLinks,
@@ -22,7 +23,7 @@ const invoice: LegacyLinkSource = {
 const link = (id: string) => ({ id, doc_no: id });
 
 function build(...results: unknown[][]) {
-  const findMany = jest.fn();
+  const findMany = vi.fn();
   results.forEach((rows) => findMany.mockResolvedValueOnce(rows));
   return {
     findMany,

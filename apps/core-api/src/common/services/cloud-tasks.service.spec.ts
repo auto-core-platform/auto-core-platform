@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { CloudTasksService } from './cloud-tasks.service.js';
 import { verifySignatureDispatchTask } from '../../signature/signature-dispatch-task.js';
 import { verifyPdfTaskPayload } from '../pdf/pdf-task-payload.js';
@@ -11,7 +20,7 @@ describe('CloudTasksService', () => {
     'cloud-tasks-pdf-invoker@auto-core-platform.iam.gserviceaccount.com';
 
   beforeEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     process.env.CLOUD_TASKS_WORKER_SECRET = workerSecret;
     process.env.CLOUD_TASKS_LOCATION = 'europe-west3';
     process.env.CLOUD_TASKS_QUEUE = 'pdf-queue';
@@ -26,23 +35,23 @@ describe('CloudTasksService', () => {
 
   function createService() {
     const service = new CloudTasksService();
-    const createTask = jest.fn();
-    const queuePath = jest
+    const createTask = vi.fn();
+    const queuePath = vi
       .fn()
       .mockReturnValue('projects/test/queues/pdf-queue');
-    const taskPath = jest.fn(
+    const taskPath = vi.fn(
       (_project: string, _location: string, _queue: string, task: string) =>
         `projects/test-project/locations/europe-west3/queues/pdf-queue/tasks/${task}`,
     );
-    const getTask = jest.fn();
+    const getTask = vi.fn();
 
     (
       service as unknown as {
         client: {
-          createTask: jest.Mock;
-          queuePath: jest.Mock;
-          taskPath: jest.Mock;
-          getTask: jest.Mock;
+          createTask: Mock;
+          queuePath: Mock;
+          taskPath: Mock;
+          getTask: Mock;
         };
       }
     ).client = {
@@ -55,7 +64,7 @@ describe('CloudTasksService', () => {
     return { service, createTask, getTask, queuePath, taskPath };
   }
 
-  function decodeTaskBody(createTask: jest.Mock): unknown {
+  function decodeTaskBody(createTask: Mock): unknown {
     const request = createTask.mock.calls[0][0];
     const body = request.task.httpRequest.body as Buffer;
     return JSON.parse(Buffer.from(body).toString('utf8'));

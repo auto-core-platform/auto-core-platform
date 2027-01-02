@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AttendanceEventSource, AttendanceEventType } from '@prisma/client';
 import {
   loadAttendanceChanges,
@@ -27,9 +28,9 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
 
 describe('attendance changes (AUT-3008)', () => {
   const prisma = {
-    attendanceEvent: { findMany: jest.fn() },
-    auditLog: { findMany: jest.fn() },
-    tenantMember: { findMany: jest.fn() },
+    attendanceEvent: { findMany: vi.fn() },
+    auditLog: { findMany: vi.fn() },
+    tenantMember: { findMany: vi.fn() },
   };
   const load = (rows: ReturnType<typeof row>[]) =>
     loadAttendanceChanges(prisma as never, 'tenant-1', rows);
@@ -40,7 +41,7 @@ describe('attendance changes (AUT-3008)', () => {
   });
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     prisma.attendanceEvent.findMany.mockResolvedValue([
       row('old', { occurred_at: at(22) }),
     ]);

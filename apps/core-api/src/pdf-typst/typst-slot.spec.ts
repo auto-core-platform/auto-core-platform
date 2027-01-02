@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PDF_RENDER_BUSY_CODE, withTypstSlot } from './typst-slot.js';
 
 function gate() {
@@ -29,7 +30,7 @@ describe('withTypstSlot', () => {
 
   it('answers 503 after the bounded wait and lets later callers run', async () => {
     const first = gate();
-    const late = jest.fn(async () => 'late');
+    const late = vi.fn(async () => 'late');
     const holder = withTypstSlot(() => first.opened);
 
     await expect(withTypstSlot(late, 5)).rejects.toMatchObject({

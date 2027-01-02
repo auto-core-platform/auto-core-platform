@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { assertCreditLeavesWriteOff } from './credit-note-limits.js';
 
@@ -7,12 +8,12 @@ const dec = (value: string) => new Prisma.Decimal(value);
 function check(badDebt: string | null) {
   const tx = {
     invoiceWriteOff: {
-      aggregate: jest.fn().mockResolvedValue({
+      aggregate: vi.fn().mockResolvedValue({
         _sum: { amount: badDebt === null ? null : dec(badDebt) },
       }),
     },
     creditNote: {
-      aggregate: jest.fn().mockResolvedValue({ _sum: {} }),
+      aggregate: vi.fn().mockResolvedValue({ _sum: {} }),
     },
   };
   return assertCreditLeavesWriteOff(tx as never, {

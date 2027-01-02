@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleNoticeType } from '@prisma/client';
 import type { PhoneContactState } from '../customer-consent/phone-call-permission.js';
 import { VehicleNoticeContactService } from './vehicle-notice-contact.service.js';
@@ -27,10 +27,10 @@ const hint = {
 };
 
 function build(state?: PhoneContactState, customers: object[] = [customer]) {
-  const findMany = jest
+  const findMany = vi
     .fn<(args: object) => Promise<object[]>>()
     .mockResolvedValue(customers);
-  const loadStates = jest
+  const loadStates = vi
     .fn<
       (
         tenant: string,

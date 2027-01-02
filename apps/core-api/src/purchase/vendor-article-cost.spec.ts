@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { rememberVendorCosts } from './vendor-article-cost.js';
 import type { ValidatedAggregatedReceiptItem } from './purchase-receipt.helpers.js';
@@ -17,9 +18,9 @@ const received = (unitCost?: number) =>
 
 function transaction(updated: number, existing: { id: string } | null = null) {
   const vendorArticle = {
-    updateMany: jest.fn().mockResolvedValue({ count: updated }),
-    createMany: jest.fn(),
-    findFirst: jest.fn().mockResolvedValue(existing),
+    updateMany: vi.fn().mockResolvedValue({ count: updated }),
+    createMany: vi.fn(),
+    findFirst: vi.fn().mockResolvedValue(existing),
   };
   const tx = { vendorArticle } as unknown as Prisma.TransactionClient;
   return { tx, vendorArticle };

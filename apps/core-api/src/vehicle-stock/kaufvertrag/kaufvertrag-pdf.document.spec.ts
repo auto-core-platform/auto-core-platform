@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { I18N_TRANSLATION_BUNDLE_VERSION } from '../../common/i18n/display-language.js';
 import {

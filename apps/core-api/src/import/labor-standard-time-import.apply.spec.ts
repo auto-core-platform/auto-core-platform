@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -5,21 +6,21 @@ import { applyStandardTimeImportRow } from './labor-standard-time-import.apply.j
 
 function createTxMock() {
   return {
-    laborOperation: { findFirst: jest.fn() },
+    laborOperation: { findFirst: vi.fn() },
     laborFitment: {
-      create: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      deleteMany: jest.fn(),
+      create: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
-    externalIdMapping: { create: jest.fn(), upsert: jest.fn() },
-    importJobRow: { update: jest.fn() },
+    externalIdMapping: { create: vi.fn(), upsert: vi.fn() },
+    importJobRow: { update: vi.fn() },
   };
 }
 
-const audit = { writeEntityAudit: jest.fn() } as unknown as ImportAuditWriter;
+const audit = { writeEntityAudit: vi.fn() } as unknown as ImportAuditWriter;
 const ctx = {
   tenantId: 'tenant-1',
   job: { id: 'job-1', source_system: 'synthetic:src', options_json: {} },
@@ -41,7 +42,7 @@ const payload = {
 };
 
 describe('labor standard time import apply', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('creates a fitment of the tenant operation with its external id mapping', async () => {
     const tx = createTxMock();

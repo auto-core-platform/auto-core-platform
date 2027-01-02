@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -37,7 +38,7 @@ function call(
   model: string,
   operation: string,
   args: Record<string, unknown> | undefined,
-  queryFn: jest.Mock,
+  queryFn: Mock,
   baseClient: Record<string, unknown> = {},
 ) {
   return applyTenantIsolation.call(
@@ -53,9 +54,9 @@ function call(
 function createBaseClient(model: string) {
   return {
     [model.charAt(0).toLowerCase() + model.slice(1)]: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      findUniqueOrThrow: jest.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
     },
   };
 }
@@ -89,7 +90,7 @@ describe('applyTenantIsolation', () => {
 
   describe('GLOBAL_MODELS', () => {
     it('passes through Tenant queries without injecting tenant_id', async () => {
-      const query = jest.fn().mockResolvedValue([]);
+      const query = vi.fn().mockResolvedValue([]);
       const args = { where: { slug: 'acme' } };
 
       await runWithTenant(() => call('Tenant', 'findMany', args, query));
@@ -99,7 +100,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('passes through MasterPart queries without injecting tenant_id', async () => {
-      const query = jest.fn().mockResolvedValue([]);
+      const query = vi.fn().mockResolvedValue([]);
       const args = {
         where: {
           supplier_part_number: {
@@ -118,7 +119,7 @@ describe('applyTenantIsolation', () => {
 
   describe('tenant-scoped workshop settings models', () => {
     it('injects tenant_id into Bay findMany queries', async () => {
-      const query = jest.fn().mockResolvedValue([]);
+      const query = vi.fn().mockResolvedValue([]);
 
       await runWithTenant(() => call('Bay', 'findMany', { where: {} }, query));
 
@@ -128,7 +129,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('injects tenant_id into Employee create payloads', async () => {
-      const query = jest.fn().mockResolvedValue({});
+      const query = vi.fn().mockResolvedValue({});
 
       await runWithTenant(() =>
         call(
@@ -156,7 +157,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('initialises missing args before scoping a Bay query', async () => {
-      const query = jest.fn().mockResolvedValue([]);
+      const query = vi.fn().mockResolvedValue([]);
 
       await runWithTenant(() => call('Bay', 'findMany', undefined, query));
 
@@ -168,7 +169,7 @@ describe('applyTenantIsolation', () => {
 
   describe('count() — must be scoped', () => {
     it('injects tenant_id into where for count()', async () => {
-      const query = jest.fn().mockResolvedValue(5);
+      const query = vi.fn().mockResolvedValue(5);
       const args = { where: {} };
 
       await runWithTenant(() => call('SalesOrder', 'count', args, query));
@@ -181,7 +182,7 @@ describe('applyTenantIsolation', () => {
 
   describe('findMany() — must be scoped', () => {
     it('injects tenant_id into where while preserving existing filters', async () => {
-      const query = jest.fn().mockResolvedValue([]);
+      const query = vi.fn().mockResolvedValue([]);
       const args = { where: { status: 'DRAFT' } };
 
       await runWithTenant(() => call('PurchaseOrder', 'findMany', args, query));
@@ -194,7 +195,7 @@ describe('applyTenantIsolation', () => {
 
   describe('findFirst() and findFirstOrThrow() — must be scoped', () => {
     it('injects tenant_id into where for findFirst', async () => {
-      const query = jest.fn().mockResolvedValue({ id: '1' });
+      const query = vi.fn().mockResolvedValue({ id: '1' });
       const args = { where: { code: 'MAIN' } };
 
       await runWithTenant(() => call('Site', 'findFirst', args, query));
@@ -205,7 +206,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('injects tenant_id into where for findFirstOrThrow', async () => {
-      const query = jest.fn().mockResolvedValue({ id: '1' });
+      const query = vi.fn().mockResolvedValue({ id: '1' });
       const args = { where: { code: 'MAIN' } };
 
       await runWithTenant(() => call('Site', 'findFirstOrThrow', args, query));
@@ -218,7 +219,7 @@ describe('applyTenantIsolation', () => {
 
   describe('bulk operations — must be scoped', () => {
     it('injects tenant_id into where for updateMany', async () => {
-      const query = jest.fn().mockResolvedValue({ count: 2 });
+      const query = vi.fn().mockResolvedValue({ count: 2 });
       const args = {
         where: { status: 'DRAFT' },
         data: { status: 'CONFIRMED' },
@@ -233,7 +234,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('injects tenant_id into where for updateManyAndReturn', async () => {
-      const query = jest.fn().mockResolvedValue([{ id: '1' }, { id: '2' }]);
+      const query = vi.fn().mockResolvedValue([{ id: '1' }, { id: '2' }]);
       const args = {
         where: { status: 'DRAFT' },
         data: { status: 'CONFIRMED' },
@@ -250,7 +251,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects updateMany when data contains tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         where: { status: 'DRAFT' },
         data: { status: 'CONFIRMED', tenant_id: 'some-tenant' },
@@ -265,7 +266,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects updateManyAndReturn when data contains tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         where: { status: 'DRAFT' },
         data: { status: 'CONFIRMED', tenant_id: 'some-tenant' },
@@ -282,7 +283,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('injects tenant_id into where for deleteMany', async () => {
-      const query = jest.fn().mockResolvedValue({ count: 1 });
+      const query = vi.fn().mockResolvedValue({ count: 1 });
       const args = { where: { status: 'CANCELLED' } };
 
       await runWithTenant(() => call('SalesOrder', 'deleteMany', args, query));
@@ -295,7 +296,7 @@ describe('applyTenantIsolation', () => {
 
   describe('aggregate and groupBy — must be scoped with options preserved', () => {
     it('preserves having and by while injecting tenant_id into where for groupBy', async () => {
-      const query = jest.fn().mockResolvedValue([]);
+      const query = vi.fn().mockResolvedValue([]);
       const args = {
         by: ['status'],
         where: { is_active: true },
@@ -312,7 +313,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('preserves _count and _sum while injecting tenant_id into where for aggregate', async () => {
-      const query = jest.fn().mockResolvedValue({ _count: { id: 3 } });
+      const query = vi.fn().mockResolvedValue({ _count: { id: 3 } });
       const args = {
         where: { status: 'CONFIRMED' },
         _count: { id: true },
@@ -331,7 +332,7 @@ describe('applyTenantIsolation', () => {
 
   describe('update() — tenant ownership is part of the write', () => {
     it('runs only the tenant-scoped write and never pre-checks ownership', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'task-1' });
       const baseClient = createBaseClient('WorkshopTask');
 
       await runWithTenant(() =>
@@ -357,7 +358,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('keeps tenant-scoped unique updates on the fast path without a delegate', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'settings-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'settings-1' });
       await runWithTenant(() =>
         applyTenantIsolation.call(
           {},
@@ -380,7 +381,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('maps P2025 to NotFoundException for an unscoped where', async () => {
-      const query = jest.fn().mockRejectedValue(recordNotFoundError());
+      const query = vi.fn().mockRejectedValue(recordNotFoundError());
 
       await expect(
         runWithTenant(() =>
@@ -395,7 +396,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('issues no query on the base client while an interactive transaction is active', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'task-1' });
       const baseClient = createBaseClient('WorkshopTask');
       const tx = createTransactionClient();
 
@@ -420,7 +421,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects update when data contains tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         where: { id: 'task-1' },
         data: { status: 'DONE', tenant_id: 'some-tenant' },
@@ -435,7 +436,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('issues no query on the base client while a dry-run transaction is active', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'task-1' });
       const baseClient = createBaseClient('WorkshopTask');
       const tx = createTransactionClient();
 
@@ -460,7 +461,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects update when data contains tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         where: { id: 'task-1' },
         data: { status: 'DONE', tenant_id: 'some-tenant' },
@@ -477,7 +478,7 @@ describe('applyTenantIsolation', () => {
 
   describe('delete() — tenant ownership is part of the write', () => {
     it('runs only the tenant-scoped delete and never pre-checks ownership', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'task-1' });
       const baseClient = createBaseClient('WorkshopTask');
 
       await runWithTenant(() =>
@@ -499,7 +500,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('maps P2025 to NotFoundException for an unscoped where', async () => {
-      const query = jest.fn().mockRejectedValue(recordNotFoundError());
+      const query = vi.fn().mockRejectedValue(recordNotFoundError());
 
       await expect(
         runWithTenant(() =>
@@ -509,7 +510,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('issues no query on the base client while an interactive transaction is active', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'task-1' });
       const baseClient = createBaseClient('WorkshopTask');
       const tx = createTransactionClient();
 
@@ -535,7 +536,7 @@ describe('applyTenantIsolation', () => {
 
   describe('create() — must stamp tenant_id', () => {
     it('injects tenant_id into data', async () => {
-      const query = jest
+      const query = vi
         .fn()
         .mockResolvedValue({ id: '1', tenant_id: TENANT_ID });
       const args = { data: { name: 'Test', status: 'DRAFT' } };
@@ -548,7 +549,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('injects tenant_id into each createMany payload row', async () => {
-      const query = jest.fn().mockResolvedValue({ count: 2 });
+      const query = vi.fn().mockResolvedValue({ count: 2 });
       const args = {
         data: [
           { order_number: 'SO-1', status: 'DRAFT' },
@@ -567,7 +568,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('injects tenant_id into each createManyAndReturn payload row', async () => {
-      const query = jest.fn().mockResolvedValue([
+      const query = vi.fn().mockResolvedValue([
         { id: '1', order_number: 'SO-1', tenant_id: TENANT_ID },
         { id: '2', order_number: 'SO-2', tenant_id: TENANT_ID },
       ]);
@@ -591,7 +592,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('injects tenant_id into createManyAndReturn when data is a single object', async () => {
-      const query = jest
+      const query = vi
         .fn()
         .mockResolvedValue([
           { id: '1', order_number: 'SO-1', tenant_id: TENANT_ID },
@@ -610,7 +611,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects create when data specifies a mismatching tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         data: {
           order_number: 'SO-1',
@@ -634,7 +635,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('allows create when data specifies a matching tenant_id', async () => {
-      const query = jest.fn().mockResolvedValue({ id: '1' });
+      const query = vi.fn().mockResolvedValue({ id: '1' });
       const args = {
         data: {
           order_number: 'SO-1',
@@ -651,7 +652,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects createMany when any payload row specifies a mismatching tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         data: [
           { order_number: 'SO-1', tenant_id: TENANT_ID },
@@ -668,7 +669,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects createManyAndReturn when any payload row specifies a mismatching tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         data: [{ order_number: 'SO-1', tenant_id: 'attacker-tenant' }],
       };
@@ -686,7 +687,7 @@ describe('applyTenantIsolation', () => {
 
   describe('upsert() — must stamp tenant_id in create and enforce tenant-scoped where', () => {
     it('injects tenant_id into composite unique where and create', async () => {
-      const query = jest.fn().mockResolvedValue({});
+      const query = vi.fn().mockResolvedValue({});
       const args = {
         where: {
           tenant_id_code: {
@@ -722,7 +723,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects upsert where the selector does not include tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         where: { id: 'loc-1' },
         create: {
@@ -742,7 +743,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects upsert({ id }) before issuing any query inside a transaction', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const baseClient = createBaseClient('StorageLocation');
       const tx = createTransactionClient();
 
@@ -771,7 +772,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects upsert when update data specifies tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         where: {
           tenant_id_code: { tenant_id: TENANT_ID, code: 'LOC-001' },
@@ -795,7 +796,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('rejects upsert when create data specifies mismatching tenant_id', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const args = {
         where: {
           tenant_id_code: { tenant_id: TENANT_ID, code: 'LOC-001' },
@@ -843,7 +844,7 @@ describe('applyTenantIsolation', () => {
       ])(
         'rejects %s on customer relation in WorkshopOrder create',
         async (op, mutation) => {
-          const query = jest.fn();
+          const query = vi.fn();
           const args = {
             data: {
               order_number: 'WO-101',
@@ -861,10 +862,10 @@ describe('applyTenantIsolation', () => {
       );
 
       it('permits allowlisted nested relation write on Vendor.supportedBrands in create and update', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const brandMockClient = {
           brand: {
-            findMany: jest.fn().mockResolvedValue([{ id: 1 }]),
+            findMany: vi.fn().mockResolvedValue([{ id: 1 }]),
           },
         };
         const argsCreate = {
@@ -909,10 +910,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects Vendor.supportedBrands connect when brand belongs to another tenant', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const brandMockClient = {
           brand: {
-            findMany: jest.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([]),
           },
         };
         const args = {
@@ -935,10 +936,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects Vendor.supportedBrands set when a brand belongs to another tenant', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const brandMockClient = {
           brand: {
-            findMany: jest.fn().mockResolvedValue([{ id: 1 }]),
+            findMany: vi.fn().mockResolvedValue([{ id: 1 }]),
           },
         };
         const args = {
@@ -968,10 +969,10 @@ describe('applyTenantIsolation', () => {
       ])(
         'rejects nested mutation %s on Vendor.supportedBrands',
         async (mutationKey) => {
-          const query = jest.fn();
+          const query = vi.fn();
           const brandMockClient = {
             brand: {
-              findMany: jest.fn().mockResolvedValue([{ id: 1 }]),
+              findMany: vi.fn().mockResolvedValue([{ id: 1 }]),
             },
           };
           const payload =
@@ -1003,7 +1004,7 @@ describe('applyTenantIsolation', () => {
       );
 
       it('rejects Vendor.supportedBrands when no query client is available to verify brands', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const args = {
           data: {
             name: 'Vendor A',
@@ -1032,10 +1033,10 @@ describe('applyTenantIsolation', () => {
       ])(
         'fails closed on non-numeric or non-id brand selectors: %j',
         async (badBrandRef) => {
-          const query = jest.fn();
+          const query = vi.fn();
           const brandMockClient = {
             brand: {
-              findMany: jest.fn().mockResolvedValue([{ id: 1 }]),
+              findMany: vi.fn().mockResolvedValue([{ id: 1 }]),
             },
           };
           const args = {
@@ -1062,10 +1063,10 @@ describe('applyTenantIsolation', () => {
       );
 
       it('permits empty set on Vendor.supportedBrands without querying brands', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const brandMockClient = {
           brand: {
-            findMany: jest.fn(),
+            findMany: vi.fn(),
           },
         };
         const args = {
@@ -1083,9 +1084,9 @@ describe('applyTenantIsolation', () => {
       });
 
       it('uses PrismaTransactionContext when inside an interactive transaction for brand queries', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
-        const txBrandMock = jest.fn().mockResolvedValue([{ id: 10 }]);
-        const outerBrandMock = jest.fn().mockResolvedValue([{ id: 99 }]);
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
+        const txBrandMock = vi.fn().mockResolvedValue([{ id: 10 }]);
+        const outerBrandMock = vi.fn().mockResolvedValue([{ id: 99 }]);
 
         const txClient = {
           brand: { findMany: txBrandMock },
@@ -1121,9 +1122,9 @@ describe('applyTenantIsolation', () => {
       });
 
       it('uses DryRunStorage transaction client when inside dry-run context for brand queries', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
-        const dryRunBrandMock = jest.fn().mockResolvedValue([{ id: 20 }]);
-        const outerBrandMock = jest.fn().mockResolvedValue([{ id: 99 }]);
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
+        const dryRunBrandMock = vi.fn().mockResolvedValue([{ id: 20 }]);
+        const outerBrandMock = vi.fn().mockResolvedValue([{ id: 99 }]);
 
         const dryRunClient = {
           brand: { findMany: dryRunBrandMock },
@@ -1162,7 +1163,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits allowlisted aggregate root child relations in create and update', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const argsCreate = {
           data: {
             order_number: 'WO-TASK-1',
@@ -1217,7 +1218,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested relation write inside an allowlisted child relation', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const args = {
           data: {
             order_number: 'WO-TASK-ADVERSARIAL',
@@ -1243,8 +1244,8 @@ describe('applyTenantIsolation', () => {
       it.each(['connect', 'set', 'connectOrCreate'])(
         'rejects nested mutation %s on composite relation WorkshopOrder.tasks when referencing non-owned row',
         async (mutationKey) => {
-          const query = jest.fn();
-          const taskFindMany = jest.fn().mockResolvedValue([]);
+          const query = vi.fn();
+          const taskFindMany = vi.fn().mockResolvedValue([]);
           const mockClient = {
             workshopTask: { findMany: taskFindMany },
           };
@@ -1280,8 +1281,8 @@ describe('applyTenantIsolation', () => {
       it.each(['connect', 'set'])(
         'permits nested mutation %s on composite relation WorkshopOrder.tasks when referencing own tenant row',
         async (mutationKey) => {
-          const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
-          const taskFindMany = jest.fn().mockResolvedValue([{ id: 'task-1' }]);
+          const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
+          const taskFindMany = vi.fn().mockResolvedValue([{ id: 'task-1' }]);
           const mockClient = {
             workshopTask: { findMany: taskFindMany },
           };
@@ -1316,8 +1317,8 @@ describe('applyTenantIsolation', () => {
       );
 
       it('permits nested upsert on composite relation WorkshopOrder.tasks and validates payload', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
-        const taskFindMany = jest
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
+        const taskFindMany = vi
           .fn()
           .mockResolvedValue([{ id: 'task-1', tenant_id: TENANT_ID }]);
         const mockClient = {
@@ -1362,10 +1363,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested upsert on composite relation when create has conflicting tenant_id', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'task-1', tenant_id: TENANT_ID }]),
           },
@@ -1394,10 +1395,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested upsert on composite relation when update mutates tenant_id', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'task-1', tenant_id: TENANT_ID }]),
           },
@@ -1426,8 +1427,8 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested upsert on composite relation when where references another tenant row', async () => {
-        const query = jest.fn();
-        const taskFindMany = jest
+        const query = vi.fn();
+        const taskFindMany = vi
           .fn()
           .mockResolvedValue([{ id: 'task-1', tenant_id: 'foreign-tenant' }]);
         const mockClient = {
@@ -1457,7 +1458,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested upsert on composite relation when no query client is available', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const args = {
           where: { id: 'wo-1' },
           data: {
@@ -1480,10 +1481,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits composite upsert when create has matching tenant_id (removes tenant_id for Prisma)', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'task-new', tenant_id: TENANT_ID }]),
           },
@@ -1523,10 +1524,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits nested connect on composite relation using non-id single unique key for same-tenant row', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'task-1', tenant_id: TENANT_ID }]),
           },
@@ -1552,10 +1553,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested connect on composite relation using non-id single unique key when target row belongs to other tenant', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([
                 { id: 'task-1', tenant_id: 'foreign-tenant' },
@@ -1582,10 +1583,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits nested connect on composite relation using composite unique key for same-tenant row', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'task-1', tenant_id: TENANT_ID }]),
           },
@@ -1608,10 +1609,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested connect on composite relation when composite unique key has mismatching tenant_id', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           workshopTask: {
-            findMany: jest.fn(),
+            findMany: vi.fn(),
           },
         };
         const args = {
@@ -1637,10 +1638,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits mixed selectors on composite relation when all belong to current tenant', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockImplementation(
                 ({ where }: { where: Record<string, unknown> }) => {
@@ -1675,10 +1676,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects mixed selectors on composite relation when any selector references another tenant', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'task-1', tenant_id: TENANT_ID }]),
           },
@@ -1706,10 +1707,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits nested connect on ImportJob.rows using composite key for same-tenant row', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const mockClient = {
           importJobRow: {
-            findMany: jest.fn().mockResolvedValue([
+            findMany: vi.fn().mockResolvedValue([
               {
                 tenant_id: TENANT_ID,
                 import_job_id: 'job-1',
@@ -1740,10 +1741,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested connect on ImportJob.rows when composite key references other tenant', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           importJobRow: {
-            findMany: jest.fn(),
+            findMany: vi.fn(),
           },
         };
         const args = {
@@ -1773,10 +1774,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits nested connect on LegacyDocument.lines using composite key for same-tenant row', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const mockClient = {
           legacyDocumentLine: {
-            findMany: jest.fn().mockResolvedValue([
+            findMany: vi.fn().mockResolvedValue([
               {
                 tenant_id: TENANT_ID,
                 legacy_document_id: 'doc-1',
@@ -1807,10 +1808,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested connect on LegacyDocument.lines when composite key references other tenant', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           legacyDocumentLine: {
-            findMany: jest.fn(),
+            findMany: vi.fn(),
           },
         };
         const args = {
@@ -1840,10 +1841,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits nested upsert on composite relation with composite key where selector for same tenant', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const mockClient = {
           workshopTask: {
-            findMany: jest
+            findMany: vi
               .fn()
               .mockResolvedValue([{ id: 'task-1', tenant_id: TENANT_ID }]),
           },
@@ -1870,10 +1871,10 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested upsert on composite relation with composite key where selector referencing other tenant', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const mockClient = {
           workshopTask: {
-            findMany: jest.fn(),
+            findMany: vi.fn(),
           },
         };
         const args = {
@@ -1913,7 +1914,7 @@ describe('applyTenantIsolation', () => {
         ])(
           'stamps context tenant_id on nested create for %s.%s',
           async (parentModel, relField) => {
-            const query = jest
+            const query = vi
               .fn()
               .mockImplementation((a) => Promise.resolve(a));
             const args = {
@@ -1962,7 +1963,7 @@ describe('applyTenantIsolation', () => {
         ])(
           'rejects mismatching tenant_id in nested create for %s.%s',
           async (parentModel, relField, childModel) => {
-            const query = jest.fn();
+            const query = vi.fn();
             const args = {
               data: {
                 parent_code: 'TEST-1',
@@ -1998,7 +1999,7 @@ describe('applyTenantIsolation', () => {
         ])(
           'rejects nested connect for %s.%s',
           async (parentModel, relField, childModel) => {
-            const query = jest.fn();
+            const query = vi.fn();
             const args = {
               data: {
                 parent_code: 'TEST-1',
@@ -2031,7 +2032,7 @@ describe('applyTenantIsolation', () => {
         ])(
           'rejects unsafe nested mutation %s on PurchaseOrder.items',
           async (mutationKey) => {
-            const query = jest.fn();
+            const query = vi.fn();
             const payload =
               mutationKey === 'delete' || mutationKey === 'disconnect'
                 ? true
@@ -2072,7 +2073,7 @@ describe('applyTenantIsolation', () => {
         );
 
         it('stamps tenant_id in nested createMany for Invoice.items', async () => {
-          const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+          const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
           const args = {
             data: {
               currency: 'EUR',
@@ -2113,7 +2114,7 @@ describe('applyTenantIsolation', () => {
         });
 
         it('rejects nested relation write inside a single-FK child line item', async () => {
-          const query = jest.fn();
+          const query = vi.fn();
           const args = {
             data: {
               order_number: 'PO-1',
@@ -2138,7 +2139,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits scalar JSON columns containing mutation-like keys without mistaking them for relations', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const args = {
           data: {
             source_system: 'legacy-system',
@@ -2170,7 +2171,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('permits scalar update using Prisma set clause (e.g. email: { set: val })', async () => {
-        const query = jest.fn().mockImplementation((a) => Promise.resolve(a));
+        const query = vi.fn().mockImplementation((a) => Promise.resolve(a));
         const args = {
           where: { id: 'cust-1' },
           data: {
@@ -2187,7 +2188,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested relation write in createMany payload', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const args = {
           data: [
             {
@@ -2206,7 +2207,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested relation write in upsert.create and upsert.update', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const argsCreate = {
           where: { tenant_id_code: { tenant_id: TENANT_ID, code: 'LOC-1' } },
           create: {
@@ -2243,7 +2244,7 @@ describe('applyTenantIsolation', () => {
 
     describe('depth 2 writes targeting tenant-scoped models', () => {
       it('rejects nested relation write wrapped inside a container object at depth 2', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const args = {
           data: {
             order_number: 'WO-101',
@@ -2260,7 +2261,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested relation write inside an array at depth 2', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const args = {
           data: {
             order_number: 'WO-101',
@@ -2275,7 +2276,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it('rejects nested relation write inside a global model relation at depth 2', async () => {
-        const query = jest.fn();
+        const query = vi.fn();
         const args = {
           data: {
             order_number: 'WO-101',
@@ -2296,7 +2297,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('allows writes with regular scalars and non-tenant global relations without nested writes', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'wo-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'wo-1' });
       const args = {
         data: {
           order_number: 'WO-101',
@@ -2326,7 +2327,7 @@ describe('applyTenantIsolation', () => {
 
   describe('findUnique() — must throw', () => {
     it('throws a developer-facing Error for findUnique', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
 
       await expect(
         runWithTenant(() =>
@@ -2338,7 +2339,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('throws a developer-facing Error for findUniqueOrThrow', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
 
       await expect(
         runWithTenant(() =>
@@ -2350,7 +2351,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('never issues a base-client query for findUnique inside a transaction', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const baseClient = createBaseClient('SalesOrder');
       const tx = createTransactionClient();
 
@@ -2373,7 +2374,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('never issues a base-client query for findUniqueOrThrow inside a dry run', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
       const baseClient = createBaseClient('Invoice');
       const tx = createTransactionClient();
 
@@ -2398,7 +2399,7 @@ describe('applyTenantIsolation', () => {
 
   describe('no tenant context', () => {
     it('throws InternalServerErrorException when called outside a tenant context', async () => {
-      const query = jest.fn();
+      const query = vi.fn();
 
       await expect(
         call('SalesOrder', 'count', { where: {} }, query),
@@ -2438,10 +2439,10 @@ describe('applyTenantIsolation', () => {
     });
 
     it('throws and logs when an unknown operation is invoked on a tenant-scoped model', async () => {
-      const loggerErrorSpy = jest
+      const loggerErrorSpy = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => {});
-      const query = jest.fn();
+      const query = vi.fn();
       const sensitiveData = { secretField: 'top-secret-password-123' };
 
       await expect(
@@ -2471,7 +2472,7 @@ describe('applyTenantIsolation', () => {
     });
 
     it('passes through unknown operations on GLOBAL_MODELS', async () => {
-      const query = jest.fn().mockResolvedValue({ id: 'u-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'u-1' });
       const args = { someArg: true };
 
       const result = await runWithTenant(() =>
@@ -2485,7 +2486,7 @@ describe('applyTenantIsolation', () => {
     describe.each(ALL_PRISMA_OPERATIONS)('operation: %s', (op) => {
       it(`enforces ${OPERATION_CLASSIFICATIONS[op]} behavior on a tenant-scoped model`, async () => {
         const classification = OPERATION_CLASSIFICATIONS[op];
-        const query = jest.fn().mockResolvedValue({ id: 'row-1' });
+        const query = vi.fn().mockResolvedValue({ id: 'row-1' });
 
         if (classification === 'rejected') {
           await expect(
@@ -2577,7 +2578,7 @@ describe('applyTenantIsolation', () => {
       });
 
       it(`passes through operation ${op} on a GLOBAL_MODEL`, async () => {
-        const query = jest.fn().mockResolvedValue({ id: 'global-1' });
+        const query = vi.fn().mockResolvedValue({ id: 'global-1' });
         const sampleArgs = {
           where: { id: 'global-1' },
           data: { name: 'Global' },

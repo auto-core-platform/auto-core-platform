@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import {
   Prisma,
   PurchasePriceChoice,
@@ -99,7 +99,7 @@ describe('car lines of a supplier bill (AUT-4881)', () => {
     ['VAT_SHOWN', '0', 'DOMESTIC'],
     ['VAT_SHOWN', '7', 'DOMESTIC'],
     ['EU_TAX_FREE', '0', 'DOMESTIC'],
-  ] as const)('refuses for %s: %s %% with %s', (taxBasis, rate, taxCode) => {
+  ] as const)('refuses for %s: %s % with %s', (taxBasis, rate, taxCode) => {
     expect(() => checkVat(taxBasis, rate, taxCode)).toThrow(
       'The VAT does not match the tax of the purchase.',
     );
@@ -109,7 +109,7 @@ describe('car lines of a supplier bill (AUT-4881)', () => {
     ['VAT_SHOWN', '19', 'DOMESTIC'],
     ['DEALER_MARGIN', '0', 'DOMESTIC'],
     ['EU_TAX_FREE', '0', 'INTRA_COMMUNITY'],
-  ] as const)('takes for %s: %s %% with %s', (taxBasis, rate, taxCode) => {
+  ] as const)('takes for %s: %s % with %s', (taxBasis, rate, taxCode) => {
     expect(() => checkVat(taxBasis, rate, taxCode)).not.toThrow();
   });
 

@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   loadWriteOffLimitFormatter,
   writeOffLimits,
@@ -13,7 +13,7 @@ const settings = {
 const db = (row: typeof settings | null) =>
   ({
     financeSettings: {
-      findFirst: jest.fn(() => Promise.resolve(row)),
+      findFirst: vi.fn(() => Promise.resolve(row)),
     },
   }) as unknown as Parameters<typeof loadWriteOffLimitFormatter>[0];
 

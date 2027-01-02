@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   reportVehicleRefundsAfterSale,
@@ -15,14 +15,14 @@ const row = (
 function storeWith(movements: ReturnType<typeof row>[]) {
   const store = {
     vehicleTransportClaim: {
-      findMany: jest
+      findMany: vi
         .fn<RefundReportStore['vehicleTransportClaim']['findMany']>()
         .mockResolvedValue([
           { id: 'claim-1', tenant_id: 't-1', refund_ledger_entry_id: 'e-1' },
         ]),
     },
     vehicleLedgerEntry: {
-      findFirst: jest
+      findFirst: vi
         .fn<RefundReportStore['vehicleLedgerEntry']['findFirst']>()
         .mockResolvedValue({
           id: 'e-1',
@@ -30,7 +30,7 @@ function storeWith(movements: ReturnType<typeof row>[]) {
           amount: new Prisma.Decimal(-550),
           createdAt: bookedAt,
         }),
-      findMany: jest
+      findMany: vi
         .fn<RefundReportStore['vehicleLedgerEntry']['findMany']>()
         .mockResolvedValue(movements),
     },

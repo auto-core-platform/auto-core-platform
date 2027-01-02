@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { assertDestBinsValid } from './stock-transfer-line-validation.helpers.js';
 
 const bin = { id: 'bin-1', code: 'F-1', site_id: 'site-2', type: 'bin' };
@@ -5,7 +6,7 @@ const bin = { id: 'bin-1', code: 'F-1', site_id: 'site-2', type: 'bin' };
 function txWith(location: Record<string, unknown>) {
   return {
     storageLocation: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([
           { ...bin, is_active: true, deletedAt: null, ...location },

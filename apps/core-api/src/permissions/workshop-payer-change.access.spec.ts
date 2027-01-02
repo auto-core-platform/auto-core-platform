@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { WORKSHOP_OPERATIONS } from './operation-table.workshop.js';
 

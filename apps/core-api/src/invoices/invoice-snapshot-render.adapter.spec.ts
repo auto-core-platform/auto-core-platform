@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language.js';
 import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';

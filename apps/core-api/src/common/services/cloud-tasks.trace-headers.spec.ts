@@ -1,15 +1,15 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockGetClient = jest.fn();
-const mockGetTraceData = jest.fn();
+const mockGetClient = vi.fn();
+const mockGetTraceData = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   getClient: mockGetClient,
   getTraceData: mockGetTraceData,
-  startSpan: jest.fn(),
-  getActiveSpan: jest.fn(),
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
+  startSpan: vi.fn(),
+  getActiveSpan: vi.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
 }));
 
 const { buildTaskRequest } = await import('./cloud-tasks.service.js');

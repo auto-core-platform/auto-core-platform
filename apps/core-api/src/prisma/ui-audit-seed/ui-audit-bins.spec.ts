@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   UI_AUDIT_BINS,
   missingBinStock,

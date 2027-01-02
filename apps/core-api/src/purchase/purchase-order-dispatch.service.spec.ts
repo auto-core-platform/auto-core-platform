@@ -1,4 +1,4 @@
-import { describe, expect, it, jest, beforeEach } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -42,13 +42,13 @@ const orderRow = {
 };
 
 function build(overrides: { order?: unknown } = {}) {
-  const findFirst = jest
+  const findFirst = vi
     .fn<(args: unknown) => Promise<unknown>>()
     .mockResolvedValue('order' in overrides ? overrides.order : orderRow);
-  const updateMany = jest
+  const updateMany = vi
     .fn<(args: unknown) => Promise<{ count: number }>>()
     .mockResolvedValue({ count: 1 });
-  const findUser = jest
+  const findUser = vi
     .fn<(args: unknown) => Promise<unknown>>()
     .mockResolvedValue({
       email: 'eva@autohaus.example',
@@ -59,28 +59,28 @@ function build(overrides: { order?: unknown } = {}) {
     user: { findFirst: findUser },
     purchaseOrder: { findFirst, updateMany },
     vendorArticle: {
-      findMany: jest
+      findMany: vi
         .fn<(args: unknown) => Promise<unknown[]>>()
         .mockResolvedValue([
           { catalog_item_id: 'c1', vendor_article_no: 'OX-1' },
         ]),
     },
   };
-  const send = jest
+  const send = vi
     .fn<(m: unknown, o: unknown) => Promise<{ providerMessageId: string }>>()
     .mockResolvedValue({ providerMessageId: 'm1' });
-  const providers = { resolve: jest.fn(() => ({ send })) };
+  const providers = { resolve: vi.fn(() => ({ send })) };
   const audit = {
-    recordTenantMutation: jest
+    recordTenantMutation: vi
       .fn<(p: unknown) => Promise<void>>()
       .mockResolvedValue(undefined),
   };
   const purchase = {
-    markAsSent: jest
+    markAsSent: vi
       .fn<(id: string) => Promise<unknown>>()
       .mockResolvedValue({ id: 'po-1', status: 'SENT' }),
   };
-  const render = jest
+  const render = vi
     .fn<(input: unknown) => Promise<Buffer>>()
     .mockResolvedValue(Buffer.from('%PDF'));
   const service = new PurchaseOrderDispatchService(
@@ -255,7 +255,7 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
   });
 
   it('takes over a reservation only after the time limit', async () => {
-    jest.useFakeTimers({ now: new Date('2026-05-04T12:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-05-04T12:00:00Z') });
     try {
       const { service, prisma } = build();
       await service.send('po-1', {});
@@ -269,7 +269,7 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
         },
       });
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 

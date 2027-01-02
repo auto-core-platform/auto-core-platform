@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { WorkshopTaskStatus } from '@prisma/client';
@@ -17,11 +18,11 @@ const base = {
 function txWith(open: Array<{ id: string; employee: { name: string } }>) {
   return {
     laborEntry: {
-      findMany: jest.fn().mockResolvedValue(open),
-      updateMany: jest.fn().mockResolvedValue({ count: open.length }),
+      findMany: vi.fn().mockResolvedValue(open),
+      updateMany: vi.fn().mockResolvedValue({ count: open.length }),
     },
   } as unknown as Prisma.TransactionClient & {
-    laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
+    laborEntry: { findMany: Mock; updateMany: Mock };
   };
 }
 

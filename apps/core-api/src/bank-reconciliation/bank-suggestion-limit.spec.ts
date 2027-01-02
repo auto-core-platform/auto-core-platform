@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
 import { limitSuggestions } from './bank-suggestion-limit.js';
 

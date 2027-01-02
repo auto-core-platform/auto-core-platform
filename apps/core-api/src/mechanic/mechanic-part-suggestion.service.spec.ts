@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { mockSiteAccess } from './mechanic.spec.support.js';
@@ -11,18 +12,18 @@ describe('MechanicPartSuggestionService', () => {
     workshop_order: { mechanic_id: null, bay_id: null, site_id: 'site-1' },
   };
   const prisma = {
-    workshopTask: { findFirst: jest.fn() },
-    catalogItem: { findMany: jest.fn() },
-    inventoryStock: { findMany: jest.fn() },
+    workshopTask: { findFirst: vi.fn() },
+    catalogItem: { findMany: vi.fn() },
+    inventoryStock: { findMany: vi.fn() },
   };
   const service = new MechanicPartSuggestionService(
     prisma as never,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+    { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
     mockSiteAccess,
   );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma.workshopTask.findFirst.mockResolvedValue(task);
   });
 

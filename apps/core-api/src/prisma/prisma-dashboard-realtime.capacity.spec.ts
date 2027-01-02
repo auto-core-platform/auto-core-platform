@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { DashboardRealtimeDeferStorage } from '../dashboard-realtime/dashboard-realtime-defer.storage.js';
 import { runWithDeferredDashboardRealtimeEmits } from './prisma-dashboard-realtime.extension.js';
 import {
@@ -29,7 +30,7 @@ function write(
 ) {
   return handlers[operation].call(
     {},
-    { model, args, query: jest.fn().mockResolvedValue(result) },
+    { model, args, query: vi.fn().mockResolvedValue(result) },
   );
 }
 

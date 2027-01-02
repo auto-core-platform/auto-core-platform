@@ -3,7 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   inspectPdf,
@@ -115,30 +115,30 @@ const stockRow = (catalogItemId: string, code: string) => ({
 });
 
 function setup(found: ReturnType<typeof order> | null) {
-  const findFirst = jest.fn<(args: object) => Promise<unknown>>();
+  const findFirst = vi.fn<(args: object) => Promise<unknown>>();
   findFirst.mockResolvedValue(found);
-  const findStock = jest.fn<(args: object) => Promise<unknown>>();
+  const findStock = vi.fn<(args: object) => Promise<unknown>>();
   findStock.mockResolvedValue([
     stockRow('item-1', 'R-09-9'),
     stockRow('item-2', 'A-01-1'),
   ]);
-  const findDefaults = jest.fn<(args: object) => Promise<unknown>>();
+  const findDefaults = vi.fn<(args: object) => Promise<unknown>>();
   findDefaults.mockResolvedValue([]);
-  const findLocation = jest.fn();
+  const findLocation = vi.fn();
   const prisma = {
     catalogItemDefaultLocation: { findMany: findDefaults },
     storageLocation: { findFirst: findLocation },
     salesOrder: { findFirst },
     inventoryStock: { findMany: findStock },
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<object>>()
         .mockResolvedValue({ default_locale: 'de' }),
     },
     $transaction: (run: (tx: object) => unknown) =>
       run({
         documentBrandProfile: {
-          findFirst: jest.fn<() => Promise<null>>().mockResolvedValue(null),
+          findFirst: vi.fn<() => Promise<null>>().mockResolvedValue(null),
         },
       }),
   };

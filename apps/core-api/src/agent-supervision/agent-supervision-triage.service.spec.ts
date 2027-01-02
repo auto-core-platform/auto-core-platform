@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AgentSupervisionTriageService } from './agent-supervision-triage.service.js';
 import type { SupervisionTriageCandidate } from './agent-supervision-triage-order.js';
@@ -21,60 +22,60 @@ describe('AgentSupervisionTriageService', () => {
   const tenantId = 'tenant-1';
   let service: AgentSupervisionTriageService;
   let mockTenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
   let mockSiteContext: {
-    listAuthorizedSiteIds: jest.Mock;
-    resolveSiteId: jest.Mock;
+    listAuthorizedSiteIds: Mock;
+    resolveSiteId: Mock;
   };
   let mockProposalReads: {
-    listCustomerWaitingTriageCandidates: jest.Mock;
-    listPendingApprovalTriageCandidates: jest.Mock;
+    listCustomerWaitingTriageCandidates: Mock;
+    listPendingApprovalTriageCandidates: Mock;
   };
   let mockEstimateDecisions: {
-    listCustomerDecisionTriageCandidates: jest.Mock;
+    listCustomerDecisionTriageCandidates: Mock;
   };
-  let mockLoanerVehicles: { listOverdueTriageCandidates: jest.Mock };
+  let mockLoanerVehicles: { listOverdueTriageCandidates: Mock };
   let mockPrisma: {
-    supervisionTriageAck: { findMany: jest.Mock; createMany: jest.Mock };
-    loanerBooking: { findMany: jest.Mock };
-    workshopOrder: { findMany: jest.Mock };
-    workshopTask: { findMany: jest.Mock };
+    supervisionTriageAck: { findMany: Mock; createMany: Mock };
+    loanerBooking: { findMany: Mock };
+    workshopOrder: { findMany: Mock };
+    workshopTask: { findMany: Mock };
   };
 
   beforeEach(() => {
     mockTenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'user-1',
         tenantId,
         role: 'ADMIN',
       }),
     };
     mockSiteContext = {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
-      resolveSiteId: jest.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
+      resolveSiteId: vi.fn().mockResolvedValue('site-1'),
     };
     mockProposalReads = {
-      listCustomerWaitingTriageCandidates: jest.fn().mockResolvedValue([]),
-      listPendingApprovalTriageCandidates: jest.fn().mockResolvedValue([]),
+      listCustomerWaitingTriageCandidates: vi.fn().mockResolvedValue([]),
+      listPendingApprovalTriageCandidates: vi.fn().mockResolvedValue([]),
     };
     mockLoanerVehicles = {
-      listOverdueTriageCandidates: jest.fn().mockResolvedValue([]),
+      listOverdueTriageCandidates: vi.fn().mockResolvedValue([]),
     };
     mockEstimateDecisions = {
-      listCustomerDecisionTriageCandidates: jest.fn().mockResolvedValue([]),
+      listCustomerDecisionTriageCandidates: vi.fn().mockResolvedValue([]),
     };
 
     mockPrisma = {
       supervisionTriageAck: {
-        findMany: jest.fn().mockResolvedValue([]),
-        createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopTask: { findMany: vi.fn().mockResolvedValue([]) },
     };
 
     service = new AgentSupervisionTriageService(
@@ -222,12 +223,12 @@ describe('AgentSupervisionTriageService', () => {
         other_site_name: null,
       },
     ]);
-    expect(mockPrisma.loanerBooking.findMany.mock.calls[0]![0].where).toEqual({
+    expect(mockPrisma.loanerBooking.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: tenantId,
       id: { in: ['booking-1'] },
       loaner_vehicle: { site_id: { in: ['site-1'] } },
     });
-    expect(mockPrisma.workshopOrder.findMany.mock.calls[0]![0].where).toEqual({
+    expect(mockPrisma.workshopOrder.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: tenantId,
       id: { in: ['order-2'] },
       site_id: { in: ['site-1'] },
@@ -248,7 +249,7 @@ describe('AgentSupervisionTriageService', () => {
       entity_id: 'booking-1',
     });
 
-    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0]![0]
+    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0][0]
       .data[0] as Record<string, string>;
     expect(stored).toMatchObject({
       tenant_id: tenantId,
@@ -305,7 +306,7 @@ describe('AgentSupervisionTriageService', () => {
       },
     ]);
     await service.markSeen({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1' });
-    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0]![0]
+    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0][0]
       .data[0] as Record<string, string>;
     mockPrisma.supervisionTriageAck.findMany.mockResolvedValue([stored]);
     await expect(service.listTriage({ limit: 20 })).resolves.toMatchObject({
@@ -339,7 +340,7 @@ describe('AgentSupervisionTriageService', () => {
       kind: 'CUSTOMER_DECISION',
       entity_id: 'notice-1',
     });
-    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0]![0]
+    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0][0]
       .data[0] as Record<string, string>;
     mockPrisma.supervisionTriageAck.findMany.mockResolvedValue([stored]);
     mockEstimateDecisions.listCustomerDecisionTriageCandidates.mockResolvedValue(

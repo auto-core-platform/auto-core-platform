@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   buildConsentServiceMocks,
@@ -39,37 +40,37 @@ describe('CustomerConsentService contact point rule (AUT-2816)', () => {
 
   /** Real `resolveContactPoint` runs; only the Prisma tables behind it are faked. */
   function buildRecordService(customerEmail: string | null) {
-    const create = jest.fn().mockResolvedValue(consentRow());
-    const contactPointCreate = jest.fn().mockResolvedValue({ id: 'cp-1' });
+    const create = vi.fn().mockResolvedValue(consentRow());
+    const contactPointCreate = vi.fn().mockResolvedValue({ id: 'cp-1' });
     const tx = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([
           { id: 's-1', revision: 4, processing_status: 'ACTIVE' },
         ]),
       customerConsent: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
         create,
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+        findFirst: vi.fn().mockResolvedValue({ country_iso: 'AT' }),
       },
       customerPrivacyNoticeReceipt: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       customerContactPoint: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         create: contactPointCreate,
       },
-      customerCommunicationState: { update: jest.fn().mockResolvedValue({}) },
+      customerCommunicationState: { update: vi.fn().mockResolvedValue({}) },
     };
     const mocks = buildConsentServiceMocks({
       customer: { id: customerId, email: customerEmail, phone: null },
-      transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
+      transaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
     });
     return { ...mocks, create };
   }
@@ -139,15 +140,15 @@ describe('CustomerConsentService contact point rule (AUT-2816)', () => {
 
   describe('history', () => {
     it('reports has_contact_point per row', async () => {
-      const findMany = jest
+      const findMany = vi
         .fn()
         .mockResolvedValue([
           consentRow({ id: 'with', contact_point_id: 'cp-1' }),
           consentRow({ id: 'without', contact_point_id: null }),
         ]);
       const { service } = buildConsentServiceMocks({
-        transaction: jest.fn(),
-        customerConsent: { findMany, count: jest.fn().mockResolvedValue(2) },
+        transaction: vi.fn(),
+        customerConsent: { findMany, count: vi.fn().mockResolvedValue(2) },
       });
 
       const result = await service.listCommunicationHistory(

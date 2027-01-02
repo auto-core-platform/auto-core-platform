@@ -1,11 +1,11 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { TyreDisposalService } from './tyre-disposal.service.js';
 import { reassignTyreSetOwner } from './tyre-set-owner.js';
 
 // AUT-4168: the consent belongs to the customer who gave it, not to the set.
 describe('tyre disposal and a change of owner', () => {
   it('cancels a marked disposal together with the owner change', async () => {
-    const cancel = jest.fn(async (_args: unknown) => ({ count: 1 }));
+    const cancel = vi.fn(async (_args: unknown) => ({ count: 1 }));
     const tx = {
       tyreSet: { updateMany: async () => ({ count: 1 }) },
       tyreSetDisposal: { updateMany: cancel },
@@ -36,7 +36,7 @@ describe('tyre disposal and a change of owner', () => {
   it.each([['anna'], [null]])(
     'refuses to complete a consent of %s for a set of another customer',
     async (consentCustomerId) => {
-      const dispose = jest.fn();
+      const dispose = vi.fn();
       const prisma = {
         tyreSet: {
           findFirst: async () => ({

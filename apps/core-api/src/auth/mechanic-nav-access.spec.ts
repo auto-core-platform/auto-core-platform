@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { GUARDS_METADATA } from '@nestjs/common/constants.js';

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   deliveredIds,
   loadDeliveredKeys,
@@ -44,7 +45,7 @@ const candidate: AccountingExportCandidate = {
 
 describe('accounting export delivery (AUT-4672)', () => {
   it('reads the delivered keys of the runs that were not taken back', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         document_manifest: [
           { id: 'inv-1', kind: 'INVOICE' },

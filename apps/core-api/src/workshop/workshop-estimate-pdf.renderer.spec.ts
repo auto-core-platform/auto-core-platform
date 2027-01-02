@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { CustomerType, WorkshopLineItemType } from '@prisma/client';

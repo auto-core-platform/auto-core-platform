@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   PUBLIC_ERROR_CODE_REGISTRY,
   isPublicWireErrorCode,

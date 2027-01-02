@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomerNoteRetentionClass } from '@prisma/client';
 import {
   computeCustomerNoteRetainUntil,

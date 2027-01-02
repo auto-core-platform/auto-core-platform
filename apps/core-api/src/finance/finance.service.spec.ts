@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -19,30 +20,30 @@ function createService(options?: {
 }) {
   const prisma = {
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: SITE_ID,
         timezone: options?.timezone ?? 'Europe/Vienna',
       }),
     },
     invoice: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     creditNote: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     revenueGroup: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: options?.role ?? 'ADMIN',
     }),
   } as unknown as TenantContextService;
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(SITE_ID),
-    listAuthorizedSiteIds: jest
+    getSiteId: vi.fn().mockResolvedValue(SITE_ID),
+    listAuthorizedSiteIds: vi
       .fn()
       .mockResolvedValue(options?.authorizedSites ?? [SITE_ID]),
   } as unknown as SiteContextService;
@@ -208,8 +209,8 @@ describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
   function setup() {
     const tx = {
       revenueGroup: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        create: jest.fn().mockResolvedValue({
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        create: vi.fn().mockResolvedValue({
           id: 6,
           _count: { catalog_items: 0, marginRules: 0 },
         }),
@@ -217,13 +218,13 @@ describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
     };
     const { service, prisma } = createService();
     (prisma as unknown as Record<string, unknown>).revenueGroup = {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     };
     (prisma as unknown as Record<string, unknown>).legalEntity = {
-      findMany: jest.fn().mockResolvedValue([{ country_iso: 'AT' }]),
+      findMany: vi.fn().mockResolvedValue([{ country_iso: 'AT' }]),
     };
-    (prisma as unknown as Record<string, unknown>).$transaction = jest.fn(
+    (prisma as unknown as Record<string, unknown>).$transaction = vi.fn(
       async (fn: (c: typeof tx) => Promise<unknown>) => fn(tx),
     );
     return { service, tx };
@@ -251,17 +252,17 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   const dto = { name: 'Werkstatt', tax_rate: 20, account_number: '4000' };
 
   function build(
-    group: Record<string, jest.Mock>,
+    group: Record<string, Mock>,
     countries: Array<'AT' | 'DE'> = ['AT'],
   ) {
     const revenueGroup = {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
       ...group,
     };
     const prisma = {
       revenueGroup,
       legalEntity: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue(countries.map((country_iso) => ({ country_iso }))),
       },
@@ -269,7 +270,7 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
         fn({ revenueGroup }),
     } as unknown as PrismaService;
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
     } as unknown as TenantContextService;
     return new FinanceService(
       prisma,
@@ -279,11 +280,11 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   }
 
   it('creates the group when the name is free in the tenant', async () => {
-    const create = jest.fn().mockResolvedValue({
+    const create = vi.fn().mockResolvedValue({
       id: 1,
       _count: { catalog_items: 0, marginRules: 0 },
     });
-    const findFirst = jest.fn().mockResolvedValue(null);
+    const findFirst = vi.fn().mockResolvedValue(null);
     await build({ findFirst, create }).createRevenueGroup(dto);
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -294,8 +295,8 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   });
 
   it('rejects a duplicate name with 409 REVENUE_GROUP_NAME_TAKEN', async () => {
-    const create = jest.fn();
-    const findFirst = jest.fn().mockResolvedValue({ id: 7 });
+    const create = vi.fn();
+    const findFirst = vi.fn().mockResolvedValue({ id: 7 });
     await expect(
       build({ findFirst, create }).createRevenueGroup(dto),
     ).rejects.toMatchObject({
@@ -306,8 +307,8 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   });
 
   it('maps a racing P2002 to REVENUE_GROUP_NAME_TAKEN', async () => {
-    const findFirst = jest.fn().mockResolvedValue(null);
-    const create = jest.fn().mockRejectedValue(
+    const findFirst = vi.fn().mockResolvedValue(null);
+    const create = vi.fn().mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('dup', {
         code: 'P2002',
         clientVersion: 'test',
@@ -328,13 +329,13 @@ describe('FinanceService.createRevenueGroup tax rate and account (AUT-2277)', ()
     _count: { catalog_items: 0, marginRules: 0 },
   };
   function build(countries: Array<'AT' | 'DE'>, others: unknown[] = []) {
-    const create = jest.fn().mockResolvedValue(created);
-    const findMany = jest.fn().mockResolvedValue(others);
-    const findFirst = jest.fn().mockResolvedValue(null);
+    const create = vi.fn().mockResolvedValue(created);
+    const findMany = vi.fn().mockResolvedValue(others);
+    const findFirst = vi.fn().mockResolvedValue(null);
     const prisma = {
       revenueGroup: { findFirst, findMany, create },
       legalEntity: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue(countries.map((country_iso) => ({ country_iso }))),
       },
@@ -342,7 +343,7 @@ describe('FinanceService.createRevenueGroup tax rate and account (AUT-2277)', ()
         fn({ revenueGroup: { create } }),
     } as unknown as PrismaService;
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
     } as unknown as TenantContextService;
     const service = new FinanceService(
       prisma,

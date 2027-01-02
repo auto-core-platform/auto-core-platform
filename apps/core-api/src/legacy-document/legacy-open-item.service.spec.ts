@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { nameWhere } from '../customer/customer-search-where.js';
 import {
@@ -71,8 +72,8 @@ describe('findSimilarCustomerIds', () => {
   };
 
   function build(exact: { id: string } | null) {
-    const findFirst = jest.fn(() => Promise.resolve(exact));
-    const findMany = jest.fn(() => Promise.resolve([customer]));
+    const findFirst = vi.fn(() => Promise.resolve(exact));
+    const findMany = vi.fn(() => Promise.resolve([customer]));
     const prisma = {
       legacyDocument: { findFirst },
       customer: { findMany },
@@ -127,7 +128,7 @@ describe('LegacyOpenItemService.exportCsv', () => {
   const total = 2500;
 
   function build() {
-    const findMany = jest.fn(
+    const findMany = vi.fn(
       ({
         skip,
         take,
@@ -153,7 +154,7 @@ describe('LegacyOpenItemService.exportCsv', () => {
           ),
         ),
     );
-    const groupBy = jest.fn(() =>
+    const groupBy = vi.fn(() =>
       Promise.resolve([{ legal_entity_id: 'le-1' }]),
     );
     const service = new LegacyOpenItemService(
@@ -213,8 +214,8 @@ describe('LegacyOpenItemService.exportCsv sorted', () => {
       const service = new LegacyOpenItemService(
         {
           legacyDocument: {
-            findMany: jest.fn(() => Promise.resolve(rows)),
-            groupBy: jest.fn(() =>
+            findMany: vi.fn(() => Promise.resolve(rows)),
+            groupBy: vi.fn(() =>
               Promise.resolve([{ legal_entity_id: 'le-1' }]),
             ),
           },
@@ -246,10 +247,10 @@ describe('LegacyOpenItemService.exportCsv sorted', () => {
       customer: null,
       payload_json: {},
     }));
-    const findMany = jest.fn((args: { where: { tenant_id?: string } }) =>
+    const findMany = vi.fn((args: { where: { tenant_id?: string } }) =>
       Promise.resolve(args.where.tenant_id === 't1' ? rows : []),
     );
-    const groupBy = jest.fn(() =>
+    const groupBy = vi.fn(() =>
       Promise.resolve([{ legal_entity_id: 'le-1' }]),
     );
     const service = new LegacyOpenItemService(
@@ -290,7 +291,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
   });
 
   function build(legacyCount: number, invoices: unknown[] = [], net = '15.00') {
-    const legacy = jest.fn(() =>
+    const legacy = vi.fn(() =>
       Promise.resolve(
         legacyCount > 0
           ? [
@@ -302,7 +303,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
           : [],
       ),
     );
-    const groupBy = jest.fn(() =>
+    const groupBy = vi.fn(() =>
       Promise.resolve([
         {
           customer_id: 'c1',
@@ -310,7 +311,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
         },
       ]),
     );
-    const findMany = jest.fn(() =>
+    const findMany = vi.fn(() =>
       Promise.resolve(
         invoices.map((row) => ({ customer_id: 'c1', ...(row as object) })),
       ),
@@ -407,7 +408,7 @@ describe('LegacyOpenItemService.customerOverdueFlags', () => {
     invoices: unknown[],
     nets: Record<string, string> = {},
   ) {
-    const legacyFindMany = jest.fn(() =>
+    const legacyFindMany = vi.fn(() =>
       Promise.resolve(
         legacy.map((customer_id) => ({
           customer_id,
@@ -415,7 +416,7 @@ describe('LegacyOpenItemService.customerOverdueFlags', () => {
         })),
       ),
     );
-    const groupBy = jest.fn(() =>
+    const groupBy = vi.fn(() =>
       Promise.resolve(
         legacy.map((customer_id) => ({
           customer_id,
@@ -425,7 +426,7 @@ describe('LegacyOpenItemService.customerOverdueFlags', () => {
         })),
       ),
     );
-    const invoiceFindMany = jest.fn(() => Promise.resolve(invoices));
+    const invoiceFindMany = vi.fn(() => Promise.resolve(invoices));
     const service = new LegacyOpenItemService(
       {
         legacyDocument: { findMany: legacyFindMany, groupBy },
@@ -510,20 +511,20 @@ describe('LegacyOpenItemService.customerTotals', () => {
   type Args = { where: unknown };
 
   function build(groups: unknown[], overdueRows: unknown[] = []) {
-    const groupBy = jest.fn((args: Args & { by?: string[] }) =>
+    const groupBy = vi.fn((args: Args & { by?: string[] }) =>
       Promise.resolve<unknown[]>(
         args.by?.[0] === 'legal_entity_id'
           ? [{ legal_entity_id: 'le1', _sum: {}, _count: { _all: 0 } }]
           : groups,
       ),
     );
-    const aggregate = jest.fn((_args: Args) =>
+    const aggregate = vi.fn((_args: Args) =>
       Promise.resolve({
         _sum: { remaining_amount: new Prisma.Decimal(groups.length * 10) },
       }),
     );
-    const findMany = jest.fn((_args: Args) => Promise.resolve(overdueRows));
-    const customers = jest.fn((_args: Args) =>
+    const findMany = vi.fn((_args: Args) => Promise.resolve(overdueRows));
+    const customers = vi.fn((_args: Args) =>
       Promise.resolve([
         { id: 'c1', company_name: 'Alpha GmbH', first_name: null },
       ]),
@@ -623,7 +624,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
 
 describe('LegacyOpenItemService.customerOptions', () => {
   it('caps the options, flags more matches and reads only the tenant', async () => {
-    const findMany = jest.fn((_args: { where: unknown; take: number }) =>
+    const findMany = vi.fn((_args: { where: unknown; take: number }) =>
       Promise.resolve(
         Array.from({ length: 21 }, (_, i) => ({
           id: `c${i}`,
@@ -655,7 +656,7 @@ describe('LegacyOpenItemService.customerOptions', () => {
 
 describe('LegacyOpenItemService.list', () => {
   it('reads rows, overdue sum and age groups over the same typo hits', async () => {
-    const findMany = jest.fn((_args: { where: object }) => Promise.resolve([]));
+    const findMany = vi.fn((_args: { where: object }) => Promise.resolve([]));
     const service = new LegacyOpenItemService(
       {
         legacyDocument: {
@@ -691,8 +692,8 @@ describe('LegacyOpenItemService without due date (AUT-2990)', () => {
   type Args = { where: Record<string, unknown> };
 
   function build() {
-    const count = jest.fn((_args: Args) => Promise.resolve(3));
-    const findMany = jest.fn((_args: Args) => Promise.resolve([]));
+    const count = vi.fn((_args: Args) => Promise.resolve(3));
+    const findMany = vi.fn((_args: Args) => Promise.resolve([]));
     const service = new LegacyOpenItemService(
       {
         legacyDocument: {

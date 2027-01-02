@@ -1,19 +1,19 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
 import type { AgentActionRecordInput } from './agent-action-log.types.js';
 
-const mockGetClient = jest.fn();
-const mockGetActiveSpan = jest.fn();
+const mockGetClient = vi.fn();
+const mockGetActiveSpan = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   getClient: mockGetClient,
   getActiveSpan: mockGetActiveSpan,
-  startSpan: jest.fn(),
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
-  getTraceData: jest.fn(),
+  startSpan: vi.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
+  getTraceData: vi.fn(),
 }));
 
 const { AgentActionLogService } = await import(
@@ -33,10 +33,10 @@ const actionInput: AgentActionRecordInput = {
 };
 
 describe('AgentActionLogService agent.trace_id on the active span', () => {
-  const activeSpan = { setAttributes: jest.fn(), setAttribute: jest.fn() };
+  const activeSpan = { setAttributes: vi.fn(), setAttribute: vi.fn() };
   let service: InstanceType<typeof AgentActionLogService>;
-  let prisma: { agentActionLog: { create: jest.Mock } };
-  let transaction: { agentActionLog: { create: jest.Mock } };
+  let prisma: { agentActionLog: { create: Mock } };
+  let transaction: { agentActionLog: { create: Mock } };
 
   beforeEach(() => {
     mockGetClient.mockReset();
@@ -48,19 +48,19 @@ describe('AgentActionLogService agent.trace_id on the active span', () => {
 
     prisma = {
       agentActionLog: {
-        create: jest.fn(async () => ({ id: 'log-1', trace_id: TRACE_ID })),
+        create: vi.fn(async () => ({ id: 'log-1', trace_id: TRACE_ID })),
       },
     };
     transaction = {
       agentActionLog: {
-        create: jest.fn(async () => ({ id: 'log-2', trace_id: TRACE_ID })),
+        create: vi.fn(async () => ({ id: 'log-2', trace_id: TRACE_ID })),
       },
     };
     service = new AgentActionLogService(
       prisma as unknown as PrismaService,
-      { getTenantId: jest.fn(async () => 'tenant-1') } as unknown as TenantContextService,
+      { getTenantId: vi.fn(async () => 'tenant-1') } as unknown as TenantContextService,
       {
-        getTraceId: jest.fn(() => TRACE_ID),
+        getTraceId: vi.fn(() => TRACE_ID),
       } as unknown as RequestContextService,
     );
   });

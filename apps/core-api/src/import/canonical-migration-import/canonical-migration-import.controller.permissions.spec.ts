@@ -1,7 +1,7 @@
 import type { NestInterceptor, Type } from '@nestjs/common';
 import { INTERCEPTORS_METADATA } from '@nestjs/common/constants.js';
 import { Test } from '@nestjs/testing';
-import { expect, it, jest } from '@jest/globals';
+import { expect, it, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { PermissionResolver } from '../../permissions/permission-resolver.js';
@@ -18,12 +18,12 @@ it('denies SALES before Multer reads a migration bundle and lets ADMIN reach val
     INTERCEPTORS_METADATA,
     handler,
   ) as Type<NestInterceptor>[];
-  const intercept = jest.spyOn(
+  const intercept = vi.spyOn(
     upload.prototype as NestInterceptor,
     'intercept',
   );
   let role: LegacyRole = 'SALES';
-  const validateBundle = jest.fn();
+  const validateBundle = vi.fn();
   const moduleRef = await Test.createTestingModule({
     controllers: [CanonicalMigrationImportController],
     providers: [

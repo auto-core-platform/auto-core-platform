@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AgentProposalStatus } from '@prisma/client';
 import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from './mechanic-finding.constants.js';
@@ -9,17 +10,17 @@ import {
 } from './mechanic.spec.support.js';
 
 describe('findLatestMechanicFinding', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('returns null when no finding was sent', async () => {
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue(null);
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue(null);
     await expect(
       findLatestMechanicFinding(mockPrisma, TENANT_ID, TASK_ID, ORDER_ID),
     ).resolves.toBeNull();
   });
 
   it('maps the newest proposal tenant-scoped with status, time and text', async () => {
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
       id: 'p1',
       status: AgentProposalStatus.APPROVED,
       createdAt: new Date('2026-12-08T08:41:00.000Z'),
@@ -55,7 +56,7 @@ describe('findLatestMechanicFinding', () => {
   const sentAt = new Date('2026-12-08T08:41:00.000Z');
 
   function givenFinding(status: AgentProposalStatus, reason: string | null) {
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
       id: 'p1',
       status,
       createdAt: sentAt,
@@ -70,12 +71,12 @@ describe('findLatestMechanicFinding', () => {
     lineStatus: string | null = null,
   ) {
     (
-      mockPrisma.workshopTaskLineItem.findMany as jest.Mock
+      mockPrisma.workshopTaskLineItem.findMany as Mock
     ).mockResolvedValueOnce(
       addedIds.map((id) => ({ id, part_execution_status: lineStatus })),
     );
     (
-      mockPrisma.workshopEstimateVersion.findFirst as jest.Mock
+      mockPrisma.workshopEstimateVersion.findFirst as Mock
     ).mockResolvedValueOnce({
       status,
       snapshot: { lines: [{ source_line_id: 'line-1' }] },
@@ -123,7 +124,7 @@ describe('findLatestMechanicFinding', () => {
   );
 
   it('also reads the lines of the task the accepted finding created (AUT-4825)', async () => {
-    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+    (mockPrisma.agentProposal.findFirst as Mock).mockResolvedValue({
       id: 'p1',
       status: AgentProposalStatus.EXECUTED,
       createdAt: sentAt,

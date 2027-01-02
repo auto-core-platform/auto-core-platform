@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import { generateWeeklyReportPdfInputSchema } from '../reports/weekly-report/weekly-report-mcp.schema.js';
@@ -12,13 +13,13 @@ import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js
 describe('generate_weekly_report_pdf MCP tool', () => {
   const context = HANDLER_SPEC_CONTEXT;
   let handler: McpToolHandlerService;
-  let writePipeline: { run: jest.Mock };
-  let agentActionLog: { record: jest.Mock };
+  let writePipeline: { run: Mock };
+  let agentActionLog: { record: Mock };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     writePipeline = {
-      run: jest.fn().mockResolvedValue({
+      run: vi.fn().mockResolvedValue({
         tool: 'generate_weekly_report_pdf',
         tier: 'AUTO',
         status: 'executed',
@@ -40,11 +41,11 @@ describe('generate_weekly_report_pdf MCP tool', () => {
       }),
     };
     const pendingActionExecutors = {
-      resolve: jest.fn(() => ({
+      resolve: vi.fn(() => ({
         actionType: 'report.generate_weekly_pdf',
         buildPolicyContext: () => Promise.resolve({}),
-        execute: jest.fn(),
-        buildResultSummary: jest.fn(),
+        execute: vi.fn(),
+        buildResultSummary: vi.fn(),
       })),
     };
     handler = new McpToolHandlerService(

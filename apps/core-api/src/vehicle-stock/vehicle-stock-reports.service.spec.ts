@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -8,25 +9,25 @@ import { missingCostWhere } from './vehicle-stock-reports.missing-cost.js';
 describe('VehicleStockReportsService', () => {
   let service: VehicleStockReportsService;
   const prisma = {
-    vehicle: { findMany: jest.fn(), count: jest.fn(), aggregate: jest.fn() },
+    vehicle: { findMany: vi.fn(), count: vi.fn(), aggregate: vi.fn() },
     vehicleSale: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-      aggregate: jest.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      aggregate: vi.fn(),
     },
-    invoice: { aggregate: jest.fn() },
-    creditNote: { findMany: jest.fn() },
-    vehicleLedgerEntry: { findMany: jest.fn() },
-    legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
-    site: { findMany: jest.fn() },
+    invoice: { aggregate: vi.fn() },
+    creditNote: { findMany: vi.fn() },
+    vehicleLedgerEntry: { findMany: vi.fn() },
+    legalEntity: { findMany: vi.fn().mockResolvedValue([]) },
+    site: { findMany: vi.fn() },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue('site-1') };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma.creditNote.findMany.mockResolvedValue([]);
     prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
     prisma.site.findMany.mockResolvedValue([
@@ -146,7 +147,7 @@ describe('VehicleStockReportsService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('filters the "Datum fehlt" bucket to vehicles without a stock-in date (AUT-1738)', async () => {
@@ -269,9 +270,9 @@ describe('VehicleStockReportsService', () => {
   });
 
   it('pages stock age in Prisma and aggregates aged stock by the current cycle snapshot', async () => {
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2026-12-09T12:00:00Z'),
-      doNotFake: [
+      toNotFake: [
         'nextTick',
         'setImmediate',
         'clearImmediate',

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TenantMemberRole } from '@prisma/client';
 import { CustomerContactHintService } from './customer-contact-hint.service.js';
 
@@ -24,16 +24,16 @@ function customer(overrides: Partial<Customer> = {}): Customer {
 }
 
 describe('CustomerContactHintService', () => {
-  const findCustomers = jest.fn<(args: object) => Promise<Customer[]>>();
+  const findCustomers = vi.fn<(args: object) => Promise<Customer[]>>();
   const findStates =
-    jest.fn<
+    vi.fn<
       (args: object) => Promise<
         Array<{ customer_id: string; controller_legal_entity_id: string }>
       >
     >();
   const findSite =
-    jest.fn<(args: object) => Promise<{ legal_entity_id: string } | null>>();
-  const getAuthenticatedUser = jest.fn<() => object | null>();
+    vi.fn<(args: object) => Promise<{ legal_entity_id: string } | null>>();
+  const getAuthenticatedUser = vi.fn<() => object | null>();
   const service = new CustomerContactHintService(
     {
       customer: { findMany: findCustomers },
@@ -45,7 +45,7 @@ describe('CustomerContactHintService', () => {
   const rows = [{ customerId: 'c-1', siteId: 'site-1' }];
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     findCustomers.mockResolvedValue([customer()]);
     findStates.mockResolvedValue([]);
     findSite.mockResolvedValue({ legal_entity_id: 'le-1' });

@@ -70,14 +70,11 @@ application's runtime contract.
 ## Run tests
 
 ```bash
-# unit tests
+# unit tests (Vitest)
 $ npm run test
 
-# e2e tests
+# e2e tests (Jest)
 $ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
 ```
 
 ## HTTP-triggered crons (AUT-715)

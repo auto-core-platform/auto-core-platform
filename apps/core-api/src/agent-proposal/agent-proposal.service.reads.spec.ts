@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { AgentProposalStatus, CustomerType } from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';

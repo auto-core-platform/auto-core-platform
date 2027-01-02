@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -411,11 +412,11 @@ function query(rows: Row[], args: FindArgs = {}): Row[] {
  */
 function delegate(rows: Row[], { global = false } = {}) {
   return {
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async (args: FindArgs = {}) => query(rows, args)[0] ?? null,
     ),
-    findMany: jest.fn(async (args: FindArgs = {}) => query(rows, args)),
-    findUnique: jest.fn(
+    findMany: vi.fn(async (args: FindArgs = {}) => query(rows, args)),
+    findUnique: vi.fn(
       async (args: { where: Where; select?: Record<string, boolean> }) => {
         if (!global) {
           throw new Error(
@@ -452,8 +453,8 @@ function createService(options: {
   const prisma = createPrisma();
   const tenantId = options.tenantId ?? TENANT_A;
   const tenantContext = {
-    getTenantId: jest.fn(async () => tenantId),
-    getAuthenticatedUser: jest.fn(() => ({
+    getTenantId: vi.fn(async () => tenantId),
+    getAuthenticatedUser: vi.fn(() => ({
       userId: options.userId ?? USER_A,
       tenantId,
       role: options.role ?? 'SALES',
@@ -462,8 +463,8 @@ function createService(options: {
   const activeSiteId =
     options.activeSiteId === undefined ? SITE_A_MAIN : options.activeSiteId;
   const siteContext = {
-    findSiteId: jest.fn(async () => activeSiteId),
-    getSiteId: jest.fn(async () => {
+    findSiteId: vi.fn(async () => activeSiteId),
+    getSiteId: vi.fn(async () => {
       if (!activeSiteId) {
         throw new ForbiddenException('Active site is required');
       }
@@ -471,7 +472,7 @@ function createService(options: {
     }),
   } as unknown as SiteContextService;
   const decisionLiveApply = {
-    resolveEffectiveMode: jest.fn(async () => 'shadow'),
+    resolveEffectiveMode: vi.fn(async () => 'shadow'),
   } as unknown as DecisionLiveApplyService;
   const service = new McpSettingsReadService(
     decisionLiveApply,
@@ -595,7 +596,7 @@ describe('McpSettingsReadService (AUT-457)', () => {
     it('reads the year-less counter for a credit note prefix without {YYYY} (AUT-2948)', async () => {
       const { service, prisma } = createService({});
       (
-        prisma.legalEntityFinanceSettings.findFirst as jest.Mock
+        prisma.legalEntityFinanceSettings.findFirst as Mock
       ).mockResolvedValue({
         credit_note_prefix: 'GS/',
       });
@@ -614,7 +615,7 @@ describe('McpSettingsReadService (AUT-457)', () => {
     });
 
     it('reads the counters of the new year from midnight in Vienna, while UTC is still in the old one', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-31T23:30:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-31T23:30:00.000Z') });
       try {
         const { service, prisma } = createService({});
 
@@ -641,7 +642,7 @@ describe('McpSettingsReadService (AUT-457)', () => {
           ]),
         );
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 

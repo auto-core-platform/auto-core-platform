@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { findLateCountRows } from './inventory-value-late-counts.js';
 
@@ -15,10 +15,10 @@ describe('findLateCountRows', () => {
   it('leaves out differences booked on the day itself (AUT-4893)', async () => {
     const prisma = {
       inventoryCount: {
-        findMany: jest.fn(async () => [{ count_number: 'IV-1' }]),
+        findMany: vi.fn(async () => [{ count_number: 'IV-1' }]),
       },
       inventoryTransaction: {
-        findMany: jest.fn(async () => [
+        findMany: vi.fn(async () => [
           row('on-the-day', '2026-12-31'),
           row('later', '2027-01-05'),
           row('before-the-column', null),

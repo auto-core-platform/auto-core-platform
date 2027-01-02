@@ -1,18 +1,19 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { assignInviteSites, replaceMemberSites } from './tenant-member.sites.js';
 
 function makeDb(existing: { site_id: string; is_active: boolean }[] = []) {
   return {
-    site: { count: jest.fn().mockResolvedValue(0) },
+    site: { count: vi.fn().mockResolvedValue(0) },
     siteMembership: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue(existing.map((row, i) => ({ id: `m${i}`, ...row }))),
-      createMany: jest.fn().mockResolvedValue({ count: 0 }),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
-    user: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    user: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
   };
 }
 
@@ -20,7 +21,7 @@ type Db = Parameters<typeof replaceMemberSites>[0];
 const input = {
   tenantId: 't1',
   userId: 'u1',
-  beforeRemove: jest.fn().mockResolvedValue(undefined),
+  beforeRemove: vi.fn().mockResolvedValue(undefined),
 };
 
 describe('replaceMemberSites', () => {
@@ -52,7 +53,7 @@ describe('replaceMemberSites', () => {
 
   it('deletes nothing when beforeRemove refuses the removal', async () => {
     const db = makeDb([{ site_id: 'a', is_active: true }]);
-    const beforeRemove = jest.fn().mockRejectedValue(new Error('refused'));
+    const beforeRemove = vi.fn().mockRejectedValue(new Error('refused'));
 
     await expect(
       replaceMemberSites(db as unknown as Db, {

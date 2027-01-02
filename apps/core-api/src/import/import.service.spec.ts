@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -53,10 +54,10 @@ describe('ImportService - Supplier Price List', () => {
         return seq > minSeq && (!action || row.action === action);
       });
     });
-    h.prisma.importJobRow.findFirst = jest.fn(
+    h.prisma.importJobRow.findFirst = vi.fn(
       async () => state.rows.at(-1) ?? null,
     );
-    h.prisma.importJobRow.count = jest.fn(async (args?: any) => {
+    h.prisma.importJobRow.count = vi.fn(async (args?: any) => {
       const action = args?.where?.action;
       return state.rows.filter((row) => !action || row.action === action)
         .length;
@@ -718,7 +719,7 @@ describe('ImportService - Supplier Price List', () => {
         arrangeApply('job-post-apply', [
           { ...createRow(1, 'ART-SKIP-1'), action: ImportRowAction.SKIP },
         ]);
-        const serializeSpy = jest
+        const serializeSpy = vi
           .spyOn(h.service as any, 'serializeJob')
           .mockImplementation(() => {
             throw new Error('serialization failed');

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import { WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS } from './workshop-estimate-preview.throttling.js';
 

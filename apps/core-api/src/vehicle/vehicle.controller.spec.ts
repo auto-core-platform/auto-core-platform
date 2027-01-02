@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import 'reflect-metadata';
 import { RequestMethod, type Type } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
@@ -11,7 +12,7 @@ describe('VehicleNovaController NoVA calculation', () => {
     const request = { netPriceEuro: 20_000, vehicleId: 'vehicle-1' };
     const response = { novaAmountEuro: 1200 };
     const novaCalculationService = {
-      calculate: jest.fn().mockResolvedValue(response),
+      calculate: vi.fn().mockResolvedValue(response),
     };
     const controller = new VehicleNovaController(
       novaCalculationService as never,

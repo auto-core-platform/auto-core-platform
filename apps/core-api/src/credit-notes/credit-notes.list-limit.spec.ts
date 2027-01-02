@@ -1,20 +1,21 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CreditNotesService } from './credit-notes.service.js';
 
 function build() {
-  const findMany = jest.fn().mockResolvedValue([]);
-  const count = jest.fn().mockResolvedValue(250);
+  const findMany = vi.fn().mockResolvedValue([]);
+  const count = vi.fn().mockResolvedValue(250);
   const prisma = {
     creditNote: { findMany, count },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
-    $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }) },
+    $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     getAuthenticatedUser: () => ({ userId: 'fb-1', role: 'OWNER' }),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue('site-1') };
   const service = new CreditNotesService(
     prisma as never,
     tenantContext as never,
@@ -23,7 +24,7 @@ function build() {
     {} as never,
     {} as never,
   );
-  jest.spyOn(service, 'serializeListRows').mockResolvedValue([] as never);
+  vi.spyOn(service, 'serializeListRows').mockResolvedValue([] as never);
   return { service, findMany };
 }
 

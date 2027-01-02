@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { lineNetAmount } from '../../common/utils/unit-price.js';
 import type {

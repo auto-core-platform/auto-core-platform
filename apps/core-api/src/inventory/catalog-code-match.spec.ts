@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   catalogCodeWhere,
   describeCodeMatch,
@@ -21,7 +22,7 @@ describe('catalog code match (AUT-1448)', () => {
   });
 
   it.each([undefined, '', '  ', 'abc', '-.-.'])(
-    'adds no code match for %p',
+    'adds no code match for %o',
     (search) => {
       expect(catalogCodeWhere(search)).toEqual([]);
     },

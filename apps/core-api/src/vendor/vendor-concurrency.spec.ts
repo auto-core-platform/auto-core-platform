@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { Vendor } from '@prisma/client';
 import { findVendorConflicts } from './vendor-concurrency.js';
 

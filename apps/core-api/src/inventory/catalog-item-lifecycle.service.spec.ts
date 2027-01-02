@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -8,10 +9,10 @@ describe('CatalogItemLifecycleService.remove (AUT-3143)', () => {
   const serviceFailingWith = (error: unknown) =>
     new CatalogItemLifecycleService(
       {
-        $transaction: jest.fn().mockRejectedValue(error),
+        $transaction: vi.fn().mockRejectedValue(error),
       } as unknown as PrismaService,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
       } as unknown as TenantContextService,
       {} as AuditService,
     );
@@ -32,20 +33,20 @@ describe('CatalogItemLifecycleService.remove (AUT-3143)', () => {
 
 describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
   const rows = (result: unknown[]) => ({
-    findMany: jest.fn().mockResolvedValue(result),
+    findMany: vi.fn().mockResolvedValue(result),
   });
 
   it('WHEN parts were used, returned or released THEN only what is still held counts as reserved', async () => {
-    const transferHolds = jest
+    const transferHolds = vi
       .fn()
       .mockResolvedValue({ _sum: { quantity: new Prisma.Decimal(2) } });
     const service = new CatalogItemLifecycleService(
       {
         catalogItem: {
-          findFirst: jest.fn().mockResolvedValue({ deactivated_at: null }),
+          findFirst: vi.fn().mockResolvedValue({ deactivated_at: null }),
         },
         inventoryStock: {
-          aggregate: jest
+          aggregate: vi
             .fn()
             .mockResolvedValue({ _sum: { quantity_on_hand: new Prisma.Decimal(9) } }),
         },
@@ -57,7 +58,7 @@ describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
           { quantity: 5, released_quantity: 1, consumed_quantity: 1 },
         ]),
         salesOrderItemReservation: {
-          aggregate: jest
+          aggregate: vi
             .fn()
             .mockResolvedValue({ _sum: { quantity: new Prisma.Decimal(2) } }),
         },
@@ -65,7 +66,7 @@ describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
         stockTransferReservation: { aggregate: transferHolds },
       } as unknown as PrismaService,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
       } as unknown as TenantContextService,
       {} as AuditService,
     );

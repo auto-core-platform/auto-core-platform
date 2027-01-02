@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   MCP_PRICE_HISTORY_LIMIT,

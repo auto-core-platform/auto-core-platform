@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertSalesOrderVersionCurrent,
   assertSalesOrderNotStale,
@@ -11,14 +12,14 @@ const loaded = loadedAt.toISOString();
 function client(options: { actorId?: string; atLoadedVersion?: boolean } = {}) {
   return {
     auditLog: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           options.actorId ? { actor_user_id: options.actorId } : null,
         ),
     },
     tenantMember: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           user: {
             id: 'user-b',
@@ -32,7 +33,7 @@ function client(options: { actorId?: string; atLoadedVersion?: boolean } = {}) {
       ]),
     },
     salesOrder: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(options.atLoadedVersion ? { id: 'so-1' } : null),
     },

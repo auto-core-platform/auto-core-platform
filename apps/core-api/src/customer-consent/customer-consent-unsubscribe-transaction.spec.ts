@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { CustomerConsentService } from './customer-consent.service.js';
 import { hashUnsubscribeToken } from './customer-consent-token.helpers.js';
 
@@ -10,29 +11,29 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
   const tokenRowId = 'token-row-1';
 
   function buildService(mocks: {
-    findMany: jest.Mock;
-    lock: jest.Mock;
+    findMany: Mock;
+    lock: Mock;
     countryIso?: string;
     tokenRow?: Record<string, unknown>;
   }) {
     const auditService = {
-      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+      recordTenantMutation: vi.fn().mockResolvedValue(undefined),
     };
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const prisma = {
       customerCommunicationState: {
-        upsert: jest.fn().mockResolvedValue({ id: 'state-1' }),
+        upsert: vi.fn().mockResolvedValue({ id: 'state-1' }),
       },
-      $transaction: jest.fn(async (callback: (tx: unknown) => Promise<void>) => {
+      $transaction: vi.fn(async (callback: (tx: unknown) => Promise<void>) => {
         const tx = {
-          customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+          customerPrivacyNoticeReceipt: { findMany: vi.fn().mockResolvedValue([]) },
           customerConsent: {
             findMany: mocks.findMany,
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValueOnce(null)
               .mockResolvedValue({ sequence: 1 }),
-            create: jest.fn().mockResolvedValue({
+            create: vi.fn().mockResolvedValue({
               id: 'consent-1',
               tenant_id: tenantId,
               customer_id: customerId,
@@ -50,24 +51,24 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
             updateMany,
           },
           customerConsentUnsubscribeToken: {
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           customerCommunicationState: {
-            update: jest.fn().mockResolvedValue({}),
+            update: vi.fn().mockResolvedValue({}),
           },
           legalEntity: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValue({ country_iso: mocks.countryIso ?? 'AT' }),
           },
-          $executeRaw: jest.fn(),
+          $executeRaw: vi.fn(),
         };
         await callback(tx);
       }),
     };
     const systemPrisma = {
       customerConsentUnsubscribeToken: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: tokenRowId,
           tenant_id: tenantId,
           controller_legal_entity_id: controllerId,
@@ -95,10 +96,10 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
       lockCommunicationState: typeof mocks.lock;
       ensureCommunicationStateRow: () => Promise<void>;
     };
-    jest
+    vi
       .spyOn(serviceInternals, 'lockCommunicationState')
       .mockImplementation(mocks.lock);
-    jest
+    vi
       .spyOn(serviceInternals, 'ensureCommunicationStateRow')
       .mockResolvedValue(undefined);
 
@@ -121,7 +122,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
     ];
 
     const { service } = buildService({
-      lock: jest.fn(async () => {
+      lock: vi.fn(async () => {
         order.push('lock');
         return {
           id: 'state-1',
@@ -129,7 +130,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
           processing_status: 'ACTIVE' as const,
         };
       }),
-      findMany: jest.fn(async () => {
+      findMany: vi.fn(async () => {
         order.push('ledger');
         return grantedLedger;
       }),
@@ -159,13 +160,13 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
       },
     ];
 
-    const findMany = jest.fn(async () => {
+    const findMany = vi.fn(async () => {
       await lockHeld;
       return grantedAfterConcurrentWrite;
     });
 
     const { service, auditService } = buildService({
-      lock: jest.fn(async () => {
+      lock: vi.fn(async () => {
         releaseLock();
         return {
           id: 'state-1',
@@ -183,7 +184,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
   });
 
   const lockOk = () =>
-    jest.fn(async () => ({
+    vi.fn(async () => ({
       id: 'state-1',
       revision: 1,
       processing_status: 'ACTIVE' as const,
@@ -204,7 +205,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
     const { service, auditService, prisma } = buildService({
       lock: lockOk(),
       tokenRow: { created_at: new Date('2026-01-01T00:00:00Z') },
-      findMany: jest.fn(async () => [
+      findMany: vi.fn(async () => [
         grant(new Date('2026-03-01T00:00:00Z'), 3),
       ]),
     });
@@ -219,7 +220,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
     const { service, auditService } = buildService({
       lock: lockOk(),
       tokenRow: { created_at: new Date('2026-01-01T00:00:00Z') },
-      findMany: jest.fn(async () => [
+      findMany: vi.fn(async () => [
         grant(new Date('2025-12-01T00:00:00Z'), 1),
       ]),
     });
@@ -233,7 +234,7 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
     const { service, auditService, prisma } = buildService({
       lock: lockOk(),
       tokenRow: { tenant: { is_active: false } },
-      findMany: jest.fn(async () => [grant(new Date('2025-12-01T00:00:00Z'), 1)]),
+      findMany: vi.fn(async () => [grant(new Date('2025-12-01T00:00:00Z'), 1)]),
     });
 
     await service.withdrawMarketingByUnsubscribeToken(rawToken);
@@ -246,12 +247,12 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
     const before = new Date();
     const { service, updateMany } = buildService({
       countryIso: 'DE',
-      lock: jest.fn(async () => ({
+      lock: vi.fn(async () => ({
         id: 'state-1',
         revision: 1,
         processing_status: 'ACTIVE' as const,
       })),
-      findMany: jest.fn(async () => [
+      findMany: vi.fn(async () => [
         {
           purpose: 'NEWSLETTER' as const,
           channel: 'EMAIL' as const,
@@ -280,17 +281,17 @@ describe('withdrawMarketingByUnsubscribeToken transaction ordering', () => {
 
   it('mintMarketingUnsubscribeToken stamps 5-year retain_until when controller legal entity is in DE', async () => {
     const before = new Date();
-    const createToken = jest.fn().mockResolvedValue({});
+    const createToken = vi.fn().mockResolvedValue({});
     const prisma = {
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ country_iso: 'DE' }),
+        findFirst: vi.fn().mockResolvedValue({ country_iso: 'DE' }),
       },
       customerConsentUnsubscribeToken: {
         create: createToken,
       },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
     };
     const service = new CustomerConsentService(
       prisma as never,

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { createServer, type Server } from 'node:net';
 import { defaultOutboundNetwork } from './outbound-network.js';
 

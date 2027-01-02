@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import type { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toMcpTyreSetRow } from '../mcp/mcp-compliance-read.mapper.js';
@@ -69,8 +70,8 @@ function expectNoPii(value: unknown) {
 /** Authenticated user of the call; the legacy role adapter decides when no resolver is wired. */
 function tenantContext(role: string) {
   return {
-    getTenantId: jest.fn().mockResolvedValue('t1'),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue('t1'),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ userId: 'u1', tenantId: 't1', role }),
   } as never;
@@ -78,7 +79,7 @@ function tenantContext(role: string) {
 
 function resolverWith(permissions: string[]): PermissionResolver {
   return {
-    resolve: jest.fn().mockResolvedValue({
+    resolve: vi.fn().mockResolvedValue({
       role: null,
       permissions: new Set(permissions),
     }),
@@ -111,13 +112,13 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
 
     it('is false without an authenticated user or membership', async () => {
       const anonymous = {
-        getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+        getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
       } as never;
       await expect(canReadCustomerData(anonymous, undefined)).resolves.toBe(
         false,
       );
       const noMembership = {
-        resolve: jest.fn().mockResolvedValue(null),
+        resolve: vi.fn().mockResolvedValue(null),
       } as unknown as PermissionResolver;
       await expect(
         canReadCustomerData(tenantContext('TECH'), noMembership),
@@ -184,62 +185,62 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
     ) {
       const tx = {
         storageLocation: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         tyreSet: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findMany: jest.fn().mockResolvedValue([]),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findMany: vi.fn().mockResolvedValue([]),
         },
         tyreSetPreparation: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
         tyreSetDisposal: {
-          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
         tyreSetEvent: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          create: jest.fn().mockResolvedValue({ id: 'event-1' }),
+          findFirst: vi.fn().mockResolvedValue(null),
+          create: vi.fn().mockResolvedValue({ id: 'event-1' }),
         },
-        site: { findFirst: jest.fn().mockResolvedValue({ id: 's1' }) },
+        site: { findFirst: vi.fn().mockResolvedValue({ id: 's1' }) },
         // The set's customer still holds the car, so a check-out needs no owner confirmation (AUT-4161).
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue({ customer_id: 'cust-1' }),
+          findFirst: vi.fn().mockResolvedValue({ customer_id: 'cust-1' }),
         },
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: vi.fn().mockResolvedValue([]),
       };
       const prisma = {
         storageLocation: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'loc-1', type: 'customer_storage' }),
         },
         tyreSet: {
-          findFirst: jest.fn().mockResolvedValue(found),
-          findMany: jest.fn().mockResolvedValue(rows),
-          count: jest.fn().mockResolvedValue(1),
+          findFirst: vi.fn().mockResolvedValue(found),
+          findMany: vi.fn().mockResolvedValue(rows),
+          count: vi.fn().mockResolvedValue(1),
         },
         tyreSetPreparation: {
-          findMany: jest.fn().mockResolvedValue([]),
-          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
-        tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
-        $transaction: jest.fn(async (ops: unknown) =>
+        tyreMeasurement: { groupBy: vi.fn().mockResolvedValue([]) },
+        $transaction: vi.fn(async (ops: unknown) =>
           typeof ops === 'function'
             ? (ops as (client: unknown) => unknown)(tx)
             : Promise.all(ops as Promise<unknown>[]),
         ),
         tyreStorageSettings: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          upsert: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue(null),
+          upsert: vi.fn().mockResolvedValue({
             tenant_id: 't1',
             due_for_swap_days: 30,
           }),
         },
-        user: { findUnique: jest.fn().mockResolvedValue({ locale: 'de' }) },
-        site: { findUnique: jest.fn().mockResolvedValue(null) },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+        user: { findUnique: vi.fn().mockResolvedValue({ locale: 'de' }) },
+        site: { findUnique: vi.fn().mockResolvedValue(null) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
         customer: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             { id: 'cust-0', first_name: 'Vor', last_name: 'Besitzer' },
             { id: 'cust-1', first_name: 'Test', last_name: 'Kunde' },
           ]),
@@ -248,7 +249,7 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
       return new TyreStorageService(
         prisma,
         tenantContext(role),
-        { getSiteId: jest.fn().mockResolvedValue('s1') } as never,
+        { getSiteId: vi.fn().mockResolvedValue('s1') } as never,
         { now: () => new Date('2030-01-01T00:00:00Z') } as never,
         resolver,
       );
@@ -409,15 +410,15 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
     function build(role: string) {
       const prisma = {
         tyreSet: {
-          findMany: jest.fn().mockResolvedValue([row()]),
-          count: jest.fn().mockResolvedValue(1),
+          findMany: vi.fn().mockResolvedValue([row()]),
+          count: vi.fn().mockResolvedValue(1),
         },
-        $transaction: jest.fn(async (ops: Promise<unknown>[]) =>
+        $transaction: vi.fn(async (ops: Promise<unknown>[]) =>
           Promise.all(ops),
         ),
       } as never;
       return new TyreSetListReadService(prisma, tenantContext(role), {
-        getSiteId: jest.fn().mockResolvedValue('s1'),
+        getSiteId: vi.fn().mockResolvedValue('s1'),
       } as never);
     }
 
@@ -462,10 +463,10 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
   describe('TyreSetCursorListService', () => {
     function build(role: string) {
       const tx = {
-        tyreSet: { findMany: jest.fn().mockResolvedValue([row()]) },
+        tyreSet: { findMany: vi.fn().mockResolvedValue([row()]) },
       };
       const scopeContext = {
-        read: jest.fn(async (_header: unknown, _op: unknown, fn: any) =>
+        read: vi.fn(async (_header: unknown, _op: unknown, fn: any) =>
           fn({
             tx,
             tenantId: 't1',
@@ -476,11 +477,11 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
       } as never;
       const prisma = {
         tyreSetPreparation: {
-          findMany: jest.fn().mockResolvedValue([]),
-          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
-        tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
-        tyreStorageSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+        tyreMeasurement: { groupBy: vi.fn().mockResolvedValue([]) },
+        tyreStorageSettings: { findFirst: vi.fn().mockResolvedValue(null) },
       } as never;
       return new TyreSetCursorListService(
         scopeContext,

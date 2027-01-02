@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ForbiddenException,
   NotFoundException,
@@ -11,42 +12,42 @@ const SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
 
 function buildService(role: string | undefined) {
   const tx = {
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
-    workshopEstimateVersion: { findFirst: jest.fn().mockResolvedValue(null) },
-    workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
+    workshopEstimateVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+    workshopEstimate: { findFirst: vi.fn().mockResolvedValue(null) },
   };
   const prisma = {
-    $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) =>
+    $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) =>
       callback(tx),
     ),
     workshopOrder: tx.workshopOrder,
     workshopEstimateVersion: tx.workshopEstimateVersion,
     workshopEstimate: tx.workshopEstimate,
-    workshopEstimateSequence: { upsert: jest.fn() },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
+    workshopEstimateSequence: { upsert: vi.fn() },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const tenantContext = {
-    getAuthenticatedUser: jest
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue(role ? { role, userId: 'u-1' } : undefined),
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
   };
   const pdf = {
-    requestGeneration: jest.fn(),
-    getPdf: jest.fn(),
-    renderDraftPreview: jest.fn(),
+    requestGeneration: vi.fn(),
+    getPdf: vi.fn(),
+    renderDraftPreview: vi.fn(),
   };
   const outbox = asFake<NotificationOutboxService>({
-    enqueueInTx: jest.fn(),
+    enqueueInTx: vi.fn(),
   });
-  const wakeUps = { enqueueWakeUp: jest.fn() };
-  const overruns = { observe: jest.fn().mockResolvedValue(null) };
+  const wakeUps = { enqueueWakeUp: vi.fn() };
+  const overruns = { observe: vi.fn().mockResolvedValue(null) };
   const service = new WorkshopEstimateService(
     prisma as never,
     tenantContext as never,
@@ -55,7 +56,7 @@ function buildService(role: string | undefined) {
     outbox,
     wakeUps as never,
     overruns as never,
-    { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
+    { emitVersion: vi.fn().mockResolvedValue(undefined) } as never,
   );
   return { service, prisma, tenantContext, pdf };
 }

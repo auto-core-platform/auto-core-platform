@@ -23,12 +23,13 @@ const HELPER_PATTERNS = [
   /^apps\/core-api\/test\/helpers\//,
   /^apps\/core-api\/test\/fixtures\//,
   /^apps\/core-api\/test\/support\//,
-  /^apps\/core-api\/test\/jest-esm-setup\.ts$/,
+  /^apps\/core-api\/test\/(jest-esm|vitest)-setup\.ts$/,
   /^apps\/core-api\/src\/.*\/testing\//,
   /^apps\/core-api\/src\/.*\/__fixtures__\//,
   /^apps\/core-api\/src\/.*\.(fixture|test-helper)\.[^/]+$/,
   /^apps\/core-web\/src\/test\//,
   // In the wrong vitest pool a test fails for another reason than the bug.
+  /^apps\/core-api\/vitest\.config\.ts$/,
   /^apps\/core-web\/scripts\/vitest-forks-files\.ts$/,
   /^apps\/core-web\/src\/.*\/__fixtures__\//,
   /^apps\/core-web\/src\/.*\.(fixture|test-helper)\.[^/]+$/,
@@ -270,7 +271,11 @@ function parseJestOrVitestResults(suiteName, testResults) {
       }
     }
 
-    if (fileResult.status === 'failed' && !fileHasFailure) {
+    // When `beforeAll` fails, Vitest skips the tests and only the file is failed. Jest reports these tests as failed.
+    const skippedByHook = assertions.find((assertion) => assertion.status === 'skipped')
+    if (fileResult.status === 'failed' && !fileHasFailure && skippedByHook) {
+      failedTests.push({ suite: suiteName, file, name: formatAssertionName(skippedByHook) })
+    } else if (fileResult.status === 'failed' && !fileHasFailure) {
       failedSuites.push({
         suite: suiteName,
         file,
@@ -514,6 +519,17 @@ export function overlayTestFilesFromHead(cwd, headSha, filesToCopy) {
   }
 }
 
+/**
+ * The API unit specs moved from Jest to Vitest (AUT-4971). A pull request from before that still has Jest specs and a base
+ * without this config, so the files in the working tree decide, not this script.
+ */
+function backendUnitCommand(cwd, reportPath, files) {
+  if (existsSync(path.join(cwd, 'apps/core-api/vitest.config.ts'))) {
+    return ['npx', ['--workspace=core-api', 'vitest', 'run', '--maxWorkers=1', '--reporter=json', `--outputFile=${reportPath}`, ...files]]
+  }
+  return ['npm', ['test', '--workspace=core-api', '--', '--ci', '--runInBand', '--json', `--outputFile=${reportPath}`, ...files]]
+}
+
 function runCommand(cmd, args, cwd, env = process.env) {
   return spawnSync(cmd, args, { cwd, env, stdio: 'inherit' }).status ?? 1
 }
@@ -533,8 +549,7 @@ export function buildSuiteSpecs(cwd, classified, reportDir, execRunner = runComm
     suites.push({
       suite: 'backend-unit',
       reportPath: path.join(reportDir, 'backend-unit.json'),
-      run: (rp) =>
-        execRunner('npm', ['test', '--workspace=core-api', '--', '--ci', '--runInBand', '--json', `--outputFile=${rp}`, ...rel], cwd),
+      run: (rp) => execRunner(...backendUnitCommand(cwd, rp, rel), cwd),
     })
   }
   if (classified.frontendUnit.length > 0) {

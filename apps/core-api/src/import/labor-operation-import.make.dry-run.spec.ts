@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { planLaborOperationDryRun } from './labor-operation-import.dry-run.js';
@@ -13,15 +14,15 @@ const headers = [
 const mapping = Object.fromEntries(headers.map((h) => [h, h]));
 
 function prismaMock() {
-  const empty = jest.fn().mockResolvedValue([]);
+  const empty = vi.fn().mockResolvedValue([]);
   return {
-    externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
-    laborOperation: { findMany: jest.fn().mockResolvedValue([]) },
+    externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
+    laborOperation: { findMany: vi.fn().mockResolvedValue([]) },
     laborCategory: { findMany: empty },
-    brand: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
-    catalogProviderSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    catalogOemConcernMake: { findMany: jest.fn().mockResolvedValue([]) },
+    brand: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: vi.fn().mockResolvedValue([]) },
+    catalogProviderSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    catalogOemConcernMake: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 

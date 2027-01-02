@@ -1,16 +1,16 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 
-const mockGetClient = jest.fn();
-const mockSetTag = jest.fn();
+const mockGetClient = vi.fn();
+const mockSetTag = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   getClient: mockGetClient,
   getIsolationScope: () => ({ setTag: mockSetTag }),
-  startSpan: jest.fn(),
-  getActiveSpan: jest.fn(),
-  getCurrentScope: jest.fn(),
-  getTraceData: jest.fn(),
+  startSpan: vi.fn(),
+  getActiveSpan: vi.fn(),
+  getCurrentScope: vi.fn(),
+  getTraceData: vi.fn(),
 }));
 
 const { TenantContextMiddleware } = await import(
@@ -20,8 +20,8 @@ const { TenantContextMiddleware } = await import(
 const INBOUND_TRACE_ID = '0d5b1f7e-1c2d-4a3b-9c8d-7e6f5a4b3c2d';
 
 function runMiddleware(headers: Record<string, string>) {
-  const setHeader = jest.fn();
-  const next = jest.fn();
+  const setHeader = vi.fn();
+  const next = vi.fn();
   new TenantContextMiddleware().use(
     { headers, ip: '127.0.0.1' } as never,
     { setHeader } as never,

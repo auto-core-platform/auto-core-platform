@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   plateSearchKey,
   formatPlate,
@@ -14,14 +15,14 @@ describe('normalizePlate', () => {
     ['M-AB 1234', 'MAB1234'],
     ['w\u00a012345\ufeffa', 'W12345A'],
   ])(
-    'strips spaces, hyphens and dots and upper-cases %p',
+    'strips spaces, hyphens and dots and upper-cases %o',
     (input, expected) => {
       expect(normalizePlate(input)).toBe(expected);
     },
   );
 
   it.each([[null], [undefined], [''], ['   '], ['- . -']])(
-    'returns null for empty input %p',
+    'returns null for empty input %o',
     (input) => {
       expect(normalizePlate(input)).toBeNull();
     },
@@ -77,7 +78,7 @@ describe('formatPlate', () => {
     ['  w   777\tua ', 'W 777 UA'],
     ['W-12345AB', 'W-12345AB'],
     [null, null],
-  ])('formats %p as %p', (input, expected) => {
+  ])('formats %o as %o', (input, expected) => {
     expect(formatPlate(input)).toBe(expected);
   });
 });

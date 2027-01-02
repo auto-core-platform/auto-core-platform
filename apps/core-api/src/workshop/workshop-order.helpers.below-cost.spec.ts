@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma, WorkshopLineItemType } from '@prisma/client';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 

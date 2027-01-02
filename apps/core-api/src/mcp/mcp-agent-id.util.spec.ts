@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   formatMcpAgentId,
   MCP_AGENT_NAME_MAX_LENGTH,

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   Prisma,
@@ -9,20 +9,20 @@ import {
 } from '@prisma/client';
 
 type AnyFn = (...args: unknown[]) => Promise<unknown>;
-const setOwnerInTx = jest.fn<AnyFn>().mockResolvedValue(undefined);
-jest.unstable_mockModule('../vehicle/vehicle-party.writer.js', () => ({
+const setOwnerInTx = vi.fn<AnyFn>().mockResolvedValue(undefined);
+vi.doMock('../vehicle/vehicle-party.writer.js', () => ({
   partyWriteContext: (tenantId: string) => ({ tenantId }),
   setOwnerInTx,
-  addPartyInTx: jest.fn(),
-  toPartyInterval: jest.fn(),
+  addPartyInTx: vi.fn(),
+  toPartyInterval: vi.fn(),
 }));
-jest.unstable_mockModule('../site/document-retarget.helpers.js', () => ({
+vi.doMock('../site/document-retarget.helpers.js', () => ({
   assertPersistedSiteId: (id: string) => id,
-  lockSitesAndAssertActive: jest.fn<AnyFn>().mockResolvedValue(undefined),
-  lockSitesBeforeFinanceSettings: jest.fn<AnyFn>().mockResolvedValue(undefined),
+  lockSitesAndAssertActive: vi.fn<AnyFn>().mockResolvedValue(undefined),
+  lockSitesBeforeFinanceSettings: vi.fn<AnyFn>().mockResolvedValue(undefined),
 }));
-jest.unstable_mockModule('./vehicle-sale.audit.js', () => ({
-  findAuditActorId: jest.fn<AnyFn>().mockResolvedValue('actor-1'),
+vi.doMock('./vehicle-sale.audit.js', () => ({
+  findAuditActorId: vi.fn<AnyFn>().mockResolvedValue('actor-1'),
 }));
 const { VehicleSaleReversalService } =
   await import('./vehicle-sale-reversal.service.js');
@@ -57,40 +57,40 @@ const buildSale = (overrides: Record<string, unknown> = {}) => ({
 function setup(sale: ReturnType<typeof buildSale> | null) {
   const tx = {
     vehicleSale: {
-      findFirst: jest.fn<AnyFn>().mockResolvedValue(sale),
-      count: jest.fn<AnyFn>().mockResolvedValue(0),
-      updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn<AnyFn>().mockResolvedValue(sale),
+      count: vi.fn<AnyFn>().mockResolvedValue(0),
+      updateMany: vi.fn<AnyFn>().mockResolvedValue({ count: 1 }),
     },
-    vehicle: { updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }) },
-    $queryRaw: jest.fn<AnyFn>().mockResolvedValue([]),
-    vehiclePurchaseBill: { findMany: jest.fn<AnyFn>().mockResolvedValue([]) },
+    vehicle: { updateMany: vi.fn<AnyFn>().mockResolvedValue({ count: 1 }) },
+    $queryRaw: vi.fn<AnyFn>().mockResolvedValue([]),
+    vehiclePurchaseBill: { findMany: vi.fn<AnyFn>().mockResolvedValue([]) },
     vehicleLedgerEntry: {
-      findFirst: jest.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
-      findMany: jest.fn<AnyFn>().mockResolvedValue([]),
+      findFirst: vi.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
+      findMany: vi.fn<AnyFn>().mockResolvedValue([]),
     },
   };
   const prisma = {
     ...tx,
-    $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const ledger = {
-    append: jest.fn<AnyFn>().mockResolvedValue({}),
-    listForVehicle: jest.fn<AnyFn>().mockResolvedValue([]),
+    append: vi.fn<AnyFn>().mockResolvedValue({}),
+    listForVehicle: vi.fn<AnyFn>().mockResolvedValue([]),
   };
   const audit = {
-    recordTenantMutation: jest.fn<AnyFn>().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn<AnyFn>().mockResolvedValue(undefined),
   };
-  const afterCommit = jest.fn<AnyFn>().mockResolvedValue(undefined);
+  const afterCommit = vi.fn<AnyFn>().mockResolvedValue(undefined);
   const tradeInReturn = {
-    describe: jest.fn<AnyFn>().mockResolvedValue(null),
-    keepCarTx: jest.fn<AnyFn>().mockResolvedValue(null),
-    returnCarTx: jest.fn<AnyFn>().mockResolvedValue(afterCommit),
+    describe: vi.fn<AnyFn>().mockResolvedValue(null),
+    keepCarTx: vi.fn<AnyFn>().mockResolvedValue(null),
+    returnCarTx: vi.fn<AnyFn>().mockResolvedValue(afterCommit),
   };
   const service = new VehicleSaleReversalService(
     prisma as never,
-    { getTenantId: jest.fn<AnyFn>().mockResolvedValue('tenant-1') } as never,
+    { getTenantId: vi.fn<AnyFn>().mockResolvedValue('tenant-1') } as never,
     {
-      listAuthorizedSiteIds: jest.fn<AnyFn>().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn<AnyFn>().mockResolvedValue(['site-1']),
     } as never,
     ledger as never,
     audit as never,
@@ -101,7 +101,7 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
 }
 
 describe('VehicleSaleReversalService (AUT-2946)', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('reports an eligible fully credited sale', async () => {
     const { service } = setup(buildSale());

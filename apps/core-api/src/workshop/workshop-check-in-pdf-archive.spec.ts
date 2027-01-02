@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopCheckInStatus } from '@prisma/client';
 import { publishWorkshopCheckInPdfArchiveIfUnset } from './workshop-check-in-pdf-archive.js';
 
 describe('publishWorkshopCheckInPdfArchiveIfUnset', () => {
   it('writes the PDF digest only while pdf_sha256 is still null', async () => {
-    const updateMany = jest
+    const updateMany = vi
       .fn()
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma, VehicleSaleStatus } from '@prisma/client';
 import {
   mapReservationHistory,

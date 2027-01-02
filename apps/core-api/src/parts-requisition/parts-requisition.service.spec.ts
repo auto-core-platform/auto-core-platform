@@ -1,4 +1,14 @@
 import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -33,75 +43,75 @@ const vendorId = 'vendor-1';
 
 function buildTransactionClient() {
   return {
-    $queryRaw: jest.fn(),
+    $queryRaw: vi.fn(),
     site: {
-      findMany: jest.fn().mockResolvedValue([{ id: siteId }]),
+      findMany: vi.fn().mockResolvedValue([{ id: siteId }]),
     },
     brand: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     vendor: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     vendorArticle: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     catalogItem: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn(),
     },
     purchaseOrder: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     purchaseOrderSequence: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'seq-1', current: 0 }),
-      create: jest.fn().mockResolvedValue({}),
-      upsert: jest.fn().mockResolvedValue({ current: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'seq-1', current: 0 }),
+      create: vi.fn().mockResolvedValue({}),
+      upsert: vi.fn().mockResolvedValue({ current: 1 }),
     },
     purchaseOrderItem: {
-      create: jest.fn(),
-      findMany: jest.fn(),
+      create: vi.fn(),
+      findMany: vi.fn(),
     },
     partsRequisition: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
     partsRequisitionLine: {
-      create: jest.fn(),
+      create: vi.fn(),
     },
-    invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    invoiceItem: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopTaskLineItem: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
     workshopTask: {
-      updateMany: jest.fn(),
+      updateMany: vi.fn(),
     },
     partsReservation: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      create: jest.fn(),
-      updateMany: jest.fn(),
-      count: jest.fn().mockResolvedValue(0),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn().mockResolvedValue(0),
     },
     workshopOrder: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     storageLocation: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     inventoryStock: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     stockTransferLine: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
 }
@@ -168,28 +178,28 @@ describe('PartsRequisitionService', () => {
   });
 
   const tenantContext = {
-    getTenantId: jest.fn(),
-    getAuthenticatedUser: jest.fn(),
+    getTenantId: vi.fn(),
+    getAuthenticatedUser: vi.fn(),
   };
-  const siteContext = { getSiteId: jest.fn() };
+  const siteContext = { getSiteId: vi.fn() };
   const atpService = {
-    reserveOnHand: jest.fn(),
-    sumAtp: jest.fn(),
+    reserveOnHand: vi.fn(),
+    sumAtp: vi.fn(),
   } as unknown as Pick<AtpService, 'reserveOnHand' | 'sumAtp'>;
   const ledgerService = {
-    recordTransactions: jest.fn(),
+    recordTransactions: vi.fn(),
   };
   let prisma: ReturnType<typeof buildTransactionClient> & {
-    $transaction: jest.Mock;
+    $transaction: Mock;
   };
   let tx: ReturnType<typeof buildTransactionClient>;
   let service: PartsRequisitionService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx = buildTransactionClient();
     prisma = Object.assign(buildTransactionClient(), {
-      $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) =>
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) =>
         callback(tx),
       ),
     });
@@ -199,8 +209,8 @@ describe('PartsRequisitionService', () => {
       role: 'ADMIN',
     });
     siteContext.getSiteId.mockResolvedValue(siteId);
-    jest.mocked(atpService.reserveOnHand).mockResolvedValue(undefined);
-    jest.mocked(atpService.sumAtp).mockImplementation((stocks) => {
+    vi.mocked(atpService.reserveOnHand).mockResolvedValue(undefined);
+    vi.mocked(atpService.sumAtp).mockImplementation((stocks) => {
       const available = stocks.reduce(
         (sum, stock) =>
           sum.add(stock.quantity_on_hand).sub(stock.quantity_reserved),
@@ -569,7 +579,7 @@ describe('PartsRequisitionService', () => {
   });
 
   it('surfaces a zero-row ATP update as a conflict without creating a slice', async () => {
-    jest
+    vi
       .mocked(atpService.reserveOnHand)
       .mockRejectedValue(new ConflictException('Insufficient ATP'));
 

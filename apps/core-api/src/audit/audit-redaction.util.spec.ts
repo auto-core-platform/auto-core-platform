@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   MASKED_PII_VALUE,
   REDACTED_VALUE,

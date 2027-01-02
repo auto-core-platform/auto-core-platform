@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   loadSaleDocumentLanguage,
@@ -64,7 +65,7 @@ describe('vehicle texts on the sale invoice (AUT-3584)', () => {
     async (preferred, tenantLocale, language) => {
       const tx = {
         tenant: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue(
               tenantLocale ? { default_locale: tenantLocale } : null,

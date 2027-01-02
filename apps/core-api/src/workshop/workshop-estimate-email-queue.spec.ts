@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import {
   NotificationChannel,
@@ -41,11 +42,11 @@ const INPUT: EstimateEmailInput = {
 function makeTx() {
   return {
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' as const }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' as const }),
     },
     workshopEstimateApprovalToken: {
-      create: jest.fn().mockResolvedValue({}),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }
@@ -54,7 +55,7 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
   it('stores only the hash of the token and queues the estimate email with the link', async () => {
     const tx = makeTx();
     const outbox = {
-      enqueueInTx: jest
+      enqueueInTx: vi
         .fn()
         .mockResolvedValue({ blocked: false, id: 'outbox-1', created: true }),
     };
@@ -99,7 +100,7 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
   it('freezes document_locale en on the queued email when preferred_language is en', async () => {
     const tx = makeTx();
     const outbox = {
-      enqueueInTx: jest
+      enqueueInTx: vi
         .fn()
         .mockResolvedValue({ blocked: false, id: 'outbox-1', created: true }),
     };
@@ -124,7 +125,7 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
   it('queues a revised-version email naming the replaced version and the new amount (AUT-1930)', async () => {
     const tx = makeTx();
     const outbox = {
-      enqueueInTx: jest
+      enqueueInTx: vi
         .fn()
         .mockResolvedValue({ blocked: false, id: 'outbox-2', created: true }),
     };
@@ -154,7 +155,7 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
   it('writes nothing when the customer has not confirmed the address', async () => {
     const tx = makeTx();
     const outbox = {
-      enqueueInTx: jest.fn(),
+      enqueueInTx: vi.fn(),
     };
 
     await expect(
@@ -199,7 +200,7 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
   });
 
   it('wakes the committed row for its tenant', async () => {
-    const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+    const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
 
     await wakeUpAfterCommit(wakeUps as never, 'outbox-1', 'tenant-1');
 
@@ -210,11 +211,11 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
   });
 
   it('logs a failed wake-up instead of failing the send', async () => {
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const wakeUps = {
-      enqueueWakeUp: jest.fn().mockRejectedValue(new Error('queue disabled')),
+      enqueueWakeUp: vi.fn().mockRejectedValue(new Error('queue disabled')),
     };
 
     await expect(

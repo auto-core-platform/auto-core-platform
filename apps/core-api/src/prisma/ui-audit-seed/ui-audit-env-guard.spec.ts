@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'vitest';
 import { assertUiAuditSeedAllowed } from './ui-audit-env-guard.js';
 
 describe('assertUiAuditSeedAllowed', () => {
   const local = 'postgresql://app:pw@localhost:5432/auto_core';
 
   it.each(['test', 'development', undefined, ''])(
-    'allows NODE_ENV=%p with a local database',
+    'allows NODE_ENV=%o with a local database',
     (nodeEnv) => {
       expect(() =>
         assertUiAuditSeedAllowed(nodeEnv, { DATABASE_URL: local }),
@@ -30,7 +31,7 @@ describe('assertUiAuditSeedAllowed', () => {
     'not a url',
     '',
     undefined,
-  ])('refuses the non-local or missing database %p', (url) => {
+  ])('refuses the non-local or missing database %o', (url) => {
     expect(() =>
       assertUiAuditSeedAllowed('development', { DATABASE_URL: url }),
     ).toThrow(/local database/);

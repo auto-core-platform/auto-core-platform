@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { checkInVehicleValuePatch } from './workshop-check-in-vehicle-values.js';
 
 describe('AUT-3912: checkInVehicleValuePatch', () => {

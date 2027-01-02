@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { SCOPE_CONTEXT_ECHO_PATHS } from './scope-context.constants.js';
 
 describe('ScopeContext echo routes (AUT-937)', () => {

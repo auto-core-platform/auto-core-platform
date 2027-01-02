@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { calculateNova } from './calculate-nova.js';
 import { resolveTariffVersion } from './tariff-table.js';
 import { NovaCalculationError } from './types.js';

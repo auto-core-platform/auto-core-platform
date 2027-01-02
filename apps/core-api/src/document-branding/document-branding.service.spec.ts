@@ -1,3 +1,4 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   NotFoundException,
@@ -20,15 +21,15 @@ describe('DocumentBrandingService', () => {
   const legalEntityId = 'entity-1';
   const logoAssetId = '7bead330-4c1b-4b01-9ad5-c2db61946651';
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: 'OWNER',
       userId: 'firebase-user-1',
     }),
   } as unknown as TenantContextService;
 
   const entity = { id: legalEntityId, is_active: true };
-  const previewCount = jest.fn().mockResolvedValue(0);
+  const previewCount = vi.fn().mockResolvedValue(0);
   const baseProfile = {
     id: 'profile-1',
     tenant_id: tenantId,
@@ -58,41 +59,41 @@ describe('DocumentBrandingService', () => {
     previewCount.mockResolvedValue(0);
     tx = {
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue(entity),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(entity),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       documentBrandProfile: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn(async ({ data }) => ({ ...baseProfile, ...data })),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirstOrThrow: jest.fn().mockResolvedValue(baseProfile),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn(async ({ data }) => ({ ...baseProfile, ...data })),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirstOrThrow: vi.fn().mockResolvedValue(baseProfile),
       },
-      documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
-      documentBrandExtraction: { findFirst: jest.fn().mockResolvedValue(null) },
+      documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(null) },
+      documentBrandExtraction: { findFirst: vi.fn().mockResolvedValue(null) },
       invoiceBrandAssetReference: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
       documentBrandQuotaEvent: {
-        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
         count: previewCount,
-        create: jest.fn().mockResolvedValue({ id: 'quota-1' }),
+        create: vi.fn().mockResolvedValue({ id: 'quota-1' }),
       },
       documentBrandQuotaLock: {
-        upsert: jest.fn().mockResolvedValue({ id: 'lock-1' }),
+        upsert: vi.fn().mockResolvedValue({ id: 'lock-1' }),
       },
     };
     prisma = {
-      legalEntity: { findFirst: jest.fn().mockResolvedValue(entity) },
-      documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      legalEntity: { findFirst: vi.fn().mockResolvedValue(entity) },
+      documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
-      $transaction: jest.fn((callback) => callback(tx)),
+      $transaction: vi.fn((callback) => callback(tx)),
     };
     const prismaService = prisma as unknown as PrismaService;
     const profiles = new DocumentBrandingProfileStore(
@@ -197,7 +198,7 @@ describe('DocumentBrandingService', () => {
       ...baseProfile,
       revision: 2,
     });
-    tx.documentBrandAsset.updateMany = jest
+    tx.documentBrandAsset.updateMany = vi
       .fn()
       .mockResolvedValue({ count: 1 });
 

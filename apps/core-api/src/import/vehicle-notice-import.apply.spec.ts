@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { Prisma, VehicleNotice } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { ApplyRowStaleError } from './import-apply.errors.js';

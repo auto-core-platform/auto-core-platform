@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { LegalEntityCountry, Prisma } from '@prisma/client';
 import { readFileSync } from 'node:fs';
@@ -103,7 +104,7 @@ describe('purchase-invoice.helpers', () => {
     );
 
     it('resolves the country from the site of the given tenant only', async () => {
-      const findFirst = jest
+      const findFirst = vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'DE' } });
       const policy = await resolvePurchaseTaxPolicy(
@@ -122,7 +123,7 @@ describe('purchase-invoice.helpers', () => {
     it('404 when the site is not in the tenant', async () => {
       await expect(
         resolvePurchaseTaxPolicy(
-          { site: { findFirst: jest.fn().mockResolvedValue(null) } } as never,
+          { site: { findFirst: vi.fn().mockResolvedValue(null) } } as never,
           'tenant-1',
           'site-x',
         ),

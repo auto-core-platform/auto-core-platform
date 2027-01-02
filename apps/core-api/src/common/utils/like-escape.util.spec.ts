@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { escapeLike } from './like-escape.util.js';
 
 describe('escapeLike', () => {

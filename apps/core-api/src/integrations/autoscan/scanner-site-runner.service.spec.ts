@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { getExplicitSiteId } from '../../common/services/explicit-site.storage.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { TenantContextStorage } from '../../common/services/tenant-context.storage.js';
@@ -11,12 +11,12 @@ import {
 import { ScannerSiteRunner } from './scanner-site-runner.service.js';
 import { memberRow } from '../../permissions/member-row.spec.support.js';
 
-type Finder = jest.Mock<(args: unknown) => Promise<unknown>>;
+type Finder = Mock<(args: unknown) => Promise<unknown>>;
 
 function setup() {
-  const mapping: Finder = jest.fn();
-  const user: Finder = jest.fn();
-  const membership: Finder = jest.fn();
+  const mapping: Finder = vi.fn();
+  const user: Finder = vi.fn();
+  const membership: Finder = vi.fn();
   const prisma = {
     scannerStorageMapping: { findFirst: mapping },
     user: { findFirst: user },
@@ -88,7 +88,7 @@ describe('ScannerSiteRunner', () => {
     'refuses the empty storage code %j without a lookup',
     async (code) => {
       const { runner, principal, context, mapping } = setup();
-      const fn = jest.fn<() => Promise<void>>();
+      const fn = vi.fn<() => Promise<void>>();
 
       await expect(
         runner.runInStorageSite(principal, context, code, fn),
@@ -101,7 +101,7 @@ describe('ScannerSiteRunner', () => {
   it('refuses an unmapped storage code', async () => {
     const { runner, principal, context, mapping } = setup();
     mapping.mockResolvedValue(null);
-    const fn = jest.fn<() => Promise<void>>();
+    const fn = vi.fn<() => Promise<void>>();
 
     const error = await runner
       .runInStorageSite(principal, context, 'NOPE', fn)
@@ -115,7 +115,7 @@ describe('ScannerSiteRunner', () => {
   it('refuses a user without an active membership on the mapped site', async () => {
     const { runner, principal, context, membership } = setup();
     membership.mockResolvedValue(null);
-    const fn = jest.fn<() => Promise<void>>();
+    const fn = vi.fn<() => Promise<void>>();
 
     await expect(
       runner.runInStorageSite(principal, context, 'SITE-B', fn),
@@ -134,7 +134,7 @@ describe('ScannerSiteRunner', () => {
         principal,
         { ...context, tenantUserId: null },
         'SITE-B',
-        jest.fn<() => Promise<void>>(),
+        vi.fn<() => Promise<void>>(),
       ),
     ).rejects.toMatchObject({ code: 'SCANNER_USER_NOT_LINKED' });
   });

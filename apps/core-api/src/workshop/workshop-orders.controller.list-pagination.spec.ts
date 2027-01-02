@@ -1,7 +1,8 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkshopOrdersController } from './workshop-orders.controller.js';
 
 describe('WorkshopOrdersController page-mode pagination (AUT-2619)', () => {
-  const intakeService = { findAll: jest.fn().mockResolvedValue({}) };
+  const intakeService = { findAll: vi.fn().mockResolvedValue({}) };
   const controller = new WorkshopOrdersController(
     intakeService as never,
     {} as never,

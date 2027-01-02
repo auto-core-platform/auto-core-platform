@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderCompletionService } from './workshop-order-completion.service.js';
 import { proposeWorkshopOrderCompletionInputSchema } from './workshop-order-completion.schema.js';
@@ -31,32 +32,32 @@ describe('WorkshopOrderCompletionService', () => {
   const pinnedTaskId = '00000000-0000-4000-8000-000000000012';
 
   const mockTenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: 'ADMIN',
       userId: 'firebase-uid-1',
     }),
   };
   const mockSiteContext = {
-    getSiteId: jest.fn().mockResolvedValue(siteId),
+    getSiteId: vi.fn().mockResolvedValue(siteId),
   };
   const mockPrisma = {
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: siteId,
         legal_entity: { name: 'Pilot', is_ready: true },
       }),
     },
     user: {
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
     },
     workshopOrder: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
   };
 
   function createService() {
@@ -64,15 +65,15 @@ describe('WorkshopOrderCompletionService', () => {
       mockPrisma as never,
       mockTenantContext as never,
       mockSiteContext as never,
-      { completeStockPrep: jest.fn() } as never,
-      { onOrderCompletedInTx: jest.fn() } as never,
-      { enqueue: jest.fn() } as never,
-      { appendInTx: jest.fn() },
+      { completeStockPrep: vi.fn() } as never,
+      { onOrderCompletedInTx: vi.fn() } as never,
+      { enqueue: vi.fn() } as never,
+      { appendInTx: vi.fn() },
     );
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: orderId,
       status: 'IN_PROGRESS',
@@ -138,7 +139,7 @@ describe('WorkshopOrderCompletionService', () => {
         invoices: [],
       });
       const calls: string[] = [];
-      const lockRows = jest.fn(
+      const lockRows = vi.fn(
         (
           _sql: TemplateStringsArray,
           ..._values: Array<string | { strings?: string[]; values?: unknown[] }>
@@ -150,7 +151,7 @@ describe('WorkshopOrderCompletionService', () => {
       const tx = {
         $queryRaw: lockRows,
         workshopOrder: {
-          updateMany: jest.fn(() => {
+          updateMany: vi.fn(() => {
             calls.push('write-notes');
             return Promise.resolve({ count: 0 });
           }),

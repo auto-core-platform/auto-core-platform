@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { buildReturnDocument, returnText } from './supplier-return.document.js';
 import type { ReturnRow } from './supplier-return.loader.js';

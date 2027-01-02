@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { normalizeCustomerRow } from './customer-import.logic.js';
 import { parseCsvFile, rowToRecord } from './csv-parse.util.js';

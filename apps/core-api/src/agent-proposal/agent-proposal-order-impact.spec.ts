@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AgentPolicyTier,
   AgentProposalStatus,
@@ -14,9 +14,9 @@ import {
 import { createMockProposal, tenantId } from './agent-proposal.spec.support.js';
 
 const prisma = {
-  site: { findFirst: jest.fn(async () => null) },
-  financeSettings: { findFirst: jest.fn(async () => null) },
-  revenueGroup: { findMany: jest.fn(async () => []) },
+  site: { findFirst: vi.fn(async () => null) },
+  financeSettings: { findFirst: vi.fn(async () => null) },
+  revenueGroup: { findMany: vi.fn(async () => []) },
 } as unknown as PrismaService;
 
 const orderLine = (id: string, description: string, price: string) => ({
@@ -196,12 +196,12 @@ describe('loadOrderImpacts (AUT-2802)', () => {
   });
 
   it('WHEN several orders of one site are listed THEN each setting is read once', async () => {
-    const findSite = jest.fn(async () => null);
-    const findSettings = jest.fn(async () => null);
+    const findSite = vi.fn(async () => null);
+    const findSettings = vi.fn(async () => null);
     const counting = {
       site: { findFirst: findSite },
       financeSettings: { findFirst: findSettings },
-      revenueGroup: { findMany: jest.fn(async () => []) },
+      revenueGroup: { findMany: vi.fn(async () => []) },
     } as unknown as PrismaService;
     const orderIds = ['wo-1', 'wo-2', 'wo-3'];
 

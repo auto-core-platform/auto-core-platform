@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import {
   importTotalsAfterApplyRowTally,
@@ -34,7 +34,7 @@ describe('tallyImportDryRunTotalsFromRows', () => {
   it('computes custom_field_counts from reconciled rows and mapping', async () => {
     const prisma = {
       importJobRow: {
-        findMany: jest.fn(async () => [
+        findMany: vi.fn(async () => [
           {
             action: ImportRowAction.CREATE,
             normalized_json: { custom_fields: { tier: 'Gold' } },

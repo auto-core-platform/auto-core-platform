@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { TIER_SCORE } from './search-ranking.js';
 import {
   appendFuzzyMatches,
@@ -133,7 +134,7 @@ describe('fuzzy-match', () => {
   });
 
   it('drops candidates under the threshold and skips the query without anchors', async () => {
-    const fetchCandidates = jest.fn().mockResolvedValue([{ id: 'x' }]);
+    const fetchCandidates = vi.fn().mockResolvedValue([{ id: 'x' }]);
     const none = await appendFuzzyMatches({
       limit: 5,
       exact: [],
@@ -154,7 +155,7 @@ describe('fuzzy-match', () => {
   });
 
   it('appends phonetic hits behind exact and trigram hits without duplicates (AUT-1250)', async () => {
-    const fetchPhonetic = jest
+    const fetchPhonetic = vi
       .fn()
       .mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'p' }]);
     const result = await appendFuzzyMatches({
@@ -173,12 +174,12 @@ describe('fuzzy-match', () => {
   });
 
   it('runs the phonetic lookup without trigram anchors and skips it with enough exact hits', async () => {
-    const fetchPhonetic = jest.fn().mockResolvedValue([{ id: 'p' }]);
+    const fetchPhonetic = vi.fn().mockResolvedValue([{ id: 'p' }]);
     const found = await appendFuzzyMatches({
       limit: 5,
       exact: [],
       anchors: [],
-      fetchCandidates: jest.fn(),
+      fetchCandidates: vi.fn(),
       similarity: () => 1,
       phoneticCodes: ['67'],
       fetchPhonetic,
@@ -192,7 +193,7 @@ describe('fuzzy-match', () => {
         score: TIER_SCORE.contains,
       })),
       anchors: [],
-      fetchCandidates: jest.fn(),
+      fetchCandidates: vi.fn(),
       similarity: () => 1,
       phoneticCodes: ['67'],
       fetchPhonetic,

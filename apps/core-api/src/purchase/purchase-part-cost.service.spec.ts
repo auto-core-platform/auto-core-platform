@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -8,7 +8,7 @@ import { PurchasePartCostService } from './purchase-part-cost.service.js';
 const ITEM = '11111111-1111-4111-8111-111111111111';
 
 describe('PurchasePartCostService (AUT-3137)', () => {
-  const findMany = jest.fn<(args: unknown) => Promise<unknown[]>>();
+  const findMany = vi.fn<(args: unknown) => Promise<unknown[]>>();
   const service = new PurchasePartCostService(
     { catalogItem: { findMany } } as unknown as PrismaService,
     {

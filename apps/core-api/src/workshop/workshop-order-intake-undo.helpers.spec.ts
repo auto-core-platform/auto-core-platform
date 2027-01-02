@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopOrderStatus } from '@prisma/client';
 import {
   executeGetIntakeUndoStatus,
@@ -36,7 +37,7 @@ const SNAPSHOT = {
   ],
 };
 
-const found = (row: unknown) => jest.fn().mockResolvedValue(row);
+const found = (row: unknown) => vi.fn().mockResolvedValue(row);
 
 function build(overrides: Record<string, unknown> = {}) {
   const order = {
@@ -88,7 +89,7 @@ function build(overrides: Record<string, unknown> = {}) {
   const services = {
     tenantContext: {
       getTenantId: found('t-1'),
-      getAuthenticatedUser: jest.fn(() => ({ role: 'OWNER' })),
+      getAuthenticatedUser: vi.fn(() => ({ role: 'OWNER' })),
     },
     siteContext: {
       getSiteId: found('s-1'),
@@ -96,7 +97,7 @@ function build(overrides: Record<string, unknown> = {}) {
     },
     prisma: {
       ...db,
-      $transaction: jest.fn((work: (tx: unknown) => unknown) => work(db)),
+      $transaction: vi.fn((work: (tx: unknown) => unknown) => work(db)),
     },
     scheduleService: { assertBayFreeForOrder: found({}) },
     partsRequisitionService: { releaseReservation: found(undefined) },
@@ -234,7 +235,7 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
 
   it('passes on a taken bay so nothing is restored', async () => {
     const { services } = build();
-    jest
+    vi
       .mocked(services.scheduleService.assertBayFreeForOrder)
       .mockRejectedValue(new Error('WORKSHOP_BAY_OCCUPIED'));
 

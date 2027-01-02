@@ -1,13 +1,13 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { replaceTradeInPayment } from './trade-in-revaluation.money.js';
 
 describe('replaceTradeInPayment', () => {
   it('AUT-4601: books nothing for a trade-in whose loan had left nothing to credit', async () => {
     const payment = {
-      findFirst: jest.fn<() => Promise<null>>().mockResolvedValue(null),
-      updateMany: jest.fn(),
-      create: jest.fn(),
+      findFirst: vi.fn<() => Promise<null>>().mockResolvedValue(null),
+      updateMany: vi.fn(),
+      create: vi.fn(),
     };
     await replaceTradeInPayment(
       { payment } as unknown as Prisma.TransactionClient,

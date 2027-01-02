@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { SalesOrderCheckoutService } from './sales-order-checkout.service.js';
 
 const customer = (requires: boolean) => ({
@@ -14,7 +14,7 @@ function preview(overrides: object) {
   const service = new SalesOrderCheckoutService(
     {
       salesOrder: {
-        findFirst: jest.fn(async () => ({
+        findFirst: vi.fn(async () => ({
           status: 'CONFIRMED',
           site_id: 'site-1',
           payer_order_number: null,
@@ -29,7 +29,7 @@ function preview(overrides: object) {
           ...overrides,
         })),
       },
-      invoiceDownPayment: { findMany: jest.fn(async () => []) },
+      invoiceDownPayment: { findMany: vi.fn(async () => []) },
     } as never,
     { getTenantId: async () => 'tenant-1' } as never,
     { listAuthorizedSiteIds: async () => ['site-1'] } as never,

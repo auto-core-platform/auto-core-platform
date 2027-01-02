@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   assertPaymentWarningsConfirmed,
@@ -41,7 +42,7 @@ describe('receiptNumberWarnings (AUT-3327)', () => {
   const scope = { tenantId: 't-1', siteId: 's-1', invoiceId: 'inv-1' };
 
   it('WHEN looked up THEN only other invoices of the same tenant and site count', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       { invoice_id: 'inv-2', invoice: { invoice_number: 'RE-2' } },
     ]);
 

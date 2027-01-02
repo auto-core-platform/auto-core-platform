@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { VehicleEquipmentAssertion } from '@prisma/client';
 import { VehicleEquipmentService } from './vehicle-equipment.service.js';
@@ -10,11 +11,11 @@ describe('VehicleEquipmentService', () => {
   const optionId = 'option-abs';
 
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'OWNER' }),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(siteId),
+    getSiteId: vi.fn().mockResolvedValue(siteId),
   };
 
   function createService(prisma: Record<string, unknown>) {
@@ -26,14 +27,14 @@ describe('VehicleEquipmentService', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('replaces selections and free text for the current stock purchase', async () => {
     const vehicleEquipmentSelection = {
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-      createMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn().mockResolvedValue([
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([
         {
           assertion: VehicleEquipmentAssertion.PRESENT,
           option: {
@@ -48,23 +49,23 @@ describe('VehicleEquipmentService', () => {
       ]),
     };
     const vehicleEquipmentFreeTextItem = {
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-      createMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn().mockResolvedValue([
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([
         { id: 'ft-1', text: 'Sunroof', sort_order: 0 },
       ]),
     };
     const vehicle = {
-      findFirst: jest.fn().mockResolvedValue({ id: vehicleId }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ id: vehicleId }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
     const prisma = {
       vehicle,
       vehiclePurchase: {
-        findFirst: jest.fn().mockResolvedValue({ id: stockPurchaseId }),
+        findFirst: vi.fn().mockResolvedValue({ id: stockPurchaseId }),
       },
       vehicleEquipmentOption: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: optionId,
             code: 'ABS',
@@ -78,15 +79,15 @@ describe('VehicleEquipmentService', () => {
       vehicleEquipmentSelection,
       vehicleEquipmentFreeTextItem,
       vehicleListing: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
-      $transaction: jest.fn(async (callback) =>
+      $transaction: vi.fn(async (callback) =>
         callback({
           vehicle,
           vehicleEquipmentSelection,
           vehicleEquipmentFreeTextItem,
           vehicleListing: {
-            findFirst: jest.fn().mockResolvedValue(null),
+            findFirst: vi.fn().mockResolvedValue(null),
           },
         }),
       ),
@@ -125,13 +126,13 @@ describe('VehicleEquipmentService', () => {
   it('rejects inactive or foreign option ids', async () => {
     const prisma = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({ id: vehicleId }),
+        findFirst: vi.fn().mockResolvedValue({ id: vehicleId }),
       },
       vehiclePurchase: {
-        findFirst: jest.fn().mockResolvedValue({ id: stockPurchaseId }),
+        findFirst: vi.fn().mockResolvedValue({ id: stockPurchaseId }),
       },
       vehicleEquipmentOption: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
     const service = createService(prisma);
@@ -152,7 +153,7 @@ describe('VehicleEquipmentService', () => {
   it('returns 404 when the vehicle is not on the active site lot', async () => {
     const prisma = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     };
     const service = createService(prisma);

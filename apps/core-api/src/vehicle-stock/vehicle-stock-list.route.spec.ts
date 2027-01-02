@@ -1,9 +1,10 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 import type { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 
 describe('dispatchVehicleStockList pagination (AUT-2619)', () => {
-  const list = jest.fn();
-  const listWithCursor = jest.fn();
+  const list = vi.fn();
+  const listWithCursor = vi.fn();
   const stock = { list, listWithCursor } as unknown as VehicleStockQueryService;
 
   beforeEach(() => {

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import { isBackgroundApplyOutcomeComplete } from './import-background-apply.totals.js';
 
@@ -5,7 +6,7 @@ describe('isBackgroundApplyOutcomeComplete', () => {
   const db = (counts: { rows: number; creates: number; updates: number }) =>
     ({
       importJobRow: {
-        count: jest.fn(
+        count: vi.fn(
           async (args: { where: { action?: ImportRowAction } }) => {
             if (args.where.action === ImportRowAction.CREATE) {
               return counts.creates;

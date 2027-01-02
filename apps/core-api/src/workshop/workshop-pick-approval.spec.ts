@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { loadPickApprovals } from './workshop-pick-approval.js';
 
 function prismaWith(estimates: unknown[]) {
-  const findMany = jest.fn().mockResolvedValue(estimates);
+  const findMany = vi.fn().mockResolvedValue(estimates);
   return {
     findMany,
     prisma: asFake<PrismaService>({
@@ -114,14 +115,14 @@ function limited(
 
 function limitPrisma(estimates: ReturnType<typeof limited>[]) {
   const reads = {
-    estimates: jest.fn().mockResolvedValue(estimates),
-    orders: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
+    estimates: vi.fn().mockResolvedValue(estimates),
+    orders: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
       Promise.resolve(where.id.in.map((id) => ({ id, tasks }))),
     ),
     // Pricing: an Austrian site without shop supplies or default revenue groups.
-    site: jest.fn().mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
-    finance: jest.fn().mockResolvedValue(null),
-    revenueGroups: jest.fn().mockResolvedValue([]),
+    site: vi.fn().mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    finance: vi.fn().mockResolvedValue(null),
+    revenueGroups: vi.fn().mockResolvedValue([]),
   };
   const prisma = {
     workshopEstimate: { findMany: reads.estimates },

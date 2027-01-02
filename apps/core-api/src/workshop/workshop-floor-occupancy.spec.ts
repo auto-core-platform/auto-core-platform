@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { toCapacityOrderRows } from './workshop-capacity.helpers.js';
 import { floorOccupancy, isCarOnFloor } from './workshop-floor-occupancy.js';

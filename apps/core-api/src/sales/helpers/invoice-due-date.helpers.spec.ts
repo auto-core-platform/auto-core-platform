@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveDueDateUpdate } from './invoice-due-date.helpers.js';
 
 const invoiceDate = new Date('2026-12-14T12:00:00.000Z');

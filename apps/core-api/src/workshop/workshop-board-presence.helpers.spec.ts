@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AttendanceEventType } from '@prisma/client';
 import {
   BoardPresenceStatus,
@@ -85,8 +86,8 @@ describe('derivePresenceFromEvents (AUT-1868)', () => {
 describe('loadBoardPresence (AUT-1868)', () => {
   const build = (events: unknown[], leaves: unknown[]) => {
     const prisma = {
-      attendanceEvent: { findMany: jest.fn().mockResolvedValue(events) },
-      leaveRequest: { findMany: jest.fn().mockResolvedValue(leaves) },
+      attendanceEvent: { findMany: vi.fn().mockResolvedValue(events) },
+      leaveRequest: { findMany: vi.fn().mockResolvedValue(leaves) },
     };
     return prisma;
   };

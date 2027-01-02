@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { TransactionType } from '@prisma/client';
 import {
   findOtherOpeningDates,
@@ -281,10 +282,10 @@ describe('loadLedgerHistory', () => {
     ];
     const db = {
       inventoryTransaction: {
-        findMany: jest.fn().mockResolvedValue(receipts),
+        findMany: vi.fn().mockResolvedValue(receipts),
       },
       creditNote: {
-        findMany: jest.fn().mockResolvedValue([{ credit_number: 'CN-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ credit_number: 'CN-1' }]),
       },
     };
     const history = await loadLedgerHistory(db as never, 'tenant-1', {});

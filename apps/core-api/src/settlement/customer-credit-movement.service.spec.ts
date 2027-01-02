@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
@@ -46,40 +47,40 @@ function build(
 ) {
   const tx = {
     payment: {
-      create: jest.fn().mockResolvedValue({ id: 'pay-1' }),
-      findFirst: jest.fn().mockResolvedValue(paymentRow ?? null),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: vi.fn().mockResolvedValue({ id: 'pay-1' }),
+      findFirst: vi.fn().mockResolvedValue(paymentRow ?? null),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     invoice: {
-      findFirst: jest.fn(({ where }: { where: { id: string } }) =>
+      findFirst: vi.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(invoices.find((row) => row.id === where.id) ?? null),
       ),
-      findMany: jest.fn().mockResolvedValue(invoices.slice(1)),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue(invoices.slice(1)),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    auditLog: { create: jest.fn() },
-    legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
+    auditLog: { create: vi.fn() },
+    legalEntity: { findFirst: vi.fn().mockResolvedValue(null) },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
-    $executeRaw: jest.fn(),
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
+    $executeRaw: vi.fn(),
   };
   const prisma = {
     ...tx,
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 's1' }) },
-    payment: { ...tx.payment, findFirst: jest.fn().mockResolvedValue(null) },
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'u1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 's1' }) },
+    payment: { ...tx.payment, findFirst: vi.fn().mockResolvedValue(null) },
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('t1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role, userId: 'fb1' }),
+    getTenantId: vi.fn().mockResolvedValue('t1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role, userId: 'fb1' }),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
-  const settlement = { getSettlement: jest.fn().mockResolvedValue({}) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue('site-1') };
+  const settlement = { getSettlement: vi.fn().mockResolvedValue({}) };
   const service = new CustomerCreditMovementService(
     prisma as never,
     tenantContext as never,

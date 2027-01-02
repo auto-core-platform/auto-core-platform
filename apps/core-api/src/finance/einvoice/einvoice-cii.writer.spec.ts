@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InvoiceTaxMode } from '@prisma/client';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { serializeStandardInvoice } from './einvoice-cii.writer.js';

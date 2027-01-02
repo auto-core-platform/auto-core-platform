@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { AttendanceEventType as T } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
@@ -18,31 +19,31 @@ const entry = {
 describe('WorkshopLaborEntryService (AUT-3001)', () => {
   let service: WorkshopLaborEntryService;
   let prisma: {
-    $transaction: jest.Mock;
-    workshopTask: { findFirst: jest.Mock };
+    $transaction: Mock;
+    workshopTask: { findFirst: Mock };
     laborEntry: {
-      findMany: jest.Mock;
-      findFirst: jest.Mock;
-      updateMany: jest.Mock;
+      findMany: Mock;
+      findFirst: Mock;
+      updateMany: Mock;
     };
-    attendanceEvent: { findFirst: jest.Mock; findMany: jest.Mock };
+    attendanceEvent: { findFirst: Mock; findMany: Mock };
   };
-  let audit: { recordTenantMutation: jest.Mock };
+  let audit: { recordTenantMutation: Mock };
 
   beforeEach(async () => {
     prisma = {
-      $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
       workshopTask: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'task-1' }),
       },
       laborEntry: {
-        findMany: jest.fn().mockResolvedValue([entry]),
-        findFirst: jest.fn().mockResolvedValue(entry),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([entry]),
+        findFirst: vi.fn().mockResolvedValue(entry),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       attendanceEvent: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'a',
             type: T.CLOCK_IN,
@@ -58,7 +59,7 @@ describe('WorkshopLaborEntryService (AUT-3001)', () => {
         ]),
       },
     };
-    audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
+    audit = { recordTenantMutation: vi.fn().mockResolvedValue(undefined) };
     const module = await Test.createTestingModule({
       providers: [
         WorkshopLaborEntryService,
@@ -66,12 +67,12 @@ describe('WorkshopLaborEntryService (AUT-3001)', () => {
         { provide: AuditService, useValue: audit },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
         },
         {
           provide: SiteContextService,
           useValue: {
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+            listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
           },
         },
       ],

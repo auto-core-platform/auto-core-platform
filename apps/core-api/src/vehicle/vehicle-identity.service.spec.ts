@@ -1,4 +1,13 @@
 import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
+import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
@@ -44,44 +53,44 @@ describe('VehicleIdentityService', () => {
   const vehicleId = 'vehicle-1';
   let service: VehicleIdentityService;
   let prisma: {
-    $transaction: jest.Mock;
+    $transaction: Mock;
     vehicle: {
-      findFirst: jest.Mock;
-      updateMany: jest.Mock;
+      findFirst: Mock;
+      updateMany: Mock;
     };
-    customer: { findFirst: jest.Mock };
-    vehicleMakeAlias: { findFirst: jest.Mock; findMany: jest.Mock };
+    customer: { findFirst: Mock };
+    vehicleMakeAlias: { findFirst: Mock; findMany: Mock };
     brand: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      updateMany: jest.Mock;
-      create: jest.Mock;
-      upsert: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      updateMany: Mock;
+      create: Mock;
+      upsert: Mock;
     };
-    catalogOemConcern: { findFirst: jest.Mock };
-    catalogOemConcernMake: { findFirst: jest.Mock };
+    catalogOemConcern: { findFirst: Mock };
+    catalogOemConcernMake: { findFirst: Mock };
   };
-  let tenantContext: { getTenantId: jest.Mock };
-  let provider: jest.Mocked<VehicleIdentityProvider>;
+  let tenantContext: { getTenantId: Mock };
+  let provider: Mocked<VehicleIdentityProvider>;
 
   beforeEach(async () => {
     prisma = {
-      $transaction: jest.fn(),
+      $transaction: vi.fn(),
       vehicle: {
-        findFirst: jest.fn(),
-        updateMany: jest.fn(),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
       },
-      customer: { findFirst: jest.fn() },
-      vehicleMakeAlias: { findFirst: jest.fn(), findMany: jest.fn() },
+      customer: { findFirst: vi.fn() },
+      vehicleMakeAlias: { findFirst: vi.fn(), findMany: vi.fn() },
       brand: {
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
-        updateMany: jest.fn(),
-        create: jest.fn(),
-        upsert: jest.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        updateMany: vi.fn(),
+        create: vi.fn(),
+        upsert: vi.fn(),
       },
-      catalogOemConcern: { findFirst: jest.fn() },
-      catalogOemConcernMake: { findFirst: jest.fn() },
+      catalogOemConcern: { findFirst: vi.fn() },
+      catalogOemConcernMake: { findFirst: vi.fn() },
     };
     prisma.vehicleMakeAlias.findMany.mockResolvedValue([]);
     prisma.brand.findMany.mockResolvedValue([]);
@@ -89,10 +98,10 @@ describe('VehicleIdentityService', () => {
       async (callback: (tx: typeof prisma) => Promise<unknown>) =>
         callback(prisma),
     );
-    tenantContext = { getTenantId: jest.fn().mockResolvedValue(tenantId) };
+    tenantContext = { getTenantId: vi.fn().mockResolvedValue(tenantId) };
     provider = {
-      resolve: jest.fn(),
-      isAvailable: jest.fn().mockReturnValue(true),
+      resolve: vi.fn(),
+      isAvailable: vi.fn().mockReturnValue(true),
     };
     prisma.brand.findMany.mockResolvedValue([]);
 
@@ -368,18 +377,18 @@ describe('VehicleIdentityService', () => {
     const createdBrand = { id: 77, name: 'Unknown Motors GmbH' };
     const transactionPrisma = {
       vehicle: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       vehicleMakeAlias: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       brand: {
-        findMany: jest.fn().mockResolvedValue([]),
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        create: jest.fn().mockResolvedValue(createdBrand),
-        upsert: jest.fn().mockResolvedValue(createdBrand),
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        create: vi.fn().mockResolvedValue(createdBrand),
+        upsert: vi.fn().mockResolvedValue(createdBrand),
       },
     };
 
@@ -474,17 +483,17 @@ describe('VehicleIdentityService', () => {
     };
     const transactionPrisma = {
       vehicle: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       vehicleMakeAlias: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       brand: {
-        findFirst: jest.fn().mockResolvedValue(existingBrand),
-        findMany: jest.fn().mockResolvedValue([existingBrand]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        upsert: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(existingBrand),
+        findMany: vi.fn().mockResolvedValue([existingBrand]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        upsert: vi.fn(),
       },
     };
 
@@ -555,16 +564,16 @@ describe('VehicleIdentityService', () => {
       normalized_name: 'UNKNOWNMOTORSGMBH',
     };
     const firstTransactionPrisma = {
-      vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      vehicle: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       vehicleMakeAlias: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       brand: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn(),
-        upsert: jest.fn().mockRejectedValue(
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn(),
+        upsert: vi.fn().mockRejectedValue(
           new Prisma.PrismaClientKnownRequestError('duplicate', {
             code: 'P2002',
             clientVersion: '7.9.1',
@@ -573,16 +582,16 @@ describe('VehicleIdentityService', () => {
       },
     };
     const secondTransactionPrisma = {
-      vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      vehicle: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       vehicleMakeAlias: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       brand: {
-        findFirst: jest.fn().mockResolvedValue(existingBrand),
-        findMany: jest.fn().mockResolvedValue([existingBrand]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        upsert: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(existingBrand),
+        findMany: vi.fn().mockResolvedValue([existingBrand]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        upsert: vi.fn(),
       },
     };
     prisma.$transaction

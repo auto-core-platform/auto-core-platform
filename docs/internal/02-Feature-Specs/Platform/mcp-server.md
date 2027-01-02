@@ -12,7 +12,7 @@ tags: [feature-spec, platform, agent, mcp]
 
 Exposes Auto Core Platform data to MCP clients over **Streamable HTTP** at `/api/mcp`, authenticated with the same Firebase/JWT session as the REST API. Every tool call is recorded in `agent_action_logs` (AE2) with its applicable policy tier and trace ID. The HTTP middleware accepts `X-Trace-Id` or generates one, echoes it in the response header, and successful write results also include `trace_id`.
 
-Agent-facing usage rules and recipes are maintained in [the MCP AGENTS.md](../../../../apps/core-api/src/mcp/AGENTS.md). Its tool and never-exposed action tables are checked against the registered MCP constants by Jest.
+Agent-facing usage rules and recipes are maintained in [the MCP AGENTS.md](../../../../apps/core-api/src/mcp/AGENTS.md). Its tool and never-exposed action tables are checked against the registered MCP constants by a unit test.
 
 Includes both read-only tools (phase 1) and write tools (phase 2) with policy evaluation and dry-run capabilities.
 
@@ -46,7 +46,7 @@ Tenant isolation matches existing services (`tenant_id` from the session). Site-
 
 ## Tool reference
 
-One row per registered tool, checked against the registry by Jest (`mcp-docs-coverage.contract.spec.ts`): every tool in `MCP_TOOL_NAMES_WITH_WAVE2` needs a row here, an input schema, an output schema, a German and an English description, a row in [the MCP AGENTS.md](../../../../apps/core-api/src/mcp/AGENTS.md), and every write tool a policy action type and `dry_run`. A `?` marks an optional input. "Since" is the ticket that added the tool; `AE5` is the phase 1 baseline. Reads are `AUTO`. Paged reads also take `pageSize` (max 25) and an opaque `cursor`, or `page` for offset lists.
+One row per registered tool, checked against the registry by a unit test (`mcp-docs-coverage.contract.spec.ts`): every tool in `MCP_TOOL_NAMES_WITH_WAVE2` needs a row here, an input schema, an output schema, a German and an English description, a row in [the MCP AGENTS.md](../../../../apps/core-api/src/mcp/AGENTS.md), and every write tool a policy action type and `dry_run`. A `?` marks an optional input. "Since" is the ticket that added the tool; `AE5` is the phase 1 baseline. Reads are `AUTO`. Paged reads also take `pageSize` (max 25) and an opaque `cursor`, or `page` for offset lists.
 
 ### Reads
 

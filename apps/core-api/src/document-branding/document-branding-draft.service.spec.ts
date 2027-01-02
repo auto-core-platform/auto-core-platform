@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DocumentBrandingDraftService } from './document-branding-draft.service.js';
 import type { DocumentBrandingProfileStore } from './document-branding-profile-store.service.js';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from './theme-v1.js';
@@ -18,23 +19,23 @@ describe('DocumentBrandingDraftService', () => {
   };
 
   let tx: Record<string, any>;
-  let profiles: Record<string, jest.Mock>;
+  let profiles: Record<string, Mock>;
   let service: DocumentBrandingDraftService;
 
   beforeEach(() => {
     tx = {
-      documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
-      documentBrandExtraction: { findFirst: jest.fn().mockResolvedValue(null) },
+      documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(null) },
+      documentBrandExtraction: { findFirst: vi.fn().mockResolvedValue(null) },
       documentBrandProfile: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
     profiles = {
-      withLockedProfile: jest.fn(async (_legalEntityId, action) =>
+      withLockedProfile: vi.fn(async (_legalEntityId, action) =>
         action(tx, profileRow, tenantId),
       ),
-      readResponse: jest.fn().mockResolvedValue({ revision: 4 }),
-      toResponse: jest.fn((profile) => ({ revision: profile.revision })),
+      readResponse: vi.fn().mockResolvedValue({ revision: 4 }),
+      toResponse: vi.fn((profile) => ({ revision: profile.revision })),
     };
     service = new DocumentBrandingDraftService(
       profiles as unknown as DocumentBrandingProfileStore,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { vendorNameKey } from './vendor-duplicate-match.js';
 
 describe('vendorNameKey (AUT-3707)', () => {

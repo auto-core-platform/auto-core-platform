@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { LoanerBookingStatus } from '@prisma/client';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
@@ -126,13 +127,13 @@ function expectHidden(booking: object) {
 
 function build(role: string, resolver?: PermissionResolver) {
   const prisma = {
-    workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
     loanerBooking: {
-      findMany: jest.fn().mockResolvedValue([bookingRow()]),
-      findFirst: jest.fn().mockResolvedValue(bookingRow()),
+      findMany: vi.fn().mockResolvedValue([bookingRow()]),
+      findFirst: vi.fn().mockResolvedValue(bookingRow()),
     },
     loanerVehicle: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'lv-1',
           site_id: 's1',
@@ -152,13 +153,13 @@ function build(role: string, resolver?: PermissionResolver) {
   return new LoanerVehiclesService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('t1'),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue('t1'),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue({ userId: 'u1', tenantId: 't1', role }),
     } as never,
-    { getSiteId: jest.fn().mockResolvedValue('s1') } as never,
-    { assertReadAccess: jest.fn() } as never,
+    { getSiteId: vi.fn().mockResolvedValue('s1') } as never,
+    { assertReadAccess: vi.fn() } as never,
     resolver,
   );
 }
@@ -242,7 +243,7 @@ describe('loaner customer and commercial data needs customer.read (AUT-2493)', (
     '%s hides the fields from a custom role without customer.read',
     async (_name, read) => {
       const resolver = {
-        resolve: jest.fn().mockResolvedValue({
+        resolve: vi.fn().mockResolvedValue({
           role: null,
           permissions: new Set(['loaner.booking.read']),
         }),
@@ -286,12 +287,12 @@ describe('setting the agreed loaner rate (AUT-3994)', () => {
   it('answers 403 to a role without customer.read, on create and on change', async () => {
     const service = build('TECH');
     Object.assign(service, {
-      authorization: { assertWriteAccess: jest.fn() },
-      findFleetVehicleOrThrow: jest.fn().mockResolvedValue({}),
-      assertFleetBookable: jest.fn(),
-      assertNotOverdueOnLoan: jest.fn(),
-      assertCustomerInTenant: jest.fn(),
-      assertUpdatedOrderLink: jest.fn(),
+      authorization: { assertWriteAccess: vi.fn() },
+      findFleetVehicleOrThrow: vi.fn().mockResolvedValue({}),
+      assertFleetBookable: vi.fn(),
+      assertNotOverdueOnLoan: vi.fn(),
+      assertCustomerInTenant: vi.fn(),
+      assertUpdatedOrderLink: vi.fn(),
     });
     const later = (hours: number) =>
       new Date(NOW.getTime() + hours * 3_600_000).toISOString();

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException, type Type } from '@nestjs/common';
 import { BankTransactionFilterQueryDto } from '../../bank-reconciliation/bank-reconciliation.dto.js';
 import { AccountingExportReadinessQueryDto } from '../../finance/accounting-export/dto/accounting-export-readiness.dto.js';

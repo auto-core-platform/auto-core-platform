@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { HrWorkScheduleSeeder } from './hr-work-schedule-seeder.service.js';
 import { createSchedule } from './hr-work-schedule.spec.support.js';
 
@@ -22,19 +23,19 @@ function workedMinutes(day: SeededDay): number {
 
 describe('HrWorkScheduleSeeder', () => {
   let transaction: {
-    employeeWorkSchedule: { create: jest.Mock };
+    employeeWorkSchedule: { create: Mock };
   };
   const siteContext = {
-    tryGetSite: jest.fn(),
-    listAuthorizedSiteIds: jest.fn(),
+    tryGetSite: vi.fn(),
+    listAuthorizedSiteIds: vi.fn(),
   };
   let seeder: HrWorkScheduleSeeder;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     transaction = {
       employeeWorkSchedule: {
-        create: jest.fn().mockResolvedValue(createSchedule()),
+        create: vi.fn().mockResolvedValue(createSchedule()),
       },
     };
     siteContext.tryGetSite.mockResolvedValue({ id: 'site-b' });
@@ -109,7 +110,7 @@ describe('HrWorkScheduleSeeder', () => {
   });
 
   const lockedRows = (rows: Array<{ id: string; is_active: boolean }>) => {
-    const query = jest.fn().mockResolvedValue(rows);
+    const query = vi.fn().mockResolvedValue(rows);
     Object.assign(transaction, { $queryRaw: query });
     return query;
   };

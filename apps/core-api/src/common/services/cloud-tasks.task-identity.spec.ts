@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import {
   cloudTasksErrorCode,
   deterministicExtractionTaskId,
@@ -45,7 +45,7 @@ describe('cloudTasksErrorCode', () => {
   });
 
   it.each([undefined, null, 'boom', new Error('no code'), { code: '6' }])(
-    'returns null for %p',
+    'returns null for %o',
     (value) => {
       expect(cloudTasksErrorCode(value)).toBeNull();
     },

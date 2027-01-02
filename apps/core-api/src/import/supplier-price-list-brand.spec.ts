@@ -12,7 +12,7 @@ import {
   type SupplierPriceListMatchContext,
 } from './supplier-price-list-import.logic.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 
 const AUDI = 1;
 const BMW = 2;
@@ -363,7 +363,7 @@ describe('AUT-4668 brand for the whole file', () => {
   const prisma = (supplied: number, chosen = 1) =>
     ({
       brand: {
-        count: jest.fn((args: { where: { id?: number } }) =>
+        count: vi.fn((args: { where: { id?: number } }) =>
           Promise.resolve(args.where.id === undefined ? supplied : chosen),
         ),
       },

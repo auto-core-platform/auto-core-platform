@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   ScannerStoringReadService,
@@ -33,10 +34,10 @@ describe('ScannerStoringReadService', () => {
   it('reads the default bins of many articles with a fixed number of queries', async () => {
     const lines = Array.from({ length: 30 }, (_, i) => line(i));
     const prisma = {
-      putawayLine: { findMany: jest.fn().mockResolvedValue(lines) },
-      scannerWrite: { findMany: jest.fn().mockResolvedValue([]) },
+      putawayLine: { findMany: vi.fn().mockResolvedValue(lines) },
+      scannerWrite: { findMany: vi.fn().mockResolvedValue([]) },
       catalogItemDefaultLocation: {
-        findMany: jest.fn().mockResolvedValue(
+        findMany: vi.fn().mockResolvedValue(
           lines.map((l) => ({
             catalog_item_id: l.catalog_item_id,
             warehouse_root_id: 'wh',
@@ -45,7 +46,7 @@ describe('ScannerStoringReadService', () => {
         ),
       },
       storageLocation: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { id: 'wh', parent_id: null, code: 'WH', name: 'Warehouse' },
           { id: 'r12', parent_id: 'wh', code: 'R-12', name: 'Shelf 12' },
         ]),
@@ -54,7 +55,7 @@ describe('ScannerStoringReadService', () => {
     const service = new ScannerStoringReadService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('t-1'),
+        getTenantId: vi.fn().mockResolvedValue('t-1'),
       } as never,
     );
 

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 import type { Socket } from 'socket.io';
@@ -34,15 +34,15 @@ function connect(
 
 describe('dashboard socket limits', () => {
   const authService = {
-    authenticateBearerToken: jest
+    authenticateBearerToken: vi
       .fn<AuthService['authenticateBearerToken']>()
       .mockResolvedValue({ userId: 'u1', tenantId: 't1' } as never),
     // By default no token is validly signed, so handshakes count per address.
-    verifiedTokenSubject: jest
+    verifiedTokenSubject: vi
       .fn<AuthService['verifiedTokenSubject']>()
       .mockResolvedValue(undefined),
   } as unknown as AuthService;
-  const logger = { debug: jest.fn() } as unknown as Logger;
+  const logger = { debug: vi.fn() } as unknown as Logger;
 
   it('rejects the 11th connection of a user and frees a slot on disconnect', async () => {
     const middleware = createSocketAuthMiddleware(
@@ -97,7 +97,7 @@ describe('dashboard socket limits', () => {
   });
 
   it('rate-limits handshakes per IP before authenticating', async () => {
-    jest.mocked(authService.authenticateBearerToken).mockClear();
+    vi.mocked(authService.authenticateBearerToken).mockClear();
     const middleware = createSocketAuthMiddleware(
       authService,
       logger,
@@ -117,10 +117,10 @@ describe('dashboard socket limits', () => {
   it('counts handshakes with a valid token per user, so one address can reconnect at once', async () => {
     const middleware = createSocketAuthMiddleware(
       {
-        authenticateBearerToken: jest
+        authenticateBearerToken: vi
           .fn<AuthService['authenticateBearerToken']>()
           .mockResolvedValue({ tenantId: 't1' } as never),
-        verifiedTokenSubject: jest.fn(async (header?: string) =>
+        verifiedTokenSubject: vi.fn(async (header?: string) =>
           header?.replace('Bearer ', ''),
         ),
       } as unknown as AuthService,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { InvoiceTaxCase, Prisma, type Customer } from '@prisma/client';
 import { assertInvoiceRecipient } from './invoice-recipient.js';
 import { smallAmountLimit } from './small-amount-invoice.js';

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   createAgentProposalSpecHarness,

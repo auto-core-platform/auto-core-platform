@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { BadGatewayException } from '@nestjs/common';
 import { CatalogRouterService } from './catalog-router.service.js';
 import { CatalogProviderError } from './providers/catalog-provider.error.js';
@@ -20,8 +21,8 @@ const oemConcern = { partsAdapterId: 'oem-parts', laborAdapterId: 'oem-labor' };
 const hit = [{ externalId: 'x' }];
 
 function setup(
-  search: jest.Mock,
-  listAssemblyGroups?: jest.Mock,
+  search: Mock,
+  listAssemblyGroups?: Mock,
 ): CatalogRouterService {
   const registry = {
     getPartsProvider: () => ({ search, listAssemblyGroups }),
@@ -30,7 +31,7 @@ function setup(
   return new CatalogRouterService(registry as never);
 }
 
-function callsFor(search: jest.Mock, adapterId: string): number {
+function callsFor(search: Mock, adapterId: string): number {
   return search.mock.calls.filter((c) => c[1] === adapterId).length;
 }
 
@@ -93,7 +94,7 @@ describe('CatalogRouterService', () => {
       oemFails,
       expectedCalls,
     }) => {
-      const search = jest.fn((_ctx: unknown, adapterId: string) =>
+      const search = vi.fn((_ctx: unknown, adapterId: string) =>
         adapterId === 'unknown-adapter' ||
         adapterId === 'unknown-labor' ||
         (oemFails && adapterId === 'oem-parts')
@@ -117,7 +118,7 @@ describe('CatalogRouterService', () => {
   );
 
   it('returns aftermarket items after OEM error with confirmFallback', async () => {
-    const search = jest.fn((_ctx: unknown, adapterId: string) =>
+    const search = vi.fn((_ctx: unknown, adapterId: string) =>
       adapterId === 'oem-parts'
         ? Promise.reject(new CatalogProviderError())
         : Promise.resolve(hit),
@@ -140,7 +141,7 @@ describe('CatalogRouterService', () => {
 
   it('rethrows non-provider errors unchanged', async () => {
     const boom = new Error('boom');
-    const search = jest.fn(() => Promise.reject(boom));
+    const search = vi.fn(() => Promise.reject(boom));
     await expect(
       setup(search).search({
         context,
@@ -154,10 +155,10 @@ describe('CatalogRouterService', () => {
   });
 
   it('returns 502 for listAssemblyGroups provider error', async () => {
-    const list = jest.fn(() =>
+    const list = vi.fn(() =>
       Promise.reject(new CatalogProviderError('bad unknown-adapter')),
     );
-    const router = setup(jest.fn(), list);
+    const router = setup(vi.fn(), list);
     await expectBadGateway(
       router.listAssemblyGroups({ context, settings, oemConcern }),
     );

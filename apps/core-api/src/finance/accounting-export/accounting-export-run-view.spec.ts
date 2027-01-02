@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   loadCreatorNames,
@@ -7,7 +7,7 @@ import {
 
 type Query = { where: { tenant_id: string; id?: { in: string[] } } };
 const finder = (rows: unknown[]) =>
-  jest.fn<(query: Query) => Promise<unknown[]>>().mockResolvedValue(rows);
+  vi.fn<(query: Query) => Promise<unknown[]>>().mockResolvedValue(rows);
 
 function manifestEntry(id: string, kind: string) {
   return { id, kind, number: `NR-${id}`, date: '2025-11-10' };

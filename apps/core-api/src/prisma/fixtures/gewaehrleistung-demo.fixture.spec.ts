@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { computeGewaehrleistung } from '../../vehicle-stock/gewaehrleistung/compute-gewaehrleistung.js';
 import { addIsoDays } from '../../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
@@ -11,39 +12,39 @@ describe('seedDemoGewaehrleistungSales', () => {
   it('seeds relative-date consumer, negotiated, second-site, cancelled and B2B sale facts', async () => {
     const prisma = {
       customer: {
-        create: jest
+        create: vi
           .fn()
           .mockImplementation(({ data }) =>
             Promise.resolve({ id: `customer-${data.email}`, ...data }),
           ),
       },
       vehicle: {
-        create: jest
+        create: vi
           .fn()
           .mockImplementation(({ data }) =>
             Promise.resolve({ id: `vehicle-${data.vin}`, ...data }),
           ),
-        update: jest.fn().mockResolvedValue({}),
+        update: vi.fn().mockResolvedValue({}),
       },
       vehicleSale: {
-        create: jest
+        create: vi
           .fn()
           .mockImplementation(({ data }) =>
             Promise.resolve({ id: `sale-${data.sale_number}`, ...data }),
           ),
-        update: jest.fn().mockResolvedValue({}),
+        update: vi.fn().mockResolvedValue({}),
       },
       ...invoiceNumberTableMocks(),
-      site: { findFirst: jest.fn().mockResolvedValue(null) },
-      financeSettings: { updateMany: jest.fn() },
+      site: { findFirst: vi.fn().mockResolvedValue(null) },
+      financeSettings: { updateMany: vi.fn() },
       invoiceSequence: {
-        upsert: jest
+        upsert: vi
           .fn()
           .mockImplementation(({ create }) => Promise.resolve(create)),
       },
       invoice: {
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn().mockImplementation(({ data }) =>
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn().mockImplementation(({ data }) =>
           Promise.resolve({
             id: `invoice-${data.vehicle_sale_id}`,
             ...data,
@@ -54,15 +55,15 @@ describe('seedDemoGewaehrleistungSales', () => {
             ],
           }),
         ),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       invoiceItem: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       vehicleLedgerEntry: {
-        create: jest.fn().mockResolvedValue({}),
+        create: vi.fn().mockResolvedValue({}),
       },
-      $transaction: jest.fn((work) => work(prisma)),
+      $transaction: vi.fn((work) => work(prisma)),
     } as any;
     const foundation = {
       defaultTenant: { id: 'tenant-1' },
@@ -72,7 +73,7 @@ describe('seedDemoGewaehrleistungSales', () => {
     } as any;
     const showroom = { id: 'showroom-1' } as any;
     const snapshotCommit = {
-      commitV2Snapshot: jest.fn().mockResolvedValue({}),
+      commitV2Snapshot: vi.fn().mockResolvedValue({}),
     } as any;
 
     await seedDemoGewaehrleistungSales(

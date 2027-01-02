@@ -4,7 +4,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { describe, expect, it, jest, beforeEach } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { ALLOW_PLATFORM_ADMIN_KEY } from '../common/decorators/allow-platform-admin.decorator.js';
@@ -32,12 +32,12 @@ function buildGuard(
 ): {
   guard: JwtAuthGuard;
   context: ExecutionContext;
-  authenticateBearerToken: jest.Mock<
+  authenticateBearerToken: Mock<
     (header: string, options: object) => Promise<object>
   >;
 } {
   const reflector = new Reflector();
-  jest
+  vi
     .spyOn(reflector, 'getAllAndOverride')
     .mockImplementation((key: unknown) => {
       if (key === IS_PUBLIC_KEY) return false;
@@ -47,13 +47,13 @@ function buildGuard(
       return undefined;
     });
 
-  const authenticateBearerToken = jest
+  const authenticateBearerToken = vi
     .fn<(header: string, options: object) => Promise<object>>()
     .mockResolvedValue(user);
   const authService = { authenticateBearerToken };
 
   const tenantContext = {
-    setAuthenticatedUser: jest.fn<() => void>(),
+    setAuthenticatedUser: vi.fn<() => void>(),
   };
 
   const guard = new JwtAuthGuard(
@@ -80,7 +80,7 @@ function buildGuard(
 
 describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
   beforeEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('allows TECH user to access an endpoint marked @MechanicAccessible()', async () => {

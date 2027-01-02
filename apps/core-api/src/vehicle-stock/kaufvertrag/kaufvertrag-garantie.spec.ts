@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   GARANTIE_TERMS_REQUIRE_DURATION,
   resolveGarantieFacts,

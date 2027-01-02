@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SalesOrderStatus } from '@prisma/client';
 import {
   findDefaultSalesOrders,
@@ -47,13 +48,13 @@ describe('sales-order-query.helpers', () => {
   describe('findPaginatedSalesOrders', () => {
     const prisma = {
       salesOrder: {
-        findMany: jest.fn(),
-        count: jest.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('scopes tenant and returns paginated results', async () => {
@@ -111,12 +112,12 @@ describe('sales-order-query.helpers', () => {
   describe('findDefaultSalesOrders', () => {
     const prisma = {
       salesOrder: {
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('filters by status when provided', async () => {

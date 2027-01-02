@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { createGlobalValidationPipe } from '../common/validation.pipe.js';
 import { FileBankSupplierBonusDocumentDto } from './bank-matching.dto.js';

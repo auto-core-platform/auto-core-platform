@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import {
   applyPartImportRow,
@@ -9,40 +10,40 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 function createTxMock() {
   return {
     catalogItem: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
     },
     revenueGroup: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 9, tax_rate: 20, is_default: true }]),
     },
     externalIdMapping: {
-      create: jest.fn(),
-      upsert: jest.fn(),
+      create: vi.fn(),
+      upsert: vi.fn(),
     },
     vendorArticle: {
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn(),
-      update: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
     },
     importJobRow: {
-      update: jest.fn(),
+      update: vi.fn(),
     },
-    inventoryStock: { findFirst: jest.fn().mockResolvedValue(null) },
-    inventoryTransaction: { findFirst: jest.fn().mockResolvedValue(null) },
-    stockTransferLine: { findFirst: jest.fn().mockResolvedValue(null) },
-    purchaseOrderItem: { findFirst: jest.fn().mockResolvedValue(null) },
-    workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    inventoryStock: { findFirst: vi.fn().mockResolvedValue(null) },
+    inventoryTransaction: { findFirst: vi.fn().mockResolvedValue(null) },
+    stockTransferLine: { findFirst: vi.fn().mockResolvedValue(null) },
+    purchaseOrderItem: { findFirst: vi.fn().mockResolvedValue(null) },
+    workshopTaskLineItem: { findFirst: vi.fn().mockResolvedValue(null) },
   };
 }
 
 describe('part-import.apply', () => {
   const audit: ImportAuditWriter = {
-    writeEntityAudit: jest.fn(),
+    writeEntityAudit: vi.fn(),
   } as unknown as ImportAuditWriter;
 
   const ctx = {
@@ -57,7 +58,7 @@ describe('part-import.apply', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('creates CatalogItem, ExternalIdMapping, and VendorArticle', async () => {
@@ -152,12 +153,12 @@ describe('part-import.apply', () => {
     const tx = createTxMock();
     const prismaMock = {
       externalIdMapping: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { external_id: 'P-OLD', entity_id: 'item-old' },
           { external_id: 'P-NEW', entity_id: 'item-new' },
         ]),
       },
-      $transaction: jest.fn((fn: (client: unknown) => Promise<void>) => fn(tx)),
+      $transaction: vi.fn((fn: (client: unknown) => Promise<void>) => fn(tx)),
     };
 
     await resolvePartSupersessions(

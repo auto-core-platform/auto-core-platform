@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ArgumentMetadata } from '@nestjs/common';
 import { createGlobalValidationPipe } from '../common/validation.pipe.js';
 import { AcceptBookingRequestDto } from './dto/online-booking-requests.dto.js';

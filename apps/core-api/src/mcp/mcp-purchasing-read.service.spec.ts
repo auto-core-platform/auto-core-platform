@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { SiteContextService } from '../common/services/site-context.service.js';
@@ -63,28 +64,28 @@ function build(
   const orders = options.orders ?? [];
   const prisma = {
     purchaseOrder: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(
         async ({ where }: { where: Record<string, unknown> }) =>
           orders.find((row) => matches(row, where)) ?? null,
       ),
     },
     vendor: {
-      findMany: jest.fn().mockResolvedValue(options.vendors ?? []),
-      count: jest.fn().mockResolvedValue((options.vendors ?? []).length),
+      findMany: vi.fn().mockResolvedValue(options.vendors ?? []),
+      count: vi.fn().mockResolvedValue((options.vendors ?? []).length),
     },
     inventoryTransaction: {
-      aggregate: jest.fn().mockResolvedValue({
+      aggregate: vi.fn().mockResolvedValue({
         _count: { _all: options.receipts?.count ?? 0 },
         _max: { createdAt: options.receipts?.last ?? null },
       }),
     },
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
+    getTenantId: vi.fn().mockResolvedValue(options.tenantId ?? TENANT_A),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(options.siteId ?? SITE_A),
+    getSiteId: vi.fn().mockResolvedValue(options.siteId ?? SITE_A),
   };
   const service = new McpPurchasingReadService(
     prisma as unknown as PrismaService,

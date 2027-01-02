@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
@@ -19,17 +20,17 @@ import type { TenantMemberService } from '../tenant-member/tenant-member.service
 
 const mockSystemPrisma = {
   tenant: {
-    findFirst: jest.fn(),
-    findUnique: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
   },
-  auditLog: { create: jest.fn(), findMany: jest.fn() },
-  tenantMember: { findMany: jest.fn() },
-  user: { findMany: jest.fn().mockResolvedValue([]) },
-  $transaction: jest.fn(),
+  auditLog: { create: vi.fn(), findMany: vi.fn() },
+  tenantMember: { findMany: vi.fn() },
+  user: { findMany: vi.fn().mockResolvedValue([]) },
+  $transaction: vi.fn(),
 };
 
 const EMPTY_ONBOARDING = {
@@ -72,9 +73,9 @@ const tenantRow = {
 };
 
 const mockTenantMembers = {
-  inviteIntoTenantAsPlatformAdmin: jest.fn(),
-  resendInviteAsPlatformAdmin: jest.fn(),
-  resolveMemberInvitationStatuses: jest.fn(),
+  inviteIntoTenantAsPlatformAdmin: vi.fn(),
+  resendInviteAsPlatformAdmin: vi.fn(),
+  resolveMemberInvitationStatuses: vi.fn(),
 };
 
 describe('Platform tenant DTO validation', () => {
@@ -107,7 +108,7 @@ describe('PlatformAdminService', () => {
   let service: PlatformAdminService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSystemPrisma.$transaction.mockImplementation(
       async (fn: (tx: typeof mockSystemPrisma) => Promise<unknown>) =>
         fn(mockSystemPrisma),
@@ -142,7 +143,7 @@ describe('PlatformAdminService', () => {
         const call =
           method === 'create'
             ? service.create(
-                payload as { name: string; slug: string },
+                payload,
                 superAdmin,
               )
             : service.update('tenant-1', payload, superAdmin);
@@ -156,7 +157,7 @@ describe('PlatformAdminService', () => {
 
   describe('slug validation (AUT-1507)', () => {
     it.each(['Autohaus Gruber', 'Default Workshop', 'a--b', '-a', ''])(
-      'create rejects %p with PLATFORM_TENANT_SLUG_INVALID',
+      'create rejects %o with PLATFORM_TENANT_SLUG_INVALID',
       async (slug) => {
         await expect(
           service.create({ name: 'X', slug }, superAdmin),
@@ -562,7 +563,7 @@ describe('PlatformAdminService', () => {
   });
 
   it('creates a tenant and its default finance settings in one transaction', async () => {
-    const tenantCreate = jest.fn().mockResolvedValue({
+    const tenantCreate = vi.fn().mockResolvedValue({
       id: 'tenant-2',
       name: 'North Branch',
       slug: 'north-branch',
@@ -571,19 +572,19 @@ describe('PlatformAdminService', () => {
       updated_at: new Date('2026-04-23T12:00:00.000Z'),
       _count: { memberships: 0 },
     });
-    const financeSettingsCreate = jest.fn().mockResolvedValue(undefined);
-    const tenantRoleFindMany = jest.fn().mockResolvedValue([]);
-    const tenantRoleCreate = jest.fn().mockResolvedValue({ id: 'role-1' });
-    const inspectionTemplateUpsert = jest.fn().mockResolvedValue({
+    const financeSettingsCreate = vi.fn().mockResolvedValue(undefined);
+    const tenantRoleFindMany = vi.fn().mockResolvedValue([]);
+    const tenantRoleCreate = vi.fn().mockResolvedValue({ id: 'role-1' });
+    const inspectionTemplateUpsert = vi.fn().mockResolvedValue({
       id: 'template-2',
     });
-    const auditCreate = jest.fn().mockResolvedValue(undefined);
-    const inspectionTemplateItemUpsert = jest.fn().mockResolvedValue(undefined);
-    const vehicleEquipmentOptionUpsert = jest.fn().mockResolvedValue(undefined);
+    const auditCreate = vi.fn().mockResolvedValue(undefined);
+    const inspectionTemplateItemUpsert = vi.fn().mockResolvedValue(undefined);
+    const vehicleEquipmentOptionUpsert = vi.fn().mockResolvedValue(undefined);
 
     mockSystemPrisma.$transaction.mockImplementation(async (callback) =>
       callback({
-        $executeRaw: jest.fn(),
+        $executeRaw: vi.fn(),
         tenantRole: { findMany: tenantRoleFindMany, create: tenantRoleCreate },
         tenant: { create: tenantCreate },
         auditLog: { create: auditCreate },

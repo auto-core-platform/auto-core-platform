@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
+import {
   ExecutionContext,
   ForbiddenException,
   InternalServerErrorException,
@@ -14,12 +23,12 @@ describe('CloudTasksWorkerGuard', () => {
   beforeEach(() => {
     guard = new CloudTasksWorkerGuard();
     process.env.CLOUD_TASKS_WORKER_SECRET = 'valid-secret';
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
     delete process.env.CLOUD_TASKS_WORKER_SECRET;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   const createMockContext = (
@@ -106,12 +115,12 @@ describe('CloudTasksWorkerGuard', () => {
       CLOUD_TASKS_OIDC_AUDIENCE: 'https://worker.example.com',
     };
     const before = { ...process.env };
-    let verifyIdToken: jest.SpyInstance;
+    let verifyIdToken: MockInstance;
 
     beforeEach(() => {
       Object.assign(process.env, OIDC_ENV);
       delete process.env.CLOUD_TASKS_OIDC_ENFORCED;
-      verifyIdToken = jest.spyOn(OAuth2Client.prototype, 'verifyIdToken');
+      verifyIdToken = vi.spyOn(OAuth2Client.prototype, 'verifyIdToken');
     });
 
     afterEach(() => {

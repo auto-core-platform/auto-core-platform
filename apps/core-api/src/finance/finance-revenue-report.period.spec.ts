@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { previousComparisonPeriod } from './finance-revenue-report.period.js';
 
 describe('previousComparisonPeriod (AUT-2595)', () => {

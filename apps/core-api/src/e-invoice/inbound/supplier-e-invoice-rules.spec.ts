@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { EInvoiceValidationEvidence } from '../../finance/einvoice/einvoice-validator.client.js';
 import {
   ciiInvoice,

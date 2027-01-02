@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isProposalInScope, type ProposalScope } from './agent-proposal-site-scope.js';
 
 const scope = (over: Partial<ProposalScope> = {}): ProposalScope => ({

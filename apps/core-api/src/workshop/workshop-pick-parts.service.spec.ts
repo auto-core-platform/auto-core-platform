@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -28,13 +29,13 @@ import {
 describe('WorkshopPickPartsService', () => {
   let service: WorkshopPickPartsService;
   const mockAtpService = {
-    releaseOnHand: jest.fn().mockResolvedValue(undefined),
-    reserveOnHand: jest.fn().mockResolvedValue(undefined),
+    releaseOnHand: vi.fn().mockResolvedValue(undefined),
+    reserveOnHand: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockPushNotifier = {
-    enqueueInTx: jest.fn(),
-    wakeUp: jest.fn(),
+    enqueueInTx: vi.fn(),
+    wakeUp: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -53,7 +54,7 @@ describe('WorkshopPickPartsService', () => {
         { provide: PushNotifierService, useValue: mockPushNotifier },
         {
           provide: AuditService,
-          useValue: { recordTenantMutation: jest.fn() },
+          useValue: { recordTenantMutation: vi.fn() },
         },
       ],
     }).compile();

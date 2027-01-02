@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomerType, ImportRowAction, Prisma } from '@prisma/client';
 import {
   planOpeningRow,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -27,25 +28,25 @@ const notice = (overrides: Record<string, unknown> = {}) => ({
 
 function buildService(role = 'OWNER') {
   const tx = {
-    vehicleNotice: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    auditLog: { create: jest.fn() },
+    vehicleNotice: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    auditLog: { create: vi.fn() },
   };
   const prisma = {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({ vehicle_id: 'vehicle-1' }),
+      findFirst: vi.fn().mockResolvedValue({ vehicle_id: 'vehicle-1' }),
     },
     vehicleNotice: {
-      findFirst: jest.fn().mockResolvedValue(notice()),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(notice()),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+    $transaction: vi.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'u-1', role }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'u-1', role }),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
-  const tasks = { createTask: jest.fn().mockResolvedValue({ id: 'task-1' }) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue('site-1') };
+  const tasks = { createTask: vi.fn().mockResolvedValue({ id: 'task-1' }) };
   const service = new WorkshopNoticeTaskService(
     prisma as never,
     tenantContext as never,

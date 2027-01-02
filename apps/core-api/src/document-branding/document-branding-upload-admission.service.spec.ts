@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   UnsupportedMediaTypeException,
@@ -15,8 +16,8 @@ describe('DocumentBrandingUploadAdmissionService', () => {
   const tenantId = 'tenant-1';
   const legalEntityId = 'entity-1';
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: 'OWNER',
       userId: 'firebase-user-1',
     }),
@@ -24,8 +25,8 @@ describe('DocumentBrandingUploadAdmissionService', () => {
 
   let tx: Record<string, any>;
   let prisma: Record<string, any>;
-  let storage: { storeImmutable: jest.Mock; deleteGeneration: jest.Mock };
-  let tasks: { enqueue: jest.Mock };
+  let storage: { storeImmutable: Mock; deleteGeneration: Mock };
+  let tasks: { enqueue: Mock };
   let service: DocumentBrandingUploadAdmissionService;
 
   const upload = (buffer: Buffer) =>
@@ -36,22 +37,22 @@ describe('DocumentBrandingUploadAdmissionService', () => {
     }) as unknown as Express.Multer.File;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx = {
       legalEntity: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirst: jest.fn().mockResolvedValue({ id: legalEntityId }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ id: legalEntityId }),
       },
       documentBrandQuotaLock: {
-        upsert: jest.fn().mockResolvedValue({ id: 'lock-1' }),
+        upsert: vi.fn().mockResolvedValue({ id: 'lock-1' }),
       },
       documentBrandQuotaEvent: {
-        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn().mockResolvedValue({ id: 'event-1' }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn().mockResolvedValue({ id: 'event-1' }),
       },
       documentBrandAsset: {
-        create: jest.fn(async ({ data }) => ({
+        create: vi.fn(async ({ data }) => ({
           ...data,
           createdAt: new Date('2026-10-01T00:00:00Z'),
         })),
@@ -59,26 +60,26 @@ describe('DocumentBrandingUploadAdmissionService', () => {
     };
     prisma = {
       legalEntity: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: legalEntityId, is_active: true }),
       },
       documentBrandAsset: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
-      $transaction: jest.fn(async (callback) => callback(tx)),
+      $transaction: vi.fn(async (callback) => callback(tx)),
     };
     storage = {
-      storeImmutable: jest
+      storeImmutable: vi
         .fn()
         .mockResolvedValue({ bucket: 'private-branding', generation: '123' }),
-      deleteGeneration: jest.fn().mockResolvedValue(undefined),
+      deleteGeneration: vi.fn().mockResolvedValue(undefined),
     };
-    tasks = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    tasks = { enqueue: vi.fn().mockResolvedValue(undefined) };
     service = new DocumentBrandingUploadAdmissionService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,

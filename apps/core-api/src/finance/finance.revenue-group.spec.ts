@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { FinanceService } from './finance.service.js';
@@ -21,21 +22,21 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 function setup() {
   const prisma = {
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
     revenueGroup: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn().mockResolvedValue([row()]),
-      findFirst: jest
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([row()]),
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: 7, is_default: false, is_active: true }),
-      update: jest.fn().mockResolvedValue(row({ account_number: '4010' })),
+      update: vi.fn().mockResolvedValue(row({ account_number: '4010' })),
     },
   };
   prisma.$transaction.mockImplementation(
     (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
   );
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
   } as unknown as TenantContextService;
   const service = new FinanceService(
     prisma as unknown as PrismaService,

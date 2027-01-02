@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -13,22 +14,22 @@ const schedule = (siteId: string) => [{ site_id: siteId, days: [] }];
 function mockDb(orders: { id: string; site_id: string | null }[] = []) {
   return {
     site: {
-      findFirst: jest.fn().mockResolvedValue({ name: 'Wien', timezone: null }),
-      findMany: jest.fn().mockResolvedValue([
+      findFirst: vi.fn().mockResolvedValue({ name: 'Wien', timezone: null }),
+      findMany: vi.fn().mockResolvedValue([
         { id: 'graz', name: 'Graz' },
         { id: 'wien', name: 'Wien' },
       ]),
     },
     employee: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'w', workSchedules: schedule('wien') },
         { id: 'g', workSchedules: schedule('graz') },
         { id: 'any', workSchedules: [] },
       ]),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue(orders),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue(orders),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }

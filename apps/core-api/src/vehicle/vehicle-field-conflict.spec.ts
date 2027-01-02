@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildExpectedValuesWhere } from './vehicle-field-conflict.js';
 
 describe('buildExpectedValuesWhere (AUT-3634)', () => {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ANNAHME_ITEM_CODES } from './annahme-check-inspection-template.fixture.js';
 

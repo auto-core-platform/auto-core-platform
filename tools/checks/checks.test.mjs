@@ -21,10 +21,10 @@ after(() => rmSync(temp, { recursive: true, force: true }))
 const freshDirectory = () => mkdtempSync(path.join(temp, 'case-'))
 
 test('every check starts an existing file in an existing folder', () => {
-  for (const [name, check] of Object.entries(CHECKS)) {
+  for (const name of Object.keys(CHECKS)) {
     const { args, cwd } = buildCheckCommand(name, ['x'])
     assert.ok(existsSync(cwd), cwd)
-    assert.ok(existsSync(args[check.nodeArgs?.length ?? 0]), `${name}: ${args}`)
+    assert.ok(existsSync(args[0]), `${name}: ${args}`)
     assert.equal(args.at(-1), 'x')
   }
 })
@@ -35,9 +35,9 @@ test('rejects unknown checks and missing arguments', () => {
   assert.throws(() => buildCheckCommand('api-lint'), /needs arguments/)
 })
 
-test('runs the backend tests with the Node flags of the npm script', () => {
+test('runs the backend tests like the npm script', () => {
   const { scripts } = JSON.parse(readFileSync(path.join(REPO_ROOT, 'apps/core-api/package.json'), 'utf8'))
-  assert.ok(scripts.test.startsWith(`node ${CHECKS['api-test'].nodeArgs.join(' ')} `), scripts.test)
+  assert.equal(scripts.test, [CHECKS['api-test'].bin.package, ...CHECKS['api-test'].args].join(' '))
 })
 
 test('a run that is alone always starts, others must fit budget and free memory', () => {

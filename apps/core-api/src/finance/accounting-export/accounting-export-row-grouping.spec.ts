@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DEFAULT_DE_PROFILE_CODE } from '../accounting-profile/accounting-profile.codes.js';
 import type { ValidatedExportContext } from './accounting-export-context.js';
 import { planAccountingExport } from './accounting-export-plan.js';

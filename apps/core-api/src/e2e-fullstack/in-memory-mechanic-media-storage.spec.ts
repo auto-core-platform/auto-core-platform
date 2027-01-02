@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'vitest';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { installInMemoryMechanicMediaStorage } from './in-memory-mechanic-media-storage.js';
 

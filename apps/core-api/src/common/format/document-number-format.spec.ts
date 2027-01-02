@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { createDocumentNumberFormatter } from './document-number-format.js';
 
 // Intl renders Austrian euro amounts with a non-breaking space between symbol and amount.

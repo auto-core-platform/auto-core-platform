@@ -1,29 +1,30 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
 import { CustomerAdvertisingBlockService } from '../customer-consent/customer-advertising-block.service.js';
 import { applyCustomerUpdateProposal } from './customer-propose.js';
 
 /** AUT-4698: AI agent and consent writes refuse an erased record with the shared code. */
 const auditLog = {
-  findMany: jest.fn().mockResolvedValue([{ entity_id: 'c-1' }]),
+  findMany: vi.fn().mockResolvedValue([{ entity_id: 'c-1' }]),
 };
 const refusal = { response: { code: 'CUSTOMER_ERASED' } };
 
 function prismaMock() {
   const customer = {
-    findFirst: jest
+    findFirst: vi
       .fn()
       .mockResolvedValue({ id: 'c-1', email: null, custom_fields: {} }),
-    update: jest.fn(),
-    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const tables = {
     auditLog,
     customer,
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
   return {
     ...tables,
-    $transaction: jest.fn((fn: (tx: typeof tables) => unknown) => fn(tables)),
+    $transaction: vi.fn((fn: (tx: typeof tables) => unknown) => fn(tables)),
   };
 }
 

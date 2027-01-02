@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveSupplyDatesUpdate } from './invoice-supply-dates.helpers.js';
 
 const stored = {

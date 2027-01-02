@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RksvMode } from '@prisma/client';
 import {
   assertRegisterTakesPayments,
@@ -13,15 +14,15 @@ function db(options: {
 }) {
   return {
     cashRegister: {
-      findMany: jest.fn().mockResolvedValue(options.registers ?? []),
+      findMany: vi.fn().mockResolvedValue(options.registers ?? []),
     },
     fiscalRegister: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(options.bound ? { env: options.bound } : null),
     },
     tenant: {
-      findUnique: jest
+      findUnique: vi
         .fn()
         .mockResolvedValue({ is_test_tenant: options.testTenant ?? false }),
     },

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
 import {
   loadApprovalLimitCheck,
@@ -25,7 +26,7 @@ function buildTx(
   versions: ApprovalLimitVersion[] | null = null,
   payer: { limit: number; netPrice: number } | null = null,
 ) {
-  const orderFind = jest.fn().mockResolvedValue({
+  const orderFind = vi.fn().mockResolvedValue({
     approval_limit_cents: limit,
     payer_approval_date: payer ? new Date() : null,
     payer_approval_limit_cents: payer?.limit ?? null,
@@ -42,7 +43,7 @@ function buildTx(
       },
     ],
   });
-  const estimateFind = jest
+  const estimateFind = vi
     .fn()
     .mockResolvedValue(versions === null ? null : { versions });
   const tx = {
@@ -50,12 +51,12 @@ function buildTx(
     workshopEstimate: { findFirst: estimateFind },
     // Pricing: an Austrian site without shop supplies or default revenue groups.
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
   } as unknown as Prisma.TransactionClient;
   return { tx, orderFind, estimateFind };
 }

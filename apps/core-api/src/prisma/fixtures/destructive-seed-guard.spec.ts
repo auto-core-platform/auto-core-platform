@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { assertLocalSeedTarget } from './destructive-seed-guard.js';

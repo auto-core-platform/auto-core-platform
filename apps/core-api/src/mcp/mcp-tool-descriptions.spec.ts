@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MCP_TOOL_NAMES } from './mcp.constants.js';
 import { MCP_TOOL_DESCRIPTIONS } from './mcp-tool-descriptions.js';
 import { MCP_TOOL_DESCRIPTIONS_PUBLISHED } from './mcp-tool-descriptions.published.js';

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AT_LINE_TAX } from './line-tax-rate.spec.support.js';
 import {
   BadRequestException,
@@ -911,30 +912,30 @@ describe('invoice-creation.helpers', () => {
   describe('executeCreateDraftInvoice', () => {
     const mockTx = {
       workshopOrder: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
       site: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
       invoice: {
-        create: jest.fn(),
+        create: vi.fn(),
       },
       financeSettings: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
-      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopEstimate: { findFirst: vi.fn().mockResolvedValue(null) },
+      $queryRaw: vi.fn().mockResolvedValue([]),
     };
 
     const mockPrisma = {
-      $transaction: jest.fn(async (cb: (tx: any) => Promise<any>) =>
+      $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) =>
         cb(mockTx),
       ),
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('throws NotFoundException when workshop order does not exist', async () => {
@@ -1112,13 +1113,13 @@ describe('invoice-creation.helpers', () => {
   describe('loadAndLockWorkshopOrderForInvoice', () => {
     const mockTx = {
       workshopOrder: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('throws NotFoundException when order does not exist', async () => {
@@ -1179,15 +1180,15 @@ describe('invoice-creation.helpers', () => {
   describe('persistDraftInvoice', () => {
     const mockTx = {
       site: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
       invoice: {
-        create: jest.fn(),
+        create: vi.fn(),
       },
     };
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('throws NotFoundException when site is not found', async () => {

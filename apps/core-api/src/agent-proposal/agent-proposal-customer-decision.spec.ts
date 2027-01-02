@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   createAgentProposalSpecHarness,
   createMockProposal,
@@ -53,9 +54,9 @@ describe('customer proposal decisions (AUT-613)', () => {
       last_name: 'Mustermann',
       email: 'max@example.at',
     };
-    h.mockPrisma.customer.create = jest.fn().mockResolvedValue(created);
-    h.mockPrisma.customer.findMany = jest.fn().mockResolvedValue([]);
-    h.mockPrisma.customer.findFirst = jest.fn().mockResolvedValue(null);
+    h.mockPrisma.customer.create = vi.fn().mockResolvedValue(created);
+    h.mockPrisma.customer.findMany = vi.fn().mockResolvedValue([]);
+    h.mockPrisma.customer.findFirst = vi.fn().mockResolvedValue(null);
     h.mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
     h.mockPrisma.agentProposal.findFirst.mockResolvedValue(
       createMockProposal({

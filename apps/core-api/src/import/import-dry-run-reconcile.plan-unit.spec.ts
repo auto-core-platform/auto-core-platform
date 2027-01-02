@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { replanImportDryRunUnit } from './import-dry-run-reconcile.plan-unit.js';
 import { IMPORT_RECONCILE_GROUP_MAX_ROWS } from './import-dry-run-group-limit.js';
@@ -9,8 +10,8 @@ describe('replanImportDryRunUnit', () => {
       { length: IMPORT_RECONCILE_GROUP_MAX_ROWS + 1 },
       (_, index) => index + 1,
     );
-    const planDryRun = jest.fn();
-    const findMany = jest.fn().mockResolvedValue(
+    const planDryRun = vi.fn();
+    const findMany = vi.fn().mockResolvedValue(
       rowNos.map((rowNo) => ({
         row_no: rowNo,
         external_id: `ext-${rowNo}`,

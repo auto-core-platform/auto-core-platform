@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { NOVA_TARIFF_TABLE } from './tariff-table.js';
 import type { NovaVehicleClass } from './types.js';
 

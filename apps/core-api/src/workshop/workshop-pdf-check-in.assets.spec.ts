@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopMediaPurpose } from '@prisma/client';
 import { embedWorkshopCheckInPdfMedia } from './workshop-pdf-check-in.assets.js';
 import {
@@ -16,7 +17,7 @@ describe('embedWorkshopCheckInPdfMedia', () => {
     expect(snapshot.media.some((m) => m.id === 'sig-1')).toBe(false);
 
     const mediaStorage = {
-      readObjectBytes: jest
+      readObjectBytes: vi
         .fn()
         .mockImplementation(async (_bucket: string, key: string) => {
           if (key === 'photo-1.jpg') {
@@ -31,7 +32,7 @@ describe('embedWorkshopCheckInPdfMedia', () => {
 
     const prisma = {
       workshopMedia: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           storage_bucket: 'media-bucket',
           storage_key: 'sig-1.png',
           mime_type: 'image/png',
@@ -67,11 +68,11 @@ describe('embedWorkshopCheckInPdfMedia', () => {
   it('rejects signature bytes that do not match the frozen digest', async () => {
     const snapshot = buildWorkshopPdfFixtureCheckInSnapshot();
     const mediaStorage = {
-      readObjectBytes: jest.fn().mockResolvedValue(Buffer.from('wrong-bytes')),
+      readObjectBytes: vi.fn().mockResolvedValue(Buffer.from('wrong-bytes')),
     };
     const prisma = {
       workshopMedia: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           storage_bucket: 'media-bucket',
           storage_key: 'sig-1.png',
           mime_type: 'image/png',

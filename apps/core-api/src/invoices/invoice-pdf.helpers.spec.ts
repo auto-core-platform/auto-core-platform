@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { InvoicePdfPrismaClient } from './invoice-pdf-branding.helpers.js';
@@ -325,7 +326,7 @@ describe('invoice-pdf.helpers', () => {
         body: Buffer.from('pdf content'),
       };
       const storage: Pick<PdfStorage, 'readImmutablePdfGeneration'> = {
-        readImmutablePdfGeneration: jest.fn().mockResolvedValue(mockArchive),
+        readImmutablePdfGeneration: vi.fn().mockResolvedValue(mockArchive),
       };
 
       const result = await readArchiveFromMetadata(
@@ -345,7 +346,7 @@ describe('invoice-pdf.helpers', () => {
 
     it('throws UnprocessableEntityException when key does not match expected identity', async () => {
       const storage: Pick<PdfStorage, 'readImmutablePdfGeneration'> = {
-        readImmutablePdfGeneration: jest.fn(),
+        readImmutablePdfGeneration: vi.fn(),
       };
 
       await expect(
@@ -367,7 +368,7 @@ describe('invoice-pdf.helpers', () => {
         body: Buffer.from('pdf content'),
       };
       const storage: Pick<PdfStorage, 'readImmutablePdfGeneration'> = {
-        readImmutablePdfGeneration: jest.fn().mockResolvedValue(mockArchive),
+        readImmutablePdfGeneration: vi.fn().mockResolvedValue(mockArchive),
       };
 
       await expect(
@@ -411,7 +412,7 @@ describe('invoice-pdf.helpers', () => {
 
   describe('clearInvoiceGenerationError', () => {
     it('updates invoice to nullify pdf_generation_error', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const prisma = fakeInvoiceClient({ updateMany });
 
       await clearInvoiceGenerationError(prisma, 'inv-1', 'tenant-1');
@@ -424,9 +425,9 @@ describe('invoice-pdf.helpers', () => {
 
   describe('safeStoreInvoiceGenerationError', () => {
     it('stores trimmed error message up to 2000 chars', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const prisma = fakeInvoiceClient({ updateMany });
-      const logger = { error: jest.fn() };
+      const logger = { error: vi.fn() };
 
       const longMessage = 'x'.repeat(2500);
       await safeStoreInvoiceGenerationError(
@@ -444,9 +445,9 @@ describe('invoice-pdf.helpers', () => {
     });
 
     it('logs error if storing error fails', async () => {
-      const updateMany = jest.fn().mockRejectedValue(new Error('DB unreachable'));
+      const updateMany = vi.fn().mockRejectedValue(new Error('DB unreachable'));
       const prisma = fakeInvoiceClient({ updateMany });
-      const logger = { error: jest.fn() };
+      const logger = { error: vi.fn() };
 
       await safeStoreInvoiceGenerationError(
         prisma,
@@ -465,7 +466,7 @@ describe('invoice-pdf.helpers', () => {
 
   describe('persistInvoiceGeneratedPdf', () => {
     it('updates invoice with pdf storage metadata', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const prisma = fakeInvoiceClient({ updateMany });
       const date = new Date();
 
@@ -489,7 +490,7 @@ describe('invoice-pdf.helpers', () => {
     });
 
     it('throws NotFoundException if no invoice was updated', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 0 });
       const prisma = fakeInvoiceClient({ updateMany });
 
       await expect(
@@ -506,9 +507,9 @@ describe('invoice-pdf.helpers', () => {
 
   describe('backfillInvoicePdfMetadata', () => {
     it('persists metadata successfully', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const prisma = fakeInvoiceClient({ updateMany });
-      const logger = { warn: jest.fn() };
+      const logger = { warn: vi.fn() };
 
       await backfillInvoicePdfMetadata(
         prisma,
@@ -524,9 +525,9 @@ describe('invoice-pdf.helpers', () => {
     });
 
     it('warns on failure without throwing', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 0 });
       const prisma = fakeInvoiceClient({ updateMany });
-      const logger = { warn: jest.fn() };
+      const logger = { warn: vi.fn() };
 
       await expect(
         backfillInvoicePdfMetadata(
@@ -548,12 +549,12 @@ describe('invoice-pdf.helpers', () => {
   describe('uploadInvoicePdf', () => {
     it('renders snapshot and uploads to pdf storage', async () => {
       const storage = {
-        uploadPdf: jest.fn().mockResolvedValue({ bucket: 'b', key: 'k' }),
+        uploadPdf: vi.fn().mockResolvedValue({ bucket: 'b', key: 'k' }),
       };
       const renderer = {
-        render: jest.fn().mockResolvedValue(Buffer.from('pdf-content')),
+        render: vi.fn().mockResolvedValue(Buffer.from('pdf-content')),
       };
-      const onRetry = jest.fn();
+      const onRetry = vi.fn();
 
       const result = await uploadInvoicePdf({
         storage: storage as unknown as PdfStorage,
@@ -577,14 +578,14 @@ describe('invoice-pdf.helpers', () => {
   describe('dispatchInvoiceGeneration', () => {
     it('enqueues generation when cloud tasks is enabled', async () => {
       const cloudTasks = {
-        isEnabled: jest.fn().mockReturnValue(true),
-        enqueuePdfGeneration: jest.fn().mockResolvedValue({ taskId: 'task-1' }),
+        isEnabled: vi.fn().mockReturnValue(true),
+        enqueuePdfGeneration: vi.fn().mockResolvedValue({ taskId: 'task-1' }),
       };
-      const logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
-      const clearError = jest.fn().mockResolvedValue(undefined);
-      const generateInline = jest.fn();
-      const storeEnqueueError = jest.fn();
-      const onEnqueueError = jest.fn();
+      const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const clearError = vi.fn().mockResolvedValue(undefined);
+      const generateInline = vi.fn();
+      const storeEnqueueError = vi.fn();
+      const onEnqueueError = vi.fn();
 
       const outcome = await dispatchInvoiceGeneration({
         invoiceId: 'inv-1',
@@ -678,7 +679,7 @@ describe('invoice-pdf.helpers', () => {
 
   describe('loadFrozenLogo', () => {
     it('returns undefined if snapshot has no logo', async () => {
-      const prisma = { client: { invoiceBrandAssetReference: { findFirst: jest.fn() } } };
+      const prisma = { client: { invoiceBrandAssetReference: { findFirst: vi.fn() } } };
       const result = await loadFrozenLogo(
         prisma as any,
         undefined,
@@ -689,7 +690,7 @@ describe('invoice-pdf.helpers', () => {
     });
 
     it('throws when branding storage or legal entity is missing', async () => {
-      const prisma = { client: { invoiceBrandAssetReference: { findFirst: jest.fn() } } };
+      const prisma = { client: { invoiceBrandAssetReference: { findFirst: vi.fn() } } };
       await expect(
         loadFrozenLogo(
           prisma as any,
@@ -703,7 +704,7 @@ describe('invoice-pdf.helpers', () => {
 
   describe('persistBrandedArchiveMetadata', () => {
     it('persists archive metadata successfully', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const prisma = fakeInvoiceClient({ updateMany });
       const date = new Date();
       const archive = {
@@ -744,7 +745,7 @@ describe('invoice-pdf.helpers', () => {
 
   describe('object parameter compatibility', () => {
     it('supports object parameters for persistInvoiceGeneratedPdf', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const prisma = fakeInvoiceClient({ updateMany });
       const date = new Date();
 
@@ -760,9 +761,9 @@ describe('invoice-pdf.helpers', () => {
     });
 
     it('supports object parameters for safeStoreInvoiceGenerationError', async () => {
-      const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const prisma = fakeInvoiceClient({ updateMany });
-      const logger = { error: jest.fn() };
+      const logger = { error: vi.fn() };
 
       await safeStoreInvoiceGenerationError({
         prisma,

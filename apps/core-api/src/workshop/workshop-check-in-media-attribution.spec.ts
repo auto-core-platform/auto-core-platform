@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 import {
   CHECK_IN_MEDIA_UPLOADER_REQUIRED_MESSAGE,
@@ -6,11 +7,11 @@ import {
 
 describe('resolveCheckInMediaUploaderEmployeeId', () => {
   const tenantContext = {
-    getAuthenticatedUser: jest.fn(),
+    getAuthenticatedUser: vi.fn(),
   };
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   it('returns the employee id when the session userId matches the linked user', async () => {
@@ -20,7 +21,7 @@ describe('resolveCheckInMediaUploaderEmployeeId', () => {
     });
     const prisma = {
       employee: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'emp-1' }),
       },
     };
 
@@ -54,7 +55,7 @@ describe('resolveCheckInMediaUploaderEmployeeId', () => {
     });
     const prisma = {
       employee: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'emp-email' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'emp-email' }),
       },
     };
 
@@ -73,7 +74,7 @@ describe('resolveCheckInMediaUploaderEmployeeId', () => {
       email: 'advisor@workshop.at',
     });
     const prisma = {
-      employee: { findFirst: jest.fn().mockResolvedValue(null) },
+      employee: { findFirst: vi.fn().mockResolvedValue(null) },
     };
 
     await expect(

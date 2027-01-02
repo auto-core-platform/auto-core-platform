@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -12,32 +13,32 @@ import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js'
 describe('DocumentBrandingUploadRecoveryService', () => {
   const tenant = { id: 'tenant-1' };
   const systemPrisma = {
-    tenant: { findMany: jest.fn().mockResolvedValue([tenant]) },
+    tenant: { findMany: vi.fn().mockResolvedValue([tenant]) },
     ...cronJobLockTestStub(),
   } as unknown as SystemPrismaService;
   const requestContext = new RequestContextService();
   const prisma = {
     documentBrandQuotaEvent: {
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
     documentBrandAsset: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn(),
     },
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
   } as unknown as PrismaService;
   const storage = {
-    deleteGeneration: jest.fn(),
+    deleteGeneration: vi.fn(),
   } as unknown as DocumentBrandingAssetStorage;
   const tasks = {
-    enqueue: jest.fn().mockResolvedValue(undefined),
+    enqueue: vi.fn().mockResolvedValue(undefined),
   } as unknown as DocumentBrandingUploadTaskService;
   let service: DocumentBrandingUploadRecoveryService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    (systemPrisma.tenant.findMany as jest.Mock).mockResolvedValue([tenant]);
-    (prisma.documentBrandAsset.findMany as jest.Mock)
+    vi.clearAllMocks();
+    (systemPrisma.tenant.findMany as Mock).mockResolvedValue([tenant]);
+    (prisma.documentBrandAsset.findMany as Mock)
       .mockResolvedValueOnce([{ id: 'asset-1', tenant_id: 'tenant-1' }])
       .mockResolvedValueOnce([])
       .mockResolvedValue([]);
@@ -52,29 +53,29 @@ describe('DocumentBrandingUploadRecoveryService', () => {
 
   it('runs recoverAndClean without ambient tenant context', async () => {
     expect(TenantContextStorage.getUser()).toBeUndefined();
-    (systemPrisma.tenant.findMany as jest.Mock).mockResolvedValue([
+    (systemPrisma.tenant.findMany as Mock).mockResolvedValue([
       { id: 'tenant-1' },
       { id: 'tenant-2' },
     ]);
     const tenantIdsAtQuotaDelete: Array<string | undefined> = [];
     const tenantIdsAtAssetUpdate: Array<string | undefined> = [];
     const tenantIdsAtAssetFind: Array<string | undefined> = [];
-    (prisma.documentBrandQuotaEvent.deleteMany as jest.Mock).mockReset();
-    (prisma.documentBrandAsset.updateMany as jest.Mock).mockReset();
-    (prisma.documentBrandAsset.findMany as jest.Mock).mockReset();
-    (prisma.documentBrandQuotaEvent.deleteMany as jest.Mock).mockImplementation(
+    (prisma.documentBrandQuotaEvent.deleteMany as Mock).mockReset();
+    (prisma.documentBrandAsset.updateMany as Mock).mockReset();
+    (prisma.documentBrandAsset.findMany as Mock).mockReset();
+    (prisma.documentBrandQuotaEvent.deleteMany as Mock).mockImplementation(
       () => {
         tenantIdsAtQuotaDelete.push(TenantContextStorage.getUser()?.tenantId);
         return Promise.resolve({ count: 0 });
       },
     );
-    (prisma.documentBrandAsset.updateMany as jest.Mock).mockImplementation(
+    (prisma.documentBrandAsset.updateMany as Mock).mockImplementation(
       () => {
         tenantIdsAtAssetUpdate.push(TenantContextStorage.getUser()?.tenantId);
         return Promise.resolve({ count: 0 });
       },
     );
-    (prisma.documentBrandAsset.findMany as jest.Mock).mockImplementation(() => {
+    (prisma.documentBrandAsset.findMany as Mock).mockImplementation(() => {
       tenantIdsAtAssetFind.push(TenantContextStorage.getUser()?.tenantId);
       return Promise.resolve([]);
     });
@@ -98,7 +99,7 @@ describe('DocumentBrandingUploadRecoveryService', () => {
 
   it('requeues only tenant-scoped quarantined assets and exhausts stale third attempts', async () => {
     await service.recoverAndClean();
-    const query = (prisma.documentBrandAsset.findMany as jest.Mock).mock
+    const query = (prisma.documentBrandAsset.findMany as Mock).mock
       .calls[0][0];
     expect(query.where).toMatchObject({
       state: 'QUARANTINED',
@@ -122,7 +123,7 @@ describe('DocumentBrandingUploadRecoveryService', () => {
   });
 
   it('deletes the exact expired generation only after reference checks under the entity lock', async () => {
-    (prisma.documentBrandAsset.findMany as jest.Mock)
+    (prisma.documentBrandAsset.findMany as Mock)
       .mockReset()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
@@ -146,34 +147,34 @@ describe('DocumentBrandingUploadRecoveryService', () => {
         'tenants/tenant-1/legal-entities/entity-1/document-branding/assets/asset-1-page1.png',
       preview_object_generation: '789',
     };
-    const txAssetFindFirst = jest.fn(({ where }) => {
+    const txAssetFindFirst = vi.fn(({ where }) => {
       if (where.source_asset_id) return Promise.resolve(null);
       if (where.state === 'DELETING') {
         return Promise.resolve({ ...current, state: 'DELETING' });
       }
       return Promise.resolve(current);
     });
-    const txUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
-    (prisma.$transaction as jest.Mock).mockImplementation(async (callback) =>
+    const txUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+    (prisma.$transaction as Mock).mockImplementation(async (callback) =>
       callback({
         legalEntity: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'entity-1', is_active: true }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         documentBrandAsset: {
           findFirst: txAssetFindFirst,
           updateMany: txUpdateMany,
         },
-        documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
+        documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
         invoiceBrandAssetReference: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
-      dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
+      dunningNotice: { findFirst: vi.fn().mockResolvedValue(null) },
       documentBrandExtraction: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       }),
     );
@@ -214,7 +215,7 @@ describe('DocumentBrandingUploadRecoveryService', () => {
   });
 
   it('removes only a published asset quarantine copy after immutable publication', async () => {
-    (prisma.documentBrandAsset.findMany as jest.Mock)
+    (prisma.documentBrandAsset.findMany as Mock)
       .mockReset()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])

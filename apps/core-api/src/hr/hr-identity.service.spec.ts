@@ -1,4 +1,5 @@
-﻿import { ForbiddenException } from '@nestjs/common';
+﻿import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,22 +8,22 @@ import { HrIdentityService } from './hr-identity.service.js';
 describe('HrIdentityService', () => {
   let service: HrIdentityService;
   let prisma: {
-    employee: { findFirst: jest.Mock };
-    user: { findFirst: jest.Mock };
+    employee: { findFirst: Mock };
+    user: { findFirst: Mock };
   };
   let tenantContext: {
-    getAuthenticatedUser: jest.Mock;
-    getTenantId: jest.Mock;
+    getAuthenticatedUser: Mock;
+    getTenantId: Mock;
   };
 
   beforeEach(async () => {
     prisma = {
-      employee: { findFirst: jest.fn() },
-      user: { findFirst: jest.fn() },
+      employee: { findFirst: vi.fn() },
+      user: { findFirst: vi.fn() },
     };
     tenantContext = {
-      getAuthenticatedUser: jest.fn(),
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn(),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     };
 
     const module: TestingModule = await Test.createTestingModule({

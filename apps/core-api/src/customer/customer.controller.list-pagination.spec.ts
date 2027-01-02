@@ -1,15 +1,16 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomerController } from './customer.controller.js';
 import type { CustomerService } from './customer.service.js';
 import type { CustomerListService } from './customer-list.service.js';
 import type { FindAllCustomersQueryDto } from './dto/find-all-customers-query.dto.js';
 
 describe('CustomerController offset list pagination (AUT-1581)', () => {
-  const findAll = jest.fn();
-  const assertNoOffsetCustomFieldFilters = jest.fn();
+  const findAll = vi.fn();
+  const assertNoOffsetCustomFieldFilters = vi.fn();
   let controller: CustomerController;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     findAll.mockResolvedValue({ data: [], total: 60 });
     assertNoOffsetCustomFieldFilters.mockResolvedValue(undefined);
     controller = new CustomerController(

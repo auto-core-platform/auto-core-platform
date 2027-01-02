@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 
 describe('hashSettlementRecordRequest', () => {

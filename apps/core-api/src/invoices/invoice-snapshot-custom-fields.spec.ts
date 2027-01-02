@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CostBearer,
   CustomFieldEntity,
@@ -108,11 +109,11 @@ describe('buildCustomFieldBlocks (AUT-4285)', () => {
 
 describe('loadCustomFieldBlocks (AUT-4285)', () => {
   const tx = {
-    customFieldDefinition: { findMany: jest.fn() },
-    tenant: { findUniqueOrThrow: jest.fn() },
-    customer: { findFirstOrThrow: jest.fn() },
-    workshopOrder: { findFirstOrThrow: jest.fn() },
-    vehicle: { findFirstOrThrow: jest.fn() },
+    customFieldDefinition: { findMany: vi.fn() },
+    tenant: { findUniqueOrThrow: vi.fn() },
+    customer: { findFirstOrThrow: vi.fn() },
+    workshopOrder: { findFirstOrThrow: vi.fn() },
+    vehicle: { findFirstOrThrow: vi.fn() },
   };
   const load = (invoice: object = {}) =>
     loadCustomFieldBlocks(
@@ -123,7 +124,7 @@ describe('loadCustomFieldBlocks (AUT-4285)', () => {
     );
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     tx.customFieldDefinition.findMany.mockResolvedValue([
       field('nummer'),
       field('flotte', { entity: CustomFieldEntity.VEHICLE }),

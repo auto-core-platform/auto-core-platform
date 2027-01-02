@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotificationEventType } from '@prisma/client';
 import { OutboxOnlineBookingOtpDelivery } from './online-booking-otp-delivery.service.js';
 
@@ -14,7 +15,7 @@ function setup(options: { created?: boolean; blocked?: boolean } = {}) {
   const tx = {};
   const prisma = {
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         address_street: 'Hauptstrasse 1',
         address_zip: '1010',
         address_city: 'Wien',
@@ -28,10 +29,10 @@ function setup(options: { created?: boolean; blocked?: boolean } = {}) {
         },
       }),
     },
-    $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)),
   };
   const outbox = {
-    enqueueInTx: jest.fn().mockResolvedValue(
+    enqueueInTx: vi.fn().mockResolvedValue(
       options.blocked
         ? { blocked: true, reason: 'NO_CONSENT' }
         : {
@@ -41,7 +42,7 @@ function setup(options: { created?: boolean; blocked?: boolean } = {}) {
           },
     ),
   };
-  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const wakeUps = { enqueueWakeUp: vi.fn().mockResolvedValue(undefined) };
   const delivery = new OutboxOnlineBookingOtpDelivery(
     prisma as never,
     outbox as never,

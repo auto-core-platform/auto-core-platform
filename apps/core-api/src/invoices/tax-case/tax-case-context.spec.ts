@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceTaxMode, type Prisma } from '@prisma/client';
 import { loadTaxCaseContext } from './tax-case-context.js';
 
@@ -8,13 +8,13 @@ function load(
   orders: { sales_order_id?: string; workshop_order_id?: string },
   lines: { workshop?: Line[]; salesLabour?: number },
 ) {
-  const workshopCount = jest.fn((args: { where: Record<string, unknown> }) =>
+  const workshopCount = vi.fn((args: { where: Record<string, unknown> }) =>
     Promise.resolve(
       (lines.workshop ?? []).filter((line) => line.type === args.where.type)
         .length,
     ),
   );
-  const salesCount = jest
+  const salesCount = vi
     .fn<(args: object) => Promise<number>>()
     .mockResolvedValue(lines.salesLabour ?? 0);
   const context = loadTaxCaseContext(

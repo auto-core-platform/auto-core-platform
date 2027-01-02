@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   withLoanerBookingReadPolicy,
   withoutErasedCustomerData,
@@ -43,7 +44,7 @@ describe('loan rows in the audit log', () => {
   });
 
   it('applies the policy in the raw-row reader of MCP and the agent log', async () => {
-    const prisma = { auditLog: { findMany: jest.fn() } };
+    const prisma = { auditLog: { findMany: vi.fn() } };
 
     const read = await withoutErasedCustomerData(prisma as never, 'tenant-1', [
       oldLoanRow,

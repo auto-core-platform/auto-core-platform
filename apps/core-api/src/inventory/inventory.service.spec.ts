@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
@@ -46,28 +55,28 @@ describe('InventoryService', () => {
 
   const mockPrismaService = {
     catalogItem: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      findMany: jest.fn(),
-      count: jest.fn(),
-      create: jest.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      create: vi.fn(),
     },
-    brand: { findFirst: jest.fn() },
-    revenueGroup: { findFirst: jest.fn() },
-    stockTransferReservation: { findMany: jest.fn().mockResolvedValue([]) },
-    inventoryStock: { findMany: jest.fn(), findFirst: jest.fn() },
-    storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
-    site: { findFirst: jest.fn(), findMany: jest.fn() },
-    siteMembership: { findMany: jest.fn() },
-    inventoryTransaction: { groupBy: jest.fn(), findFirst: jest.fn() },
+    brand: { findFirst: vi.fn() },
+    revenueGroup: { findFirst: vi.fn() },
+    stockTransferReservation: { findMany: vi.fn().mockResolvedValue([]) },
+    inventoryStock: { findMany: vi.fn(), findFirst: vi.fn() },
+    storageLocation: { findMany: vi.fn().mockResolvedValue([]) },
+    site: { findFirst: vi.fn(), findMany: vi.fn() },
+    siteMembership: { findMany: vi.fn() },
+    inventoryTransaction: { groupBy: vi.fn(), findFirst: vi.fn() },
     purchaseOrderItem: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
     },
-    workshopTaskLineItem: { findFirst: jest.fn() },
+    workshopTaskLineItem: { findFirst: vi.fn() },
     stockTransferLine: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
     },
   };
 
@@ -81,15 +90,15 @@ describe('InventoryService', () => {
         {
           provide: TenantContextService,
           useValue: {
-            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-            getAuthenticatedUser: jest
+            getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: vi
               .fn()
               .mockReturnValue({ userId: 'uid-1' }),
           },
         },
         {
           provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+          useValue: { getSiteId: vi.fn().mockResolvedValue('site-1') },
         },
       ],
     }).compile();
@@ -99,7 +108,7 @@ describe('InventoryService', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('createItem unit (AUT-1466)', () => {
@@ -1025,8 +1034,8 @@ describe('InventoryService', () => {
           revision: BigInt(20),
         },
       ];
-      (prisma.catalogItem.findMany as jest.Mock).mockResolvedValue(mockItems);
-      (prisma.catalogItem.count as jest.Mock).mockResolvedValue(2);
+      (prisma.catalogItem.findMany as Mock).mockResolvedValue(mockItems);
+      (prisma.catalogItem.count as Mock).mockResolvedValue(2);
 
       const result = await service.findAll({ page: 1, pageSize: '10' });
 
@@ -1145,9 +1154,7 @@ describe('InventoryService', () => {
         notVendorId: 'vendor-2',
       });
 
-      const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
-        -1,
-      )[0].where;
+      const where = (prisma.catalogItem.findMany as Mock).mock.calls.at(-1)?.[0].where;
       expect(where.brand.vendors).toEqual({
         some: { id: 'vendor-1', tenant_id: 'tenant-1' },
         none: { id: 'vendor-2', tenant_id: 'tenant-1' },
@@ -1157,15 +1164,15 @@ describe('InventoryService', () => {
     it('should load the supplying vendors of each brand only for notVendorId searches', async () => {
       await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
       const withVendors = (
-        prisma.catalogItem.findMany as jest.Mock
-      ).mock.calls.at(-1)[0].include.brand;
+        prisma.catalogItem.findMany as Mock
+      ).mock.calls.at(-1)?.[0].include.brand;
       expect(withVendors.include.vendors.where).toEqual({
         tenant_id: 'tenant-1',
       });
 
       await service.findAll({ page: 1, pageSize: '10' });
       expect(
-        (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(-1)[0].include
+        (prisma.catalogItem.findMany as Mock).mock.calls.at(-1)?.[0].include
           .brand,
       ).toBe(true);
     });
@@ -1187,7 +1194,7 @@ describe('InventoryService', () => {
     ])(
       'should add the folded name only when the typed spelling %s (AUT-3131)',
       async (_case, literalHits, folded) => {
-        const findMany = prisma.catalogItem.findMany as jest.Mock;
+        const findMany = prisma.catalogItem.findMany as Mock;
         findMany.mockReset();
         findMany.mockResolvedValueOnce(literalHits).mockResolvedValue([]);
 
@@ -1212,9 +1219,7 @@ describe('InventoryService', () => {
       async (search, normalized) => {
         await service.findAll({ page: 1, limit: 10, search });
 
-        const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
-          -1,
-        )[0].where;
+        const where = (prisma.catalogItem.findMany as Mock).mock.calls.at(-1)?.[0].where;
         expect(where.tenant_id).toBe('tenant-1');
         // Codes of 4+ characters also match EAN/OEM, which wraps the word clauses in an OR (AUT-1448).
         const words = where.OR?.[0].AND ?? where.AND;
@@ -1231,9 +1236,7 @@ describe('InventoryService', () => {
     it('should skip the normalized sku clause when a term has no letters or digits', async () => {
       await service.findAll({ page: 1, limit: 10, search: '--' });
 
-      const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
-        -1,
-      )[0].where;
+      const where = (prisma.catalogItem.findMany as Mock).mock.calls.at(-1)?.[0].where;
       expect(JSON.stringify(where.AND ?? [])).not.toContain('sku_search');
     });
 
@@ -1283,7 +1286,7 @@ describe('InventoryService', () => {
         sortDirection: 'asc',
       });
 
-      const [queryArgs] = (prisma.catalogItem.findMany as jest.Mock).mock
+      const [queryArgs] = (prisma.catalogItem.findMany as Mock).mock
         .calls[0];
       expect(queryArgs.orderBy).toEqual([{ id: 'asc' }]);
     });
@@ -1343,8 +1346,8 @@ describe('InventoryService', () => {
     });
 
     it('should return empty data for out of range page', async () => {
-      (prisma.catalogItem.findMany as jest.Mock).mockResolvedValue([]);
-      (prisma.catalogItem.count as jest.Mock).mockResolvedValue(10);
+      (prisma.catalogItem.findMany as Mock).mockResolvedValue([]);
+      (prisma.catalogItem.count as Mock).mockResolvedValue(10);
 
       const result = await service.findAll({ page: 5, limit: 10 });
 

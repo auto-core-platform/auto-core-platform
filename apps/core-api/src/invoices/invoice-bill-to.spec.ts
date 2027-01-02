@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CustomerBlockLevel,
   CustomerType,
@@ -30,13 +31,13 @@ describe('invoice for a workshop order with a bill-to customer', () => {
   describe('draft creation', () => {
     const tx = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
-      invoice: { create: jest.fn().mockResolvedValue({ items: [] }) },
+      invoice: { create: vi.fn().mockResolvedValue({ items: [] }) },
     };
-    beforeEach(() => jest.clearAllMocks());
+    beforeEach(() => vi.clearAllMocks());
 
     const persist = (order: {
       customer_id: string;
@@ -69,8 +70,8 @@ describe('invoice for a workshop order with a bill-to customer', () => {
   });
 
   describe('ordering customer lookup', () => {
-    const tx = { customer: { findFirst: jest.fn() } };
-    beforeEach(() => jest.clearAllMocks());
+    const tx = { customer: { findFirst: vi.fn() } };
+    beforeEach(() => vi.clearAllMocks());
     const invoice = (orderCustomerId: string | null) =>
       ({
         customer_id: 'cust-payer',
@@ -88,7 +89,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
     });
 
     it.each([['cust-payer'], [null]])(
-      'returns null when the order customer is %p',
+      'returns null when the order customer is %o',
       async (orderCustomerId) => {
         await expect(
           loadOrderingCustomer(
@@ -323,12 +324,12 @@ describe('invoice for a workshop order with a bill-to customer', () => {
         },
       };
       const tx = {
-        invoice: { findFirst: jest.fn().mockResolvedValue(draft) },
+        invoice: { findFirst: vi.fn().mockResolvedValue(draft) },
       };
       const snapshotCommit = {
-        lockCommitmentContext: jest.fn().mockResolvedValue({}),
-        lockInvoiceRow: jest.fn(),
-        prepareV2Snapshot: jest.fn(),
+        lockCommitmentContext: vi.fn().mockResolvedValue({}),
+        lockInvoiceRow: vi.fn(),
+        prepareV2Snapshot: vi.fn(),
       };
       await expect(
         executeIssueInvoice(tx as never, {
@@ -336,7 +337,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
           tenantId: 'tenant-1',
           invoiceId: 'inv-1',
           snapshotCommit: snapshotCommit as never,
-          domainEventStore: { appendInTx: jest.fn() },
+          domainEventStore: { appendInTx: vi.fn() },
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(snapshotCommit.prepareV2Snapshot).not.toHaveBeenCalled();

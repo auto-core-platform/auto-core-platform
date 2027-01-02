@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import { allocateCreditLineAmounts } from './credit-note-allocation.js';

@@ -1,9 +1,9 @@
 import { PassThrough, Readable } from 'node:stream';
 import { ServiceUnavailableException } from '@nestjs/common';
-import { jest as esmJest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 
-const mockCaptureException = esmJest.fn<(...args: unknown[]) => string>();
-esmJest.unstable_mockModule('@sentry/node', () => ({
+const mockCaptureException = vi.fn<(...args: unknown[]) => string>();
+vi.doMock('@sentry/node', () => ({
   captureException: mockCaptureException,
   flush: () => Promise.resolve(true),
 }));
@@ -35,14 +35,14 @@ function resetError(): Error {
 
 describe('GCS import upload retry', () => {
   it('saves with ifGenerationMatch 0 and leaves autoRetry on', async () => {
-    const save = jest.fn(async () => undefined);
+    const save = vi.fn(async () => undefined);
     const retryOptions = { autoRetry: true };
     const storage = new StorageUnderTest({
       retryOptions,
       bucket: () => ({
         file: () => ({
           save,
-          delete: jest.fn(),
+          delete: vi.fn(),
           getMetadata: async () => {
             throw Object.assign(new Error('missing'), { code: 404 });
           },
@@ -68,13 +68,13 @@ describe('GCS import upload retry', () => {
 
   it('retries a reset twice and then stores the upload', async () => {
     let calls = 0;
-    const save = jest.fn(async () => {
+    const save = vi.fn(async () => {
       calls += 1;
       if (calls < 3) {
         throw resetError();
       }
     });
-    const deleteObject = jest.fn(async () => undefined);
+    const deleteObject = vi.fn(async () => undefined);
     const storage = new StorageUnderTest({
       retryOptions: { autoRetry: true },
       bucket: () => ({
@@ -100,10 +100,10 @@ describe('GCS import upload retry', () => {
   });
 
   it('returns 503 IMPORT_STORAGE_UNAVAILABLE and reports it once', async () => {
-    const save = jest.fn(async () => {
+    const save = vi.fn(async () => {
       throw new Error('permanent bucket failure');
     });
-    const deleteObject = jest.fn(async () => undefined);
+    const deleteObject = vi.fn(async () => undefined);
     const jobs: string[] = [];
     const storage = new StorageUnderTest({
       retryOptions: { autoRetry: true },
@@ -140,9 +140,9 @@ describe('GCS import upload retry', () => {
     const previousDsn = process.env.SENTRY_DSN;
     process.env.SENTRY_DSN = 'https://public@sentry.example/1';
     mockCaptureException.mockReturnValue('evt-1');
-    const json = jest.fn();
+    const json = vi.fn();
     const filter = new GlobalExceptionFilter();
-    jest
+    vi
       .spyOn(
         (filter as unknown as { logger: { error: () => void } }).logger,
         'error',
@@ -153,7 +153,7 @@ describe('GCS import upload retry', () => {
         getResponse: () => ({
           status: () => ({ json }),
           getHeader: () => undefined,
-          setHeader: jest.fn(),
+          setHeader: vi.fn(),
           headersSent: false,
         }),
         getRequest: () => ({
@@ -279,7 +279,7 @@ describe('CSV byte-offset batches', () => {
       retryOptions: { autoRetry: true },
       bucket: () => ({
         file: () => ({
-          delete: jest.fn(async () => undefined),
+          delete: vi.fn(async () => undefined),
           createWriteStream: () => {
             const stream = new PassThrough();
             stream.on('error', () => undefined);

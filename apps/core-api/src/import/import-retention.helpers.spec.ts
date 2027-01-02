@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
 import {
   IMPORT_FAILED_JOB_ROW_RETENTION_DAYS,
@@ -801,7 +802,7 @@ describe('purgeStaleImportJobRowsForTenant', () => {
         {},
         cutoffs,
       );
-      const logger = { warn: jest.fn() };
+      const logger = { warn: vi.fn() };
 
       await purgeStaleImportJobRowsForTenant(prisma as never, TENANT_A, NOW, {
         maxCandidatesScanned: 2,
@@ -824,7 +825,7 @@ describe('purgeStaleImportJobRowsForTenant', () => {
         {},
         cutoffs,
       );
-      const logger = { warn: jest.fn() };
+      const logger = { warn: vi.fn() };
 
       await purgeStaleImportJobRowsForTenant(prisma as never, TENANT_A, NOW, {
         maxCandidatesScanned: 3,
@@ -915,7 +916,7 @@ describe('purgeStaleImportJobRowsForTenant', () => {
     );
 
     // Simulate concurrent update before purge: updateMany returns 0
-    (prisma.importJob.updateMany as jest.Mock).mockResolvedValueOnce({
+    (prisma.importJob.updateMany as Mock).mockResolvedValueOnce({
       count: 0,
     });
 
@@ -1251,7 +1252,7 @@ describe('purgeStaleImportJobRowsForTenant', () => {
       );
 
       prisma.auditLog.create.mockRejectedValueOnce(new Error('Audit DB down'));
-      const warnMock = jest.fn();
+      const warnMock = vi.fn();
 
       const result = await purgeStaleImportJobRowsForTenant(
         prisma as never,
@@ -1278,10 +1279,10 @@ describe('purgeStaleImportJobRowsForTenant', () => {
         rows_purged: true,
         rows_purge_completed: false,
       };
-      const updateMany = jest.fn(async () => ({ count: 1 }));
+      const updateMany = vi.fn(async () => ({ count: 1 }));
       const prisma = {
         importJob: {
-          findFirst: jest.fn(async () => ({
+          findFirst: vi.fn(async () => ({
             options_json: existingOptions,
           })),
           updateMany,
@@ -1321,7 +1322,7 @@ describe('purgeStaleImportJobRowsForTenant', () => {
   describe('fetchEligiblePurgeJobs candidate scanning cap', () => {
     it('stops scanning candidate jobs once maxCandidatesScanned is reached', async () => {
       const cutoffs = importJobRowPurgeCutoffs(NOW);
-      const findMany = jest.fn(
+      const findMany = vi.fn(
         async ({ skip, take }: { skip: number; take: number }) => {
           return Array.from({ length: take }, (_, idx) => ({
             id: `job-ineligible-${skip + idx}`,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { resolveLineItemFinancials } from './agent-proposal-financials.js';
 import { resolveLineItemFinancials as resolveLineItemFacadeExport } from './agent-proposal.service.js';
@@ -12,10 +13,10 @@ describe('AgentProposalService delegation', () => {
     it('forwards read calls to the read collaborator', async () => {
       const harness = createAgentProposalSpecHarness();
       const query = { limit: 5 } as any;
-      const listSpy = jest
+      const listSpy = vi
         .spyOn(harness.reads, 'listProposals')
         .mockResolvedValue({ data: [] } as any);
-      const detailSpy = jest
+      const detailSpy = vi
         .spyOn(harness.reads, 'getProposalById')
         .mockResolvedValue({ id: proposalId } as any);
 
@@ -32,10 +33,10 @@ describe('AgentProposalService delegation', () => {
 
     it('forwards reject and approve to the decision collaborator', async () => {
       const harness = createAgentProposalSpecHarness();
-      const rejectSpy = jest
+      const rejectSpy = vi
         .spyOn(harness.decisions, 'rejectProposal')
         .mockResolvedValue({ id: proposalId } as any);
-      const approveSpy = jest
+      const approveSpy = vi
         .spyOn(harness.decisions, 'approveProposal')
         .mockResolvedValue({ id: proposalId } as any);
 
@@ -60,13 +61,13 @@ describe('AgentProposalService delegation', () => {
         tier: AgentPolicyTier.PROPOSE,
         trace_id: traceId,
       };
-      const createSpy = jest
+      const createSpy = vi
         .spyOn(harness.submissions, 'createProposal')
         .mockResolvedValue({ id: proposalId } as any);
-      const persistSpy = jest
+      const persistSpy = vi
         .spyOn(harness.submissions, 'persistPendingAction')
         .mockResolvedValue({ id: proposalId } as any);
-      const submitSpy = jest
+      const submitSpy = vi
         .spyOn(harness.submissions, 'submitPendingAction')
         .mockResolvedValue({ id: proposalId } as any);
 

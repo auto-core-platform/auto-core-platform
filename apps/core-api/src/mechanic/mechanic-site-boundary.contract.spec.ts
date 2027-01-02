@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { MechanicController } from './mechanic.controller.js';

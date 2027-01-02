@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { UpdateWarrantyClaimDto } from './dto/warranty-claim.dto.js';

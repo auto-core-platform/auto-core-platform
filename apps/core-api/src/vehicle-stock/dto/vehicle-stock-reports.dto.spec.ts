@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import {
@@ -43,7 +44,7 @@ describe('vehicle stock report query DTOs', () => {
       'cost_basis:desc',
       false,
     ],
-  ])('validates the sort of %p query', (Dto, base, sort, valid) => {
+  ])('validates the sort of %o query', (Dto, base, sort, valid) => {
     const dto = plainToInstance(Dto, { ...base, sort });
 
     expect(validateSync(dto).length === 0).toBe(valid);

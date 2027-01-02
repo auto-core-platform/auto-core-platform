@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { ApiRootModule } from '../api-root.module.js';
 import { OPERATION_TABLE } from './operation-table.js';
@@ -32,7 +32,7 @@ const routes = listRegisteredRoutes(ApiRootModule).filter((route) =>
 async function decide(role: string, route: (typeof routes)[number]) {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(memberRow(role as LegacyRole)),
     },

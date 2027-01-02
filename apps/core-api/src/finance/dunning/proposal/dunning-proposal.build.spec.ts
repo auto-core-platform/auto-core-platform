@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomerType, LegalEntityCountry, Prisma } from '@prisma/client';
 import { viennaToday } from '../../receivables/receivables-bucket.js';
 import {

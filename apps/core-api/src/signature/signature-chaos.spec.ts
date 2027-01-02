@@ -1,3 +1,13 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { SignatureDispatchService } from './signature-dispatch.service.js';
 import { SignatureEvidenceService } from './signature-evidence.service.js';
 import { SignatureObservationService } from './signature-observation.service.js';
@@ -58,7 +68,7 @@ function harness(
   const storage = createFakePdfStorage();
   const handler: SignatureSubjectHandler = {
     kind: 'WORKSHOP_ESTIMATE',
-    buildDocument: jest.fn().mockResolvedValue({
+    buildDocument: vi.fn().mockResolvedValue({
       state: 'READY',
       payload: {
         referenceId: 'KV-1',
@@ -68,7 +78,7 @@ function harness(
         documents: [{ id: 'd1', name: 'kva.pdf', file: PDF_BYTES }],
       },
     }),
-    applySigned: jest.fn(async (tx, signed) => {
+    applySigned: vi.fn(async (tx, signed) => {
       await (
         tx as unknown as {
           effect: { create: (a: { data: object }) => Promise<unknown> };
@@ -79,7 +89,7 @@ function harness(
   const registry = new SignatureSubjectHandlerRegistry();
   registry.register(handler);
   const { transitions } = createTransitionHarness(SignatureTransitionService);
-  const telemetry = { metric: jest.fn(), alert: jest.fn() };
+  const telemetry = { metric: vi.fn(), alert: vi.fn() };
   const observations = new SignatureObservationService(
     db.prisma as never,
     provider,
@@ -97,14 +107,14 @@ function harness(
     },
     registry,
     transitions,
-    { enqueue: jest.fn().mockResolvedValue(true) } as never,
-    { recordProviderFailure: jest.fn() } as never,
+    { enqueue: vi.fn().mockResolvedValue(true) } as never,
+    { recordProviderFailure: vi.fn() } as never,
     telemetry as never,
   );
   const health = {
-    probeDue: jest.fn().mockResolvedValue(undefined),
-    recordSyncSuccess: jest.fn().mockResolvedValue(undefined),
-    recordSyncFailure: jest.fn().mockResolvedValue(false),
+    probeDue: vi.fn().mockResolvedValue(undefined),
+    recordSyncSuccess: vi.fn().mockResolvedValue(undefined),
+    recordSyncFailure: vi.fn().mockResolvedValue(false),
   };
   const sync = new SignatureSyncService(
     db.prisma as never,
@@ -113,7 +123,7 @@ function harness(
     provider,
     { resolve: () => credentials } as never,
     observations,
-    { requeueStale: jest.fn().mockResolvedValue(0) } as never,
+    { requeueStale: vi.fn().mockResolvedValue(0) } as never,
     health as never,
     telemetry as never,
   );
@@ -159,8 +169,8 @@ describe('autosign chaos suite', () => {
   });
   beforeEach(() => freezeClock());
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('timeout after the PUT: the retry adopts the folder, sends no second PUT and applies the signature once', async () => {
@@ -169,7 +179,7 @@ describe('autosign chaos suite', () => {
     await h.dispatch.dispatch(REQUEST_ID, TENANT_ID);
     expect(h.db.request().status).toBe('PREPARING');
 
-    jest.setSystemTime(new Date(NOW.getTime() + 31_000));
+    vi.setSystemTime(new Date(NOW.getTime() + 31_000));
     h.provider.fetchStatus.mockResolvedValue(
       makeObservation({ status: 'PENDING', signingDetails: [] }),
     );
@@ -268,7 +278,7 @@ describe('autosign chaos suite', () => {
     h.provider.acknowledge
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(unavailable());
-    h.handler.applySigned = jest
+    h.handler.applySigned = vi
       .fn()
       .mockRejectedValueOnce(new Error('commit failed'))
       .mockImplementation(async (tx, signed) => {

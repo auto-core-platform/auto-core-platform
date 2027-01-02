@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildEmailColumns } from '../notification-outbox.email-columns.js';
 import {
   formatWorkshopEstimateDate,

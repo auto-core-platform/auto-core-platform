@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import {
   followGalleryInListing,
@@ -17,16 +18,16 @@ function fakeTx(listed: string[], gallery: string[] = []) {
   };
   return {
     vehiclePurchase: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValueOnce({ id: 'purchase-1' })
         .mockResolvedValue(null),
     },
-    vehicleListing: { findFirst: jest.fn().mockResolvedValue(listing) },
-    vehicleListingPhoto: { deleteMany: jest.fn(), createMany: jest.fn() },
+    vehicleListing: { findFirst: vi.fn().mockResolvedValue(listing) },
+    vehicleListingPhoto: { deleteMany: vi.fn(), createMany: vi.fn() },
     vehicleMedia: {
-      findMany: jest.fn().mockResolvedValue(gallery.map((id) => ({ id }))),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue(gallery.map((id) => ({ id }))),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }

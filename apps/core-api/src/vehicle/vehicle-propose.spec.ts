@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -31,9 +32,9 @@ const NON_ISO_CHECK_DIGIT_VIN = 'WVWZZZ1KZAW123456';
 function createMockPrisma(overrides: Record<string, unknown> = {}) {
   const tx = {
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn().mockResolvedValue({
         id: VEHICLE_ID,
         tenant_id: TENANT_ID,
         make: 'VW',
@@ -48,8 +49,8 @@ function createMockPrisma(overrides: Record<string, unknown> = {}) {
         national_code: null,
         first_registration_date: new Date('2021-05-10T00:00:00.000Z'),
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         id: VEHICLE_ID,
         tenant_id: TENANT_ID,
         make: 'VW',
@@ -65,21 +66,21 @@ function createMockPrisma(overrides: Record<string, unknown> = {}) {
         first_registration_date: new Date('2021-05-10T00:00:00.000Z'),
       }),
     },
-    brand: { findFirst: jest.fn().mockResolvedValue(null) },
-    vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+    brand: { findFirst: vi.fn().mockResolvedValue(null) },
+    vehicleMakeAlias: { findFirst: vi.fn().mockResolvedValue(null) },
     customer: {
-      findFirst: jest.fn().mockResolvedValue({ id: CUSTOMER_ID }),
+      findFirst: vi.fn().mockResolvedValue({ id: CUSTOMER_ID }),
     },
     vehicleParty: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-      create: jest.fn().mockResolvedValue({ id: 'party-1' }),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      create: vi.fn().mockResolvedValue({ id: 'party-1' }),
     },
     ...overrides,
   };
   return {
     ...tx,
-    $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
+    $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) =>
       fn(tx),
     ),
   };

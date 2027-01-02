@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   WORKSHOP_ESTIMATE_LEGAL_TEXT_VERSION,
   buildWorkshopEstimateLegalBlock,

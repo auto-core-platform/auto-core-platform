@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-set-resolve.throttling.js';
 

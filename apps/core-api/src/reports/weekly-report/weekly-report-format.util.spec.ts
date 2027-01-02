@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { formatNumberString } from './weekly-report-format.util.js';
 import { formatSiteLocalDateTime } from './weekly-report-period.util.js';
 

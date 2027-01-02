@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atEstimatePricing } from '../invoices/line-tax-rate.spec.support.js';
 import { Logger } from '@nestjs/common';
 import {
@@ -44,30 +45,30 @@ const LABOR_LINE = {
 
 /** The active site of the request the write was made in. */
 function activeSite(siteId = 'site-1'): Pick<SiteContextService, 'getSiteId'> {
-  return { getSiteId: jest.fn().mockResolvedValue(siteId) };
+  return { getSiteId: vi.fn().mockResolvedValue(siteId) };
 }
 
 /** A PrismaService stand-in for the calls the overrun sync makes. The transaction runs its callback on `tx`. */
 function prismaStub() {
   const tx = {
     workshopEstimateOverrun: {
-      createMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest.fn().mockResolvedValue({ id: 'overrun-1' }),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'overrun-1' }),
     },
-    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
   const client = {
-    standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
+    standardFee: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopEstimateOverrun: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    workshopEstimateVersion: { findFirst: jest.fn().mockResolvedValue(null) },
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
-    site: { findFirst: jest.fn().mockResolvedValue(null) },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
-    $transaction: jest.fn(
+    workshopEstimateVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
+    site: { findFirst: vi.fn().mockResolvedValue(null) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
+    $transaction: vi.fn(
       async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
     ),
   };
@@ -76,7 +77,7 @@ function prismaStub() {
 
 describe('syncWorkshopEstimateOverrunAfterWrite', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('writes nothing for an order that has no approved estimate yet', async () => {
@@ -384,7 +385,7 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
   });
 
   it('skips the check, without failing the write, when the request has no active site', async () => {
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const { prisma, client } = prismaStub();
@@ -392,7 +393,7 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
       APPROVED_BASELINE,
     );
     const noActiveSite = {
-      getSiteId: jest.fn().mockRejectedValue(new Error('no active site')),
+      getSiteId: vi.fn().mockRejectedValue(new Error('no active site')),
     };
 
     await expect(
@@ -410,7 +411,7 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
   });
 
   it('logs a failed check and does not fail the write that caused it', async () => {
-    const warn = jest
+    const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     const { prisma, client } = prismaStub();
@@ -635,7 +636,7 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
 });
 
 describe('evaluateOverrun with line rates (AUT-4368)', () => {
-  it.each([7, 0])('prices an unchanged %s %% line at its own rate', (rate) => {
+  it.each([7, 0])('prices an unchanged %s % line at its own rate', (rate) => {
     const gross = (100 + rate).toFixed(2);
     const line = { ...LABOR_LINE, tax_rate: new Prisma.Decimal(rate) };
     const { warning, currentGross } = evaluateOverrun(

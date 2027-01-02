@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
 import { DEFAULT_BMD_AT_PROFILE_CODE } from '../accounting-profile/bmd-profile.codes.js';
 import {

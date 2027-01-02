@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 type Where = { tenant_id: string };
 type Args = { where: Where };
@@ -72,7 +72,7 @@ const found = (flag: boolean | undefined) => (flag ? { id: 'row' } : null);
 export function fakeSetupPrisma(tenants: Record<string, SetupRows>) {
   const rows = ({ where }: Args) => tenants[where.tenant_id] ?? {};
   const fake = <T>(answer: (r: SetupRows) => T) =>
-    jest.fn((args: Args) => Promise.resolve(answer(rows(args))));
+    vi.fn((args: Args) => Promise.resolve(answer(rows(args))));
   return {
     legalEntity: { findMany: fake((r) => r.legalEntities ?? []) },
     legalEntityAccountingProfile: { findMany: fake((r) => r.profiles ?? []) },

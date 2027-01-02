@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CustomFieldType } from '@prisma/client';
 import { buildCustomFieldListFilters } from './custom-field-list-filter.js';
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -15,10 +15,10 @@ const stored = {
 };
 
 function setup(found: object | null = stored) {
-  const updateMany = jest.fn(async (args: { data: object }) => args);
-  const publish = jest.fn(async (args: { key: string }) => args);
+  const updateMany = vi.fn(async (args: { data: object }) => args);
+  const publish = vi.fn(async (args: { key: string }) => args);
   const stream = Readable.from(['%PDF']);
-  const findFirst = jest.fn(async (args: { where: object }) => {
+  const findFirst = vi.fn(async (args: { where: object }) => {
     void args;
     return found;
   });

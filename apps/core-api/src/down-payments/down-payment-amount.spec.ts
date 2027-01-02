@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   computeStandardInvoiceTotals,
@@ -58,7 +58,7 @@ describe('down payment amounts (AUT-4724)', () => {
     [19, 7],
     [20, 10],
   ])(
-    'adds up to the invoice for many small and discounted lines at %i %% and %i %%',
+    'adds up to the invoice for many small and discounted lines at %i % and %i %',
     (high, low) => {
       const mixed = lines([
         ...Array.from({ length: 25 }, (): [string, number] => ['0.03', high]),

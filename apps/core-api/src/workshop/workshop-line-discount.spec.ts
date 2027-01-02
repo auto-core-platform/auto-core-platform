@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { keepFlatDiscountShare } from './workshop-line-discount.js';
 
@@ -6,8 +6,8 @@ const d = (value: number) => new Prisma.Decimal(value);
 
 describe('keepFlatDiscountShare (AUT-3889)', () => {
   const run = async (newQuantity: number) => {
-    const updateMany = jest.fn<(args: unknown) => Promise<unknown>>();
-    const findFirst = jest.fn(async () => ({
+    const updateMany = vi.fn<(args: unknown) => Promise<unknown>>();
+    const findFirst = vi.fn(async () => ({
       quantity: d(10),
       line_discount_value: d(150),
     }));

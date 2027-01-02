@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
 
@@ -6,37 +7,37 @@ describe('VehiclePersistenceService', () => {
   const siteId = 'site-1';
   let prisma: {
     vehicle: {
-      create: jest.Mock;
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      count: jest.Mock;
-      updateMany: jest.Mock;
+      create: Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      count: Mock;
+      updateMany: Mock;
     };
-    customer: { findFirst: jest.Mock; findMany: jest.Mock };
-    externalIdMapping: { findMany: jest.Mock };
-    workshopOrder: { findFirst: jest.Mock; findMany: jest.Mock };
-    pickerlContactLog: { findMany: jest.Mock };
-    pickerlHiddenVehicle: { findMany: jest.Mock };
+    customer: { findFirst: Mock; findMany: Mock };
+    externalIdMapping: { findMany: Mock };
+    workshopOrder: { findFirst: Mock; findMany: Mock };
+    pickerlContactLog: { findMany: Mock };
+    pickerlHiddenVehicle: { findMany: Mock };
   };
   let service: VehiclePersistenceService;
 
   beforeEach(() => {
     prisma = {
       vehicle: {
-        create: jest.fn(),
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
-        count: jest.fn(),
-        updateMany: jest.fn(),
+        create: vi.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
+        updateMany: vi.fn(),
       },
       customer: {
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findFirst: jest.fn(), findMany: jest.fn() },
-      pickerlContactLog: { findMany: jest.fn() },
-      pickerlHiddenVehicle: { findMany: jest.fn() },
+      externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopOrder: { findFirst: vi.fn(), findMany: vi.fn() },
+      pickerlContactLog: { findMany: vi.fn() },
+      pickerlHiddenVehicle: { findMany: vi.fn() },
     };
     service = new VehiclePersistenceService(prisma as unknown as PrismaService);
   });
@@ -89,24 +90,24 @@ describe('VehiclePersistenceService', () => {
     function buildCreateTx() {
       const tx = {
         vehicle: {
-          create: jest
+          create: vi
             .fn()
             .mockResolvedValue({ id: 'vehicle-1', tenant_id: tenantId }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
-          findFirstOrThrow: jest
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockResolvedValue({ customer_id: null }),
+          findFirstOrThrow: vi
             .fn()
             .mockResolvedValue({ id: 'vehicle-1', customer: { id: 'cust-1' } }),
         },
         vehicleParty: {
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi
             .fn()
             .mockImplementation(({ data: party }) => ({ id: 'p-1', ...party })),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'cust-1' }) },
       };
-      (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
+      (prisma as unknown as { $transaction: Mock }).$transaction = vi
         .fn()
         .mockImplementation((fn: (client: unknown) => unknown) => fn(tx));
       return tx;
@@ -566,18 +567,18 @@ describe('VehiclePersistenceService', () => {
     function buildTx(currentCustomerId: string | null, count = 1) {
       const tx = {
         vehicle: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ customer_id: currentCustomerId }),
           // First call is the row lock, the second the guarded update.
-          updateMany: jest
+          updateMany: vi
             .fn()
             .mockResolvedValueOnce({ count: 1 })
             .mockResolvedValue({ count }),
         },
         vehicleParty: {
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi.fn().mockResolvedValue({
             id: 'p-new',
             role: 'OWNER',
             customer_id: 'cust-2',
@@ -585,10 +586,10 @@ describe('VehiclePersistenceService', () => {
             valid_to: null,
           }),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-2' }) },
-        customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
+        customer: { findFirst: vi.fn().mockResolvedValue({ id: 'cust-2' }) },
+        customFieldDefinition: { findMany: vi.fn().mockResolvedValue([]) },
       };
-      (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
+      (prisma as unknown as { $transaction: Mock }).$transaction = vi
         .fn()
         .mockImplementation((fn: (client: unknown) => unknown) => fn(tx));
       return tx;

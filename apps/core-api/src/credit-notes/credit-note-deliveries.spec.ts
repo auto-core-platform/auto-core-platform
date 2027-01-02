@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { InvoiceOrigin, Prisma } from '@prisma/client';
 import {
   collectiveFinalizeLock,
@@ -61,12 +62,12 @@ function fakeTx(options: {
   received?: number;
 }) {
   const { links = [], orders = 0, active = 0, billingErrors = 0 } = options;
-  const count = (value: number) => jest.fn().mockResolvedValue(value);
+  const count = (value: number) => vi.fn().mockResolvedValue(value);
   const updateMany = (value: number) =>
-    jest.fn().mockResolvedValue({ count: value });
+    vi.fn().mockResolvedValue({ count: value });
   return {
     invoiceDeliveryLine: {
-      findMany: jest.fn().mockResolvedValue(links),
+      findMany: vi.fn().mockResolvedValue(links),
       count: count(active),
       updateMany: updateMany(links.length),
     },
@@ -74,7 +75,7 @@ function fakeTx(options: {
     salesDelivery: { updateMany: updateMany(1) },
     creditNote: { count: count(billingErrors), updateMany: updateMany(1) },
     creditNoteItem: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           quantity: d(1),
           original_invoice_item: { catalog_item_id: 'part-1' },
@@ -82,7 +83,7 @@ function fakeTx(options: {
       ]),
     },
     inventoryTransaction: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         options.received
           ? [
               {
@@ -98,7 +99,7 @@ function fakeTx(options: {
 }
 
 type FakeTx = ReturnType<typeof fakeTx>;
-const orderOf = (mock: jest.Mock) => mock.mock.invocationCallOrder[0];
+const orderOf = (mock: Mock) => mock.mock.invocationCallOrder[0];
 
 const release = (tx: FakeTx, billingError = true) =>
   collectiveFinalizeLock(tx as never, {

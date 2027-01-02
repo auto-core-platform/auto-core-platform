@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validate, type ValidationError } from 'class-validator';
 import { CreateRequisitionPurchaseOrderDto } from './create-requisition-purchase-order.dto.js';

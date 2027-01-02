@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { deactivationMarks } from './catalog-item-lifecycle.js';
 
 describe('deactivationMarks (AUT-3143)', () => {

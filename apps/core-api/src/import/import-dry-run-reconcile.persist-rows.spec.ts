@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import {
   dryRunRowUpdatePayload,
@@ -6,7 +7,7 @@ import {
 
 describe('persistGroupedDryRunRowUpdates', () => {
   it('groups rows with identical update payloads into one updateMany', async () => {
-    const updateMany = jest.fn(async () => ({ count: 2 }));
+    const updateMany = vi.fn(async () => ({ count: 2 }));
     const tx = { importJobRow: { updateMany } };
     const normalized = { external_id: 'shared' };
     const rows = [
@@ -49,7 +50,7 @@ describe('persistGroupedDryRunRowUpdates', () => {
   });
 
   it('uses separate updateMany calls when payloads differ', async () => {
-    const updateMany = jest.fn(async () => ({ count: 1 }));
+    const updateMany = vi.fn(async () => ({ count: 1 }));
     const tx = { importJobRow: { updateMany } };
     await persistGroupedDryRunRowUpdates(tx as never, 'tenant-1', 'job-1', [
       {

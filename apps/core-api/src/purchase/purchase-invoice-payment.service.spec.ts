@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
@@ -26,27 +27,27 @@ describe('PurchaseInvoicePaymentService', () => {
 
   beforeEach(() => {
     prisma = {
-      $transaction: jest
+      $transaction: vi
         .fn()
         .mockImplementation((cb: (tx: any) => any) => cb(prisma)),
       purchaseInvoice: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirst: jest.fn(),
-        findFirstOrThrow: jest.fn().mockResolvedValue(invoice()),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn(),
+        findFirstOrThrow: vi.fn().mockResolvedValue(invoice()),
       },
       // Lock date check (AUT-4614): open unless a test sets a lock date.
-      $queryRaw: jest.fn().mockResolvedValue([]),
-      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-      purchaseInvoiceLine: { findMany: jest.fn().mockResolvedValue([]) },
-      legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
-      legalEntityFinanceSettings: { findFirst: jest.fn() },
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+      purchaseInvoiceLine: { findMany: vi.fn().mockResolvedValue([]) },
+      legalEntity: { findFirst: vi.fn().mockResolvedValue(null) },
+      legalEntityFinanceSettings: { findFirst: vi.fn() },
       purchaseInvoicePayment: {
-        create: jest.fn(),
-        findFirst: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: vi.fn(),
+        findFirst: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
+    audit = { recordTenantMutation: vi.fn().mockResolvedValue(undefined) };
     service = new PurchaseInvoicePaymentService(prisma, audit);
   });
 
@@ -482,7 +483,7 @@ describe('PurchaseInvoicePaymentService', () => {
         cancelled_at: null,
         bank_transaction_id: 'tx-1',
       });
-      prisma.purchaseInvoicePayment.count = jest.fn().mockResolvedValue(2);
+      prisma.purchaseInvoicePayment.count = vi.fn().mockResolvedValue(2);
 
       await expect(
         service.cancel('t-1', 'u-1', 'inv-1', 'p-1', 'x', undefined, NOW),

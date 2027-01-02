@@ -1,6 +1,6 @@
 import { ImportJobStatus } from '@prisma/client';
 import { Logger } from '@nestjs/common';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   isStaleApplyingImportJob,
   IMPORT_STALE_APPLY_WITHOUT_LEASE_MS,
@@ -138,7 +138,7 @@ describe('claimWorkerLease takeover', () => {
       },
     };
     const readers: Array<() => void> = [];
-    const updateMany = jest.fn(
+    const updateMany = vi.fn(
       async (args: {
         where: { options_json: { equals: string } };
         data: {
@@ -192,7 +192,7 @@ describe('claimWorkerLease takeover', () => {
       updatedAt: new Date(Date.now() - IMPORT_STALE_APPLY_WITHOUT_LEASE_MS - 5),
       options_json: {},
     };
-    const updateMany = jest.fn(async () => {
+    const updateMany = vi.fn(async () => {
       job.options_json = { worker: { lease_token: 'adopted' } };
       return { count: 1 };
     });
@@ -215,7 +215,7 @@ describe('claimWorkerLease takeover', () => {
 
 describe('requeueImportWorkerAfterLeaseSkip log', () => {
   it('logs lease_lost with jobId, phase, attempt, holder and expiry', async () => {
-    const error = jest
+    const error = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
     const leaseUntil = new Date(Date.now() + 60_000).toISOString();

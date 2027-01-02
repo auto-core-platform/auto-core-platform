@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { DryRunService, DryRunRollbackException } from './dry-run.service.js';
 import { DryRunStorage } from './dry-run.storage.js';
@@ -13,7 +13,7 @@ describe('DryRunService', () => {
   let dryRunService: DryRunService;
   let mockPrisma: {
     client: {
-      $transaction: jest.Mock<Transaction>;
+      $transaction: Mock<Transaction>;
     };
   };
   let mockTx: Prisma.TransactionClient;
@@ -21,13 +21,13 @@ describe('DryRunService', () => {
   beforeEach(() => {
     mockTx = {
       customer: {
-        create: jest.fn(),
+        create: vi.fn(),
       },
     } as unknown as Prisma.TransactionClient;
 
     mockPrisma = {
       client: {
-        $transaction: jest.fn<Transaction>().mockImplementation(
+        $transaction: vi.fn<Transaction>().mockImplementation(
           async (callback) => {
             return callback(mockTx);
           },
@@ -115,7 +115,7 @@ describe('DryRunService', () => {
 
     it('falls back to prisma.$transaction if prisma.client is not defined', async () => {
       const mockPrismaDirect = {
-        $transaction: jest.fn<Transaction>().mockImplementation(
+        $transaction: vi.fn<Transaction>().mockImplementation(
           async (callback) => {
             return callback(mockTx);
           },

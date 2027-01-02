@@ -1,21 +1,22 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { LocationService } from './location.service.js';
 
 describe('LocationService', () => {
   it('lists only locations owned by the active site', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const groupBy = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
+    const groupBy = vi.fn().mockResolvedValue([]);
     const service = new LocationService(
       {
         storageLocation: { findMany },
         inventoryStock: { groupBy },
       } as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
       } as never,
       {
-        getSiteId: jest.fn().mockResolvedValue('site-wien'),
+        getSiteId: vi.fn().mockResolvedValue('site-wien'),
       } as never,
     );
 
@@ -35,12 +36,12 @@ describe('LocationService', () => {
   });
 
   it('lists inactive locations too when the settings page asks for them', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const groupBy = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
+    const groupBy = vi.fn().mockResolvedValue([]);
     const service = new LocationService(
       { storageLocation: { findMany }, inventoryStock: { groupBy } } as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-wien') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-wien') } as never,
     );
 
     await service.findAll(true);
@@ -62,16 +63,16 @@ describe('LocationService', () => {
       { id: 'emptied', _count: { children: 0, stocks: 2 } },
       { id: 'full', _count: { children: 0, stocks: 1 } },
     ];
-    const groupBy = jest
+    const groupBy = vi
       .fn()
       .mockResolvedValue([{ location_id: 'full', _count: { _all: 1 } }]);
     const service = new LocationService(
       {
-        storageLocation: { findMany: jest.fn().mockResolvedValue(rows) },
+        storageLocation: { findMany: vi.fn().mockResolvedValue(rows) },
         inventoryStock: { groupBy },
       } as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-wien') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-wien') } as never,
     );
 
     const result = await service.findAll();
@@ -112,7 +113,7 @@ describe('LocationService', () => {
       returning_qty: new Prisma.Decimal(0),
     };
     let concurrentTransferCommitted = false;
-    const waitForActiveSiteLock = jest
+    const waitForActiveSiteLock = vi
       .fn()
       .mockImplementation(
         (
@@ -132,7 +133,7 @@ describe('LocationService', () => {
           return Promise.resolve([]);
         },
       );
-    const findTransactionTransferLines = jest.fn().mockImplementation(
+    const findTransactionTransferLines = vi.fn().mockImplementation(
       (query: {
         where: {
           OR?: Array<{
@@ -154,15 +155,15 @@ describe('LocationService', () => {
         );
       },
     );
-    const buildLocationClient = (findTransferLines: jest.Mock) => ({
+    const buildLocationClient = (findTransferLines: Mock) => ({
       storageLocation: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce(location)
           .mockResolvedValueOnce(location),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      vehicle: { count: jest.fn().mockResolvedValue(0) },
+      vehicle: { count: vi.fn().mockResolvedValue(0) },
       stockTransferLine: { findMany: findTransferLines },
     });
     const transactionClient = {
@@ -170,8 +171,8 @@ describe('LocationService', () => {
       $queryRaw: waitForActiveSiteLock,
     };
     const prisma = {
-      ...buildLocationClient(jest.fn().mockResolvedValue([])),
-      $transaction: jest.fn(
+      ...buildLocationClient(vi.fn().mockResolvedValue([])),
+      $transaction: vi.fn(
         (callback: (tx: typeof transactionClient) => unknown) =>
           callback(transactionClient),
       ),
@@ -179,10 +180,10 @@ describe('LocationService', () => {
     const service = new LocationService(
       prisma as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
       } as never,
       {
-        getSiteId: jest.fn().mockResolvedValue('site-wien'),
+        getSiteId: vi.fn().mockResolvedValue('site-wien'),
       } as never,
     );
 

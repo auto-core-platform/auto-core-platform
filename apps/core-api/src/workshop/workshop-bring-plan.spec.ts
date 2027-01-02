@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { planBringTime } from './workshop-bring-plan.js';
 
@@ -8,7 +9,7 @@ const WORK = at('13:00'); // 14:00 local
 function fakeTx(options: { limit?: number; taken?: Date[] } = {}) {
   return {
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         timezone: 'Europe/Vienna',
         bring_time_default: '07:30',
         bring_limit_per_quarter: options.limit ?? null,
@@ -22,17 +23,17 @@ function fakeTx(options: { limit?: number; taken?: Date[] } = {}) {
         ],
       }),
     },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
     workshopOrder: {
       // The lock query asks one quarter hour, the proposal the whole day.
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         (options.taken ?? []).map((start) => ({
           bring_at: null,
           scheduled_start_at: start,
         })),
       ),
     },
-    $executeRaw: jest.fn().mockResolvedValue(0),
+    $executeRaw: vi.fn().mockResolvedValue(0),
   };
 }
 

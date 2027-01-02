@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertBuyerNotBlockedForInvoicing } from './vehicle-sale.guards.js';
 
 describe('assertBuyerNotBlockedForInvoicing', () => {

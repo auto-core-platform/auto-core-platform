@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import {
@@ -69,7 +69,7 @@ describe('buildCostBearerGroups', () => {
 
 describe('OrderCostBearerSummaryService', () => {
   it('answers 404 for an order outside the authorized sites', async () => {
-    const tx = { workshopOrder: { findFirst: jest.fn(async () => null) } };
+    const tx = { workshopOrder: { findFirst: vi.fn(async () => null) } };
     const service = new OrderCostBearerSummaryService(
       {
         $transaction: (run: (client: unknown) => unknown) => run(tx),
@@ -131,25 +131,25 @@ describe('order with two warranty payers (AUT-4587)', () => {
       tasks: [task('t1', null), task('t2', 'maker')],
     };
     const tx = {
-      workshopOrder: { findFirst: jest.fn(async () => order) },
-      warrantyClaimLine: { findMany: jest.fn(async () => []) },
-      invoice: { findMany: jest.fn(async () => invoices) },
+      workshopOrder: { findFirst: vi.fn(async () => order) },
+      warrantyClaimLine: { findMany: vi.fn(async () => []) },
+      invoice: { findMany: vi.fn(async () => invoices) },
       financeSettings: {
-        findFirst: jest.fn(async () => ({ split_invoicing_enabled: true })),
+        findFirst: vi.fn(async () => ({ split_invoicing_enabled: true })),
       },
       site: {
-        findFirst: jest.fn(async () => ({
+        findFirst: vi.fn(async () => ({
           legal_entity_id: 'le-1',
           legal_entity: null,
         })),
       },
-      legalEntity: { findFirst: jest.fn(async () => null) },
-      revenueGroup: { findMany: jest.fn(async () => []) },
-      vehicleParty: { findMany: jest.fn(async () => []) },
-      warrantyApprovalRequest: { findMany: jest.fn(async () => []) },
-      customer: { findMany: jest.fn(async () => []) },
+      legalEntity: { findFirst: vi.fn(async () => null) },
+      revenueGroup: { findMany: vi.fn(async () => []) },
+      vehicleParty: { findMany: vi.fn(async () => []) },
+      warrantyApprovalRequest: { findMany: vi.fn(async () => []) },
+      customer: { findMany: vi.fn(async () => []) },
       costBearerPayer: {
-        findMany: jest.fn(async () =>
+        findMany: vi.fn(async () =>
           settingPayer
             ? [
                 {

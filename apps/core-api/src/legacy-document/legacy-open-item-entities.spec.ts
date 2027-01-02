@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   legalEntitySummaries,
@@ -51,7 +52,7 @@ describe('legalEntitySummaries', () => {
   it('gives each entity its own date and filtered sum, sorted by name, scoped to the tenant', async () => {
     const all = { tenant_id: 't1' };
     const filtered = { tenant_id: 't1', customer_id: 'c1' };
-    const groupBy = jest.fn(({ where }: { where: typeof all }) =>
+    const groupBy = vi.fn(({ where }: { where: typeof all }) =>
       Promise.resolve(
         where === filtered
           ? [
@@ -64,7 +65,7 @@ describe('legalEntitySummaries', () => {
           : [{ legal_entity_id: 'a' }, { legal_entity_id: 'b' }],
       ),
     );
-    const findFirst = jest.fn(
+    const findFirst = vi.fn(
       ({ where }: { where: { legal_entity_id: string } }) =>
         Promise.resolve({
           payload_json: {
@@ -73,7 +74,7 @@ describe('legalEntitySummaries', () => {
           },
         }),
     );
-    const findMany = jest.fn(() =>
+    const findMany = vi.fn(() =>
       Promise.resolve([
         { id: 'a', name: 'Zweite' },
         { id: 'b', name: 'Erste' },

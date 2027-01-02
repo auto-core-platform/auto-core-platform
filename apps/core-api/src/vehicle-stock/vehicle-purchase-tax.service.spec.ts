@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { VehiclePurchaseStatus, VehicleTaxScheme } from '@prisma/client';
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 
@@ -6,7 +7,7 @@ describe('VehiclePurchaseTaxService.confirm', () => {
   const setup = (latestPurchaseId: string) => {
     const tx = {
       vehiclePurchase: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'purchase-old',
           site_id: 'site-1',
           status: VehiclePurchaseStatus.RECEIVED,
@@ -18,10 +19,10 @@ describe('VehiclePurchaseTaxService.confirm', () => {
           customer: null,
           vehicle: { purchases: [{ id: latestPurchaseId }] },
         }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      vehicle: { updateMany: jest.fn() },
-      user: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicle: { updateMany: vi.fn() },
+      user: { findFirst: vi.fn().mockResolvedValue(null) },
     };
     const service = new VehiclePurchaseTaxService(
       {
@@ -32,7 +33,7 @@ describe('VehiclePurchaseTaxService.confirm', () => {
         getAuthenticatedUser: () => undefined,
       } as never,
       { listAuthorizedSiteIds: () => ['site-1'] } as never,
-      { recordTenantMutation: jest.fn() } as never,
+      { recordTenantMutation: vi.fn() } as never,
       { getSource: () => 'API' } as never,
     );
     return { service, tx };

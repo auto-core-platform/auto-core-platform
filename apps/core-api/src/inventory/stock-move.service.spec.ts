@@ -1,35 +1,36 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StockMoveService } from './stock-move.service.js';
 
 describe('StockMoveService unit check (AUT-1467)', () => {
   const tx = {
     storageLocation: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'bin-a', site_id: 'site-1', type: 'bin' },
         { id: 'bin-b', site_id: 'site-1', type: 'bin' },
       ]),
     },
-    catalogItem: { findFirst: jest.fn() },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    catalogItem: { findFirst: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([]),
     inventoryStock: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         quantity_on_hand: '10',
         quantity_reserved: '0',
       }),
     },
-    site: { findFirst: jest.fn().mockResolvedValue(null) },
-    averageCostValuation: { findFirst: jest.fn().mockResolvedValue(null) },
+    site: { findFirst: vi.fn().mockResolvedValue(null) },
+    averageCostValuation: { findFirst: vi.fn().mockResolvedValue(null) },
   };
-  const ledger = { recordTransactions: jest.fn() };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
+  const ledger = { recordTransactions: vi.fn() };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue('t-1') };
   const siteContext = {
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   };
   const service = new StockMoveService(
-    { $transaction: jest.fn() } as never,
+    { $transaction: vi.fn() } as never,
     ledger as never,
     tenantContext as never,
     siteContext as never,
-    { setForLocation: jest.fn() } as never,
+    { setForLocation: vi.fn() } as never,
   );
   const params = {
     itemId: 'i-1',
@@ -37,7 +38,7 @@ describe('StockMoveService unit check (AUT-1467)', () => {
     toLocationId: 'bin-b',
   };
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('rejects a fractional move of a piece item, scoped to the tenant', async () => {
     tx.catalogItem.findFirst.mockResolvedValue({ id: 'i-1', unit: 'pcs' });

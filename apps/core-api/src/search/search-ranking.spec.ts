@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseSearchQuery } from './search-query.parser.js';
 import {
   collectMatches,
@@ -29,7 +30,7 @@ describe('tierFilter', () => {
 
 describe('tierFilter wildcard escaping', () => {
   it.each(['exact', 'prefix', 'contains'] as const)(
-    'escapes %% _ and backslash in the %s tier',
+    'escapes % _ and backslash in the %s tier',
     (tier) => {
       const filter = tierFilter(tier, '100%_a\\b') as Record<string, string>;
       const value = filter.equals ?? filter.startsWith ?? filter.contains;
@@ -63,7 +64,7 @@ describe('collectRanked', () => {
   });
 
   it('runs only the requested tiers', async () => {
-    const fetch = jest.fn((tier: string) => Promise.resolve(byTier[tier]));
+    const fetch = vi.fn((tier: string) => Promise.resolve(byTier[tier]));
     await collectRanked(5, fetch, ['exact']);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('exact');
@@ -76,7 +77,7 @@ describe('collectSiteRanked', () => {
     'site-b': [{ id: 'b1' }],
     'site-c': [{ id: 'c1' }],
   };
-  const fetch = jest.fn((_tier: string, siteIds: string[]) =>
+  const fetch = vi.fn((_tier: string, siteIds: string[]) =>
     Promise.resolve(siteIds.flatMap((id) => hitsBySite[id] ?? [])),
   );
 
@@ -140,7 +141,7 @@ describe('collectMatches', () => {
   const hits = [{ id: 'x' }];
 
   it('runs every tier for text input and skips tiers without a predicate', async () => {
-    const find = jest.fn().mockResolvedValue(hits);
+    const find = vi.fn().mockResolvedValue(hits);
     const out = await collectMatches(
       { query: parseSearchQuery('max'), limit: 5 },
       (tier) => (tier === 'prefix' ? null : { tier }),
@@ -156,7 +157,7 @@ describe('collectMatches', () => {
   it('runs only the exact tier for a uuid', async () => {
     const query = parseSearchQuery('3f2b8c1e-9a4d-4e6f-8b1a-2c3d4e5f6a7b');
     expect(tiersFor(query)).toEqual(['exact']);
-    const find = jest.fn().mockResolvedValue(hits);
+    const find = vi.fn().mockResolvedValue(hits);
     await collectMatches({ query, limit: 5 }, () => ({}), find);
     expect(find).toHaveBeenCalledTimes(1);
   });

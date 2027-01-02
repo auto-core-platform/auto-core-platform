@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  describe,
-  expect,
-  it,
-  jest,
-  beforeEach,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import type { PublicRateLimitStore } from './public-rate-limit.store.js';
@@ -14,16 +7,16 @@ import type { NotificationOutboxService } from '../notifications/notification-ou
 import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import type { LandingDemoSignInGrantService } from './landing-demo-sign-in-grant.service.js';
 
-const getUserByEmail = jest.fn<(email: string) => Promise<unknown>>();
-const createUser = jest.fn<(props: unknown) => Promise<unknown>>();
-const getUser = jest.fn<(uid: string) => Promise<unknown>>();
+const getUserByEmail = vi.fn<(email: string) => Promise<unknown>>();
+const createUser = vi.fn<(props: unknown) => Promise<unknown>>();
+const getUser = vi.fn<(uid: string) => Promise<unknown>>();
 const setCustomUserClaims =
-  jest.fn<(uid: string, claims: unknown) => Promise<void>>();
+  vi.fn<(uid: string, claims: unknown) => Promise<void>>();
 const generateSignInWithEmailLink =
-  jest.fn<(email: string, settings: unknown) => Promise<string>>();
-const updateUser = jest.fn<(uid: string, props: unknown) => Promise<unknown>>();
-const getAccessToken = jest.fn<() => Promise<{ access_token: string }>>();
-const getFirebaseAdminAuth = jest.fn(() => ({
+  vi.fn<(email: string, settings: unknown) => Promise<string>>();
+const updateUser = vi.fn<(uid: string, props: unknown) => Promise<unknown>>();
+const getAccessToken = vi.fn<() => Promise<{ access_token: string }>>();
+const getFirebaseAdminAuth = vi.fn(() => ({
   getUserByEmail,
   createUser,
   getUser,
@@ -31,14 +24,14 @@ const getFirebaseAdminAuth = jest.fn(() => ({
   setCustomUserClaims,
   generateSignInWithEmailLink,
 }));
-const getFirebaseAdminApp = jest.fn(() => ({
+const getFirebaseAdminApp = vi.fn(() => ({
   options: {
     projectId: 'test-firebase-project',
     credential: { getAccessToken },
   },
 }));
 
-jest.unstable_mockModule('../auth/firebase-admin.js', () => ({
+vi.doMock('../auth/firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
   getFirebaseAdminApp: () => getFirebaseAdminApp(),
 }));
@@ -48,45 +41,45 @@ const { LandingDemoAccessService, LANDING_DEMO_RESPONSE_DEADLINE_MS } =
 
 describe('LandingDemoAccessService account isolation', () => {
   const createAccessRequest =
-    jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const tenantFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const userFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const userCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const userUpdate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const siteFindFirst = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const grantUpdateMany = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const grantCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+    vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const tenantFindFirst = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const userFindFirst = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const userCreate = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const userUpdate = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const siteFindFirst = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const grantUpdateMany = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const grantCreate = vi.fn<(...args: unknown[]) => Promise<unknown>>();
   const tenantMemberUpsert =
-    jest.fn<(...args: unknown[]) => Promise<unknown>>();
+    vi.fn<(...args: unknown[]) => Promise<unknown>>();
   const siteMembershipUpsert =
-    jest.fn<(...args: unknown[]) => Promise<unknown>>();
-  const scopeEpochUpsert = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+    vi.fn<(...args: unknown[]) => Promise<unknown>>();
+  const scopeEpochUpsert = vi.fn<(...args: unknown[]) => Promise<unknown>>();
   const transaction =
-    jest.fn<(callback: (tx: unknown) => unknown) => Promise<unknown>>();
+    vi.fn<(callback: (tx: unknown) => unknown) => Promise<unknown>>();
 
   const demoGrants = {
-    userHasNonDemoActiveMembership: jest.fn(),
-    userHasProtectedAccountRows: jest.fn(),
-    wasDisabledByDemoCleanup: jest.fn(),
-    assertDemoSignInGrantForSession: jest.fn(),
+    userHasNonDemoActiveMembership: vi.fn(),
+    userHasProtectedAccountRows: vi.fn(),
+    wasDisabledByDemoCleanup: vi.fn(),
+    assertDemoSignInGrantForSession: vi.fn(),
   } as unknown as LandingDemoSignInGrantService;
 
   const rateLimits = {
-    consume: jest
+    consume: vi
       .fn<PublicRateLimitStore['consume']>()
       .mockResolvedValue({ allowed: true, retryAfterSeconds: 0 }),
   } as unknown as PublicRateLimitStore;
 
   const turnstile = {
-    verify: jest.fn<TurnstileVerifier['verify']>().mockResolvedValue(true),
+    verify: vi.fn<TurnstileVerifier['verify']>().mockResolvedValue(true),
   } as unknown as TurnstileVerifier;
 
   const outbox = {
-    enqueueInTx: jest.fn(),
+    enqueueInTx: vi.fn(),
   } as unknown as NotificationOutboxService;
 
   const notificationWakeUps = {
-    enqueueWakeUp: jest
+    enqueueWakeUp: vi
       .fn<NotificationCloudTasksService['enqueueWakeUp']>()
       .mockResolvedValue(undefined),
   } as unknown as NotificationCloudTasksService;
@@ -95,8 +88,8 @@ describe('LandingDemoAccessService account isolation', () => {
   let systemPrisma: SystemPrismaService;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.clearAllMocks();
+    vi.useFakeTimers();
+    vi.clearAllMocks();
     getUserByEmail.mockRejectedValue(new Error('not found'));
     createUser.mockResolvedValue({ uid: 'fb-uid-1', disabled: false });
     getUser.mockResolvedValue({ uid: 'fb-uid-1', customClaims: {} });
@@ -136,20 +129,20 @@ describe('LandingDemoAccessService account isolation', () => {
     });
     transaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
       callback({
-        $executeRaw: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        $executeRaw: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
         landingDemoSignInGrant: {
           updateMany: grantUpdateMany,
           create: grantCreate,
         },
         tenantMember: {
-          findFirst: jest
+          findFirst: vi
             .fn<(...args: unknown[]) => Promise<unknown>>()
             .mockResolvedValue(null),
-          findUnique: jest
+          findUnique: vi
             .fn<(...args: unknown[]) => Promise<unknown>>()
             .mockResolvedValue(null),
           upsert: tenantMemberUpsert,
-          updateMany: jest
+          updateMany: vi
             .fn<(...args: unknown[]) => Promise<unknown>>()
             .mockResolvedValue({ count: 1 }),
         },
@@ -170,19 +163,19 @@ describe('LandingDemoAccessService account isolation', () => {
       $transaction: transaction,
     } as unknown as SystemPrismaService;
 
-    demoGrants.userHasNonDemoActiveMembership = jest
+    demoGrants.userHasNonDemoActiveMembership = vi
       .fn<LandingDemoSignInGrantService['userHasNonDemoActiveMembership']>()
       .mockResolvedValue(false);
 
-    demoGrants.userHasProtectedAccountRows = jest
+    demoGrants.userHasProtectedAccountRows = vi
       .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
       .mockResolvedValue(false);
-    demoGrants.wasDisabledByDemoCleanup = jest
+    demoGrants.wasDisabledByDemoCleanup = vi
       .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
       .mockResolvedValue(false);
     updateUser.mockResolvedValue({ uid: 'fb-uid-1', disabled: false });
 
-    outbox.enqueueInTx = jest
+    outbox.enqueueInTx = vi
       .fn<NotificationOutboxService['enqueueInTx']>()
       .mockResolvedValue({ blocked: false, created: true, id: 'o1' });
 
@@ -197,8 +190,8 @@ describe('LandingDemoAccessService account isolation', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   const demoBody = {
@@ -217,7 +210,7 @@ describe('LandingDemoAccessService account isolation', () => {
   ): Promise<{ ok: true }> {
     const pending = service.submit(body, { ip });
     pending.catch(() => undefined);
-    await jest.advanceTimersByTimeAsync(LANDING_DEMO_RESPONSE_DEADLINE_MS);
+    await vi.advanceTimersByTimeAsync(LANDING_DEMO_RESPONSE_DEADLINE_MS);
     return pending;
   }
 
@@ -318,10 +311,10 @@ describe('LandingDemoAccessService account isolation', () => {
     if (!scenario.linkedUser) {
       userFindFirst.mockResolvedValue(null);
     }
-    demoGrants.userHasProtectedAccountRows = jest
+    demoGrants.userHasProtectedAccountRows = vi
       .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
       .mockResolvedValue(scenario.protectedRows);
-    demoGrants.wasDisabledByDemoCleanup = jest
+    demoGrants.wasDisabledByDemoCleanup = vi
       .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
       .mockResolvedValue(scenario.cleanupMarker);
 
@@ -334,7 +327,7 @@ describe('LandingDemoAccessService account isolation', () => {
   // AUT-2740 scenario 3
   it('re-enables a demo account that the demo cleanup disabled', async () => {
     mockExistingFirebaseAccount(true);
-    demoGrants.wasDisabledByDemoCleanup = jest
+    demoGrants.wasDisabledByDemoCleanup = vi
       .fn<LandingDemoSignInGrantService['wasDisabledByDemoCleanup']>()
       .mockResolvedValue(true);
 
@@ -356,11 +349,11 @@ describe('LandingDemoAccessService account isolation', () => {
       const pending = service.submit(demoBody, { ip: '127.0.0.1' }).then(() => {
         settledAt = Date.now() - startedAt;
       });
-      await jest.advanceTimersByTimeAsync(
+      await vi.advanceTimersByTimeAsync(
         LANDING_DEMO_RESPONSE_DEADLINE_MS - 1,
       );
       expect(settledAt).toBeUndefined();
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       await pending;
       return settledAt ?? -1;
     }
@@ -390,7 +383,7 @@ describe('LandingDemoAccessService account isolation', () => {
         disabled: true,
       });
     userFindFirst.mockResolvedValue(null);
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
 
     await expect(submitSettled(demoBody)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
@@ -399,7 +392,7 @@ describe('LandingDemoAccessService account isolation', () => {
   });
 
   it('returns ok without provisioning when the email already has non-demo memberships', async () => {
-    demoGrants.userHasProtectedAccountRows = jest
+    demoGrants.userHasProtectedAccountRows = vi
       .fn<LandingDemoSignInGrantService['userHasProtectedAccountRows']>()
       .mockResolvedValue(true);
     userFindFirst.mockResolvedValue({ id: 'user-1' });
@@ -417,7 +410,7 @@ describe('LandingDemoAccessService account isolation', () => {
   // AUT-2751: no hard-coded fallback recipient for lead data.
   it('sends no operator alert and warns when LANDING_DEMO_OPERATOR_EMAIL is empty', async () => {
     process.env.LANDING_DEMO_OPERATOR_EMAIL = '';
-    const warnSpy = jest
+    const warnSpy = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => {});
     service = new LandingDemoAccessService(
@@ -436,7 +429,7 @@ describe('LandingDemoAccessService account isolation', () => {
       consent: true,
     });
 
-    const enqueueMock = jest.mocked(outbox.enqueueInTx);
+    const enqueueMock = vi.mocked(outbox.enqueueInTx);
     const eventTypes = enqueueMock.mock.calls.map(
       ([, input]) => input.eventType,
     );
@@ -455,7 +448,7 @@ describe('LandingDemoAccessService account isolation', () => {
       { code: 'auth/operation-not-allowed' },
     );
     generateSignInWithEmailLink.mockRejectedValue(firebaseError);
-    const errorSpy = jest
+    const errorSpy = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
 
@@ -480,10 +473,10 @@ describe('LandingDemoAccessService account isolation', () => {
 
   // Regression (AUT-741): startup check warns when LANDING_DEMO_ACCESS_ENABLED=true and email-link provider is disabled.
   it('warns on startup when LANDING_DEMO_ACCESS_ENABLED=true and Firebase email-link provider is disabled', async () => {
-    const warnSpy = jest
+    const warnSpy = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => {});
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
           signIn: { email: { enabled: true, passwordRequired: true } },
@@ -500,10 +493,10 @@ describe('LandingDemoAccessService account isolation', () => {
   });
 
   it('does not warn on startup when Firebase email-link provider is enabled or demo access is disabled', async () => {
-    const warnSpy = jest
+    const warnSpy = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => {});
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
           signIn: { email: { enabled: true, passwordRequired: false } },

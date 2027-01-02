@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -41,24 +42,24 @@ describe('AgentActionLogService characterization', () => {
   let service: AgentActionLogService;
   const prisma = {
     agentActionLog: {
-      create: jest.fn(),
-      findMany: jest.fn(),
+      create: vi.fn(),
+      findMany: vi.fn(),
     },
     auditLog: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     user: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     tenantMember: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
   };
   const tenantContext = {
-    getTenantId: jest.fn(),
+    getTenantId: vi.fn(),
   };
   const requestContext = {
-    getTraceId: jest.fn(),
+    getTraceId: vi.fn(),
   };
 
   const baseInput = {
@@ -94,7 +95,7 @@ describe('AgentActionLogService characterization', () => {
   });
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tenantContext.getTenantId.mockResolvedValue('tenant-1');
     requestContext.getTraceId.mockReturnValue(traceId);
     prisma.user.findMany.mockResolvedValue([]);
@@ -183,7 +184,7 @@ describe('AgentActionLogService characterization', () => {
     );
 
     it('throws the work error and logs the log failure when the FAILED row cannot be written', async () => {
-      const logSpy = jest
+      const logSpy = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
       prisma.agentActionLog.create.mockRejectedValue(new Error('db down'));
@@ -200,7 +201,7 @@ describe('AgentActionLogService characterization', () => {
     });
 
     it('does not call the summary function when work fails and still writes the FAILED row', async () => {
-      const resultSummary = jest.fn((result: unknown) => {
+      const resultSummary = vi.fn((result: unknown) => {
         if (result === undefined) {
           throw new TypeError('summary needs a result');
         }
@@ -236,7 +237,7 @@ describe('AgentActionLogService characterization', () => {
     });
 
     it('keeps the input status, the summary and the entity fields when work succeeds', async () => {
-      const resultSummary = jest.fn((result: { id: string } | undefined) => ({
+      const resultSummary = vi.fn((result: { id: string } | undefined) => ({
         produced: result?.id ?? null,
       }));
 
@@ -273,7 +274,7 @@ describe('AgentActionLogService characterization', () => {
     });
 
     it('ignores result metadata and summarizes the error when work fails', async () => {
-      const metadataFromResult = jest.fn(() => ({
+      const metadataFromResult = vi.fn(() => ({
         entityType: 'Customer',
         entityId: 'customer-7',
         reversible: true,
@@ -318,7 +319,7 @@ describe('AgentActionLogService characterization', () => {
   describe('recordInTransaction', () => {
     it('propagates work errors without writing a row', async () => {
       const transaction = {
-        agentActionLog: { create: jest.fn() },
+        agentActionLog: { create: vi.fn() },
       };
 
       await expect(
@@ -334,7 +335,7 @@ describe('AgentActionLogService characterization', () => {
     it('writes the parsed status and summary when no work is supplied', async () => {
       const transaction = {
         agentActionLog: {
-          create: jest.fn().mockResolvedValue({ id: 'log-2' }),
+          create: vi.fn().mockResolvedValue({ id: 'log-2' }),
         },
       };
 
@@ -358,7 +359,7 @@ describe('AgentActionLogService characterization', () => {
     it('applies metadataFromResult when transactional work succeeds', async () => {
       const transaction = {
         agentActionLog: {
-          create: jest.fn().mockResolvedValue({ id: 'log-3' }),
+          create: vi.fn().mockResolvedValue({ id: 'log-3' }),
         },
       };
 

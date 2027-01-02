@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
@@ -15,7 +15,7 @@ const current = {
 };
 
 function setup(row: typeof current | null = current) {
-  const findFirst = jest.fn(async () => row);
+  const findFirst = vi.fn(async () => row);
   const tx = {
     workshopOrder: { findFirst },
   } as unknown as Prisma.TransactionClient;

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   Prisma,
@@ -12,23 +13,23 @@ describe('VehicleLedgerService', () => {
   it('adds stock preparation costs to the current stock cycle snapshot', async () => {
     const tx = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'vehicle-1',
           site_id: 'site-1',
           inventory_role: 'USED',
           stock_status: 'IN_STOCK',
           stock_received_at: new Date('2026-10-01T00:00:00Z'),
         }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       vehicleLedgerEntry: {
-        create: jest.fn().mockResolvedValue({ id: 'entry-1' }),
+        create: vi.fn().mockResolvedValue({ id: 'entry-1' }),
       },
     } as unknown as Prisma.TransactionClient;
     const service = new VehicleLedgerService(
       {} as never,
-      { validateTransactionDate: jest.fn() } as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { validateTransactionDate: vi.fn() } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
     );
 
     await service.append(
@@ -55,23 +56,23 @@ describe('VehicleLedgerService', () => {
   it('adds preparation costs when an active legacy vehicle has no stock-in date', async () => {
     const tx = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'vehicle-1',
           site_id: 'site-1',
           inventory_role: 'USED',
           stock_status: 'IN_STOCK',
           stock_received_at: null,
         }),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       vehicleLedgerEntry: {
-        create: jest.fn().mockResolvedValue({ id: 'entry-1' }),
+        create: vi.fn().mockResolvedValue({ id: 'entry-1' }),
       },
     } as unknown as Prisma.TransactionClient;
     const service = new VehicleLedgerService(
       {} as never,
-      { validateTransactionDate: jest.fn() } as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { validateTransactionDate: vi.fn() } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
     );
 
     await service.append(
@@ -98,7 +99,7 @@ describe('VehicleLedgerService', () => {
   it('rejects STOCK_PREP when consumption cost basis is null before posting', async () => {
     const tx = {
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'order-1',
           vehicle_id: 'vehicle-1',
           purpose: WorkshopOrderPurpose.STOCK_PREP,
@@ -107,10 +108,10 @@ describe('VehicleLedgerService', () => {
         }),
       },
       vehicleLedgerEntry: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       inventoryTransaction: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             quantity: new Prisma.Decimal('-1.5'),
             cost_basis: null,
@@ -122,16 +123,16 @@ describe('VehicleLedgerService', () => {
         ]),
       },
       vehicle: {
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
     } as unknown as Prisma.TransactionClient;
     const service = new VehicleLedgerService(
       {} as never,
       {} as never,
-      { getTenantId: jest.fn() } as never,
+      { getTenantId: vi.fn() } as never,
     );
     const appended = {} as VehicleLedgerEntry;
-    const append = jest.spyOn(service, 'append').mockResolvedValue(appended);
+    const append = vi.spyOn(service, 'append').mockResolvedValue(appended);
 
     await expect(
       service.completeStockPrep(tx, 'tenant-1', 'order-1', 'site-1'),
@@ -157,7 +158,7 @@ describe('VehicleLedgerService', () => {
   it('AUT-4413: posts labor plus parts and takes the category default for a line without a rate', async () => {
     const tx = {
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'order-1',
           vehicle_id: 'vehicle-1',
           purpose: WorkshopOrderPurpose.STOCK_PREP,
@@ -180,29 +181,29 @@ describe('VehicleLedgerService', () => {
           ],
         }),
       },
-      vehicleLedgerEntry: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleLedgerEntry: { findFirst: vi.fn().mockResolvedValue(null) },
       inventoryTransaction: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             quantity: new Prisma.Decimal('-2'),
             cost_basis: new Prisma.Decimal('15'),
           },
         ]),
       },
-      laborOperation: { findMany: jest.fn().mockResolvedValue([]) },
+      laborOperation: { findMany: vi.fn().mockResolvedValue([]) },
       catalogProviderSettings: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       laborCategory: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'category-1',
             default_internal_cost_rate: new Prisma.Decimal('40'),
           },
         ]),
       },
-      workshopTaskLineItem: { updateMany: jest.fn() },
-      vehicle: { updateMany: jest.fn() },
+      workshopTaskLineItem: { updateMany: vi.fn() },
+      vehicle: { updateMany: vi.fn() },
     } as unknown as Prisma.TransactionClient;
     const service = new VehicleLedgerService(
       {} as never,
@@ -210,7 +211,7 @@ describe('VehicleLedgerService', () => {
       {} as never,
     );
     const appended = {} as VehicleLedgerEntry;
-    const append = jest.spyOn(service, 'append').mockResolvedValue(appended);
+    const append = vi.spyOn(service, 'append').mockResolvedValue(appended);
 
     await service.completeStockPrep(tx, 'tenant-1', 'order-1', 'site-1');
 
@@ -244,7 +245,7 @@ describe('VehicleLedgerService', () => {
     function setup(lines: object[]) {
       const tx = {
         workshopOrder: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'order-1',
             vehicle_id: 'vehicle-1',
             purpose: WorkshopOrderPurpose.STOCK_PREP,
@@ -252,16 +253,16 @@ describe('VehicleLedgerService', () => {
             tasks: [{ line_items: lines }],
           }),
         },
-        vehicleLedgerEntry: { findFirst: jest.fn().mockResolvedValue(null) },
-        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicle: { updateMany: jest.fn() },
+        vehicleLedgerEntry: { findFirst: vi.fn().mockResolvedValue(null) },
+        inventoryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+        vehicle: { updateMany: vi.fn() },
       } as unknown as Prisma.TransactionClient;
       const service = new VehicleLedgerService(
         {} as never,
         {} as never,
         {} as never,
       );
-      const append = jest.spyOn(service, 'append').mockResolvedValue(booked);
+      const append = vi.spyOn(service, 'append').mockResolvedValue(booked);
       const complete = () =>
         service.completeStockPrep(tx, 'tenant-1', 'order-1', 'site-1');
       return { append, complete };

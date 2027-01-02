@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   ExecutionContext,
   ForbiddenException,
   UnauthorizedException,
@@ -17,13 +26,13 @@ describe('PdfTaskTenantGuard', () => {
   };
 
   let guard: PdfTaskTenantGuard;
-  let tenantContext: { setTenantIdForWorker: jest.Mock };
+  let tenantContext: { setTenantIdForWorker: Mock };
 
   beforeEach(() => {
     process.env.CLOUD_TASKS_WORKER_SECRET = secret;
-    tenantContext = { setTenantIdForWorker: jest.fn() };
+    tenantContext = { setTenantIdForWorker: vi.fn() };
     const reflector = new Reflector();
-    jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) => {
+    vi.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) => {
       if (key === PDF_TASK_KIND_KEY) return claims.kind;
       return undefined;
     });
@@ -35,7 +44,7 @@ describe('PdfTaskTenantGuard', () => {
 
   afterEach(() => {
     delete process.env.CLOUD_TASKS_WORKER_SECRET;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   function createContext(params: {

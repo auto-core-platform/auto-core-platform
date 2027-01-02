@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ConflictException,
   NotFoundException,
@@ -13,34 +14,34 @@ import { VehicleCostService } from './vehicle-cost.service.js';
 describe('VehicleCostService (AUT-1706)', () => {
   const tenantId = 'tenant-1';
   let tx: {
-    vehicle: { findFirst: jest.Mock };
-    vehicleLedgerEntry: { findFirst: jest.Mock; findMany: jest.Mock };
-    $queryRaw: jest.Mock;
+    vehicle: { findFirst: Mock };
+    vehicleLedgerEntry: { findFirst: Mock; findMany: Mock };
+    $queryRaw: Mock;
   };
-  let ledger: { append: jest.Mock };
+  let ledger: { append: Mock };
   let service: VehicleCostService;
 
   beforeEach(() => {
     tx = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({ stock_status: 'IN_STOCK' }),
+        findFirst: vi.fn().mockResolvedValue({ stock_status: 'IN_STOCK' }),
       },
       vehicleLedgerEntry: {
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
     };
-    ledger = { append: jest.fn().mockResolvedValue({ id: 'new-entry' }) };
+    ledger = { append: vi.fn().mockResolvedValue({ id: 'new-entry' }) };
     const prisma = {
-      $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
+      $transaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
     };
     service = new VehicleCostService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue(tenantId) } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue(tenantId) } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
       ledger as never,
     );
   });

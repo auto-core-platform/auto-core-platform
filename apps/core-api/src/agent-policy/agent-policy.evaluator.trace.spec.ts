@@ -1,17 +1,17 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import type { ResolvedAgentPolicyRule } from './agent-policy.types.js';
 
-const mockStartSpan = jest.fn();
-const mockGetClient = jest.fn();
+const mockStartSpan = vi.fn();
+const mockGetClient = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   startSpan: mockStartSpan,
   getClient: mockGetClient,
-  getActiveSpan: jest.fn(),
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
-  getTraceData: jest.fn(),
+  getActiveSpan: vi.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
+  getTraceData: vi.fn(),
 }));
 
 const { evaluateAgentPolicy } = await import('./agent-policy.evaluator.js');
@@ -29,7 +29,7 @@ const autoRule: ResolvedAgentPolicyRule = {
 };
 
 describe('evaluateAgentPolicy span', () => {
-  const span = { setAttribute: jest.fn(), setAttributes: jest.fn() };
+  const span = { setAttribute: vi.fn(), setAttributes: vi.fn() };
 
   beforeEach(() => {
     mockStartSpan.mockReset();

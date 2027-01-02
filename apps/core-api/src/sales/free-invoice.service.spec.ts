@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 
 import { FreeInvoiceService } from './free-invoice.service.js';
@@ -6,32 +7,32 @@ const TENANT = 'tenant-1';
 
 function setup(customerFound = true) {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
     site: {
-      findFirstOrThrow: jest
+      findFirstOrThrow: vi
         .fn()
         .mockResolvedValue({ legal_entity_id: 'le-1' }),
     },
     customer: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
-    salesOrder: { create: jest.fn().mockResolvedValue({ id: 'so-hidden' }) },
-    invoice: { create: jest.fn().mockResolvedValue({ id: 'inv-1' }) },
+    salesOrder: { create: vi.fn().mockResolvedValue({ id: 'so-hidden' }) },
+    invoice: { create: vi.fn().mockResolvedValue({ id: 'inv-1' }) },
   };
   const prisma = {
     customer: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(customerFound ? { id: 'cust-1' } : null),
     },
-    $transaction: jest.fn((run: (client: typeof tx) => unknown) => run(tx)),
+    $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)),
   };
   const service = new FreeInvoiceService(
     prisma as never,
-    { validateTransactionDate: jest.fn() } as never,
-    { getTenantId: jest.fn().mockResolvedValue(TENANT) } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { validateTransactionDate: vi.fn() } as never,
+    { getTenantId: vi.fn().mockResolvedValue(TENANT) } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
   );
   return { service, prisma, tx };
 }

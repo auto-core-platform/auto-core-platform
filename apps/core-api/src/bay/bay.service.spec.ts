@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,27 +8,27 @@ import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 
 const mockPrisma = {
   bay: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    aggregate: jest.fn(),
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
-    delete: jest.fn(),
-    deleteMany: jest.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    aggregate: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
   workshopOrder: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   workshopTask: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   workshopBookingRequest: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
-  $transaction: jest.fn(),
+  $transaction: vi.fn(),
 };
 
 describe('BayService', () => {
@@ -46,12 +47,12 @@ describe('BayService', () => {
   beforeEach(() => {
     service = new BayService(
       mockPrisma as unknown as PrismaService,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getTenantId: vi.fn().mockResolvedValue('tenant-1') } as never,
       asFake<SiteContextService>({
-        getSiteId: jest.fn().mockResolvedValue('site-1'),
+        getSiteId: vi.fn().mockResolvedValue('site-1'),
       }),
     );
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(mockPrisma),
     );

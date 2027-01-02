@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { mobileDeReferenceGoldenInput } from './fixtures/mobile-de-reference-golden.fixture.js';
 import { sha256Buffer } from './listing-export-zip.js';
 import { decodeMobileDeCsv } from './mobile-de-csv.util.js';

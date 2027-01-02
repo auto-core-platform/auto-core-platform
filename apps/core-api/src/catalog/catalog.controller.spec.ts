@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CatalogController } from './catalog.controller.js';

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
 import { BadRequestException } from '@nestjs/common';
 import { enumerateIsoDates, HrWorkdayService } from './hr-workday.service.js';
@@ -131,18 +132,18 @@ function createEmployeeSchedule() {
 describe('HrWorkdayService', () => {
   let service: HrWorkdayService;
   const mockPrisma = {
-    site: { findFirst: jest.fn() },
-    workshopOpeningHour: { findMany: jest.fn() },
-    workshopHoliday: { findMany: jest.fn() },
-    employeeWorkSchedule: { findMany: jest.fn() },
+    site: { findFirst: vi.fn() },
+    workshopOpeningHour: { findMany: vi.fn() },
+    workshopHoliday: { findMany: vi.fn() },
+    employeeWorkSchedule: { findMany: vi.fn() },
   };
   const mockSettingsService = {
-    readSettings: jest.fn(),
+    readSettings: vi.fn(),
   };
   const mockScheduleService = {};
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.workshopOpeningHour.findMany.mockResolvedValue([]);
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue(

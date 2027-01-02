@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { VehicleMarginVatCorrectionsService } from './vehicle-margin-vat-corrections.service.js';
 
@@ -44,9 +44,9 @@ const soldRow = (saleId: string) => ({
 
 function setup(sales: ReturnType<typeof sale>[]) {
   const prisma = {
-    vehicleSale: { findMany: jest.fn<AnyFn>().mockResolvedValue(sales) },
+    vehicleSale: { findMany: vi.fn<AnyFn>().mockResolvedValue(sales) },
     vehicleLedgerEntry: {
-      findMany: jest
+      findMany: vi
         .fn<AnyFn>()
         .mockResolvedValue([
           ...purchase('at'),
@@ -59,16 +59,16 @@ function setup(sales: ReturnType<typeof sale>[]) {
         ]),
     },
     accountingExport: {
-      findMany: jest
+      findMany: vi
         .fn<AnyFn>()
         .mockResolvedValue([{ document_manifest: [{ id: 'invoice-de' }] }]),
     },
   };
   const service = new VehicleMarginVatCorrectionsService(
     prisma as never,
-    { getTenantId: jest.fn<AnyFn>().mockResolvedValue('tenant-1') } as never,
+    { getTenantId: vi.fn<AnyFn>().mockResolvedValue('tenant-1') } as never,
     {
-      listAuthorizedSiteIds: jest.fn<AnyFn>().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn<AnyFn>().mockResolvedValue(['site-1']),
     } as never,
   );
   return { service, prisma };

@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -22,97 +31,97 @@ import { allSitesScope } from './hr-site-scope.spec.support.js';
 describe('HrAttendanceService', () => {
   let service: HrAttendanceService;
   let prisma: {
-    $transaction: jest.Mock;
-    $executeRaw: jest.Mock;
+    $transaction: Mock;
+    $executeRaw: Mock;
     attendanceEvent: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      create: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      create: Mock;
     };
     employee: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
     };
     site: {
-      findFirst: jest.Mock;
+      findFirst: Mock;
     };
     employeeLeaveBalance: {
-      findFirst: jest.Mock;
+      findFirst: Mock;
     };
     leaveRequest: {
-      aggregate: jest.Mock;
-      findMany: jest.Mock;
+      aggregate: Mock;
+      findMany: Mock;
     };
     employeeWorkSchedule: {
-      findFirst: jest.Mock;
+      findFirst: Mock;
     };
-    laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
-    workshopTask: { updateMany: jest.Mock };
+    laborEntry: { findMany: Mock; updateMany: Mock };
+    workshopTask: { updateMany: Mock };
   };
   let identity: {
-    resolveMe: jest.Mock;
-    assertOwnerAdmin: jest.Mock;
-    assertAttendanceReportReader: jest.Mock;
-    seesAttendanceDetails: jest.Mock;
+    resolveMe: Mock;
+    assertOwnerAdmin: Mock;
+    assertAttendanceReportReader: Mock;
+    seesAttendanceDetails: Mock;
   };
   let tenantContext: {
-    getTenantId: jest.Mock;
+    getTenantId: Mock;
   };
-  let realtime: { emitEntityUpdated: jest.Mock };
-  let audit: { recordTenantMutation: jest.Mock };
+  let realtime: { emitEntityUpdated: Mock };
+  let audit: { recordTenantMutation: Mock };
 
   beforeEach(async () => {
     prisma = {
-      $transaction: jest.fn(async (cb: (tx: any) => Promise<any>) =>
+      $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) =>
         cb(prisma),
       ),
-      $executeRaw: jest.fn().mockResolvedValue(1),
+      $executeRaw: vi.fn().mockResolvedValue(1),
       attendanceEvent: {
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
-        create: jest.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        create: vi.fn(),
       },
       employee: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }),
-        findMany: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue({ id: 'emp-1' }),
+        findMany: vi.fn(),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       employeeLeaveBalance: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
       leaveRequest: {
-        aggregate: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([]),
+        aggregate: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       laborEntry: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      workshopTask: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
     identity = {
-      resolveMe: jest.fn().mockResolvedValue({
+      resolveMe: vi.fn().mockResolvedValue({
         id: 'emp-1',
         name: 'Ada Lovelace',
         role: 'MECHANIC',
         hired_on: new Date('2024-01-01'),
         annual_leave_minutes: 12875,
       }),
-      assertOwnerAdmin: jest.fn(),
-      assertAttendanceReportReader: jest.fn(),
-      seesAttendanceDetails: jest.fn().mockReturnValue(true),
+      assertOwnerAdmin: vi.fn(),
+      assertAttendanceReportReader: vi.fn(),
+      seesAttendanceDetails: vi.fn().mockReturnValue(true),
     };
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     };
 
-    realtime = { emitEntityUpdated: jest.fn() };
-    audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
+    realtime = { emitEntityUpdated: vi.fn() };
+    audit = { recordTenantMutation: vi.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -868,7 +877,7 @@ describe('HrAttendanceService', () => {
 
     describe('future occurredAt', () => {
       beforeEach(() => {
-        jest.useFakeTimers().setSystemTime(new Date('2026-08-22T10:00:00Z'));
+        vi.useFakeTimers().setSystemTime(new Date('2026-08-22T10:00:00Z'));
         prisma.employee.findFirst.mockResolvedValue({
           id: 'emp-2',
           is_active: true,
@@ -876,7 +885,7 @@ describe('HrAttendanceService', () => {
         prisma.attendanceEvent.findFirst.mockResolvedValue(null);
         prisma.attendanceEvent.findMany.mockResolvedValue([]);
       });
-      afterEach(() => jest.useRealTimers());
+      afterEach(() => vi.useRealTimers());
 
       it('rejects occurredAt beyond the tolerance with a coded 400 and stores nothing', async () => {
         const call = service.punchEmployee({
@@ -1537,7 +1546,7 @@ describe('HrAttendanceService', () => {
     });
 
     it('/hr/me/clock counts a running shift over midnight from 00:00 and shows its start', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-14T06:00:00Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-14T06:00:00Z') });
       try {
         store([row('a', Type.CLOCK_IN, '2026-12-13T22:30:00Z')]);
         const clock = await service.getMyClock();
@@ -1547,7 +1556,7 @@ describe('HrAttendanceService', () => {
           new Date('2026-12-13T22:30:00Z'),
         );
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -1887,7 +1896,7 @@ describe('HrAttendanceService', () => {
           ...created,
           employee_id: 'emp-1',
         });
-        jest.useFakeTimers({ now: new Date(now) });
+        vi.useFakeTimers({ now: new Date(now) });
         try {
           const result = service.punchMe(AttendanceEventType.CLOCK_IN);
           if (allowed) {
@@ -1900,7 +1909,7 @@ describe('HrAttendanceService', () => {
             });
           }
         } finally {
-          jest.useRealTimers();
+          vi.useRealTimers();
         }
       },
     );

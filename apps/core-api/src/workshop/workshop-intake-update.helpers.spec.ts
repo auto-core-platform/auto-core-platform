@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -35,41 +36,41 @@ const persistedOrder = {
 function buildServices(existing: unknown, activeSiteId = 'site-1') {
   const updatedOrder = { id: 'wo-1', site_id: 'site-1' };
   const tx = {
-    workshopRepairOrder: { deleteMany: jest.fn() },
-    site: { findFirst: jest.fn().mockResolvedValue(null) },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopRepairOrder: { deleteMany: vi.fn() },
+    site: { findFirst: vi.fn().mockResolvedValue(null) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
     workshopOrder: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockResolvedValue(updatedOrder),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue(updatedOrder),
     },
   };
   const prisma = {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue(existing),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockResolvedValue(updatedOrder),
+      findFirst: vi.fn().mockResolvedValue(existing),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue(updatedOrder),
     },
-    $transaction: jest.fn((callback: (client: unknown) => unknown) =>
+    $transaction: vi.fn((callback: (client: unknown) => unknown) =>
       callback(tx),
     ),
   };
   const services = {
     prisma,
-    tenantContext: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+    tenantContext: { getTenantId: vi.fn().mockResolvedValue('tenant-1') },
     siteContext: {
-      getSiteId: jest.fn().mockResolvedValue(activeSiteId),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1', 'site-2']),
+      getSiteId: vi.fn().mockResolvedValue(activeSiteId),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1', 'site-2']),
     },
     scheduleService: {
-      rescheduleOrder: jest.fn().mockResolvedValue({
+      rescheduleOrder: vi.fn().mockResolvedValue({
         bayId: 'bay-2',
         mechanicId: null,
         start: new Date('2026-10-20T08:00:00Z'),
         end: new Date('2026-10-20T10:00:00Z'),
       }),
     },
-    partsRequisitionService: { releaseReservation: jest.fn() },
-    domainEventStore: { appendInTx: jest.fn().mockResolvedValue(null) },
+    partsRequisitionService: { releaseReservation: vi.fn() },
+    domainEventStore: { appendInTx: vi.fn().mockResolvedValue(null) },
   } as any;
   return { services, prisma, tx, updatedOrder };
 }
@@ -238,7 +239,7 @@ describe('executeUpdateOrder', () => {
     const withAdvisor = { ...persistedOrder, service_advisor_id: 'emp-1' };
     const build = (active: number) => {
       const built = buildServices(withAdvisor);
-      const count = jest.fn().mockResolvedValue(active);
+      const count = vi.fn().mockResolvedValue(active);
       built.services.prisma.employee = { count };
       return { ...built, count };
     };
@@ -427,7 +428,7 @@ describe('executeUpdateOrder', () => {
     it('changes the bill-to of a not yet invoiced order within the tenant', async () => {
       const { services, prisma, tx, updatedOrder } =
         buildServices(persistedOrder);
-      const findCustomer = jest.fn().mockResolvedValue({ id: BILL_TO_ID });
+      const findCustomer = vi.fn().mockResolvedValue({ id: BILL_TO_ID });
       Object.assign(prisma, { customer: { findFirst: findCustomer } });
 
       await expect(
@@ -473,7 +474,7 @@ describe('executeUpdateOrder', () => {
     it('never sets a bill-to customer from another tenant', async () => {
       const { services, prisma } = buildServices(persistedOrder);
       Object.assign(prisma, {
-        customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        customer: { findFirst: vi.fn().mockResolvedValue(null) },
       });
 
       await expect(

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { SearchService } from './search.service.js';
 import {
@@ -32,8 +33,8 @@ function fakeProvider(
   allowedRoles: string[],
   search: (ctx: SearchContext) => Promise<SearchResult[]> = () =>
     Promise.resolve([]),
-): SearchProvider & { search: jest.Mock } {
-  return { type, allowedRoles, search: jest.fn(search) };
+): SearchProvider & { search: Mock } {
+  return { type, allowedRoles, search: vi.fn(search) };
 }
 
 function buildService(
@@ -42,16 +43,16 @@ function buildService(
   site: { active?: string | null; authorized?: string[] } = {},
 ) {
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-a'),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue('tenant-a'),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ role, userId: 'uid-1', email: 'm@example.test' }),
   };
   const siteContext = {
-    tryGetSite: jest
+    tryGetSite: vi
       .fn()
       .mockResolvedValue(site.active ? { id: site.active } : null),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(site.authorized ?? []),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(site.authorized ?? []),
   };
   const service = new SearchService(
     providers,
@@ -62,7 +63,7 @@ function buildService(
 }
 
 describe('SearchService', () => {
-  const warn = jest
+  const warn = vi
     .spyOn(Logger.prototype, 'warn')
     .mockImplementation(() => undefined);
 
@@ -135,7 +136,7 @@ describe('SearchService', () => {
 
   describe('partial failure', () => {
     it('marks a stalled provider unavailable while keeping completed results', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const { service } = buildService(
           [
@@ -144,9 +145,9 @@ describe('SearchService', () => {
           ],
           'ADMIN',
         );
-        const completed = jest.fn();
+        const completed = vi.fn();
         void service.search({ q: 'sample' }).then(completed);
-        await jest.advanceTimersByTimeAsync(3000);
+        await vi.advanceTimersByTimeAsync(3000);
 
         expect(completed).toHaveBeenCalledWith({
           groups: [
@@ -155,7 +156,7 @@ describe('SearchService', () => {
           ],
         });
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -196,7 +197,7 @@ describe('SearchService', () => {
   });
 
   it('records each provider duration without logging the search text', async () => {
-    const log = jest
+    const log = vi
       .spyOn(Logger.prototype, 'log')
       .mockImplementation(() => undefined);
     try {

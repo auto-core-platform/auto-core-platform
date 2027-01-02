@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   resolveResponsibleMember,
   resolveTaskAssignee,
@@ -44,12 +45,12 @@ function peopleDb(
   ];
   return {
     employee: {
-      findFirst: jest.fn(async ({ where }) =>
+      findFirst: vi.fn(async ({ where }) =>
         where.id === 'employee-advisor' && where.is_active === employeeActive
           ? { user_id: userId }
           : null,
       ),
-      findMany: jest.fn(async ({ select }) => {
+      findMany: vi.fn(async ({ select }) => {
         const wanted = select.leaveRequests.where;
         const booked =
           leave?.day_part === wanted.day_part &&
@@ -64,13 +65,13 @@ function peopleDb(
       }),
     },
     tenantMember: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async ({ where }) =>
           members.find(
             (member) => member.user_id === where.user_id && member.is_active,
           ) ?? null,
       ),
-      findMany: jest.fn(async ({ where }) =>
+      findMany: vi.fn(async ({ where }) =>
         memberFound
           ? members
               .filter((member) => where.id.in.includes(member.id))
@@ -82,7 +83,7 @@ function peopleDb(
       ),
     },
     siteMembership: {
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         siteIds.map((site_id) => ({ user_id: userId, site_id })),
       ),
     },

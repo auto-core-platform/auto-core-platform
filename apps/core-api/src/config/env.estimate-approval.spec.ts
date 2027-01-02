@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { EnvValidationError, validateEnv } from './env.js';
 
 // The boot check runs in every environment, including test, so these cases use the test environment directly.

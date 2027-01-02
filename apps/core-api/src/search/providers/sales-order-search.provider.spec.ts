@@ -1,11 +1,11 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { SearchContext } from '../search.types.js';
 import { parseSearchQuery } from '../search-query.parser.js';
 import { SalesOrderSearchProvider } from './sales-order-search.provider.js';
 
 describe('global search for sales orders (AUT-4910)', () => {
   it("finds an order by the customer's order number", async () => {
-    const findMany = jest.fn<(args: object) => Promise<object[]>>();
+    const findMany = vi.fn<(args: object) => Promise<object[]>>();
     findMany.mockResolvedValue([]);
     const provider = new SalesOrderSearchProvider({
       salesOrder: { findMany },

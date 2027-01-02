@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveApiKeyPepper } from './api-key-pepper.js';
 
 describe('resolveApiKeyPepper', () => {

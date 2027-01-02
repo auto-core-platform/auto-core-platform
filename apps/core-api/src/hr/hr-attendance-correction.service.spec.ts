@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import {
@@ -41,55 +50,55 @@ const autoOut = {
 
 describe('HrAttendanceCorrectionService', () => {
   let service: HrAttendanceCorrectionService;
-  let identity: { assertOwnerAdmin: jest.Mock };
+  let identity: { assertOwnerAdmin: Mock };
   let prisma: {
-    $transaction: jest.Mock;
-    $executeRaw: jest.Mock;
+    $transaction: Mock;
+    $executeRaw: Mock;
     attendanceEvent: {
-      findFirst: jest.Mock;
-      findMany: jest.Mock;
-      create: jest.Mock;
-      update: jest.Mock;
-      findFirstOrThrow: jest.Mock;
+      findFirst: Mock;
+      findMany: Mock;
+      create: Mock;
+      update: Mock;
+      findFirstOrThrow: Mock;
     };
-    site: { findFirst: jest.Mock };
-    employeeWorkSchedule: { findFirst: jest.Mock };
-    laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
-    workshopTask: { updateMany: jest.Mock };
+    site: { findFirst: Mock };
+    employeeWorkSchedule: { findFirst: Mock };
+    laborEntry: { findMany: Mock; updateMany: Mock };
+    workshopTask: { updateMany: Mock };
   };
-  let realtime: { emitEntityUpdated: jest.Mock };
-  let audit: { recordTenantMutation: jest.Mock };
+  let realtime: { emitEntityUpdated: Mock };
+  let audit: { recordTenantMutation: Mock };
 
   beforeEach(async () => {
     prisma = {
-      $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
-      $executeRaw: jest.fn().mockResolvedValue(1),
+      $transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $executeRaw: vi.fn().mockResolvedValue(1),
       attendanceEvent: {
-        findFirst: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([clockIn, autoOut]),
-        create: jest
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([clockIn, autoOut]),
+        create: vi
           .fn()
           .mockImplementation(({ data }) =>
             Promise.resolve({ id: 'evt-new', ...data }),
           ),
-        update: jest.fn().mockResolvedValue({}),
-        findFirstOrThrow: jest
+        update: vi.fn().mockResolvedValue({}),
+        findFirstOrThrow: vi
           .fn()
           .mockResolvedValue({ ...original, corrections: [] }),
       },
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
-      employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
+      employeeWorkSchedule: { findFirst: vi.fn().mockResolvedValue(null) },
       laborEntry: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      workshopTask: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
-    realtime = { emitEntityUpdated: jest.fn() };
-    audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
-    identity = { assertOwnerAdmin: jest.fn() };
+    realtime = { emitEntityUpdated: vi.fn() };
+    audit = { recordTenantMutation: vi.fn().mockResolvedValue(undefined) };
+    identity = { assertOwnerAdmin: vi.fn() };
     const module = await Test.createTestingModule({
       providers: [
         HrAttendanceCorrectionService,
@@ -101,8 +110,8 @@ describe('HrAttendanceCorrectionService', () => {
         {
           provide: TenantContextService,
           useValue: {
-            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-            getAuthenticatedUser: jest
+            getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: vi
               .fn()
               .mockReturnValue({ userId: 'user-owner' }),
           },
@@ -114,9 +123,9 @@ describe('HrAttendanceCorrectionService', () => {
 
   /** Freezes only `Date`, so a fixture day counts as "today" (AUT-2689) while promises and timers stay real. */
   function setToday(iso: string) {
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date(iso),
-      doNotFake: [
+      toNotFake: [
         'nextTick',
         'setImmediate',
         'clearImmediate',
@@ -131,7 +140,7 @@ describe('HrAttendanceCorrectionService', () => {
   }
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   function stubOriginal(extra: Partial<typeof original> = {}) {
@@ -679,7 +688,7 @@ describe('HrAttendanceCorrectionService', () => {
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       const marked = prisma.attendanceEvent.create.mock.calls.map(
-        ([arg]: [{ data: Record<string, unknown> }]) => [
+        ([arg]: { data: Record<string, unknown> }[]) => [
           arg.data.corrects_event_id,
           arg.data.voids_original,
           arg.data.note,
@@ -770,7 +779,7 @@ describe('HrAttendanceCorrectionService', () => {
 
       expect(
         prisma.attendanceEvent.create.mock.calls.map(
-          ([arg]: [{ data: { corrects_event_id: string } }]) =>
+          ([arg]: { data: { corrects_event_id: string } }[]) =>
             arg.data.corrects_event_id,
         ),
       ).toEqual(['out-08', 'in-08']);

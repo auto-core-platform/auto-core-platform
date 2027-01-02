@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction, type Prisma } from '@prisma/client';
 import {
   eligibleImportJobsForRowPurgeWhere,
@@ -187,7 +188,7 @@ function buildImportJobMock(
   cutoffs: ImportJobRowPurgeCutoffs,
 ) {
   return {
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async (args: { where: { tenant_id?: string; id?: string } }) => {
         const job = jobs.find(
           (j) =>
@@ -202,7 +203,7 @@ function buildImportJobMock(
         };
       },
     ),
-    findMany: jest.fn(async (args: ImportJobFindManyArgs) => {
+    findMany: vi.fn(async (args: ImportJobFindManyArgs) => {
       const eligible = jobs
         .filter((job) =>
           matchesEligibleWhere(job, rowsByJob, args.where, cutoffs),
@@ -223,7 +224,7 @@ function buildImportJobMock(
         appliedAt: job.appliedAt ?? null,
       }));
     }),
-    updateMany: jest.fn(async (args: UpdateManyArgs) => {
+    updateMany: vi.fn(async (args: UpdateManyArgs) => {
       let count = 0;
       for (const job of jobs) {
         if (updateJobIfMatching(job, args.where, args.data)) {
@@ -232,7 +233,7 @@ function buildImportJobMock(
       }
       return { count };
     }),
-    deleteMany: jest.fn(async () => {
+    deleteMany: vi.fn(async () => {
       throw new Error('import_jobs must not be deleted during row purge');
     }),
   };
@@ -253,7 +254,7 @@ function buildImportJobRowMock(
   rowsByJob: Map<string, RetentionTestRow[]>,
 ) {
   return {
-    count: jest.fn(
+    count: vi.fn(
       async (args: {
         where: {
           tenant_id?: string;
@@ -277,7 +278,7 @@ function buildImportJobRowMock(
           .length;
       },
     ),
-    findMany: jest.fn(
+    findMany: vi.fn(
       async (args: {
         where: {
           tenant_id: string;
@@ -305,7 +306,7 @@ function buildImportJobRowMock(
         return slice.map((row) => ({ row_no: row.row_no }));
       },
     ),
-    deleteMany: jest.fn(
+    deleteMany: vi.fn(
       async (args: {
         where: {
           tenant_id: string;
@@ -336,12 +337,12 @@ function buildImportJobRowMock(
 
 function buildExternalIdMappingMock() {
   return {
-    updateMany: jest.fn(async () => {
+    updateMany: vi.fn(async () => {
       throw new Error(
         'external_id_mappings must not be updated during row purge',
       );
     }),
-    deleteMany: jest.fn(async () => {
+    deleteMany: vi.fn(async () => {
       throw new Error(
         'external_id_mappings must not be deleted during row purge',
       );
@@ -351,7 +352,7 @@ function buildExternalIdMappingMock() {
 
 function buildAuditLogMock() {
   return {
-    create: jest.fn(async (args: unknown) => ({ id: 'audit-1', args })),
+    create: vi.fn(async (args: unknown) => ({ id: 'audit-1', args })),
   };
 }
 

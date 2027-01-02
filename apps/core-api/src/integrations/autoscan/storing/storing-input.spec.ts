@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestError } from '../../../common/errors/application-errors.js';
 import { ScannerBusinessError } from '../scanner-errors.js';
 import { readPutAwayEntries, readStoringQuantity } from './storing-input.js';
@@ -9,7 +10,7 @@ describe('storing input', () => {
   });
 
   it.each(['0', '-1', 'abc', '', '1e3'])(
-    'refuses the quantity %p as a type-1 error',
+    'refuses the quantity %o as a type-1 error',
     (value) => {
       expect(() => readStoringQuantity({ Quantity: value })).toThrow(
         ScannerBusinessError,

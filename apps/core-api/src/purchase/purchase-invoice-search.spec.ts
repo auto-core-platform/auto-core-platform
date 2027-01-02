@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { purchaseInvoiceSearchConditions } from './purchase-invoice-search.js';
 
 const insensitive = (contains: string) => ({ contains, mode: 'insensitive' });

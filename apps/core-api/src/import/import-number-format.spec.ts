@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { ImportEntityType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -9,7 +10,7 @@ import type { ImportJobOptions } from './import.types.js';
 import { normalizePartRow } from './part-import.logic.js';
 import { normalizeSupplierPriceListRow } from './supplier-price-list-import.logic.js';
 
-const findMany = jest.fn();
+const findMany = vi.fn();
 const prisma = {
   customFieldDefinition: { findMany },
 } as unknown as PrismaService;

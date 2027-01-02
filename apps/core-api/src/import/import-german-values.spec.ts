@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   normalizeImportCountry,
   normalizeImportRimType,
@@ -52,7 +53,7 @@ describe('import German values (AUT-3481)', () => {
     [normalizeImportTyreStatus, 'Eingelagert', 'IN_STORAGE'],
     [normalizeImportTyreStatus, 'Ausgegeben', 'RETURNED'],
     [normalizeImportTyreStatus, 'IN_STORAGE', 'IN_STORAGE'],
-  ])('%p reads %s as %s', (normalize, raw, expected) => {
+  ])('%o reads %s as %s', (normalize, raw, expected) => {
     expect(normalize(raw)).toBe(expected);
   });
 

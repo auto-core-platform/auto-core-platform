@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   GoneException,
@@ -100,73 +101,73 @@ function versionRow(overrides: Record<string, unknown> = {}) {
 
 function build() {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
-    workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'order-1' }]),
+    workshopTask: { findMany: vi.fn().mockResolvedValue([]) },
     workshopOrder: {
-      findFirstOrThrow: jest.fn().mockResolvedValue({ status: 'INTAKE' }),
+      findFirstOrThrow: vi.fn().mockResolvedValue({ status: 'INTAKE' }),
     },
     workshopEstimateApprovalToken: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopEstimateVersion: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopEstimateApproval: {
-      create: jest.fn().mockResolvedValue({ id: 'approval-1' }),
+      create: vi.fn().mockResolvedValue({ id: 'approval-1' }),
     },
   };
   const prisma = {
-    $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) =>
+    $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) =>
       callback(tx),
     ),
     workshopEstimateVersion: {
-      findFirst: jest.fn().mockResolvedValue(versionRow()),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(versionRow()),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopEstimateApproval: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   };
   const lookup = {
-    findByTokenHash: jest.fn().mockResolvedValue(tokenRow()),
+    findByTokenHash: vi.fn().mockResolvedValue(tokenRow()),
   };
-  const tenantContext = { setPublicEstimateApprovalTenant: jest.fn() };
+  const tenantContext = { setPublicEstimateApprovalTenant: vi.fn() };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const domainEventStore = {
-    appendInTx: jest
+    appendInTx: vi
       .fn()
       .mockResolvedValue({ eventId: 'event-1', sequence: BigInt(1) }),
   };
   const estimateDecidedConsumer = {
-    processTenantBatch: jest.fn().mockResolvedValue(1),
+    processTenantBatch: vi.fn().mockResolvedValue(1),
   };
   const estimateDecidedConsumerWakeUps = {
-    isEnabled: jest.fn().mockReturnValue(false),
-    enqueueWakeUp: jest.fn(),
+    isEnabled: vi.fn().mockReturnValue(false),
+    enqueueWakeUp: vi.fn(),
   };
   const requestContext = asFake<RequestContextService>({
-    getTraceId: jest.fn().mockReturnValue('trace-approval-1'),
+    getTraceId: vi.fn().mockReturnValue('trace-approval-1'),
   });
   const mediaStorage = {
-    generateSignedReadUrl: jest
+    generateSignedReadUrl: vi
       .fn()
       .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
   };
   const estimateRealtime = {
-    emitVersion: jest.fn().mockResolvedValue(undefined),
+    emitVersion: vi.fn().mockResolvedValue(undefined),
   };
   const partialApprovals = {
-    applyInTx: jest.fn().mockResolvedValue(undefined),
+    applyInTx: vi.fn().mockResolvedValue(undefined),
   };
   const confirmations = {
-    queueInTx: jest
+    queueInTx: vi
       .fn()
       .mockResolvedValue({ id: 'outbox-1', recipientEmail: 'max@example.at' }),
-    wakeUp: jest.fn().mockResolvedValue(undefined),
+    wakeUp: vi.fn().mockResolvedValue(undefined),
   };
-  const pdfs = { getPdf: jest.fn().mockResolvedValue({ filename: 'kv.pdf' }) };
+  const pdfs = { getPdf: vi.fn().mockResolvedValue({ filename: 'kv.pdf' }) };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -996,7 +997,7 @@ describe('PublicEstimateApprovalService online order (AUT-3885)', () => {
   });
 
   it.each(['xx', 'Mustermann', 'Max M'])(
-    'WHEN the typed name is %p THEN the order is refused as incomplete',
+    'WHEN the typed name is %o THEN the order is refused as incomplete',
     async (name) => {
       const { service, tx } = build();
 
@@ -1150,8 +1151,8 @@ describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
     });
     const built = build();
     const staffTask = {
-      count: jest.fn().mockResolvedValue(asked),
-      create: jest.fn().mockResolvedValue({
+      count: vi.fn().mockResolvedValue(asked),
+      create: vi.fn().mockResolvedValue({
         id: 'task-1',
         status: 'OPEN',
         kind: 'TASK',
@@ -1162,15 +1163,15 @@ describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
     Object.assign(built.tx, {
       staffTask,
       tenantMember: {
-        findFirst: jest.fn(async ({ where }) => {
+        findFirst: vi.fn(async ({ where }) => {
           if (where.user_id === 'user-advisor') return advisorMember;
           return sender ? { id: sender } : null;
         }),
-        findMany: jest.fn().mockResolvedValue([advisorMember]),
+        findMany: vi.fn().mockResolvedValue([advisorMember]),
       },
       employee: {
-        findFirst: jest.fn().mockResolvedValue({ user_id: 'user-advisor' }),
-        findMany: jest.fn().mockResolvedValue([
+        findFirst: vi.fn().mockResolvedValue({ user_id: 'user-advisor' }),
+        findMany: vi.fn().mockResolvedValue([
           {
             user_id: 'user-advisor',
             is_active: true,
@@ -1179,17 +1180,17 @@ describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
         ]),
       },
       siteMembership: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ user_id: 'user-advisor', site_id: 'site-1' }]),
       },
       tenant: {
-        findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
-        findUnique: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+        findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
+        findUnique: vi.fn().mockResolvedValue({ default_locale: 'de' }),
       },
     });
     Object.assign(built.tx.workshopEstimateVersion, {
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         sent_by_user_id: 'user-1',
         estimate: {
           estimate_number: 'KV-2026-0001',

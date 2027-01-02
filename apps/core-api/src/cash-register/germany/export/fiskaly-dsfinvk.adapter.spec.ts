@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { createFakeDsfinvk } from './fiskaly-dsfinvk-fake.test-fixtures.js';
 import { FiskalyDsfinvkAdapter } from './fiskaly-dsfinvk.adapter.js';
 

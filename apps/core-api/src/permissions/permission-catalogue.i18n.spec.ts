@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { PERMISSION_CATALOGUE } from './permission-catalogue.js';
 
 const MAX_LABEL_LENGTH = 60;

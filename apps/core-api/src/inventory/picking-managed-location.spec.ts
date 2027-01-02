@@ -1,8 +1,9 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocationType } from '@prisma/client';
 import { assertManualBookingLocation } from './picking-managed-location.js';
 
 describe('assertManualBookingLocation (AUT-3136)', () => {
-  const findFirst = jest.fn();
+  const findFirst = vi.fn();
   const check = () =>
     assertManualBookingLocation(
       { storageLocation: { findFirst } } as never,
@@ -11,7 +12,7 @@ describe('assertManualBookingLocation (AUT-3136)', () => {
       ['site-1'],
     );
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('looks the location up in the tenant and the authorized sites only', async () => {
     findFirst.mockResolvedValue({ type: LocationType.bin });

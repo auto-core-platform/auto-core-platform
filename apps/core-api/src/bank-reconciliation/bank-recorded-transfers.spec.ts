@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { BankTransaction } from '@prisma/client';
 import {
@@ -32,7 +33,7 @@ describe('recordedTransferWhere', () => {
 
 describe('loadRecordedTransfers', () => {
   it('skips the lookup when the reference names no invoice', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
     const db = { payment: { findMany } } as never;
     await expect(
       loadRecordedTransfers(db, {
@@ -44,7 +45,7 @@ describe('loadRecordedTransfers', () => {
   });
 
   it('matches the amount and the named invoice, always with the tenant', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'p1',
         invoice_id: 'i1',
@@ -82,7 +83,7 @@ describe('hasRecordedTransferOfAmount', () => {
     [{ id: 'p1' }, true],
     [null, false],
   ])('reports %j as %s', async (row, expected) => {
-    const findFirst = jest.fn().mockResolvedValue(row);
+    const findFirst = vi.fn().mockResolvedValue(row);
     const db = { payment: { findFirst } } as never;
     await expect(
       hasRecordedTransferOfAmount(db, {
@@ -116,7 +117,7 @@ describe('findPaymentsWithRecordedTransfer (AUT-2924)', () => {
     available: over.available ?? amount,
     invoiceId: over.invoiceId,
   });
-  const find = (findMany: jest.Mock, payments: ReturnType<typeof payment>[]) =>
+  const find = (findMany: Mock, payments: ReturnType<typeof payment>[]) =>
     findPaymentsWithRecordedTransfer({ payment: { findMany } } as never, {
       tenantId: 't1',
       siteIds: ['s1'],
@@ -124,7 +125,7 @@ describe('findPaymentsWithRecordedTransfer (AUT-2924)', () => {
     });
 
   it('finds named and suggested invoices of all payments with one query', async () => {
-    const findMany = jest.fn().mockResolvedValue([row]);
+    const findMany = vi.fn().mockResolvedValue([row]);
 
     const found = await find(findMany, [
       payment('named', 'Zahlung RE-1'),
@@ -144,7 +145,7 @@ describe('findPaymentsWithRecordedTransfer (AUT-2924)', () => {
   });
 
   it('skips the query without a number or a suggestion', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
 
     await expect(find(findMany, [payment('a', 'Miete')])).resolves.toEqual(
       new Set(),

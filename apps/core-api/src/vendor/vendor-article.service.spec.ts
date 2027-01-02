@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { VendorArticleService } from './vendor-article.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -7,20 +8,20 @@ const DAY = new Date('2020-01-01T00:00:00Z');
 
 function harness() {
   const prisma = {
-    vendor: { findFirst: jest.fn().mockResolvedValue({ id: 'vendor-1' }) },
-    catalogItem: { findFirst: jest.fn().mockResolvedValue({ id: 'part-1' }) },
+    vendor: { findFirst: vi.fn().mockResolvedValue({ id: 'vendor-1' }) },
+    catalogItem: { findFirst: vi.fn().mockResolvedValue({ id: 'part-1' }) },
     vendorArticle: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
-      create: jest.fn().mockResolvedValue({ id: 'link-1' }),
-      update: jest.fn().mockResolvedValue({ id: 'link-1' }),
-      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      create: vi.fn().mockResolvedValue({ id: 'link-1' }),
+      update: vi.fn().mockResolvedValue({ id: 'link-1' }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const service = new VendorArticleService(
     prisma as unknown as PrismaService,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService,
   );
   return { prisma, service };

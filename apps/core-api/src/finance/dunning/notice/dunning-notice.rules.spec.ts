@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CustomerType, InvoiceStatus, Prisma } from '@prisma/client';
 import { generateDunningNoticeNumber } from './dunning-notice-number.helpers.js';
 import {
@@ -107,7 +108,7 @@ describe('dunning approval rules', () => {
   });
 
   it('numbers MA-{year}-NNNN from the counter of the notice day year', async () => {
-    const upsert = jest.fn().mockResolvedValue({ current: 7 });
+    const upsert = vi.fn().mockResolvedValue({ current: 7 });
     const tx = {
       dunningNoticeSequence: { upsert },
     } as unknown as Prisma.TransactionClient;

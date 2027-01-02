@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
@@ -20,11 +20,11 @@ function row(id: string, status = 'IN_STORAGE') {
 }
 
 function build(exact: unknown[] = [], partial: unknown[] = []) {
-  const findSets = jest
+  const findSets = vi
     .fn<(args: any) => Promise<unknown[]>>()
     .mockResolvedValueOnce(exact)
     .mockResolvedValueOnce(partial);
-  const findRacks = jest
+  const findRacks = vi
     .fn<(args: any) => Promise<unknown[]>>()
     .mockResolvedValue([]);
   const service = new TyreSetMechanicService(
@@ -32,7 +32,7 @@ function build(exact: unknown[] = [], partial: unknown[] = []) {
       tyreSet: { findMany: findSets },
       storageLocation: { findMany: findRacks },
       tyreSetPreparation: {
-        findMany: jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
+        findMany: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
       },
     } as unknown as PrismaService,
     {

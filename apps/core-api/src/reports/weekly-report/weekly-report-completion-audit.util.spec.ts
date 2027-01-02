@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { isWorkshopOrderStatusCompletionTransition } from './weekly-report-completion-audit.util.js';
 

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   createAgentProposalSpecHarness,
   createMockProposal,
@@ -13,8 +14,8 @@ describe('vehicle proposal decisions (AUT-614)', () => {
   it('writes no vehicle data when the proposal is rejected', async () => {
     const h = createAgentProposalSpecHarness();
     h.mockPrisma.vehicle = {
-      create: jest.fn(),
-      updateMany: jest.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
     } as never;
     h.mockPrisma.agentProposal.findFirst.mockResolvedValue(
       createMockProposal({
@@ -61,9 +62,9 @@ describe('vehicle proposal decisions (AUT-614)', () => {
       plate_normalized: 'W12345A',
     };
     h.mockPrisma.vehicle = {
-      create: jest.fn().mockResolvedValue(created),
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue(created),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
     } as never;
     h.mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
     h.mockPrisma.agentProposal.findFirst.mockResolvedValue(

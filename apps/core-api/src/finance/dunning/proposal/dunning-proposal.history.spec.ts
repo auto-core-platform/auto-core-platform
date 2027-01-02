@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { awaitsEarlierNotice } from './dunning-proposal.history.js';
 import { proposedLevel } from './dunning-proposal.rules.js';
 

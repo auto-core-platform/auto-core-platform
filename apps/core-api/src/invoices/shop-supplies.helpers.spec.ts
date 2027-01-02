@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, Prisma, ShopSuppliesBase } from '@prisma/client';
 import {
   computeShopSuppliesNet,
@@ -154,7 +155,7 @@ describe('loadShopSuppliesSettings', () => {
     loadShopSuppliesSettings(
       {
         site: {
-          findFirst: jest.fn().mockResolvedValue({ legal_entity: entity }),
+          findFirst: vi.fn().mockResolvedValue({ legal_entity: entity }),
         },
       } as never,
       'tenant-1',

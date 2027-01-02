@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import { McpRecordReadService } from './mcp-record-read.service.js';
@@ -18,7 +19,7 @@ describe('McpRecordReadService.getWorkshopOrder (AUT-4905)', () => {
   it('leaves out the further phone numbers of the customer', async () => {
     const unused = {} as never;
     const workshopIntake = {
-      findOne: jest.fn().mockResolvedValue({
+      findOne: vi.fn().mockResolvedValue({
         id: 'wo-1',
         customer: {
           id: CUSTOMER_ID,
@@ -57,13 +58,13 @@ describe('McpToolHandlerService workshop order reads', () => {
   };
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
-  let recordReads: { listWorkshopOrders: jest.Mock };
+  let agentActionLog: { record: Mock };
+  let recordReads: { listWorkshopOrders: Mock };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     recordReads = {
-      listWorkshopOrders: jest.fn().mockResolvedValue(emptyPage),
+      listWorkshopOrders: vi.fn().mockResolvedValue(emptyPage),
     };
     const unused = {} as never;
 

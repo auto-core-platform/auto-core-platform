@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { type ClassConstructor, plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { CreateBrandDto, UpdateBrandDto } from './brand.dto.js';

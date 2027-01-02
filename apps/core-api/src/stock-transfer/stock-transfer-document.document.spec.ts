@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
 import { code128Bars } from '../common/pdf/code128.js';
 import {

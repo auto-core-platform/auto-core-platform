@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   claimOrderTote,
   releaseEmptyOrderTote,
@@ -7,12 +7,12 @@ import {
 
 function buildTx(options: { staged?: number; claimed?: number } = {}) {
   const tx = {
-    $queryRaw: jest.fn(() => Promise.resolve([{ id: 'order-1' }])),
+    $queryRaw: vi.fn(() => Promise.resolve([{ id: 'order-1' }])),
     partsReservation: {
-      count: jest.fn(() => Promise.resolve(options.staged ?? 0)),
+      count: vi.fn(() => Promise.resolve(options.staged ?? 0)),
     },
     workshopOrder: {
-      updateMany: jest.fn((_args: unknown) =>
+      updateMany: vi.fn((_args: unknown) =>
         Promise.resolve({ count: options.claimed ?? 1 }),
       ),
     },

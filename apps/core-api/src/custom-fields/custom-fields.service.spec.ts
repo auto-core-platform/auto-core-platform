@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ForbiddenException,
   UnprocessableEntityException,
@@ -17,28 +18,28 @@ describe('CustomFieldsService', () => {
   function makeMocks(role: string = 'ADMIN') {
     const prisma = {
       tenant: {
-        findFirst: jest.fn().mockResolvedValue({ custom_fields_enabled: true }),
+        findFirst: vi.fn().mockResolvedValue({ custom_fields_enabled: true }),
       },
       customFieldDefinition: {
-        findMany: jest.fn().mockResolvedValue([]),
-        findFirst: jest.fn(),
-        count: jest.fn().mockResolvedValue(0),
-        aggregate: jest.fn().mockResolvedValue({ _max: { sort_order: null } }),
-        create: jest.fn().mockImplementation(async ({ data }) => ({
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn(),
+        count: vi.fn().mockResolvedValue(0),
+        aggregate: vi.fn().mockResolvedValue({ _max: { sort_order: null } }),
+        create: vi.fn().mockImplementation(async ({ data }) => ({
           id: 'def-1',
           ...data,
           createdAt: new Date(),
           updatedAt: new Date(),
         })),
-        update: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
+      $transaction: vi.fn().mockImplementation(async (fn) => fn(prisma)),
     };
 
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId,
         email: 'admin@example.com',
         role,
@@ -46,7 +47,7 @@ describe('CustomFieldsService', () => {
     };
 
     const auditService = {
-      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+      recordTenantMutation: vi.fn().mockResolvedValue(undefined),
     };
 
     const service = new CustomFieldsService(
@@ -342,9 +343,9 @@ describe('CustomFieldsService', () => {
   it('never rewrites stored values under a reserved key when a SELECT option is replaced', async () => {
     const { service, prisma } = makeMocks('ADMIN');
     const customer = {
-      count: jest.fn().mockResolvedValue(1),
-      findMany: jest.fn().mockResolvedValue([{ id: 'c-1' }]),
-      updateMany: jest.fn(),
+      count: vi.fn().mockResolvedValue(1),
+      findMany: vi.fn().mockResolvedValue([{ id: 'c-1' }]),
+      updateMany: vi.fn(),
     };
     Object.assign(prisma, { customer });
     const existing = {
@@ -504,8 +505,8 @@ describe('CustomFieldsService', () => {
     const { service, prisma } = makeMocks();
     const tx = {
       workshopOrder: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirst: jest.fn().mockResolvedValue({ custom_fields: { a: 'x' } }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ custom_fields: { a: 'x' } }),
       },
       customFieldDefinition: prisma.customFieldDefinition,
     };

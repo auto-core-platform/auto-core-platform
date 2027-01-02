@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiRootModule } from '../api-root.module.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
 import type { LegacyRole } from '../permissions/operation-types.js';
@@ -29,7 +29,7 @@ const HANDLER_NAMES = Object.keys(HANDLERS) as HandlerName[];
 function canActivate(role: string, handler: HandlerName): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(memberRow(role as LegacyRole)),
     },

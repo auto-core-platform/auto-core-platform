@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { ScopeContextSnapshotService } from '../../auth/scope-context/scope-context-snapshot.service.js';
 import type { SiteContextService } from '../../site/site-context.service.js';
@@ -5,16 +6,16 @@ import { GewaehrleistungDueCursorListService } from './gewaehrleistung-due-curso
 import type { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
 
 describe('GewaehrleistungDueCursorListService capped count', () => {
-  const findMany = jest.fn();
+  const findMany = vi.fn();
   const tx = { vehicleSale: { findMany } };
   const scopeContext = {
-    read: jest.fn(
+    read: vi.fn(
       (_header: unknown, _op: unknown, read: (s: unknown) => unknown) =>
         read({ tx, tenantId: 'tenant-a', siteId: 'wien' }),
     ),
   };
   const siteContext = {
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['wien', 'graz']),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['wien', 'graz']),
   };
   const service = new GewaehrleistungDueCursorListService(
     scopeContext as unknown as ScopeContextSnapshotService,
@@ -23,7 +24,7 @@ describe('GewaehrleistungDueCursorListService capped count', () => {
   );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
   });
 

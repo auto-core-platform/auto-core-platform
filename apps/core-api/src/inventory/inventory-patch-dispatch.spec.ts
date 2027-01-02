@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { InventoryPatchBodyPipe } from './inventory-patch-body.pipe.js';
 import { UpdateInventoryItemDto } from './dto/update-inventory-item.dto.js';

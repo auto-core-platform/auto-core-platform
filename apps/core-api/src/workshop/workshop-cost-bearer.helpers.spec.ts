@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import {
@@ -11,16 +12,16 @@ import {
 function txWith(flag: boolean | null, claim: unknown = null) {
   return {
     financeSettings: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           flag === null ? null : { split_invoicing_enabled: flag },
         ),
     },
-    warrantyClaim: { findFirst: jest.fn().mockResolvedValue(claim) },
+    warrantyClaim: { findFirst: vi.fn().mockResolvedValue(claim) },
   } as unknown as Prisma.TransactionClient & {
-    financeSettings: { findFirst: jest.Mock };
-    warrantyClaim: { findFirst: jest.Mock };
+    financeSettings: { findFirst: Mock };
+    warrantyClaim: { findFirst: Mock };
   };
 }
 
@@ -108,16 +109,16 @@ describe('workshop-cost-bearer.helpers', () => {
       assertTaskPayerChange(
         {
           workshopTask: {
-            findFirst: jest.fn().mockResolvedValue({
+            findFirst: vi.fn().mockResolvedValue({
               cost_bearer: CostBearer.CUSTOMER,
               payer_customer_id: null,
             }),
           },
           workshopTaskLineItem: {
-            findFirst: jest.fn().mockResolvedValue(paidLine),
+            findFirst: vi.fn().mockResolvedValue(paidLine),
           },
-          customer: { findFirst: jest.fn().mockResolvedValue({ id: 'maker' }) },
-          invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
+          customer: { findFirst: vi.fn().mockResolvedValue({ id: 'maker' }) },
+          invoiceItem: { findFirst: vi.fn().mockResolvedValue(null) },
         } as never,
         't',
         'task-1',

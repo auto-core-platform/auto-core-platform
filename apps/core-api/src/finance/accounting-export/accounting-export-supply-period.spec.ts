@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus, InvoiceTaxMode } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
@@ -120,12 +121,12 @@ async function loadRows({
   supply = ['2026-12-29', '2026-12-29'],
   creditNote,
 }: Fixture): Promise<AccountingExportBookingRow[]> {
-  const none = { findMany: jest.fn().mockResolvedValue([]) };
+  const none = { findMany: vi.fn().mockResolvedValue([]) };
   const day = (value: string) => new Date(`${value}T12:00:00Z`);
   const prisma = {
-    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
+    invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
     invoice: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'inv-1',
           invoice_number: 'RE-1',
@@ -140,7 +141,7 @@ async function loadRows({
       ]),
     },
     creditNote: {
-      findMany: jest.fn().mockResolvedValue(
+      findMany: vi.fn().mockResolvedValue(
         creditNote
           ? [
               {
@@ -168,7 +169,7 @@ async function loadRows({
     vehicleTradeInRevaluation: none,
     vehicleSale: none,
     vehicleLedgerEntry: none,
-    payment: { findMany: jest.fn().mockResolvedValue([]) },
+    payment: { findMany: vi.fn().mockResolvedValue([]) },
     purchaseInvoice: none,
     legalEntity: none,
     accountingExport: none,

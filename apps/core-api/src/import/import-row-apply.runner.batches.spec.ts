@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import {
   ImportEntityType,
@@ -94,13 +95,13 @@ function createBatchPrisma(totalRows: number) {
       status: jobStatus,
       totals_json: storedTotals(),
     }),
-    update: jest.fn(async (args: { data: Record<string, unknown> }) => ({
+    update: vi.fn(async (args: { data: Record<string, unknown> }) => ({
       id: 'job-1',
       status: ImportJobStatus.APPLIED,
       totals_json: args.data.totals_json,
     })),
   };
-  const importJobRow = { update: jest.fn() };
+  const importJobRow = { update: vi.fn() };
   const persistedRows = Array.from({ length: totalRows }, () => ({
     action: ImportRowAction.SKIP,
   }));
@@ -139,7 +140,7 @@ function createWorkerPrisma(worker: ImportJobWorkerState, totalRows: number) {
       action: ImportRowAction.ERROR,
     })),
   ];
-  const importJobRow = { update: jest.fn() };
+  const importJobRow = { update: vi.fn() };
   const importJob = {
     updateMany: async (args: { data: Record<string, unknown> }) => {
       if (args.data.totals_json) {
@@ -202,9 +203,9 @@ function createWorkerPrisma(worker: ImportJobWorkerState, totalRows: number) {
           status: jobStatus,
           totals_json: {},
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     },
   };
 }
@@ -330,13 +331,13 @@ describe('RowByRowApplyRunner batches and job state', () => {
           error: 0,
         },
       }),
-      update: jest.fn(async (args: { data: Record<string, unknown> }) => ({
+      update: vi.fn(async (args: { data: Record<string, unknown> }) => ({
         id: 'job-1',
         status: ImportJobStatus.APPLIED,
         totals_json: args.data.totals_json,
       })),
     };
-    const importJobRow = { update: jest.fn() };
+    const importJobRow = { update: vi.fn() };
     const prisma = {
       externalIdMapping: { findFirst: async () => null },
       $transaction: async (fn: (tx: unknown) => Promise<void>) =>
@@ -371,7 +372,7 @@ describe('RowByRowApplyRunner batches and job state', () => {
   });
 
   it('logs import.worker.batch_duration_ms for background batches', async () => {
-    const logSpy = jest
+    const logSpy = vi
       .spyOn(Logger.prototype, 'log')
       .mockImplementation(() => {});
     const jobRecord = {
@@ -393,10 +394,10 @@ describe('RowByRowApplyRunner batches and job state', () => {
       {
         importJob: {
           findFirst: async () => jobRecord,
-          update: jest.fn(),
+          update: vi.fn(),
         },
         externalIdMapping: { findFirst: async () => null },
-        importJobRow: { update: jest.fn() },
+        importJobRow: { update: vi.fn() },
       },
       { expectedRows: 1 },
     );
@@ -406,9 +407,9 @@ describe('RowByRowApplyRunner batches and job state', () => {
       importJob: {
         updateMany: async () => ({ count: 1 }),
         findFirst: async () => jobRecord,
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     };
     const runner = createRunner(prisma);
 
@@ -446,16 +447,16 @@ describe('RowByRowApplyRunner batches and job state', () => {
   });
 
   it('rethrows lease loss without marking the plan row as ERROR', async () => {
-    const rowUpdate = jest.fn();
+    const rowUpdate = vi.fn();
     const prisma = {
       externalIdMapping: { findFirst: async () => null },
       $transaction: async () => {
         throw new ImportWorkerLeaseLostError();
       },
       importJob: {
-        updateMany: jest.fn(),
-        findFirst: jest.fn(),
-        update: jest.fn(),
+        updateMany: vi.fn(),
+        findFirst: vi.fn(),
+        update: vi.fn(),
       },
       importJobRow: { update: rowUpdate },
     };
@@ -484,7 +485,7 @@ describe('RowByRowApplyRunner batches and job state', () => {
     const totalRows = 20;
     const worker = createWorker('lease-coalesce');
     const txCalls: unknown[] = [];
-    const importJobUpdate = jest.fn(
+    const importJobUpdate = vi.fn(
       async (args: { data: Record<string, unknown> }) => {
         if (
           args.data.options_json &&
@@ -545,7 +546,7 @@ describe('RowByRowApplyRunner batches and job state', () => {
           },
         }),
       },
-      auditLog: { create: jest.fn() },
+      auditLog: { create: vi.fn() },
     };
     const rows = makeSkipRows(totalRows).map((r) => ({
       ...r,

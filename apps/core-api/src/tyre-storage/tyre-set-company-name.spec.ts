@@ -1,12 +1,13 @@
+import { describe, expect, it, vi } from 'vitest';
 import { loadOwnerChangeNames } from './tyre-set-owner.js';
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
 
 describe('business customer names in tyre storage (AUT-4177)', () => {
   it('WHEN the reader lacks customer.read THEN sorting by customer follows no name', async () => {
-    const findMany = jest.fn().mockReturnValue([]);
+    const findMany = vi.fn().mockReturnValue([]);
     const prisma = {
-      tyreSet: { count: jest.fn().mockReturnValue(0), findMany },
-      $transaction: jest.fn((queries: unknown[]) => Promise.all(queries)),
+      tyreSet: { count: vi.fn().mockReturnValue(0), findMany },
+      $transaction: vi.fn((queries: unknown[]) => Promise.all(queries)),
     };
 
     await queryTyreSetsForList(
@@ -29,7 +30,7 @@ describe('business customer names in tyre storage (AUT-4177)', () => {
   it('WHEN a set changed hands between a company and a person THEN the history names the company first', async () => {
     const prisma = {
       customer: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'company',
             type: 'COMPANY',

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus, Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
   assertLinesNotBilled,
@@ -8,7 +8,7 @@ import { WorkshopPartLineActionsService } from './workshop-part-line-actions.ser
 import { repricedOrRemovedPartLineIds } from './workshop-task-line-items.helpers.js';
 
 describe('assertLinesNotBilled (AUT-4393)', () => {
-  const findFirst = jest.fn<(args: unknown) => Promise<unknown>>();
+  const findFirst = vi.fn<(args: unknown) => Promise<unknown>>();
   const tx = { invoiceItem: { findFirst } } as never;
 
   beforeEach(() => {
@@ -108,14 +108,14 @@ describe('repricedOrRemovedPartLineIds (AUT-4393)', () => {
 
 describe('WorkshopPartLineActionsService billed lines (AUT-4393)', () => {
   const tx = {
-    $queryRaw: jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
+    $queryRaw: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
     invoiceItem: {
-      findFirst: jest
+      findFirst: vi
         .fn<(...args: unknown[]) => Promise<unknown>>()
         .mockResolvedValue({ id: 'item-1' }),
     },
     workshopTaskLineItem: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
   };
   const service = new WorkshopPartLineActionsService(

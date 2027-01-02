@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { lockEmployeeAttendance } from './hr-attendance-lock.js';
 
 describe('lockEmployeeAttendance (AUT-3003)', () => {
   it('keys the lock by tenant and employee', async () => {
-    const executeRaw = jest.fn().mockResolvedValue(1);
+    const executeRaw = vi.fn().mockResolvedValue(1);
     const tx = {
       $executeRaw: executeRaw,
     } as unknown as Prisma.TransactionClient;

@@ -233,7 +233,7 @@ export function classifyChangedPaths(paths) {
  * most 36 jobs at the same time. Nobody waits for the run on main, so it takes the fewest. Every plan runs all tests of these jobs.
  * Backend lint needs two parts everywhere: the whole backend in one process runs out of memory (8 GB).
  */
-const SHARDS_PULL_REQUEST = { backend_e2e: 17, backend_unit: 5, backend_lint: 2, frontend_unit: 4 }
+const SHARDS_PULL_REQUEST = { backend_e2e: 17, backend_unit: 3, backend_lint: 2, frontend_unit: 4 }
 const SHARDS_MERGE_QUEUE = { backend_e2e: 6, backend_unit: 2, backend_lint: 2, frontend_unit: 2 }
 const SHARDS_ELSEWHERE = { backend_e2e: 4, backend_unit: 2, backend_lint: 2, frontend_unit: 2 }
 

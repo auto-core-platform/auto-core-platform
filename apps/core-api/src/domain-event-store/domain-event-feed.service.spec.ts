@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
@@ -30,7 +31,7 @@ it('lets the estimate consumer read only with its explicit tenant-bound worker p
       findFirst: async () => memberRow('ADMIN'),
     },
   } as never);
-  const query = jest.fn().mockResolvedValue({ rows: [] });
+  const query = vi.fn().mockResolvedValue({ rows: [] });
   const worker = {
     workerId: 'workshop-estimate-decided-consumer',
     serviceJobPolicy: 'workshop-estimate-decided' as const,
@@ -86,7 +87,7 @@ it('lets the estimate consumer read only with its explicit tenant-bound worker p
 
 describe('DomainEventFeedService.listFeed', () => {
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     getAuthenticatedUser: () => ({
       userId: 'member-1',
       email: '',
@@ -94,12 +95,12 @@ describe('DomainEventFeedService.listFeed', () => {
       role: 'ADMIN',
     }),
   };
-  const findMember = jest.fn().mockResolvedValue(memberRow('ADMIN'));
+  const findMember = vi.fn().mockResolvedValue(memberRow('ADMIN'));
   const permissions = new PermissionResolver({
     tenantMember: { findFirst: findMember },
   } as never);
   const siteContext = {
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   };
 
   it('refuses feed access when the current membership lacks the read permission', async () => {
@@ -116,8 +117,8 @@ describe('DomainEventFeedService.listFeed', () => {
 
   it('returns an empty page when the caller has no authorized sites', async () => {
     siteContext.listAuthorizedSiteIds.mockResolvedValueOnce([]);
-    const prisma = { domainEvent: { findFirst: jest.fn() } };
-    const queryPool = { query: jest.fn() };
+    const prisma = { domainEvent: { findFirst: vi.fn() } };
+    const queryPool = { query: vi.fn() };
     const service = new DomainEventFeedService(
       prisma as never,
       tenantContext as never,
@@ -134,10 +135,10 @@ describe('DomainEventFeedService.listFeed', () => {
   it('rejects a cursor that does not anchor in the tenant', async () => {
     const prisma = {
       domainEvent: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     };
-    const queryPool = { query: jest.fn() };
+    const queryPool = { query: vi.fn() };
     const service = new DomainEventFeedService(
       prisma as never,
       tenantContext as never,
@@ -159,10 +160,10 @@ describe('DomainEventFeedService.listFeed', () => {
   it('rejects a cursor anchored on a site the caller cannot access', async () => {
     const prisma = {
       domainEvent: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     };
-    const queryPool = { query: jest.fn() };
+    const queryPool = { query: vi.fn() };
     const service = new DomainEventFeedService(
       prisma as never,
       tenantContext as never,
@@ -195,10 +196,10 @@ describe('DomainEventFeedService.listFeed', () => {
     ];
     const prisma = {
       domainEvent: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
     };
-    const queryPool = { query: jest.fn().mockResolvedValue({ rows }) };
+    const queryPool = { query: vi.fn().mockResolvedValue({ rows }) };
     const service = new DomainEventFeedService(
       prisma as never,
       tenantContext as never,
@@ -221,14 +222,14 @@ describe('DomainEventFeedService.listFeed', () => {
     const anchor = rows[0];
     const prisma = {
       domainEvent: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: anchor.id,
           sequence: anchor.sequence,
         }),
       },
     };
     const queryPool = {
-      query: jest.fn().mockResolvedValue({ rows: [rows[1]] }),
+      query: vi.fn().mockResolvedValue({ rows: [rows[1]] }),
     };
     const service = new DomainEventFeedService(
       prisma as never,
@@ -263,10 +264,10 @@ describe('DomainEventFeedService.listFeed', () => {
     ];
     const prisma = {
       domainEvent: {
-        findFirst: jest.fn(),
+        findFirst: vi.fn(),
       },
     };
-    const queryPool = { query: jest.fn().mockResolvedValue({ rows }) };
+    const queryPool = { query: vi.fn().mockResolvedValue({ rows }) };
     const service = new DomainEventFeedService(
       prisma as never,
       tenantContext as never,

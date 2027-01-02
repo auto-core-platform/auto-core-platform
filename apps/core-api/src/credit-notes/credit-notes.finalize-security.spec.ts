@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
@@ -18,22 +19,22 @@ describe('Credit notes security checks (S21, S34)', () => {
   ) {
     const prisma = {
       creditNote: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       user: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'user-db-1' }),
+        findUnique: vi.fn().mockResolvedValue({ id: 'user-db-1' }),
       },
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       ...prismaOverrides,
     } as unknown as PrismaService;
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'user-1',
         tenantId: 'tenant-1',
         role,
@@ -60,7 +61,7 @@ describe('Credit notes security checks (S21, S34)', () => {
   });
 
   it('S21: rejects finalizing a missing or foreign-site credit note before idempotency replay', async () => {
-    const findFirst = jest.fn().mockImplementation(async (args) => {
+    const findFirst = vi.fn().mockImplementation(async (args) => {
       if (args.where.id === 'cn-site-b') {
         return {
           id: 'cn-site-b',
@@ -75,7 +76,7 @@ describe('Credit notes security checks (S21, S34)', () => {
     });
     const { service, prisma } = makeService('ACCOUNTING', {
       creditNote: { findFirst },
-      siteMembership: { findFirst: jest.fn().mockResolvedValue(null) },
+      siteMembership: { findFirst: vi.fn().mockResolvedValue(null) },
     });
 
     await expect(service.finalize('cn-missing', dto)).rejects.toThrow(
@@ -86,13 +87,13 @@ describe('Credit notes security checks (S21, S34)', () => {
     );
 
     const idemCalls = (
-      prisma.creditNote.findFirst as jest.Mock
+      prisma.creditNote.findFirst as Mock
     ).mock.calls.filter(([args]) => Boolean(args.where.idempotency_key));
     expect(idemCalls).toHaveLength(0);
   });
 
   it('S21: rejects idempotency key collision belonging to an unauthorized site with 403 instead of 409', async () => {
-    const findFirst = jest.fn().mockImplementation(async (args) => {
+    const findFirst = vi.fn().mockImplementation(async (args) => {
       if (args.where.id === 'cn-site-a') {
         return {
           id: 'cn-site-a',
@@ -114,7 +115,7 @@ describe('Credit notes security checks (S21, S34)', () => {
       }
       return null;
     });
-    const siteMembershipFindFirst = jest
+    const siteMembershipFindFirst = vi
       .fn()
       .mockImplementation(async (args) =>
         args.where.site_id === 'site-a' ? { id: 'sm-1' } : null,
@@ -130,14 +131,14 @@ describe('Credit notes security checks (S21, S34)', () => {
   });
 
   it('S34: blocks DEMO role in CreditNotesController.getPdf before calling eInvoiceArchive.legalPdf', async () => {
-    const legalPdf = jest.fn().mockResolvedValue({
+    const legalPdf = vi.fn().mockResolvedValue({
       filename: 'cn.pdf',
       contentType: 'application/pdf',
       contentLength: 4,
       stream: null,
     });
     const tenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         userId: 'demo-1',
         tenantId: 'tenant-1',
         role: 'DEMO',

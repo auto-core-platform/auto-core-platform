@@ -1,5 +1,5 @@
 import { ImportJobStatus, ImportRowAction, type Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   planCustomerDryRunRow,
@@ -285,8 +285,8 @@ describe('applySameCustomerChoices (AUT-3476)', () => {
   };
 
   async function run(options: Parameters<typeof applySameCustomerChoices>[3]) {
-    const updateMany = jest.fn<(args: unknown) => Promise<unknown>>();
-    const findMany = jest
+    const updateMany = vi.fn<(args: unknown) => Promise<unknown>>();
+    const findMany = vi
       .fn<(args: unknown) => Promise<unknown>>()
       .mockResolvedValue([stored]);
     await applySameCustomerChoices(
@@ -345,20 +345,20 @@ describe('same-customer choices and the apply lock (AUT-3476)', () => {
   async function lock(status: ImportJobStatus, lockedRows: number) {
     const tx = {
       importJob: {
-        findFirst: jest
+        findFirst: vi
           .fn<() => Promise<unknown>>()
           .mockResolvedValue({ status, options_json: {}, updatedAt: null }),
-        updateMany: jest
+        updateMany: vi
           .fn<() => Promise<unknown>>()
           .mockResolvedValue({ count: lockedRows }),
       },
       // Stops the lock transaction right after the hook.
-      $queryRaw: jest.fn<() => Promise<never>>().mockRejectedValue(new Error()),
-      $executeRaw: jest
+      $queryRaw: vi.fn<() => Promise<never>>().mockRejectedValue(new Error()),
+      $executeRaw: vi
         .fn<() => Promise<never>>()
         .mockRejectedValue(new Error()),
     };
-    const onDryRunLocked = jest.fn<() => Promise<void>>();
+    const onDryRunLocked = vi.fn<() => Promise<void>>();
     await lockForBackgroundApply(
       {
         $transaction: (work: (client: unknown) => unknown) => work(tx),

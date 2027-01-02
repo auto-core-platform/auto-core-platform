@@ -1,15 +1,16 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedDemoVehicleTradeInExample } from './vehicle-trade-in-demo.fixture.js';
 
 describe('seedDemoVehicleTradeInExample', () => {
   it('creates the stock vehicle with a nested PURCHASE ledger entry without tenant_id', async () => {
     const tx = {
-      vehicle: { create: jest.fn().mockResolvedValue({ id: 'vehicle-1' }) },
-      vehiclePurchase: { create: jest.fn().mockResolvedValue({ id: 'purchase-1' }) },
-      vehicleSale: { create: jest.fn().mockResolvedValue({ id: 'sale-1' }) },
+      vehicle: { create: vi.fn().mockResolvedValue({ id: 'vehicle-1' }) },
+      vehiclePurchase: { create: vi.fn().mockResolvedValue({ id: 'purchase-1' }) },
+      vehicleSale: { create: vi.fn().mockResolvedValue({ id: 'sale-1' }) },
     };
     const prisma = {
-      customer: { create: jest.fn().mockResolvedValue({ id: 'customer-1' }) },
-      $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<void>) => fn(tx)),
+      customer: { create: vi.fn().mockResolvedValue({ id: 'customer-1' }) },
+      $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<void>) => fn(tx)),
     } as any;
     const foundation = {
       defaultTenant: { id: 'tenant-1' },

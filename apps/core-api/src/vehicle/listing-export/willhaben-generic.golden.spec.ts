@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { willhabenGenericGoldenInput } from './fixtures/willhaben-generic-golden.fixture.js';
 import { sha256Buffer } from './listing-export-zip.js';
 import {

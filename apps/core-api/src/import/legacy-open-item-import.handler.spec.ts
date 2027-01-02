@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction, Prisma } from '@prisma/client';
 import { ImportWorkerOrchestration } from './import-worker-orchestration.js';
 import { LegacyOpenItemImportHandler } from './legacy-open-item-import.handler.js';
@@ -8,10 +9,10 @@ function build(
   errorRows: { row_no: number; entity_id: null; errors_json: unknown }[] = [],
   replacement: { rows?: unknown[]; documents?: unknown[] } = {},
 ) {
-  const rowFind = jest
+  const rowFind = vi
     .fn()
     .mockResolvedValue(fileRow ? { normalized_json: fileRow } : null);
-  const runFind = jest.fn().mockResolvedValue(
+  const runFind = vi.fn().mockResolvedValue(
     currentRuns.map((run) => ({
       legal_entity_id: run.legal_entity_id,
       manifest_json: { open_items_as_of: run.day },
@@ -21,7 +22,7 @@ function build(
     importJobRow: {
       findFirst: rowFind,
       // The error-row check asks for one action, the comparison for a set of them.
-      findMany: jest.fn(({ where }: { where: { action: unknown } }) =>
+      findMany: vi.fn(({ where }: { where: { action: unknown } }) =>
         Promise.resolve(
           where.action === ImportRowAction.ERROR
             ? errorRows
@@ -30,13 +31,13 @@ function build(
       ),
     },
     legacyDocument: {
-      findMany: jest.fn().mockResolvedValue(replacement.documents ?? []),
+      findMany: vi.fn().mockResolvedValue(replacement.documents ?? []),
     },
     importJob: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: 'job-1', source_system: 'synthetic' }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     migrationRun: { findMany: runFind },
   };
@@ -44,7 +45,7 @@ function build(
     prisma as never,
     {} as never,
     {} as never,
-    { emitEntityUpdated: jest.fn() },
+    { emitEntityUpdated: vi.fn() },
   );
   return { handler, rowFind, runFind, prisma };
 }
@@ -255,15 +256,15 @@ describe('LegacyOpenItemImportHandler snapshot replacement', () => {
     });
     await handler.prepareApply({ tenantId: 't1', job, effectiveOptions: {} });
     const jobStore = {
-      findJob: jest.fn().mockResolvedValue({
+      findJob: vi.fn().mockResolvedValue({
         ...job,
         entity_type: 'LEGACY_OPEN_ITEM',
         options_json: { worker: { phase: 'apply', lease_token: 'lease' } },
         totals_json: { ...totals },
       }),
-      findApplyRowsAfterApplySeq: jest.fn().mockResolvedValue([]),
-      maxApplySeq: jest.fn().mockResolvedValue(120),
-      countApplyRows: jest.fn().mockResolvedValue(120),
+      findApplyRowsAfterApplySeq: vi.fn().mockResolvedValue([]),
+      maxApplySeq: vi.fn().mockResolvedValue(120),
+      countApplyRows: vi.fn().mockResolvedValue(120),
     };
     const orchestration = new ImportWorkerOrchestration({
       jobStore,
@@ -328,19 +329,19 @@ describe('LegacyOpenItemImportHandler.apply realtime signal (AUT-2985)', () => {
     const order: string[] = [];
     const prisma = {
       importJob: {
-        findFirst: jest.fn().mockResolvedValue({ migration_run_id: 'run-1' }),
+        findFirst: vi.fn().mockResolvedValue({ migration_run_id: 'run-1' }),
       },
-      importJobRow: { count: jest.fn().mockResolvedValue(failedRows) },
-      $transaction: jest.fn(async () => {
+      importJobRow: { count: vi.fn().mockResolvedValue(failedRows) },
+      $transaction: vi.fn(async () => {
         order.push('commit');
         return publishedNow ? { asOf: '2026-12-18' } : null;
       }),
     };
-    const emit = jest.fn(() => order.push('emit'));
+    const emit = vi.fn(() => order.push('emit'));
     const handler = new LegacyOpenItemImportHandler(
       prisma as never,
       {} as never,
-      { run: jest.fn().mockResolvedValue({ status }) } as never,
+      { run: vi.fn().mockResolvedValue({ status }) } as never,
       { emitEntityUpdated: emit },
     );
     const apply = handler.apply({

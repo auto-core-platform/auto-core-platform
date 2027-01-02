@@ -1,14 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { getExplicitSiteId } from '../../common/services/explicit-site.storage.js';
 import { SalesOrderPartsService } from './sales-order-parts.service.js';
 
 function setup(order: { site_id: string } | null) {
-  const findFirst = jest
+  const findFirst = vi
     .fn<(args: object) => Promise<{ site_id: string } | null>>()
     .mockResolvedValue(order);
   const searchedAt: Array<string | undefined> = [];
-  const findAll = jest.fn<(params: object) => Promise<object>>(() => {
+  const findAll = vi.fn<(params: object) => Promise<object>>(() => {
     searchedAt.push(getExplicitSiteId());
     return Promise.resolve({ data: [] });
   });

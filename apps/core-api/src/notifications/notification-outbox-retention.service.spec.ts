@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
 import {
   NOTIFICATION_BODY_RETENTION_MS,
@@ -8,15 +9,15 @@ describe('NotificationOutboxRetentionService', () => {
   it('purges bodies on any instance, since the purge sends nothing', async () => {
     const prisma = {
       notificationOutbox: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
     };
     const systemPrisma = {
-      tenant: { findMany: jest.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
+      tenant: { findMany: vi.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
       ...cronJobLockTestStub(),
     };
     const requestContext = {
-      runAsWorker: jest.fn((_t: string, run: () => unknown) => run()),
+      runAsWorker: vi.fn((_t: string, run: () => unknown) => run()),
     };
     const service = new NotificationOutboxRetentionService(
       prisma as never,
@@ -32,15 +33,15 @@ describe('NotificationOutboxRetentionService', () => {
   it('clears bodies of terminal rows older than the retention window, per tenant', async () => {
     const prisma = {
       notificationOutbox: {
-        updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 2 }),
       },
     };
     const systemPrisma = {
-      tenant: { findMany: jest.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
+      tenant: { findMany: vi.fn().mockResolvedValue([{ id: 'tenant-1' }]) },
       ...cronJobLockTestStub(),
     };
     const requestContext = {
-      runAsWorker: jest.fn((_t: string, run: () => unknown) => run()),
+      runAsWorker: vi.fn((_t: string, run: () => unknown) => run()),
     };
     const service = new NotificationOutboxRetentionService(
       prisma as never,

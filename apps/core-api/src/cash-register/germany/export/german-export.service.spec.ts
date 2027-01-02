@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
 import type { SiteContextService } from '../../../site/site-context.service.js';
@@ -5,30 +6,30 @@ import { GermanExportService } from './german-export.service.js';
 
 describe('GermanExportService DSFinV-K scope (S25)', () => {
   function setup(authorizedSiteIds: string[]) {
-    const findFirstArchive = jest.fn().mockResolvedValue(null);
-    const findManyArchive = jest.fn().mockResolvedValue([]);
+    const findFirstArchive = vi.fn().mockResolvedValue(null);
+    const findManyArchive = vi.fn().mockResolvedValue([]);
     const prisma = {
       site: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ id: 'site-a' }, { id: 'site-b' }]),
       },
-      cashClosing: { findMany: jest.fn().mockResolvedValue([]) },
+      cashClosing: { findMany: vi.fn().mockResolvedValue([]) },
       germanRegisterArchive: {
         findFirst: findFirstArchive,
         findMany: findManyArchive,
       },
     } as unknown as PrismaService;
     const sites = {
-      loadSite: jest.fn().mockResolvedValue({
+      loadSite: vi.fn().mockResolvedValue({
         tenantId: 'tenant-1',
         site: { id: 'site-a', legal_entity_id: 'le-1' },
       }),
     };
-    const actors = { currentUserId: jest.fn().mockResolvedValue('user-1') };
-    const archives = { requestPeriod: jest.fn().mockResolvedValue(undefined) };
+    const actors = { currentUserId: vi.fn().mockResolvedValue('user-1') };
+    const archives = { requestPeriod: vi.fn().mockResolvedValue(undefined) };
     const siteContext = {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(authorizedSiteIds),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(authorizedSiteIds),
     } as unknown as SiteContextService;
     const service = new GermanExportService(
       prisma,

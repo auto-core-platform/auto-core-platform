@@ -1,6 +1,6 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants.js';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { TradeInRevaluationController } from '../vehicle-stock/trade-in-revaluation/trade-in-revaluation.controller.js';
 import { VehicleSaleController } from '../vehicle-stock/vehicle-sale.controller.js';
 import { VehicleMediaController } from '../vehicle-stock/vehicle-media/vehicle-media.controller.js';
@@ -80,7 +80,7 @@ describe('vehicle sale, listing and media permission guard (AUT-2354)', () => {
     VehicleSaleController,
     VehicleListingController,
     VehicleMediaController,
-  ])('guards %p with PermissionGuard', (controller) => {
+  ])('guards %o with PermissionGuard', (controller) => {
     const guards = Reflect.getMetadata(
       GUARDS_METADATA,
       controller,
@@ -88,14 +88,14 @@ describe('vehicle sale, listing and media permission guard (AUT-2354)', () => {
     expect(guards).toContain(PermissionGuard);
   });
 
-  it.each(WRITES)('refuses ACCOUNTING on %p.%s with 403', async (c, h) => {
+  it.each(WRITES)('refuses ACCOUNTING on %o.%s with 403', async (c, h) => {
     const { ctx } = routeOf([c, h], 'POST');
     await expect(guardFor('ACCOUNTING').canActivate(ctx)).rejects.toThrow(
       ForbiddenException,
     );
   });
 
-  it.each(WRITES)('keeps SALES and ADMIN on %p.%s', async (c, h) => {
+  it.each(WRITES)('keeps SALES and ADMIN on %o.%s', async (c, h) => {
     for (const role of ['SALES', 'ADMIN']) {
       const { ctx } = routeOf([c, h], 'POST');
       await expect(guardFor(role).canActivate(ctx)).resolves.toBe(true);
@@ -125,12 +125,12 @@ describe('vehicle sale, listing and media permission guard (AUT-2354)', () => {
     );
   });
 
-  it.each(READS)('keeps ACCOUNTING read on %p.%s', async (c, h) => {
+  it.each(READS)('keeps ACCOUNTING read on %o.%s', async (c, h) => {
     const { ctx } = routeOf([c, h], 'GET');
     await expect(guardFor('ACCOUNTING').canActivate(ctx)).resolves.toBe(true);
   });
 
-  it.each(READS)('refuses TECH on %p.%s with 403', async (c, h) => {
+  it.each(READS)('refuses TECH on %o.%s with 403', async (c, h) => {
     const { ctx } = routeOf([c, h], 'GET');
     await expect(guardFor('TECH').canActivate(ctx)).rejects.toThrow(
       ForbiddenException,

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction, type Prisma } from '@prisma/client';
 import { computeDryRunTotals } from './import-totals.util.js';
 import { applySupplierImportRow } from './supplier-price-list-import.apply.js';
@@ -107,7 +107,7 @@ describe('supplier price list: main supplier of a part', () => {
   });
 
   it('WHEN one offer-only row is applied alone THEN the part is not updated and the history row has no prices', async () => {
-    const fn = () => jest.fn<(args?: unknown) => Promise<unknown>>();
+    const fn = () => vi.fn<(args?: unknown) => Promise<unknown>>();
     const tx = {
       catalogItem: {
         findFirst: fn().mockResolvedValue(ITEM),

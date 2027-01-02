@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -127,38 +128,38 @@ function storedFromUpdate(data: Record<string, unknown>) {
 }
 
 function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
-  const emptyLookup = () => ({ findFirst: jest.fn().mockResolvedValue(null) });
+  const emptyLookup = () => ({ findFirst: vi.fn().mockResolvedValue(null) });
   const contractModels = {
     vehiclePurchase: emptyLookup(),
     vehicleDeposit: emptyLookup(),
     vehicleInspectionRecord: emptyLookup(),
   };
   const vehicleSale = {
-    findFirst: jest.fn().mockResolvedValue(sale),
-    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    findFirst: vi.fn().mockResolvedValue(sale),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const tx = {
-    documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
+    documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
   };
   const prisma = {
     client: {
       vehicleSale,
       ...contractModels,
       tenant: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ default_locale: 'de' as const }),
       },
     },
-    $transaction: jest.fn((callback: (txClient: typeof tx) => unknown) =>
+    $transaction: vi.fn((callback: (txClient: typeof tx) => unknown) =>
       callback(tx),
     ),
   };
   const renderer = {
-    render: jest.fn().mockResolvedValue(PDF_BYTES),
+    render: vi.fn().mockResolvedValue(PDF_BYTES),
   };
   const storage = {
-    publishImmutableObject: jest.fn(
+    publishImmutableObject: vi.fn(
       async (params: {
         key: string;
         customMetadata: Record<string, string>;
@@ -170,8 +171,8 @@ function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
         customMetadata: { ...params.customMetadata, pdf_sha256: PDF_SHA256 },
       }),
     ),
-    readImmutableObjectByKey: jest.fn(),
-    readImmutableObjectGeneration: jest.fn(
+    readImmutableObjectByKey: vi.fn(),
+    readImmutableObjectGeneration: vi.fn(
       async (params: {
         bucket: string;
         key: string;
@@ -189,17 +190,17 @@ function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
     ),
   };
   const cloudTasks = {
-    isEnabled: jest.fn().mockReturnValue(options.cloudTasks ?? false),
-    enqueuePdfGeneration: jest.fn().mockResolvedValue({ taskId: 'task-1' }),
+    isEnabled: vi.fn().mockReturnValue(options.cloudTasks ?? false),
+    enqueuePdfGeneration: vi.fn().mockResolvedValue({ taskId: 'task-1' }),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
   };
   const siteContext = {
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue([SITE_ID]),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue([SITE_ID]),
   };
   const effectiveCapabilities = {
-    resolve: jest.fn().mockResolvedValue({
+    resolve: vi.fn().mockResolvedValue({
       kaufvertragAt: true,
       nova: true,
       pickerl57a: true,

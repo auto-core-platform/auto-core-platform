@@ -1,17 +1,18 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomerContactHintService } from '../../customer-consent/customer-contact-hint.service.js';
 import type { CustomerConsentService } from '../../customer-consent/customer-consent.service.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
 
 describe('GewaehrleistungDueContactService', () => {
-  const loadPhoneContactStateBySite = jest.fn();
-  const loadHints = jest.fn();
+  const loadPhoneContactStateBySite = vi.fn();
+  const loadHints = vi.fn();
   const service = new GewaehrleistungDueContactService(
     { loadPhoneContactStateBySite } as unknown as CustomerConsentService,
     { loadHints } as unknown as CustomerContactHintService,
   );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     loadHints.mockResolvedValue([]);
   });
 

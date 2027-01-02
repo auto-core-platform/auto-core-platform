@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isImportWorkerContentionError } from './import-worker.errors.js';
 import { classifyImportApplyError } from './import-apply.errors.js';
 import { isRetryableImportWorkerError } from './import-worker-retry.js';

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { SignatureSubjectHandlerRegistry } from './signature-subject-handler.js';
 import { SignatureRequestService } from './signature-request.service.js';
@@ -24,7 +25,7 @@ function setup(
   const { transitions, domainEvents } = createTransitionHarness(
     SignatureTransitionService,
   );
-  const tasks = { enqueue: jest.fn().mockResolvedValue(true) };
+  const tasks = { enqueue: vi.fn().mockResolvedValue(true) };
   const service = new SignatureRequestService(
     db.prisma as never,
     transitions,
@@ -48,7 +49,7 @@ const input = {
 
 describe('SignatureRequestService', () => {
   beforeEach(() => freezeClock());
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('creates a PREPARING request whose folder id is its lower-case UUID, then wakes the dispatch', async () => {
     const { db, tasks, service } = setup();
@@ -163,7 +164,7 @@ describe('SignatureRequestService.retryFailed', () => {
       requests: [makeRequest({ status, last_error_type: 'PROVIDER_REJECTED' })],
     });
     const { transitions } = createTransitionHarness(SignatureTransitionService);
-    const tasks = { enqueue: jest.fn().mockResolvedValue(true) };
+    const tasks = { enqueue: vi.fn().mockResolvedValue(true) };
     const service = new SignatureRequestService(
       db.prisma as never,
       transitions,

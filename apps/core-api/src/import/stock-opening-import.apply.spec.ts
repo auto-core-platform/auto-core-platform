@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   AuditLogAction,
   ImportRowAction,
@@ -22,19 +23,19 @@ const payload = {
 
 function setup(posted: string | null, overrides: Record<string, unknown> = {}) {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     inventoryTransaction: {
-      count: jest.fn().mockResolvedValue(0),
-      findMany: jest.fn().mockResolvedValue([]),
-      aggregate: jest.fn().mockResolvedValue({
+      count: vi.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+      aggregate: vi.fn().mockResolvedValue({
         _sum: { quantity: posted === null ? null : new Prisma.Decimal(posted) },
         _min: { seq: posted === null ? null : 5n },
       }),
     },
-    site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
+    site: { findFirst: vi.fn().mockResolvedValue({ id: 'site-1' }) },
     storageLocation: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({
         id: 'loc-new',
         code: 'NEW',
         name: 'NEW',
@@ -42,15 +43,15 @@ function setup(posted: string | null, overrides: Record<string, unknown> = {}) {
       }),
     },
     externalIdMapping: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockResolvedValue({}),
-      upsert: jest.fn().mockResolvedValue({}),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({}),
+      upsert: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    importJobRow: { update: jest.fn().mockResolvedValue({}) },
+    importJobRow: { update: vi.fn().mockResolvedValue({}) },
   };
-  const ledger = { recordTransactions: jest.fn().mockResolvedValue(undefined) };
-  const audit = { writeEntityAudit: jest.fn().mockResolvedValue(undefined) };
+  const ledger = { recordTransactions: vi.fn().mockResolvedValue(undefined) };
+  const audit = { writeEntityAudit: vi.fn().mockResolvedValue(undefined) };
   const ctx = {
     tenantId: 'tenant-1',
     job: { id: 'job-1', source_system: 'legacy', options_json: {} },

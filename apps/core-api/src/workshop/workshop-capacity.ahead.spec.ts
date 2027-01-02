@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { dayAhead } from './workshop-capacity.ahead.js';
 import {
@@ -258,7 +259,7 @@ describe("AUT-3837: today's free hours start now", () => {
     ['12:00', 2.5],
     ['16:00', 0.5],
   ])(
-    'WHEN it is %s THEN a mechanic with a 50 %% share has %s h free',
+    'WHEN it is %s THEN a mechanic with a 50 % share has %s h free',
     (time, free) => {
       const result = figures(week(at(time)), [], [apprentice()]);
 
@@ -287,7 +288,7 @@ describe("AUT-3837: today's free hours start now", () => {
     ['09:30', 1.38],
     ['12:15', 0],
   ])(
-    'WHEN it is %s THEN a 50 %% share with afternoon leave has %s h free',
+    'WHEN it is %s THEN a 50 % share with afternoon leave has %s h free',
     (time, free) => {
       const onLeave = apprentice({
         leaves: [{ startOn: TODAY, endOn: TODAY, dayPart: 'AFTERNOON' }],

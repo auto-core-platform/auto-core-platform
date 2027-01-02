@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Prisma, type BankTransaction } from '@prisma/client';
 import { BankPayableService } from './bank-payable.service.js';
 

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { computeSellerReadiness } from '../../site/legal-entity-readiness.js';
 import { DEFAULT_WORKSHOP_DEMO_SELLER_FIELDS } from './demo-legal-entity-seller.fixture.js';
 import { seedTenantFoundation } from './tenant-foundation.fixture.js';
@@ -6,14 +7,14 @@ describe('tenant-foundation.fixture', () => {
   it('creates tenant, legal entity, MAIN/GRZ sites, and system storage locations', async () => {
     const mockPrisma: any = {
       tenant: {
-        upsert: jest.fn().mockResolvedValue({
+        upsert: vi.fn().mockResolvedValue({
           id: 'tenant-1',
           name: 'Default Workshop',
           slug: 'default-workshop',
         }),
       },
       legalEntity: {
-        create: jest.fn().mockResolvedValue({
+        create: vi.fn().mockResolvedValue({
           id: 'le-1',
           tenant_id: 'tenant-1',
           name: 'Default Workshop',
@@ -23,7 +24,7 @@ describe('tenant-foundation.fixture', () => {
         }),
       },
       site: {
-        create: jest
+        create: vi
           .fn()
           .mockResolvedValueOnce({
             id: 'site-main',
@@ -49,8 +50,8 @@ describe('tenant-foundation.fixture', () => {
           }),
       },
       storageLocation: {
-        createMany: jest.fn().mockResolvedValue({ count: 2 }),
-        findMany: jest.fn().mockResolvedValue([
+        createMany: vi.fn().mockResolvedValue({ count: 2 }),
+        findMany: vi.fn().mockResolvedValue([
           { id: 'loc-1', code: 'TRANSIT' },
           { id: 'loc-2', code: 'LOT' },
         ]),

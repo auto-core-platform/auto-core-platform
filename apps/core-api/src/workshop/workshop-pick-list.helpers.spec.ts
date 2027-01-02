@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -8,8 +9,8 @@ import {
 } from './workshop-pick-list.helpers.js';
 
 function makePrisma(rows: unknown[] = [], count = rows.length) {
-  const findMany = jest.fn().mockResolvedValue(rows);
-  const countFn = jest.fn().mockResolvedValue(count);
+  const findMany = vi.fn().mockResolvedValue(rows);
+  const countFn = vi.fn().mockResolvedValue(count);
   return {
     findMany,
     count: countFn,
@@ -19,16 +20,16 @@ function makePrisma(rows: unknown[] = [], count = rows.length) {
         count: countFn,
       }),
       workshopEstimate: asFake<PrismaService['workshopEstimate']>({
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       }),
       site: asFake<PrismaService['site']>({
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       }),
       workshopOpeningHour: asFake<PrismaService['workshopOpeningHour']>({
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       }),
       workshopHoliday: asFake<PrismaService['workshopHoliday']>({
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       }),
     }),
   };
@@ -136,7 +137,7 @@ describe('workshop pick list (AUT-2051)', () => {
   );
 
   it.each([undefined, '', 'open,partial'])(
-    'keeps every order for the pick state %p',
+    'keeps every order for the pick state %o',
     (pickState) => {
       expect(
         buildPickListWhere('tenant-1', 'site-1', window, { pickState }).AND,
@@ -205,7 +206,7 @@ describe('workshop pick list (AUT-2051)', () => {
         tasks: [{ line_items: [{ id: 'b' }, { id: 'c' }] }],
       },
     ];
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce(ranking)
@@ -218,7 +219,7 @@ describe('workshop pick list (AUT-2051)', () => {
       ...base.prisma,
       workshopOrder: asFake<PrismaService['workshopOrder']>({
         findMany,
-        count: jest.fn(),
+        count: vi.fn(),
       }),
     });
     const result = await executePickList(prisma, 'tenant-1', 'site-1', {
@@ -263,7 +264,7 @@ describe('workshop pick list (AUT-2051)', () => {
   ];
 
   it.each([undefined, 'neededFrom', 'unknown'])(
-    'puts urgent orders first across pages for the sort %p (AUT-4087)',
+    'puts urgent orders first across pages for the sort %o (AUT-4087)',
     async (sortField) => {
       const { prisma, findMany } = makePrisma(ranked);
       findMany.mockResolvedValueOnce(ranked).mockResolvedValueOnce(
@@ -305,7 +306,7 @@ describe('workshop pick list (AUT-2051)', () => {
   });
 
   it.each([undefined, '', 'NORMAL,HIGH,URGENT'])(
-    'keeps every order for the priority %p (AUT-4087)',
+    'keeps every order for the priority %o (AUT-4087)',
     (priority) => {
       expect(
         buildPickListWhere('tenant-1', 'site-1', window, { priority }).AND,

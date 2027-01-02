@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CostBearer,
   Prisma,
@@ -30,7 +30,7 @@ const tx = (rows: {
   Object.fromEntries(
     Object.entries(rows).map(([model, row]) => [
       model,
-      { findFirst: jest.fn(() => Promise.resolve(row)) },
+      { findFirst: vi.fn(() => Promise.resolve(row)) },
     ]),
   ) as unknown as Prisma.TransactionClient;
 
@@ -322,7 +322,7 @@ describe('invoiceLineReferences (AUT-4423)', () => {
 describe('loadSaleLineReferences (AUT-4423)', () => {
   const sale = (lines: object[]) =>
     ({
-      vehicleSaleLine: { findMany: jest.fn(() => Promise.resolve(lines)) },
+      vehicleSaleLine: { findMany: vi.fn(() => Promise.resolve(lines)) },
     }) as unknown as Prisma.TransactionClient;
   const article = { sku: 'BAR-1', unit: 'm' };
   const row = (

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { SavedViewVisibility } from '@prisma/client';
 import { SavedViewsService } from './saved-views.service.js';
 
@@ -18,12 +19,12 @@ function sharedView(listPath: string, id: string) {
 function build(role: string, rows: unknown[]) {
   return new SavedViewsService(
     {
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-      savedView: { findMany: jest.fn().mockResolvedValue(rows) },
+      user: { findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+      savedView: { findMany: vi.fn().mockResolvedValue(rows) },
     } as never,
     {
-      getRequiredTenantId: jest.fn().mockReturnValue('t1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-1', role }),
+      getRequiredTenantId: vi.fn().mockReturnValue('t1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-1', role }),
     } as never,
     {} as never,
   );

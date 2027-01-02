@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import { assertApplyRowIsFresh } from './import-apply.freshness.js';

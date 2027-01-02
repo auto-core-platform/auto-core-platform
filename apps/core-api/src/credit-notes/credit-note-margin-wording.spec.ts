@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { invoiceText } from '../invoices/invoice-pdf.spec.support.js';
 import { MARGIN_SCHEME_LEGAL_NOTES } from '../invoices/margin-scheme-legal-notes.js';
 import {

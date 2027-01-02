@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { signPdfTaskPayload } from '../common/pdf/pdf-task-payload.js';
 import {

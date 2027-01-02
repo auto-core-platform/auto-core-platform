@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ForbiddenException,
   ServiceUnavailableException,
@@ -9,16 +9,16 @@ import { memberRow } from '../permissions/member-row.spec.support.js';
 import type { LegacyRole } from '../permissions/operation-types.js';
 import type { AuthSessionService as AuthSessionServiceType } from './auth-session.service.js';
 
-const getFirebaseAdminAuth = jest.fn<(...args: never[]) => unknown>();
+const getFirebaseAdminAuth = vi.fn<(...args: never[]) => unknown>();
 
-jest.unstable_mockModule('./firebase-admin.js', () => ({
+vi.doMock('./firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
 }));
 
 const { AuthSessionService } = await import('./auth-session.service.js');
 
 function asyncMock() {
-  return jest.fn<(args: unknown) => Promise<unknown>>();
+  return vi.fn<(args: unknown) => Promise<unknown>>();
 }
 
 function createLandingDemoGrantMock(): LandingDemoSignInGrantService {
@@ -578,8 +578,8 @@ describe('AuthSessionService.switchTenant', () => {
       tenant: { findFirst: asyncMock().mockResolvedValue(null) },
     };
     const realtime = {
-      emitSiteContextUpdated: jest.fn(),
-      emitClaimsUpdated: jest.fn(),
+      emitSiteContextUpdated: vi.fn(),
+      emitClaimsUpdated: vi.fn(),
     };
     const service = new AuthSessionService(
       systemPrisma as unknown as SystemPrismaService,
@@ -594,10 +594,10 @@ describe('AuthSessionService.switchTenant', () => {
     setCustomUserClaims?: () => Promise<unknown>;
   }) {
     const auth = {
-      getUser: jest.fn(
+      getUser: vi.fn(
         overrides.getUser ?? (() => Promise.resolve({ customClaims: {} })),
       ),
-      setCustomUserClaims: jest.fn<
+      setCustomUserClaims: vi.fn<
         (uid: string, claims: unknown) => Promise<unknown>
       >(overrides.setCustomUserClaims ?? (() => Promise.resolve())),
     };

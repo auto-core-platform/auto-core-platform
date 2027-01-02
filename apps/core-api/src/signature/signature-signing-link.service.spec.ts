@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   encryptSecretEnvelope,
@@ -19,10 +20,10 @@ function envelope(): string {
 
 function setup(row: Record<string, unknown> | null) {
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const prisma = {
-    signatureRequest: { findFirst: jest.fn().mockResolvedValue(row) },
+    signatureRequest: { findFirst: vi.fn().mockResolvedValue(row) },
   };
   const service = new SignatureSigningLinkService(
     prisma as never,

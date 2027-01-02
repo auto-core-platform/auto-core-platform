@@ -1,8 +1,9 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditLogAction } from '@prisma/client';
 import { ImportAuditWriter } from './import-audit.writer.js';
 
 describe('ImportAuditWriter field policy (AUT-2667)', () => {
-  const create = jest.fn().mockResolvedValue({});
+  const create = vi.fn().mockResolvedValue({});
   const writer = new ImportAuditWriter({
     getAuthenticatedUser: () => ({ email: 'a@example.com', role: 'ADMIN' }),
   } as never);

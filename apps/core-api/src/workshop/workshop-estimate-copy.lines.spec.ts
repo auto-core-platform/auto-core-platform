@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { PriceSource, Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
   buildCopyTasks,

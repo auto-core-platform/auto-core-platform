@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction, type Prisma } from '@prisma/client';
 import { IMPORT_APPLY_BATCH_SIZE } from './import.constants.js';
 import type { ImportJobWorkerState } from './import-job.worker-state.js';
@@ -65,7 +66,7 @@ function createWorkerPrisma(
       },
       vehicleParty: { findFirst: async () => ({ id: 'party' }) },
       externalIdMapping: { findFirst: async () => null },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     },
     { tenantId: 'tenant-1', expectedRows },
   );
@@ -85,9 +86,9 @@ function createWorkerPrisma(
           status: jobStatus,
           totals_json: {},
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      importJobRow: { update: jest.fn() },
+      importJobRow: { update: vi.fn() },
     },
   };
 }
@@ -119,7 +120,7 @@ describe('VehiclePartyImportHandler background resume', () => {
     const { prisma } = createWorkerPrisma(worker, totalRows);
     const runner = new RowByRowApplyRunner(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       (job, totals) =>
         ({
           ...job,
@@ -129,7 +130,7 @@ describe('VehiclePartyImportHandler background resume', () => {
     );
     const handler = new TrackingVehiclePartyImportHandler(
       prisma as never,
-      { writeImportJobAudit: jest.fn() } as never,
+      { writeImportJobAudit: vi.fn() } as never,
       runner,
     );
 

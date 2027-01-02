@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveInventoryCursorSort } from './inventory-list-cursor.js';
 
 describe('resolveInventoryCursorSort', () => {

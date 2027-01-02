@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CloudTasksService } from '../common/services/cloud-tasks.service.js';
 import { SignatureDispatchTaskService } from './signature-dispatch-task.service.js';
 import { REQUEST_ID, TENANT_ID } from './signature.spec.support.js';
@@ -13,8 +14,8 @@ describe('SignatureDispatchTaskService', () => {
 
   function create(cloudTasksEnabled: boolean) {
     const cloudTasks = {
-      isEnabled: jest.fn().mockReturnValue(cloudTasksEnabled),
-      enqueueSignatureDispatch: jest.fn().mockResolvedValue({ taskId: 't1' }),
+      isEnabled: vi.fn().mockReturnValue(cloudTasksEnabled),
+      enqueueSignatureDispatch: vi.fn().mockResolvedValue({ taskId: 't1' }),
     };
     const service = new SignatureDispatchTaskService(
       cloudTasks as unknown as CloudTasksService,

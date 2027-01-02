@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { LegacyDocumentDetailDto } from './legacy-document.dto.js';
 import { NotFoundException } from '@nestjs/common';
 import { LegacyDocumentService } from './legacy-document.service.js';
@@ -5,27 +6,27 @@ import { LegacyDocumentService } from './legacy-document.service.js';
 function build(row: Record<string, unknown> | null, role = 'ADMIN') {
   const tx = {
     legacyDocument: {
-      findFirst: jest.fn().mockResolvedValue(row),
-      update: jest.fn().mockResolvedValue({}),
+      findFirst: vi.fn().mockResolvedValue(row),
+      update: vi.fn().mockResolvedValue({}),
     },
   };
   const prisma = {
     legacyDocument: {
-      findFirst: jest.fn().mockResolvedValue(row),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(row),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const service = new LegacyDocumentService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('t1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'u1', role }),
+      getTenantId: vi.fn().mockResolvedValue('t1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'u1', role }),
     } as never,
-    { getPdfStream: jest.fn() } as never,
+    { getPdfStream: vi.fn() } as never,
     audit as never,
   );
   return { service, prisma, tx, audit };
@@ -97,9 +98,9 @@ describe('LegacyDocumentService', () => {
 
   it('audits a legal hold toggle and only writes the hold flag', async () => {
     const { service, tx, audit } = build({ legal_hold: false });
-    jest
+    vi
       .spyOn(service, 'findOne')
-      .mockImplementation(jest.fn().mockResolvedValue({}));
+      .mockImplementation(vi.fn().mockResolvedValue({}));
     await service.setLegalHold('d1', { legal_hold: true, reason: 'audit' });
     expect(tx.legacyDocument.update).toHaveBeenCalledWith({
       where: { id: 'd1' },
@@ -114,9 +115,9 @@ describe('LegacyDocumentService', () => {
 
   it('does not audit an unchanged hold', async () => {
     const { service, tx, audit } = build({ legal_hold: true });
-    jest
+    vi
       .spyOn(service, 'findOne')
-      .mockImplementation(jest.fn().mockResolvedValue({}));
+      .mockImplementation(vi.fn().mockResolvedValue({}));
     await service.setLegalHold('d1', { legal_hold: true });
     expect(tx.legacyDocument.update).not.toHaveBeenCalled();
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();

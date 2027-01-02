@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FROZEN_LOGO_FIXTURE_PNG } from './frozen-logo-fixture.js';
 import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
@@ -28,7 +29,7 @@ describe('installInMemoryInvoicePdfStorage branding reads', () => {
     let seededSha256 = '';
     const prisma: any = {
       documentBrandAsset: {
-        create: jest.fn(({ data }) => {
+        create: vi.fn(({ data }) => {
           seededSha256 = data.sha256;
           return Promise.resolve({
             id: '11111111-1111-4111-8111-111111111111',
@@ -37,7 +38,7 @@ describe('installInMemoryInvoicePdfStorage branding reads', () => {
         }),
       },
       documentBrandProfile: {
-        upsert: jest.fn(({ create }) => Promise.resolve(create)),
+        upsert: vi.fn(({ create }) => Promise.resolve(create)),
       },
     };
     await seedDemoWorkshopDocumentBranding(prisma, 'tenant-1', 'le-1');

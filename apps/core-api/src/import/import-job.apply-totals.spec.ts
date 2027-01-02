@@ -1,16 +1,17 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
 import { ImportJobStore } from './import-job.store.js';
 
 describe('ImportJobStore.lockForBackgroundApply', () => {
   it('resets apply action totals while keeping row count from dry-run', async () => {
     const testUpdatedAt = new Date();
-    const findFirst = jest.fn(async () => ({
+    const findFirst = vi.fn(async () => ({
       status: ImportJobStatus.DRY_RUN_DONE,
       options_json: {},
       updatedAt: testUpdatedAt,
     }));
-    const updateMany = jest.fn(async () => ({ count: 1 }));
-    const executeRaw = jest.fn(async () => 1);
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const executeRaw = vi.fn(async () => 1);
     const prisma = {
       importJob: { updateMany, findFirst },
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
@@ -46,12 +47,12 @@ describe('ImportJobStore.lockForBackgroundApply', () => {
       status: 'FAILED',
       action: ImportRowAction.ERROR,
     };
-    const outerJobUpdate = jest.fn(async () => ({ count: 1 }));
-    const outerRowUpdate = jest.fn(async () => ({ count: 1 }));
-    const txJobUpdate = jest.fn(async (_args: unknown) => ({ count: 1 }));
-    const txRowUpdate = jest.fn(async (_args: unknown) => ({ count: 1 }));
+    const outerJobUpdate = vi.fn(async () => ({ count: 1 }));
+    const outerRowUpdate = vi.fn(async () => ({ count: 1 }));
+    const txJobUpdate = vi.fn(async (_args: unknown) => ({ count: 1 }));
+    const txRowUpdate = vi.fn(async (_args: unknown) => ({ count: 1 }));
     const testUpdatedAt = new Date();
-    const txFindFirst = jest.fn(async () => ({
+    const txFindFirst = vi.fn(async () => ({
       status: ImportJobStatus.FAILED,
       options_json: {},
       updatedAt: testUpdatedAt,
@@ -118,12 +119,12 @@ describe('ImportJobStore.lockForBackgroundApply', () => {
 
   it('rejects lock and matches updatedAt if job was updated concurrently', async () => {
     const jobUpdatedAt = new Date('2026-10-31T10:00:00.000Z');
-    const findFirst = jest.fn(async () => ({
+    const findFirst = vi.fn(async () => ({
       status: ImportJobStatus.FAILED,
       options_json: { custom: 'preserved' },
       updatedAt: jobUpdatedAt,
     }));
-    const updateMany = jest.fn(async () => ({ count: 0 }));
+    const updateMany = vi.fn(async () => ({ count: 0 }));
     const prisma = {
       importJob: { findFirst, updateMany },
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>

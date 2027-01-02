@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -15,71 +16,71 @@ describe('HrLeaveService', () => {
   let service: HrLeaveService;
   const mockPrisma = {
     employee: {
-      findFirst: jest.fn(),
-      findFirstOrThrow: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findFirstOrThrow: vi.fn(),
+      updateMany: vi.fn(),
     },
-    employeeLeaveReminder: { findFirst: jest.fn() },
+    employeeLeaveReminder: { findFirst: vi.fn() },
     employeeLeaveBalance: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      upsert: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      upsert: vi.fn(),
+      updateMany: vi.fn(),
     },
     leaveRequest: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      aggregate: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      aggregate: vi.fn(),
     },
     leaveNotice: {
-      create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      create: vi.fn().mockResolvedValue({ id: 'notice-1' }),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
     notificationOutbox: {
-      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    user: { findFirst: jest.fn() },
-    site: { findFirst: jest.fn().mockResolvedValue(null) },
+    user: { findFirst: vi.fn() },
+    site: { findFirst: vi.fn().mockResolvedValue(null) },
     tenant: {
-      findUnique: jest
+      findUnique: vi
         .fn()
         .mockResolvedValue({ leave_requires_approval: false }),
-      update: jest.fn(),
+      update: vi.fn(),
     },
-    $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
+    $transaction: vi.fn((cb: (tx: unknown) => unknown): unknown =>
       cb(mockPrisma),
     ),
   };
   const mockTenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       userId: 'fb-user-1',
       email: 'test@example.com',
       role: 'ADMIN',
     }),
   };
   const mockIdentityService = {
-    resolveMe: jest.fn(),
-    assertOwnerAdmin: jest.fn(),
-    assertOtherEmployeeLeave: jest.fn(),
+    resolveMe: vi.fn(),
+    assertOwnerAdmin: vi.fn(),
+    assertOtherEmployeeLeave: vi.fn(),
   };
   const mockWorkdayService = {
-    loadTenantCalendar: jest.fn().mockResolvedValue({
+    loadTenantCalendar: vi.fn().mockResolvedValue({
       timezone: 'Europe/Vienna',
       openingHours: [],
       holidays: [],
     }),
-    countChargeableMinutes: jest.fn(),
-    countChargeable: jest.fn(),
-    countChargeableMinutesForTenant: jest.fn(),
+    countChargeableMinutes: vi.fn(),
+    countChargeable: vi.fn(),
+    countChargeableMinutesForTenant: vi.fn(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.leaveNotice.create.mockResolvedValue({ id: 'notice-1' });
     mockPrisma.notificationOutbox.createMany.mockResolvedValue({ count: 1 });
@@ -103,7 +104,7 @@ describe('HrLeaveService', () => {
       };
 
       beforeEach(() => {
-        jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+        vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
         mockIdentityService.resolveMe.mockResolvedValue({
           id: 'emp-1',
           annual_leave_minutes: 12875,
@@ -111,7 +112,7 @@ describe('HrLeaveService', () => {
       });
 
       afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
       });
 
       it('rejects a non-admin booking that starts before today with 400 LEAVE_START_IN_PAST', async () => {
@@ -715,13 +716,13 @@ describe('HrLeaveService', () => {
       const order: string[] = [];
       const tx = {
         employee: {
-          updateMany: jest.fn(() => {
+          updateMany: vi.fn(() => {
             order.push('lock');
             return Promise.resolve({ count: 1 });
           }),
         },
         employeeLeaveBalance: {
-          upsert: jest.fn(() => {
+          upsert: vi.fn(() => {
             order.push('balance');
             return Promise.resolve({
               allowance_minutes: 12875,
@@ -730,15 +731,15 @@ describe('HrLeaveService', () => {
           }),
         },
         leaveRequest: {
-          findFirst: jest.fn(() => {
+          findFirst: vi.fn(() => {
             order.push('overlap');
             return Promise.resolve(null);
           }),
-          aggregate: jest.fn(() => {
+          aggregate: vi.fn(() => {
             order.push('aggregate');
             return Promise.resolve({ _sum: { minutes_charged: 0 } });
           }),
-          create: jest.fn(() => {
+          create: vi.fn(() => {
             order.push('create');
             return Promise.resolve({
               id: 'leave-1',
@@ -1241,11 +1242,11 @@ describe('HrLeaveService', () => {
 
   describe('cancelLeave', () => {
     beforeEach(() => {
-      jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-11-30T12:00:00.000Z') });
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it.each([LeaveRequestStatus.BOOKED, LeaveRequestStatus.REQUESTED])(
@@ -1471,7 +1472,7 @@ describe('HrLeaveService', () => {
           userId: 'fb',
           role: 'ADMIN',
         });
-        const resolver = { resolve: jest.fn().mockResolvedValue(null) };
+        const resolver = { resolve: vi.fn().mockResolvedValue(null) };
         const withResolver = new HrLeaveService(
           mockPrisma as any,
           mockTenantContext as any,
@@ -1507,11 +1508,11 @@ describe('HrLeaveService', () => {
   describe('patchLeaveBalance', () => {
     // 2026 is the current year of these cases.
     beforeEach(() => {
-      jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     const arrange = (allowance: number, booked: number | null) => {
@@ -1843,13 +1844,13 @@ describe('HrLeaveService', () => {
       const order: string[] = [];
       const tx = {
         employee: {
-          updateMany: jest.fn(() => {
+          updateMany: vi.fn(() => {
             order.push('lock');
             return Promise.resolve({ count: 1 });
           }),
         },
         employeeLeaveBalance: {
-          upsert: jest.fn(() => {
+          upsert: vi.fn(() => {
             order.push('balance');
             return Promise.resolve({
               allowance_minutes: 12875,
@@ -1858,7 +1859,7 @@ describe('HrLeaveService', () => {
           }),
         },
         leaveRequest: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockImplementationOnce(() => {
               order.push('reload');
@@ -1868,11 +1869,11 @@ describe('HrLeaveService', () => {
               order.push('overlap');
               return Promise.resolve(null);
             }),
-          aggregate: jest.fn(() => {
+          aggregate: vi.fn(() => {
             order.push('aggregate');
             return Promise.resolve({ _sum: { minutes_charged: 0 } });
           }),
-          update: jest.fn(() => {
+          update: vi.fn(() => {
             order.push('update');
             return Promise.resolve({
               ...baseExisting,
@@ -1882,10 +1883,10 @@ describe('HrLeaveService', () => {
           }),
         },
         leaveNotice: {
-          create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+          create: vi.fn().mockResolvedValue({ id: 'notice-1' }),
         },
         notificationOutbox: {
-          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
       };
       mockPrisma.$transaction.mockImplementationOnce(
@@ -2133,7 +2134,7 @@ describe('HrLeaveService', () => {
         minutes: 510,
         workdays: 1,
       });
-      mockPrisma.employeeLeaveBalance.findFirst = jest
+      mockPrisma.employeeLeaveBalance.findFirst = vi
         .fn()
         .mockResolvedValue(null);
 
@@ -2199,42 +2200,42 @@ describe('HrLeaveService', () => {
         };
 
         const realPrisma = {
-          site: { findFirst: jest.fn().mockResolvedValue(null) },
+          site: { findFirst: vi.fn().mockResolvedValue(null) },
           employee: {
-            findFirst: jest.fn().mockResolvedValue(existingLeave.employee),
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findFirst: vi.fn().mockResolvedValue(existingLeave.employee),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           employeeLeaveBalance: {
-            findFirst: jest.fn().mockResolvedValue(null),
-            upsert: jest.fn().mockResolvedValue({
+            findFirst: vi.fn().mockResolvedValue(null),
+            upsert: vi.fn().mockResolvedValue({
               id: 'bal-1',
               allowance_minutes: 15000,
               carryover_minutes: 0,
             }),
-            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           employeeWorkSchedule: {
-            findMany: jest.fn().mockResolvedValue([grazSchedule]),
+            findMany: vi.fn().mockResolvedValue([grazSchedule]),
           },
           workshopOpeningHour: {
-            findMany: jest.fn().mockResolvedValue(grazHours),
+            findMany: vi.fn().mockResolvedValue(grazHours),
           },
           workshopHoliday: {
-            findMany: jest.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([]),
           },
           leaveRequest: {
-            findFirst: jest
+            findFirst: vi
               .fn()
               .mockResolvedValueOnce(
                 operation === 'update' ? existingLeave : null,
               )
               .mockResolvedValueOnce({ status: LeaveRequestStatus.BOOKED })
               .mockResolvedValue(null),
-            findMany: jest.fn().mockResolvedValue([]),
-            aggregate: jest
+            findMany: vi.fn().mockResolvedValue([]),
+            aggregate: vi
               .fn()
               .mockResolvedValue({ _sum: { minutes_charged: 0 } }),
-            create: jest
+            create: vi
               .fn()
               .mockImplementation(
                 ({ data }: { data: Record<string, unknown> }) => ({
@@ -2242,7 +2243,7 @@ describe('HrLeaveService', () => {
                   ...data,
                 }),
               ),
-            update: jest
+            update: vi
               .fn()
               .mockImplementation(
                 ({ data }: { data: Record<string, unknown> }) => ({
@@ -2252,20 +2253,20 @@ describe('HrLeaveService', () => {
               ),
           },
           leaveNotice: {
-            create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+            create: vi.fn().mockResolvedValue({ id: 'notice-1' }),
           },
           notificationOutbox: {
-            createMany: jest.fn().mockResolvedValue({ count: 1 }),
+            createMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           tenant: {
-            findUnique: jest
+            findUnique: vi
               .fn()
               .mockResolvedValue({ leave_requires_approval: false }),
           },
           user: {
-            findFirst: jest.fn().mockResolvedValue({ id: 'pg-user-1' }),
+            findFirst: vi.fn().mockResolvedValue({ id: 'pg-user-1' }),
           },
-          $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
+          $transaction: vi.fn((cb: (tx: unknown) => unknown): unknown =>
             cb(realPrisma),
           ),
         };
@@ -2273,7 +2274,7 @@ describe('HrLeaveService', () => {
         const realWorkday = new HrWorkdayService(
           realPrisma as never,
           {
-            readSettings: jest.fn().mockResolvedValue({
+            readSettings: vi.fn().mockResolvedValue({
               timezone: 'Europe/Vienna',
               openingHours: wienHours,
             }),

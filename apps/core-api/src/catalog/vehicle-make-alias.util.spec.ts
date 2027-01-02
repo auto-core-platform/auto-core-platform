@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { normalizeVehicleMakeAlias } from './vehicle-make-alias.util.js';
 
 describe('normalizeVehicleMakeAlias', () => {

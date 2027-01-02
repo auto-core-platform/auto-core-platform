@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeLoanerReturnCost } from './loaner-return-cost.helpers.js';
 
 describe('computeLoanerReturnCost', () => {

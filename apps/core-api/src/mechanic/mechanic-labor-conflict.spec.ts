@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -16,7 +16,7 @@ function uniqueViolation() {
 }
 
 function dbWith(running: { workshop_task_id: string } | null) {
-  const findFirst = jest.fn<() => Promise<typeof running>>();
+  const findFirst = vi.fn<() => Promise<typeof running>>();
   findFirst.mockResolvedValue(running);
   return { findFirst, db: { laborEntry: { findFirst } } as never };
 }

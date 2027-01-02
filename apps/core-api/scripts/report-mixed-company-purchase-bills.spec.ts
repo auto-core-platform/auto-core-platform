@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { reportMixedCompanyBills } from './report-mixed-company-purchase-bills.js';
 
 const line = (entity: string | null, order: string) => ({
@@ -26,7 +27,7 @@ const bill = (
 
 describe('reportMixedCompanyBills (AUT-4592)', () => {
   it('WHEN bills hold lines of another company THEN only those bills are listed, read-only', async () => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValue([
         bill('1', 'le-a', [line('le-a', 'PO-1'), line('le-b', 'PO-2')]),
@@ -47,7 +48,7 @@ describe('reportMixedCompanyBills (AUT-4592)', () => {
 
   it('WHEN no bill is mixed THEN the list is empty', async () => {
     const mixed = await reportMixedCompanyBills({
-      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+      purchaseInvoice: { findMany: vi.fn().mockResolvedValue([]) },
     });
 
     expect(mixed).toEqual([]);

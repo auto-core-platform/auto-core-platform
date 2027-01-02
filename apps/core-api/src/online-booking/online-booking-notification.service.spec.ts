@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationChannel } from '@prisma/client';
 import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
 
@@ -36,16 +37,16 @@ function requestRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe('OnlineBookingNotificationService', () => {
-  const outbox = { enqueueInTx: jest.fn() };
-  const wakeUps = { enqueueWakeUp: jest.fn() };
+  const outbox = { enqueueInTx: vi.fn() };
+  const wakeUps = { enqueueWakeUp: vi.fn() };
   const tx = {
-    tenant: { findFirst: jest.fn() },
-    workshopBookingRequest: { findFirst: jest.fn() },
+    tenant: { findFirst: vi.fn() },
+    workshopBookingRequest: { findFirst: vi.fn() },
   };
   let service: OnlineBookingNotificationService;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     tx.tenant.findFirst.mockResolvedValue({ online_booking_enabled: true });
     tx.workshopBookingRequest.findFirst.mockResolvedValue(requestRow());
     outbox.enqueueInTx.mockResolvedValue({

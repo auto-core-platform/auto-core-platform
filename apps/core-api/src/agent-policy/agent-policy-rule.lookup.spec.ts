@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { AgentPolicyTier } from '@prisma/client';
 import { AGENT_POLICY_ERROR_CODES } from './agent-policy.constants.js';

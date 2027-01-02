@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
@@ -51,7 +52,7 @@ describe('WorkshopSettingsService', () => {
         WorkshopSettingsService,
         {
           provide: WorkshopHolidayChangeHooks,
-          useValue: { notify: jest.fn() },
+          useValue: { notify: vi.fn() },
         },
         workshopPrismaProvider,
         workshopTenantProvider,

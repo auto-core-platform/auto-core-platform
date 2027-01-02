@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestError } from '../../../common/errors/application-errors.js';
 import { ScannerBusinessError } from '../scanner-errors.js';
 import { parseConditions, parseSpecification } from './depot-input.js';

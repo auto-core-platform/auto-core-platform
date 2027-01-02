@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma, SalesOrderStatus } from '@prisma/client';
 import {
   assertNotInvoicedMeanwhile,
@@ -23,31 +23,31 @@ function fakeTx(order: Record<string, unknown> | null) {
   const calls: string[] = [];
   const tx = {
     // The site lock and the order row lock are the two raw statements.
-    $queryRaw: jest.fn(async (sql: TemplateStringsArray) => {
+    $queryRaw: vi.fn(async (sql: TemplateStringsArray) => {
       const site = sql.join('').includes('FROM sites');
       calls.push(site ? 'lock site' : 'lock order');
       return [{ id: site ? 'site-1' : 'so-1', is_active: true }];
     }),
     salesOrder: {
-      findFirst: jest.fn(async (_args: unknown) => {
+      findFirst: vi.fn(async (_args: unknown) => {
         calls.push('read');
         return order && { status: SalesOrderStatus.CONFIRMED, ...order };
       }),
     },
     site: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         id: 'site-1',
         legal_entity_id: 'le-1',
       })),
     },
-    financeSettings: { findFirst: jest.fn(async () => null) },
-    revenueGroup: { findMany: jest.fn(async () => []) },
-    catalogItem: { findMany: jest.fn(async () => []) },
+    financeSettings: { findFirst: vi.fn(async () => null) },
+    revenueGroup: { findMany: vi.fn(async () => []) },
+    catalogItem: { findMany: vi.fn(async () => []) },
     invoice: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         async (_args: unknown): Promise<{ id: string } | null> => null,
       ),
-      create: jest.fn(async (args: { data: Record<string, unknown> }) => ({
+      create: vi.fn(async (args: { data: Record<string, unknown> }) => ({
         id: 'inv-1',
         ...args.data,
       })),
@@ -57,7 +57,7 @@ function fakeTx(order: Record<string, unknown> | null) {
 }
 
 /** The call parameters with a credit limit check that lets everything through. */
-function withCreditCheck(assertCreditLimit = jest.fn(async () => {})) {
+function withCreditCheck(assertCreditLimit = vi.fn(async () => {})) {
   return { ...params, assertCreditLimit };
 }
 
@@ -201,7 +201,7 @@ describe('sales order invoice helpers (AUT-3357)', () => {
       });
       Object.assign(tx, {
         legalEntity: {
-          findFirstOrThrow: jest.fn(async () => ({
+          findFirstOrThrow: vi.fn(async () => ({
             country_iso: 'AT',
             small_amount_invoice_limit: null,
           })),
@@ -251,7 +251,7 @@ describe('sales order invoice helpers (AUT-3357)', () => {
         status,
         items: [storedLine(1)],
       });
-      const assertCreditLimit = jest.fn(async () => {});
+      const assertCreditLimit = vi.fn(async () => {});
 
       await createDraftInvoiceFromOrder(
         client,

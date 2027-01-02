@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
 import { createIdempotencyKeyStore } from '../../customer/http-idempotency-key.spec.support.js';
 import type { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
@@ -8,15 +9,15 @@ const store = () => createIdempotencyKeyStore();
 function controllerFor(tenantId: string, prisma: object) {
   const idempotency = new CustomerCreateIdempotencyService(
     prisma as never,
-    { getTenantId: jest.fn().mockResolvedValue(tenantId) } as never,
+    { getTenantId: vi.fn().mockResolvedValue(tenantId) } as never,
   );
   const service = {
-    create: jest.fn().mockImplementation(() =>
+    create: vi.fn().mockImplementation(() =>
       Promise.resolve({
         id: `${tenantId}-order-${service.create.mock.calls.length}`,
       }),
     ),
-    findOne: jest
+    findOne: vi
       .fn()
       .mockImplementation((id: string) => Promise.resolve({ id })),
   };

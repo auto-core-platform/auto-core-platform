@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   reportFractionalWholeUnitStock,
@@ -20,7 +21,7 @@ const row = (
 
 describe('reportFractionalWholeUnitStock (AUT-2553)', () => {
   it('counts fractional stock of whole-unit parts only, per tenant', async () => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValue([
         row('1', 'pcs', '0.5'),
@@ -47,7 +48,7 @@ describe('reportFractionalWholeUnitStock (AUT-2553)', () => {
   it('reports nothing for clean stock', async () => {
     const report = await reportFractionalWholeUnitStock({
       inventoryStock: {
-        findMany: jest.fn().mockResolvedValue([row('1', 'pcs', '4')]),
+        findMany: vi.fn().mockResolvedValue([row('1', 'pcs', '4')]),
       },
     });
 

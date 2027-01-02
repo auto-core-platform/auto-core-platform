@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -72,38 +73,38 @@ describe('HrWorkScheduleService', () => {
 
   describe('REST API', () => {
     const prisma = {
-      site: { findFirst: jest.fn() },
-      employee: { findFirst: jest.fn() },
+      site: { findFirst: vi.fn() },
+      employee: { findFirst: vi.fn() },
       employeeWorkSchedule: {
-        findMany: jest.fn(),
-        findFirst: jest.fn(),
-        create: jest.fn(),
-        updateMany: jest.fn(),
+        findMany: vi.fn(),
+        findFirst: vi.fn(),
+        create: vi.fn(),
+        updateMany: vi.fn(),
       },
       employeeWorkScheduleDay: {
-        deleteMany: jest.fn(),
-        createMany: jest.fn(),
+        deleteMany: vi.fn(),
+        createMany: vi.fn(),
       },
-      $transaction: jest.fn(),
+      $transaction: vi.fn(),
     };
     const settingsService = {
-      readSettings: jest.fn(),
+      readSettings: vi.fn(),
     };
     const identityService = {
-      assertOwnerAdmin: jest.fn(),
+      assertOwnerAdmin: vi.fn(),
     };
     const tenantContext = {
-      getTenantId: jest.fn(),
-      getAuthenticatedUser: jest.fn(),
+      getTenantId: vi.fn(),
+      getAuthenticatedUser: vi.fn(),
     };
     const siteContext = {
-      listAuthorizedSiteIds: jest.fn(),
+      listAuthorizedSiteIds: vi.fn(),
     };
 
     let service: HrWorkScheduleService;
 
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       tenantContext.getTenantId.mockResolvedValue('tenant-1');
       tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'ADMIN' });
       siteContext.listAuthorizedSiteIds.mockResolvedValue(['site-1']);
@@ -124,7 +125,7 @@ describe('HrWorkScheduleService', () => {
           tenantContext as never,
           siteContext as never,
           settingsService as never,
-          { applyOnCreate: jest.fn(), preview: jest.fn() } as never,
+          { applyOnCreate: vi.fn(), preview: vi.fn() } as never,
           allSitesScope(),
         ),
         new HrWorkScheduleSeeder(siteContext as never),
@@ -132,7 +133,7 @@ describe('HrWorkScheduleService', () => {
     });
 
     it('returns schedule history and resolves current by tenant-local date', async () => {
-      jest.useFakeTimers().setSystemTime(FROZEN_NOW);
+      vi.useFakeTimers().setSystemTime(FROZEN_NOW);
       try {
         const history = [
           createSchedule('schedule-1', shiftedDateOnly(PAST_DAYS)),
@@ -146,12 +147,12 @@ describe('HrWorkScheduleService', () => {
         expect(result.history).toHaveLength(2);
         expect(result.current?.id).toBe('schedule-1');
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     it('switches to the later schedule once the frozen clock passes its effective date', async () => {
-      jest.useFakeTimers().setSystemTime(FROZEN_NOW);
+      vi.useFakeTimers().setSystemTime(FROZEN_NOW);
       try {
         const history = [
           createSchedule('schedule-1', shiftedDateOnly(PAST_DAYS)),
@@ -163,13 +164,13 @@ describe('HrWorkScheduleService', () => {
         const effectiveFrom = new Date(
           `${shiftedDateOnly(FUTURE_DAYS)}T00:00:00.000Z`,
         );
-        jest.setSystemTime(new Date(effectiveFrom.getTime() + 36_000_000));
+        vi.setSystemTime(new Date(effectiveFrom.getTime() + 36_000_000));
 
         const result = await service.findForEmployee('employee-1');
 
         expect(result.current?.id).toBe('schedule-2');
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -177,12 +178,12 @@ describe('HrWorkScheduleService', () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest
+          $queryRaw: vi
             .fn()
             .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
-            findFirst: jest.fn().mockResolvedValue(undefined),
-            create: jest.fn().mockRejectedValue({
+            findFirst: vi.fn().mockResolvedValue(undefined),
+            create: vi.fn().mockRejectedValue({
               code: 'P2002',
             }),
           },
@@ -196,15 +197,15 @@ describe('HrWorkScheduleService', () => {
 
     it('stores the selected site on an effective-dated mechanic schedule', async () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
-      const create = jest.fn().mockResolvedValue(createSchedule());
-      const lockSite = jest
+      const create = vi.fn().mockResolvedValue(createSchedule());
+      const lockSite = vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]);
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
           $queryRaw: lockSite,
           employeeWorkSchedule: {
-            findFirst: jest.fn().mockResolvedValue(null),
+            findFirst: vi.fn().mockResolvedValue(null),
             create,
           },
         }),
@@ -251,14 +252,14 @@ describe('HrWorkScheduleService', () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest
+          $queryRaw: vi
             .fn()
             .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
-            findFirst: jest.fn().mockResolvedValue({
+            findFirst: vi.fn().mockResolvedValue({
               effective_from: new Date('2026-09-01T00:00:00.000Z'),
             }),
-            create: jest.fn(),
+            create: vi.fn(),
           },
         }),
       );
@@ -271,9 +272,9 @@ describe('HrWorkScheduleService', () => {
     it('updates weekday rows without changing effectiveFrom', async () => {
       const existing = createSchedule();
       prisma.employeeWorkSchedule.findFirst.mockResolvedValue(existing);
-      const update = jest.fn().mockResolvedValue(existing);
-      const findFirst = jest.fn().mockResolvedValue(existing);
-      const lockSite = jest
+      const update = vi.fn().mockResolvedValue(existing);
+      const findFirst = vi.fn().mockResolvedValue(existing);
+      const lockSite = vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]);
       prisma.$transaction.mockImplementation(async (callback) =>
@@ -284,8 +285,8 @@ describe('HrWorkScheduleService', () => {
             findFirst,
           },
           employeeWorkScheduleDay: {
-            deleteMany: jest.fn(),
-            createMany: jest.fn(),
+            deleteMany: vi.fn(),
+            createMany: vi.fn(),
           },
         }),
       );
@@ -316,12 +317,12 @@ describe('HrWorkScheduleService', () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest
+          $queryRaw: vi
             .fn()
             .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
-            findFirst: jest.fn().mockResolvedValue(undefined),
-            create: jest.fn().mockResolvedValue(createSchedule()),
+            findFirst: vi.fn().mockResolvedValue(undefined),
+            create: vi.fn().mockResolvedValue(createSchedule()),
           },
         }),
       );
@@ -332,16 +333,16 @@ describe('HrWorkScheduleService', () => {
       prisma.employeeWorkSchedule.findFirst.mockResolvedValue(createSchedule());
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest
+          $queryRaw: vi
             .fn()
             .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
-            update: jest.fn().mockResolvedValue(createSchedule()),
-            findFirst: jest.fn().mockResolvedValue(createSchedule()),
+            update: vi.fn().mockResolvedValue(createSchedule()),
+            findFirst: vi.fn().mockResolvedValue(createSchedule()),
           },
           employeeWorkScheduleDay: {
-            deleteMany: jest.fn(),
-            createMany: jest.fn(),
+            deleteMany: vi.fn(),
+            createMany: vi.fn(),
           },
         }),
       );

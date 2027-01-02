@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { validateMigrationCsvScalar } from './migration-csv-scalar.validation.js';
 
 describe('validateMigrationCsvScalar signed amounts', () => {

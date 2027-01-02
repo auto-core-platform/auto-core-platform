@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 
@@ -19,13 +20,13 @@ function auditRow(id: string, at: string, over: Record<string, unknown> = {}) {
 
 describe('PurchaseOrderHistoryService', () => {
   const prisma = {
-    purchaseOrder: { findFirst: jest.fn() },
-    auditLog: { findMany: jest.fn() },
-    catalogItem: { findMany: jest.fn() },
-    tenantMember: { findMany: jest.fn() },
+    purchaseOrder: { findFirst: vi.fn() },
+    auditLog: { findMany: vi.fn() },
+    catalogItem: { findMany: vi.fn() },
+    tenantMember: { findMany: vi.fn() },
   };
-  const tenantContext = { getTenantId: jest.fn() };
-  const siteContext = { getSiteId: jest.fn() };
+  const tenantContext = { getTenantId: vi.fn() };
+  const siteContext = { getSiteId: vi.fn() };
   const service = new PurchaseOrderHistoryService(
     prisma as never,
     tenantContext as never,
@@ -33,7 +34,7 @@ describe('PurchaseOrderHistoryService', () => {
   );
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     tenantContext.getTenantId.mockResolvedValue('t1');
     siteContext.getSiteId.mockResolvedValue('s1');
     prisma.tenantMember.findMany.mockResolvedValue([

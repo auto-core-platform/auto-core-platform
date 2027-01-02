@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -15,16 +16,16 @@ type ReservePartLine = (
 
 describe('WorkshopPositionPlanService', () => {
   const mockPrisma = {
-    workshopCommandPreset: { findMany: jest.fn().mockResolvedValue([]) },
-    laborOperation: { findMany: jest.fn() },
-    catalogItem: { findMany: jest.fn() },
+    workshopCommandPreset: { findMany: vi.fn().mockResolvedValue([]) },
+    laborOperation: { findMany: vi.fn() },
+    catalogItem: { findMany: vi.fn() },
   };
   const mockAtp = {};
 
   let service: WorkshopPositionPlanService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service = new WorkshopPositionPlanService(
       mockPrisma as never,
       mockAtp as never,
@@ -111,12 +112,12 @@ describe('WorkshopPositionPlanService', () => {
 
   it('skips creating tasks when the order already has plan-backed tasks', async () => {
     const tx = {
-      standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
+      standardFee: { findFirst: vi.fn().mockResolvedValue(null) },
       workshopTask: {
-        count: jest.fn().mockResolvedValue(2),
-        create: jest.fn(),
+        count: vi.fn().mockResolvedValue(2),
+        create: vi.fn(),
       },
-      workshopTaskLineItem: { create: jest.fn() },
+      workshopTaskLineItem: { create: vi.fn() },
     };
     await service.applyPlanInTransaction(
       tx as never,
@@ -225,28 +226,28 @@ describe('WorkshopPositionPlanService', () => {
     const taskCreates: unknown[] = [];
     const lineCreates: unknown[] = [];
     const tx = {
-      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
       catalogItem: {
-        findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+        findMany: vi.fn((args?: { where?: { id?: { in?: string[] } } }) =>
           Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
         ),
       },
-      standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
+      standardFee: { findFirst: vi.fn().mockResolvedValue(null) },
       workshopTask: {
-        count: jest.fn().mockResolvedValue(0),
-        findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn(async (args) => {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn(async (args) => {
           taskCreates.push(args);
           return { id: `task-${taskCreates.length}` };
         }),
       },
       workshopTaskLineItem: {
-        create: jest.fn(async (args) => {
+        create: vi.fn(async (args) => {
           lineCreates.push(args);
           return { id: `line-${lineCreates.length}` };
         }),
         // The core charge lookup (AUT-644) finds no exchange part here.
-        findMany: jest.fn(async (args: { where?: object }) =>
+        findMany: vi.fn(async (args: { where?: object }) =>
           args.where && 'line_kind' in args.where
             ? []
             : [
@@ -258,10 +259,10 @@ describe('WorkshopPositionPlanService', () => {
                 },
               ],
         ),
-        updateMany: jest.fn(),
+        updateMany: vi.fn(),
       },
       inventoryStock: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             catalog_item_id: catalogId,
             location_id: 'loc-1',
@@ -276,7 +277,7 @@ describe('WorkshopPositionPlanService', () => {
       mockPrisma as never,
       atp as never,
     );
-    planService['reservePartLineInTransaction'] = jest
+    planService['reservePartLineInTransaction'] = vi
       .fn()
       .mockResolvedValue(undefined);
 
@@ -351,26 +352,26 @@ describe('WorkshopPositionPlanService', () => {
       ],
     };
     const tx = {
-      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
       catalogItem: {
-        findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+        findMany: vi.fn((args?: { where?: { id?: { in?: string[] } } }) =>
           Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
         ),
       },
-      standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
+      standardFee: { findFirst: vi.fn().mockResolvedValue(null) },
       workshopTask: {
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn(async () => ({ id: 'task-1' })),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn(async () => ({ id: 'task-1' })),
       },
       workshopTaskLineItem: {
-        create: jest
+        create: vi
           .fn()
           .mockResolvedValueOnce({ id: 'line-1' })
           .mockResolvedValueOnce({ id: 'line-2' }),
-        findMany: jest.fn(async () => []),
+        findMany: vi.fn(async () => []),
       },
       inventoryStock: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             catalog_item_id: catalogId,
             location_id: 'loc-1',
@@ -380,7 +381,7 @@ describe('WorkshopPositionPlanService', () => {
         ]),
       },
     };
-    const reserveSpy = jest.fn<Promise<void>, Parameters<ReservePartLine>>(
+    const reserveSpy = vi.fn<(...args: Parameters<ReservePartLine>) => Promise<void>>(
       async (_tx, _t, _s, _lineId, _cat, quantity) => {
         if (quantity.toNumber() > 1) {
           throw new ConflictException({

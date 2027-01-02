@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   Prisma,
   VehicleInventoryRole,
@@ -20,7 +21,7 @@ describe('vehicle tax type (AUT-3579)', () => {
     ['20', '12000', '2000.00'],
     ['19', '11900', '1900.00'],
   ])(
-    'takes the VAT out of a gross amount at %s %%',
+    'takes the VAT out of a gross amount at %s %',
     (rate, gross, expected) => {
       expect(vatInGross(money(gross), money(rate)).toFixed(2)).toBe(expected);
     },

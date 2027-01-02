@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { ImportJobStore } from './import-job.store.js';
 import { commitApplyWorkerRowInTransaction } from './import-job.store.worker-lease.js';

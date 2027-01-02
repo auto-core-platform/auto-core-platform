@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   ConflictException,
   ForbiddenException,
@@ -14,10 +15,10 @@ const ORDER = 'order-1';
 function build(options: {
   role?: string;
   order?: { status: string; purpose: string } | null;
-  enqueue?: jest.Mock;
+  enqueue?: Mock;
   existingPhoneAudit?: { occurred_at: Date } | null;
 }) {
-  const findOrder = jest
+  const findOrder = vi
     .fn()
     .mockResolvedValue(
       options.order === undefined
@@ -27,14 +28,14 @@ function build(options: {
   const prisma = {
     workshopOrder: { findFirst: findOrder },
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    site: { findFirst: jest.fn().mockResolvedValue({ id: SITE }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    site: { findFirst: vi.fn().mockResolvedValue({ id: SITE }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
     auditLog: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(options.existingPhoneAudit ?? null),
     },
@@ -44,17 +45,17 @@ function build(options: {
       userId: 'fb-1',
       role: options.role ?? 'OWNER',
     }),
-    getTenantId: jest.fn().mockResolvedValue(TENANT),
+    getTenantId: vi.fn().mockResolvedValue(TENANT),
   };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE) };
+  const siteContext = { getSiteId: vi.fn().mockResolvedValue(SITE) };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const service = new WorkshopOrderReadyEmailService(
     prisma as never,
     tenantContext as never,
     siteContext as never,
-    { enqueueInTx: options.enqueue ?? jest.fn() } as never,
+    { enqueueInTx: options.enqueue ?? vi.fn() } as never,
     {} as never,
     audit as never,
     {} as never,
@@ -143,7 +144,7 @@ describe('WorkshopOrderReadyEmailService.onOrderCompletedInTx (AUT-2624)', () =>
   }) {
     return {
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: ORDER,
           order_number: 'WO-1',
           status: 'COMPLETED',
@@ -159,14 +160,14 @@ describe('WorkshopOrderReadyEmailService.onOrderCompletedInTx (AUT-2624)', () =>
         }),
       },
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ legal_entity: readyAtLegalEntity() }),
       },
       tenant: {
-        findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+        findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
       },
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      user: { findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }) },
     };
   }
 
@@ -178,7 +179,7 @@ describe('WorkshopOrderReadyEmailService.onOrderCompletedInTx (AUT-2624)', () =>
   };
 
   it('audits who triggered the customer email and when', async () => {
-    const enqueue = jest
+    const enqueue = vi
       .fn()
       .mockResolvedValue({ id: 'outbox-1', created: false, blocked: false });
     const { service, audit } = build({ enqueue });
@@ -210,7 +211,7 @@ describe('WorkshopOrderReadyEmailService.onOrderCompletedInTx (AUT-2624)', () =>
   });
 
   it('refuses an explicit choice without a confirmed address with READY_EMAIL_BLOCKED and audits nothing', async () => {
-    const enqueue = jest.fn();
+    const enqueue = vi.fn();
     const { service, audit } = build({ enqueue });
     const tx = completionTx({
       contact_email_ok: false,

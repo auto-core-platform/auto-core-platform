@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopMediaPurpose } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
@@ -46,24 +47,24 @@ describe('purgeOrphanCheckInUpload', () => {
     existsAfter?: boolean;
   }) {
     let lockCall = 0;
-    const deleteMock = jest.fn().mockResolvedValue(undefined);
-    const findFirstMock = jest.fn().mockImplementation(() =>
+    const deleteMock = vi.fn().mockResolvedValue(undefined);
+    const findFirstMock = vi.fn().mockImplementation(() =>
       Promise.resolve(
         options.existsAfter === false ? null : { id: mediaId },
       ),
     );
     const prisma = {
-      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
+      $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const row = options.lockRows[lockCall] ?? null;
         lockCall += 1;
         return fn({
-          $queryRaw: jest.fn().mockResolvedValue(row ? [row] : []),
+          $queryRaw: vi.fn().mockResolvedValue(row ? [row] : []),
           workshopMedia: { delete: deleteMock },
         });
       }),
       workshopMedia: {
         findFirst: findFirstMock,
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
     } as unknown as PrismaService;
     return { prisma, deleteMock };
@@ -76,7 +77,7 @@ describe('purgeOrphanCheckInUpload', () => {
     });
     const order: string[] = [];
     const mediaStorage = {
-      deleteObjectOrIgnoreNotFound: jest.fn().mockImplementation(async () => {
+      deleteObjectOrIgnoreNotFound: vi.fn().mockImplementation(async () => {
         order.push('storage');
       }),
     } as unknown as MechanicMediaStorage;
@@ -105,7 +106,7 @@ describe('purgeOrphanCheckInUpload', () => {
       existsAfter: false,
     });
     const mediaStorage = {
-      deleteObjectOrIgnoreNotFound: jest.fn().mockResolvedValue(undefined),
+      deleteObjectOrIgnoreNotFound: vi.fn().mockResolvedValue(undefined),
     } as unknown as MechanicMediaStorage;
 
     const result = await purgeOrphanCheckInUpload(
@@ -125,7 +126,7 @@ describe('purgeOrphanCheckInUpload', () => {
       existsAfter: true,
     });
     const mediaStorage = {
-      deleteObjectOrIgnoreNotFound: jest
+      deleteObjectOrIgnoreNotFound: vi
         .fn()
         .mockRejectedValue(new Error('GCS unavailable')),
     } as unknown as MechanicMediaStorage;
@@ -147,7 +148,7 @@ describe('purgeOrphanCheckInUpload', () => {
       existsAfter: false,
     });
     const mediaStorage = {
-      deleteObjectOrIgnoreNotFound: jest.fn(),
+      deleteObjectOrIgnoreNotFound: vi.fn(),
     } as unknown as MechanicMediaStorage;
 
     const result = await purgeOrphanCheckInUpload(
@@ -169,7 +170,7 @@ describe('purgeOrphanCheckInUpload', () => {
       existsAfter: true,
     });
     const mediaStorage = {
-      deleteObjectOrIgnoreNotFound: jest.fn(),
+      deleteObjectOrIgnoreNotFound: vi.fn(),
     } as unknown as MechanicMediaStorage;
 
     const result = await purgeOrphanCheckInUpload(
@@ -186,7 +187,7 @@ describe('purgeOrphanCheckInUpload', () => {
 
 describe('listOrphanCheckInUploadCandidates', () => {
   it('scopes by tenant and unattached check-in purposes', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     const prisma = {
       workshopMedia: { findMany },
     } as unknown as PrismaService;

@@ -1,5 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { TenantContextService } from './tenant-context.service.js';
 import { TenantContextStorage } from './tenant-context.storage.js';
 import { runWithExplicitSite } from './explicit-site.storage.js';
@@ -11,7 +11,7 @@ const SITE_ID = 'site-1';
 const FIREBASE_UID = 'firebase-user-1';
 
 function createContext() {
-  const findFirst = jest.fn<(args: unknown) => Promise<unknown>>();
+  const findFirst = vi.fn<(args: unknown) => Promise<unknown>>();
   const systemPrisma = {
     user: { findFirst },
   } as unknown as SystemPrismaService;

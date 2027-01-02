@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../finance/revenue-group.mapper.js';
 import { loadTenantSetupStatus } from './tenant-setup-status.js';

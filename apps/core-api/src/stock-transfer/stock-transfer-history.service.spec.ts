@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { StockTransferAccessService } from './stock-transfer-access.service.js';
@@ -5,12 +6,12 @@ import { StockTransferHistoryService } from './stock-transfer-history.service.js
 
 function build(transfer: unknown) {
   const prisma = {
-    stockTransfer: { findFirst: jest.fn().mockResolvedValue(transfer) },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-    stockTransferCommand: { findMany: jest.fn().mockResolvedValue([]) },
+    stockTransfer: { findFirst: vi.fn().mockResolvedValue(transfer) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    inventoryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+    stockTransferCommand: { findMany: vi.fn().mockResolvedValue([]) },
     tenantMember: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           user: {
             id: 'u1',
@@ -23,7 +24,7 @@ function build(transfer: unknown) {
     },
   };
   const access = {
-    loadCallerAccess: jest.fn().mockResolvedValue({
+    loadCallerAccess: vi.fn().mockResolvedValue({
       tenantId: 'tenant-1',
       userId: 'u1',
       isAdmin: false,

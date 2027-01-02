@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import {
   assertTenantCustomerExists,
@@ -12,7 +13,7 @@ describe('vehicle-stock-ref.validator', () => {
     it('succeeds when location exists for tenant', async () => {
       const prisma = {
         storageLocation: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'loc-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'loc-1' }),
         },
       };
 
@@ -34,7 +35,7 @@ describe('vehicle-stock-ref.validator', () => {
     it('throws NotFoundException when location not found for tenant', async () => {
       const prisma = {
         storageLocation: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       };
 
@@ -58,7 +59,7 @@ describe('vehicle-stock-ref.validator', () => {
     it('succeeds when customer exists for tenant', async () => {
       const prisma = {
         customer: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'cust-1' }),
         },
       };
 
@@ -75,7 +76,7 @@ describe('vehicle-stock-ref.validator', () => {
     it('throws NotFoundException when customer not found for tenant', async () => {
       const prisma = {
         customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       };
 
@@ -94,7 +95,7 @@ describe('vehicle-stock-ref.validator', () => {
     it('succeeds when vendor exists for tenant', async () => {
       const prisma = {
         vendor: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'vend-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'vend-1' }),
         },
       };
 
@@ -111,7 +112,7 @@ describe('vehicle-stock-ref.validator', () => {
     it('throws NotFoundException when vendor not found for tenant', async () => {
       const prisma = {
         vendor: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       };
 

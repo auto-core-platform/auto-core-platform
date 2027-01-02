@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopInvoiceService } from './workshop-invoice.service.js';
@@ -10,7 +11,7 @@ import { EffectiveCapabilitiesService } from '../common/country-pack/effective-c
 
 describe('WorkshopOrdersController', () => {
   it('delegates create to intake service', async () => {
-    const intakeService = { create: jest.fn().mockReturnValue({ id: 'o-1' }) };
+    const intakeService = { create: vi.fn().mockReturnValue({ id: 'o-1' }) };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WorkshopOrdersController],
       providers: [
@@ -33,7 +34,7 @@ describe('WorkshopOrdersController', () => {
   });
 
   it('delegates pick-list to the intake service with parsed paging', async () => {
-    const intakeService = { pickList: jest.fn().mockReturnValue({ data: [] }) };
+    const intakeService = { pickList: vi.fn().mockReturnValue({ data: [] }) };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WorkshopOrdersController],
       providers: [

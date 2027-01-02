@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -14,82 +15,82 @@ import { allSitesScope } from '../hr/hr-site-scope.spec.support.js';
 
 const mockPrisma = {
   employee: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn(),
-    findFirstOrThrow: jest.fn(),
-    deleteMany: jest.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    findFirstOrThrow: vi.fn(),
+    deleteMany: vi.fn(),
   },
   employeeLeaveBalance: {
-    findMany: jest.fn(),
-    upsert: jest.fn(),
-    count: jest.fn(),
+    findMany: vi.fn(),
+    upsert: vi.fn(),
+    count: vi.fn(),
   },
   inspectorEvidenceRevision: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   leaveRequest: {
-    groupBy: jest.fn(),
-    count: jest.fn(),
+    groupBy: vi.fn(),
+    count: vi.fn(),
   },
   employeeWorkSchedule: {
-    findMany: jest.fn(),
+    findMany: vi.fn(),
   },
   employeeProductivity: {
-    findMany: jest.fn().mockResolvedValue([]),
-    create: jest.fn(),
-    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    findMany: vi.fn().mockResolvedValue([]),
+    create: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
-  attendanceCorrectionRequest: { count: jest.fn().mockResolvedValue(0) },
+  attendanceCorrectionRequest: { count: vi.fn().mockResolvedValue(0) },
   attendanceEvent: {
-    count: jest.fn(),
-    findFirst: jest.fn(),
+    count: vi.fn(),
+    findFirst: vi.fn(),
   },
   workshopTask: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   workshopMedia: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   workshopVoiceNoteDraft: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   laborEntry: {
-    count: jest.fn(),
+    count: vi.fn(),
   },
   site: {
-    findFirst: jest.fn(),
-    findMany: jest.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
   },
   workshopOrder: {
-    count: jest.fn(),
-    findMany: jest.fn(),
-    updateMany: jest.fn(),
+    count: vi.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   tenantMember: {
-    findFirst: jest.fn(),
-    findMany: jest.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
   },
-  loanerBooking: { count: jest.fn().mockResolvedValue(0) },
-  tyreSetEvent: { count: jest.fn().mockResolvedValue(0) },
-  $transaction: jest.fn(),
+  loanerBooking: { count: vi.fn().mockResolvedValue(0) },
+  tyreSetEvent: { count: vi.fn().mockResolvedValue(0) },
+  $transaction: vi.fn(),
 };
 
 const mockScheduleService = {
-  seedInitialSchedule: jest.fn(),
-  defaultAnnualLeaveMinutes: jest.fn(),
+  seedInitialSchedule: vi.fn(),
+  defaultAnnualLeaveMinutes: vi.fn(),
 };
 
 describe('EmployeeService', () => {
   let service: EmployeeService;
   let siteScope: HrSiteScopeService;
   const mockTenantContext = {
-    getAuthenticatedUser: jest.fn(),
-    getTenantId: jest.fn(),
+    getAuthenticatedUser: vi.fn(),
+    getTenantId: vi.fn(),
   };
 
   const baseEmployee = {
@@ -106,11 +107,11 @@ describe('EmployeeService', () => {
   };
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockTenantContext.getAuthenticatedUser.mockReturnValue({
       userId: 'user-1',
       email: 'admin@example.com',
@@ -162,7 +163,7 @@ describe('EmployeeService', () => {
   describe('HR data of the own sites (AUT-4928)', () => {
     it('limits the list only on request', async () => {
       const visible = { in: ['emp-1'] };
-      jest.mocked(siteScope.employeeFilter).mockResolvedValue(visible);
+      vi.mocked(siteScope.employeeFilter).mockResolvedValue(visible);
       mockPrisma.employee.findMany.mockResolvedValue([]);
       mockPrisma.employee.count.mockResolvedValue(0);
 
@@ -178,7 +179,7 @@ describe('EmployeeService', () => {
     });
 
     it('checks the site for the leave allowance, not for the name', async () => {
-      jest
+      vi
         .mocked(siteScope.assertEmployee)
         .mockRejectedValue(new NotFoundException());
       mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
@@ -379,7 +380,7 @@ describe('EmployeeService', () => {
 
   it('maps hiredOn, annualLeaveMinutes, and remainingLeaveMinutes', async () => {
     // 2026 is the current year here.
-    jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
     mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
     mockPrisma.employee.count.mockResolvedValue(1);
     mockPrisma.employeeLeaveBalance.findMany.mockResolvedValue([
@@ -504,7 +505,7 @@ describe('EmployeeService', () => {
 
   it('returns annual allowance when no current-year balance exists', async () => {
     // 2026 is the current year here.
-    jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
     mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
     mockPrisma.employee.count.mockResolvedValue(1);
 
@@ -645,7 +646,7 @@ describe('EmployeeService', () => {
   );
 
   it('seeds a schedule from the tenant-local current date when hire date is omitted', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-01-02T01:00:00.000Z'));
+    vi.useFakeTimers().setSystemTime(new Date('2026-01-02T01:00:00.000Z'));
     try {
       mockPrisma.site.findFirst.mockResolvedValue({
         timezone: 'America/Los_Angeles',
@@ -683,7 +684,7 @@ describe('EmployeeService', () => {
         mockScheduleService.defaultAnnualLeaveMinutes,
       ).toHaveBeenCalledWith(480);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
@@ -1376,7 +1377,7 @@ describe('EmployeeService', () => {
 
   describe('login lock/unlock (AUT-3043)', () => {
     const mockTenantMemberService = {
-      setActiveByUserId: jest.fn(),
+      setActiveByUserId: vi.fn(),
     };
 
     beforeEach(() => {
@@ -1394,7 +1395,7 @@ describe('EmployeeService', () => {
 
     it('locks the linked tenant member login when deactivating with lockLogin=true', async () => {
       const linked = { ...baseEmployee, user_id: 'user-sales-1' };
-      const postCommit = jest.fn();
+      const postCommit = vi.fn();
       mockTenantMemberService.setActiveByUserId.mockResolvedValue(postCommit);
       mockPrisma.employee.findFirst
         .mockResolvedValueOnce(linked)
@@ -1435,7 +1436,7 @@ describe('EmployeeService', () => {
         is_active: false,
         user_id: 'user-sales-1',
       };
-      const postCommit = jest.fn();
+      const postCommit = vi.fn();
       mockTenantMemberService.setActiveByUserId.mockResolvedValue(postCommit);
       mockPrisma.employee.findFirst
         .mockResolvedValueOnce(linkedInactive)
@@ -1506,7 +1507,7 @@ describe('EmployeeService', () => {
         is_active: false,
         user_id: 'user-sales-1',
       };
-      const postCommit = jest.fn();
+      const postCommit = vi.fn();
       mockPrisma.employee.findFirst.mockResolvedValueOnce(linked);
       mockTenantMemberService.setActiveByUserId.mockResolvedValue(postCommit);
       mockPrisma.employee.updateMany.mockResolvedValue({ count: 0 });

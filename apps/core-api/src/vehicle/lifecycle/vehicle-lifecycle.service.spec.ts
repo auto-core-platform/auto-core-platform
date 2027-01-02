@@ -3,7 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { VehicleLifecycleService } from './vehicle-lifecycle.service.js';
 
 const TENANT = 'tenant-1';
@@ -40,14 +40,14 @@ const BLOCKER_MODELS = [
   'vehicleArrivalCheck',
 ] as const;
 
-type Mock = jest.Mock<(args?: unknown) => Promise<unknown>>;
-const mock = (value: unknown): Mock =>
-  jest.fn<(args?: unknown) => Promise<unknown>>().mockResolvedValue(value);
+type AsyncMock = Mock<(args?: unknown) => Promise<unknown>>;
+const mock = (value: unknown): AsyncMock =>
+  vi.fn<(args?: unknown) => Promise<unknown>>().mockResolvedValue(value);
 
 function build(role: string | null = 'CUSTOMER', updated = 1) {
   const blockers = Object.fromEntries(
     BLOCKER_MODELS.map((model) => [model, { findFirst: mock(null) }]),
-  ) as Record<(typeof BLOCKER_MODELS)[number], { findFirst: Mock }>;
+  ) as Record<(typeof BLOCKER_MODELS)[number], { findFirst: AsyncMock }>;
   const tx = {
     ...blockers,
     $queryRaw: mock([]),

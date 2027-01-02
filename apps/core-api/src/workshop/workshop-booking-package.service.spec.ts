@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -8,39 +9,39 @@ import { WorkshopBookingPackageService } from './workshop-booking-package.servic
 
 describe('WorkshopBookingPackageService', () => {
   const mockPrisma = {
-    site: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
-    vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
-    employee: { findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }) },
-    $transaction: jest.fn(async (work: (tx: unknown) => Promise<unknown>) =>
+    site: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c-1' }) },
+    vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }) },
+    workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
+    employee: { findFirst: vi.fn().mockResolvedValue({ id: 'emp-1' }) },
+    $transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) =>
       work({}),
     ),
   };
   const mockTenant = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ userId: 'u-1', email: 'eva@example.com' }),
   };
-  const mockSite = { getSiteId: jest.fn().mockResolvedValue('site-1') };
-  const mockSchedule = { assertCanBook: jest.fn() };
-  const mockLoanerAuth = { assertWriteAccess: jest.fn() };
-  const mockLoanerVehicles = { createReservedBookingInTransaction: jest.fn() };
-  const mockDomainEventStore = { appendInTx: jest.fn() };
+  const mockSite = { getSiteId: vi.fn().mockResolvedValue('site-1') };
+  const mockSchedule = { assertCanBook: vi.fn() };
+  const mockLoanerAuth = { assertWriteAccess: vi.fn() };
+  const mockLoanerVehicles = { createReservedBookingInTransaction: vi.fn() };
+  const mockDomainEventStore = { appendInTx: vi.fn() };
   const mockPositionPlan = {
-    hasPlanContent: jest.fn().mockReturnValue(false),
-    parseStoredPlan: jest.fn().mockReturnValue(null),
-    resolvePlan: jest.fn().mockResolvedValue(null),
-    assertStoredPlanMatches: jest.fn(),
-    applyPlanInTransaction: jest.fn(),
-    toPayloadPositionPlan: jest.fn(),
+    hasPlanContent: vi.fn().mockReturnValue(false),
+    parseStoredPlan: vi.fn().mockReturnValue(null),
+    resolvePlan: vi.fn().mockResolvedValue(null),
+    assertStoredPlanMatches: vi.fn(),
+    applyPlanInTransaction: vi.fn(),
+    toPayloadPositionPlan: vi.fn(),
   };
 
   let service: WorkshopBookingPackageService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service = new WorkshopBookingPackageService(
       mockPrisma as never,
       mockTenant as never,
@@ -232,16 +233,16 @@ describe('WorkshopBookingPackageService', () => {
         start: new Date(),
         end: new Date(),
       });
-      const create = jest.fn().mockResolvedValue({ id: 'wo-1' });
+      const create = vi.fn().mockResolvedValue({ id: 'wo-1' });
       const tx = {
-        $queryRaw: jest
+        $queryRaw: vi
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
-        site: { findFirst: jest.fn().mockResolvedValue(null) },
-        workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-        customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        site: { findFirst: vi.fn().mockResolvedValue(null) },
+        workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+        customer: { findFirst: vi.fn().mockResolvedValue(null) },
         vehicleParty: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               customer_id: 'leasing-1',
               role: 'LEASING',
@@ -251,18 +252,18 @@ describe('WorkshopBookingPackageService', () => {
           ]),
         },
         financeSettings: {
-          upsert: jest.fn(),
-          findFirst: jest
+          upsert: vi.fn(),
+          findFirst: vi
             .fn()
             .mockResolvedValue({ workshop_order_prefix: 'WO-' }),
-          updateMany: jest.fn(),
-          update: jest.fn().mockResolvedValue({
+          updateMany: vi.fn(),
+          update: vi.fn().mockResolvedValue({
             next_workshop_order_number: 2,
             workshop_order_prefix: 'WO-',
           }),
         },
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
-        workshopOrder: { findMany: jest.fn().mockResolvedValue([]), create },
+        vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage: null }) },
+        workshopOrder: { findMany: vi.fn().mockResolvedValue([]), create },
       };
       mockPrisma.$transaction.mockImplementationOnce(async (work) => work(tx));
 
@@ -308,19 +309,19 @@ describe('WorkshopBookingPackageService', () => {
       start: new Date(),
       end: new Date(),
     });
-    const create = jest.fn().mockResolvedValue({ id: 'wo-1' });
+    const create = vi.fn().mockResolvedValue({ id: 'wo-1' });
     const tx = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
-      site: { findFirst: jest.fn().mockResolvedValue(null) },
+      site: { findFirst: vi.fn().mockResolvedValue(null) },
       customer: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'leasing-1', block_level: 'ALL' }),
       },
       vehicleParty: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             customer_id: 'leasing-1',
             role: 'LEASING',
@@ -330,18 +331,18 @@ describe('WorkshopBookingPackageService', () => {
         ]),
       },
       financeSettings: {
-        upsert: jest.fn(),
-        findFirst: jest
+        upsert: vi.fn(),
+        findFirst: vi
           .fn()
           .mockResolvedValue({ workshop_order_prefix: 'WO-' }),
-        updateMany: jest.fn(),
-        update: jest.fn().mockResolvedValue({
+        updateMany: vi.fn(),
+        update: vi.fn().mockResolvedValue({
           next_workshop_order_number: 2,
           workshop_order_prefix: 'WO-',
         }),
       },
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]), create },
+      vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage: null }) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]), create },
     };
     mockPrisma.$transaction.mockImplementationOnce(async (work) => work(tx));
 

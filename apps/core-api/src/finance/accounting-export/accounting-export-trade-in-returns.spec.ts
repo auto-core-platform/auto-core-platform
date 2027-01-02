@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { loadAccountingExportCandidates } from './accounting-export-candidates.js';

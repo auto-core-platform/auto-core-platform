@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
@@ -25,27 +26,27 @@ describe('McpToolHandlerService AUT-615 wave-2 reads', () => {
   };
 
   let handler: McpToolHandlerWave2Wrapper;
-  let agentActionLog: { record: jest.Mock };
+  let agentActionLog: { record: Mock };
   let wave2Reads: {
-    listLoanerBookings: jest.Mock;
-    listEstimates: jest.Mock;
-    getEstimate: jest.Mock;
-    listEstimateLines: jest.Mock;
-    listOrderCommunications: jest.Mock;
-    getCheckIn: jest.Mock;
-    getStaffAvailability: jest.Mock;
+    listLoanerBookings: Mock;
+    listEstimates: Mock;
+    getEstimate: Mock;
+    listEstimateLines: Mock;
+    listOrderCommunications: Mock;
+    getCheckIn: Mock;
+    getStaffAvailability: Mock;
   };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     wave2Reads = {
-      listLoanerBookings: jest.fn().mockResolvedValue(emptyPage),
-      listEstimates: jest.fn().mockResolvedValue(emptyPage),
-      getEstimate: jest.fn().mockResolvedValue({ status: 'DRAFT' }),
-      listEstimateLines: jest.fn().mockResolvedValue(emptyPage),
-      listOrderCommunications: jest.fn().mockResolvedValue(emptyPage),
-      getCheckIn: jest.fn().mockResolvedValue({ status: 'DRAFT' }),
-      getStaffAvailability: jest.fn().mockResolvedValue({ employees: [] }),
+      listLoanerBookings: vi.fn().mockResolvedValue(emptyPage),
+      listEstimates: vi.fn().mockResolvedValue(emptyPage),
+      getEstimate: vi.fn().mockResolvedValue({ status: 'DRAFT' }),
+      listEstimateLines: vi.fn().mockResolvedValue(emptyPage),
+      listOrderCommunications: vi.fn().mockResolvedValue(emptyPage),
+      getCheckIn: vi.fn().mockResolvedValue({ status: 'DRAFT' }),
+      getStaffAvailability: vi.fn().mockResolvedValue({ employees: [] }),
     };
     const unused = {} as never;
     const coreHandler = new McpToolHandlerService(

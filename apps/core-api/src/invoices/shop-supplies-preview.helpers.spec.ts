@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma, ShopSuppliesBase } from '@prisma/client';
 import { asFake } from './invoice-fixtures.spec.support.js';
@@ -32,7 +32,7 @@ function database(options: {
   invoices?: unknown[];
   country?: 'AT' | 'DE';
 }) {
-  const orderFindFirst = jest.fn(async (_args: unknown) =>
+  const orderFindFirst = vi.fn(async (_args: unknown) =>
     options.missing
       ? null
       : {
@@ -44,7 +44,7 @@ function database(options: {
           tasks: [{ id: 't1', line_items: options.lines ?? [labor, part] }],
         },
   );
-  const siteFindFirst = jest.fn(async (_args: unknown) => ({
+  const siteFindFirst = vi.fn(async (_args: unknown) => ({
     legal_entity: {
       country_iso: options.country ?? 'AT',
       shop_supplies_enabled: options.enabled ?? true,
@@ -58,12 +58,12 @@ function database(options: {
   const tx = asFake<Prisma.TransactionClient>({
     workshopOrder: { findFirst: orderFindFirst },
     site: { findFirst: siteFindFirst },
-    costBearerPayer: { findMany: jest.fn(async () => []) },
-    warrantyClaimLine: { findMany: jest.fn(async () => []) },
-    warrantyApprovalRequest: { findMany: jest.fn(async () => []) },
-    revenueGroup: { findMany: jest.fn(async () => []) },
+    costBearerPayer: { findMany: vi.fn(async () => []) },
+    warrantyClaimLine: { findMany: vi.fn(async () => []) },
+    warrantyApprovalRequest: { findMany: vi.fn(async () => []) },
+    revenueGroup: { findMany: vi.fn(async () => []) },
     financeSettings: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         split_invoicing_enabled: options.split ?? false,
       })),
     },

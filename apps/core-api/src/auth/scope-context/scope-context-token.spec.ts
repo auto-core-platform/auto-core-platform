@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from '@jest/globals';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { continuityDigestForSignIn } from './scope-context-continuity.js';
 import {

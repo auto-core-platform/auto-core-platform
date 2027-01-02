@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isEncodableText } from './encodable-text.js';
 
 describe('isEncodableText', () => {

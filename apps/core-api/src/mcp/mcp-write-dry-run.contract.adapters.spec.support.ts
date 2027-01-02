@@ -1,3 +1,4 @@
+import { expect, vi, type Mock, type MockInstance } from 'vitest';
 import { WorkshopOrderStatus, WorkshopTaskStatus } from '@prisma/client';
 import { CloudTasksService } from '../common/services/cloud-tasks.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
@@ -16,18 +17,18 @@ const SITE_ID = 'site-1';
 const TENANT_ID = 'tenant-1';
 
 export type AdapterLowLevelSpies = {
-  generateUploadPolicy: jest.SpyInstance;
-  uploadEphemeralWeeklyReportPdf: jest.Mock;
-  createSignedReadUrl: jest.Mock;
-  enqueuePdfGeneration: jest.SpyInstance;
-  enqueueWakeUp: jest.SpyInstance;
-  deliverOutbox: jest.SpyInstance;
-  estimateSendVersion: jest.SpyInstance;
-  estimateCreateForOrder: jest.SpyInstance;
-  estimateCreateRevision: jest.SpyInstance;
-  estimatePdfRequestGeneration: jest.Mock;
-  outboxEnqueueInTx: jest.Mock;
-  workshopMediaCreate: jest.Mock;
+  generateUploadPolicy: MockInstance;
+  uploadEphemeralWeeklyReportPdf: Mock;
+  createSignedReadUrl: Mock;
+  enqueuePdfGeneration: MockInstance;
+  enqueueWakeUp: MockInstance;
+  deliverOutbox: MockInstance;
+  estimateSendVersion: MockInstance;
+  estimateCreateForOrder: MockInstance;
+  estimateCreateRevision: MockInstance;
+  estimatePdfRequestGeneration: Mock;
+  outboxEnqueueInTx: Mock;
+  workshopMediaCreate: Mock;
   assertQuiet: () => void;
   assertQuietAfterEstimateDryRun: () => void;
   restoreGlobals: () => void;
@@ -46,61 +47,61 @@ export type RealAdapterServices = {
 
 export function buildRealAdapterServices(): RealAdapterServices {
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: 'ADMIN',
       userId: 'firebase-uid-1',
       email: 'advisor@example.com',
     }),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue(SITE_ID),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue([SITE_ID]),
+    getSiteId: vi.fn().mockResolvedValue(SITE_ID),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue([SITE_ID]),
   };
 
   const mediaStorage = new MechanicMediaStorage();
-  const generateUploadPolicy = jest.spyOn(mediaStorage, 'generateUploadPolicy');
+  const generateUploadPolicy = vi.spyOn(mediaStorage, 'generateUploadPolicy');
 
-  const workshopMediaCreate = jest.fn();
-  const uploadEphemeralWeeklyReportPdf = jest.fn();
-  const createSignedReadUrl = jest.fn();
-  const estimatePdfRequestGeneration = jest.fn();
-  const outboxEnqueueInTx = jest.fn();
+  const workshopMediaCreate = vi.fn();
+  const uploadEphemeralWeeklyReportPdf = vi.fn();
+  const createSignedReadUrl = vi.fn();
+  const estimatePdfRequestGeneration = vi.fn();
+  const outboxEnqueueInTx = vi.fn();
 
-  const enqueuePdfGeneration = jest
+  const enqueuePdfGeneration = vi
     .spyOn(CloudTasksService.prototype, 'enqueuePdfGeneration')
     .mockResolvedValue({ taskId: 'pdf-task' });
-  const enqueueWakeUp = jest
+  const enqueueWakeUp = vi
     .spyOn(NotificationCloudTasksService.prototype, 'enqueueWakeUp')
     .mockResolvedValue(undefined);
-  const deliverOutbox = jest
+  const deliverOutbox = vi
     .spyOn(NotificationOutboxWorkerService.prototype, 'deliver')
     .mockResolvedValue(undefined);
 
   const sharedPrisma = {
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: SITE_ID,
         timezone: 'Europe/Vienna',
         legal_entity: { name: 'Seller GmbH', is_ready: true },
       }),
     },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
     user: {
-      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
     },
     employee: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'employee-1' }),
     },
     laborEntry: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     workshopTask: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: TASK_ID,
         status: WorkshopTaskStatus.IN_PROGRESS,
         workshop_order_id: ORDER_ID,
@@ -115,16 +116,16 @@ export function buildRealAdapterServices(): RealAdapterServices {
           bay_id: null,
         },
       }),
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([
           { id: TASK_ID, status: WorkshopTaskStatus.IN_PROGRESS },
         ]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     workshopMedia: { create: workshopMediaCreate },
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: ORDER_ID,
         status: WorkshopOrderStatus.IN_PROGRESS,
         purpose: 'CUSTOMER_REPAIR',
@@ -155,7 +156,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
         ],
         invoice: null,
       }),
-      findFirstOrThrow: jest.fn().mockResolvedValue({
+      findFirstOrThrow: vi.fn().mockResolvedValue({
         id: ORDER_ID,
         status: WorkshopOrderStatus.IN_PROGRESS,
         purpose: 'CUSTOMER_REPAIR',
@@ -167,23 +168,23 @@ export function buildRealAdapterServices(): RealAdapterServices {
         },
         vehicle: { make: 'VW', model: 'Golf' },
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     workshopInspectionItem: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     workshopEstimate: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     workshopEstimateVersion: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000030',
         status: 'DRAFT',
         estimate: { estimate_number: 'EST-1' },
@@ -193,12 +194,12 @@ export function buildRealAdapterServices(): RealAdapterServices {
         valid_until: null,
       }),
     },
-    $transaction: jest.fn(
+    $transaction: vi.fn(
       async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> =>
         fn(sharedPrisma),
     ),
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $executeRaw: jest.fn().mockResolvedValue(1),
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $executeRaw: vi.fn().mockResolvedValue(1),
   };
 
   const workshopMediaUploadMcp = new WorkshopMediaUploadMcpService(
@@ -212,14 +213,14 @@ export function buildRealAdapterServices(): RealAdapterServices {
     sharedPrisma as never,
     tenantContext as never,
     siteContext as never,
-    { load: jest.fn() } as never,
-    { render: jest.fn() } as never,
+    { load: vi.fn() } as never,
+    { render: vi.fn() } as never,
     {
-      deleteExpiredEphemeralWeeklyReports: jest.fn().mockResolvedValue(0),
+      deleteExpiredEphemeralWeeklyReports: vi.fn().mockResolvedValue(0),
       uploadEphemeralWeeklyReportPdf,
       createSignedReadUrl,
     } as never,
-    { assertAllowed: jest.fn().mockResolvedValue(undefined) } as never,
+    { assertAllowed: vi.fn().mockResolvedValue(undefined) } as never,
   );
   const weeklyReportMcp = new WeeklyReportMcpService(weeklyReportPdf);
 
@@ -228,11 +229,11 @@ export function buildRealAdapterServices(): RealAdapterServices {
     tenantContext as never,
     siteContext as never,
     {
-      completeStockPrep: jest.fn().mockResolvedValue(undefined),
+      completeStockPrep: vi.fn().mockResolvedValue(undefined),
     } as never,
-    { onOrderCompletedInTx: jest.fn().mockResolvedValue('outbox-1') } as never,
+    { onOrderCompletedInTx: vi.fn().mockResolvedValue('outbox-1') } as never,
     new NotificationCloudTasksService(),
-    { appendInTx: jest.fn() },
+    { appendInTx: vi.fn() },
   );
 
   const workshopEstimates = new WorkshopEstimateService(
@@ -242,15 +243,15 @@ export function buildRealAdapterServices(): RealAdapterServices {
     { requestGeneration: estimatePdfRequestGeneration } as never,
     { enqueueInTx: outboxEnqueueInTx } as never,
     new NotificationCloudTasksService(),
-    { observe: jest.fn().mockResolvedValue(null) } as never,
-    { emitVersion: jest.fn().mockResolvedValue(undefined) } as never,
+    { observe: vi.fn().mockResolvedValue(null) } as never,
+    { emitVersion: vi.fn().mockResolvedValue(undefined) } as never,
   );
-  const estimateSendVersion = jest.spyOn(workshopEstimates, 'sendVersion');
-  const estimateCreateForOrder = jest.spyOn(
+  const estimateSendVersion = vi.spyOn(workshopEstimates, 'sendVersion');
+  const estimateCreateForOrder = vi.spyOn(
     workshopEstimates,
     'createForOrder',
   );
-  const estimateCreateRevision = jest.spyOn(
+  const estimateCreateRevision = vi.spyOn(
     workshopEstimates,
     'createRevision',
   );

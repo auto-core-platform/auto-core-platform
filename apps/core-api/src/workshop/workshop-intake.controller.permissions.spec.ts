@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ApiRootModule } from '../api-root.module.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -254,9 +254,9 @@ function canActivate(
   route: Row,
   requestTenant = MEMBER_TENANT,
   assignedRole: string | null = role,
-): { result: Promise<boolean>; findFirst: jest.Mock } {
+): { result: Promise<boolean>; findFirst: Mock } {
   // The member exists in tenant-1 only: any other tenant_id resolves to no membership.
-  const findFirst = jest.fn(async (args: { where: { tenant_id: string } }) =>
+  const findFirst = vi.fn(async (args: { where: { tenant_id: string } }) =>
     args.where.tenant_id === MEMBER_TENANT
       ? memberRow(assignedRole as LegacyRole | null)
       : null,
@@ -280,7 +280,7 @@ function canActivate(
   } as unknown as ExecutionContext;
   return {
     result: new PermissionGuard(resolver).canActivate(context),
-    findFirst: findFirst as unknown as jest.Mock,
+    findFirst: findFirst,
   };
 }
 

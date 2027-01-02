@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { proposeReassignment } from './workshop-board-reassign.proposal.js';
 
 const order = (orderId: string, hours: number, day = 'd1') => ({

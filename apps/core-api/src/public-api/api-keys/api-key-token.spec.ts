@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import {
   API_KEY_HASH_VERSION,
   API_KEY_TOKEN_PREFIX,

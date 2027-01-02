@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { findVehicleOpenOrders } from './workshop-vehicle-open-orders.helpers.js';
 
 const SCOPE = { tenantId: 't1', siteId: 'graz', vehicleId: 'v1' };
 
 function prismaReturning(rows: unknown[]) {
-  const findMany = jest.fn().mockResolvedValue(rows);
+  const findMany = vi.fn().mockResolvedValue(rows);
   return { findMany, prisma: { workshopOrder: { findMany } } as never };
 }
 

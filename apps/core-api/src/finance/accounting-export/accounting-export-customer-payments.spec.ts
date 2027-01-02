@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { PaymentMethod, Prisma } from '@prisma/client';
 import { DATEV_ALLOCATION_RULES } from './accounting-export-allocation-rules.js';
 import {

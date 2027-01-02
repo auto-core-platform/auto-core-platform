@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { McpDocumentReadService } from './mcp-document-read.service.js';
@@ -35,16 +36,16 @@ describe('McpToolHandlerService documents and history reads', () => {
   const unused = {} as never;
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
+  let agentActionLog: { record: Mock };
   let orderHistoryReads: {
-    getCustomer: jest.Mock;
-    getVehicleHistory: jest.Mock;
+    getCustomer: Mock;
+    getVehicleHistory: Mock;
   };
-  let documentReads: { listDocuments: jest.Mock; getDocumentPdf: jest.Mock };
+  let documentReads: { listDocuments: Mock; getDocumentPdf: Mock };
 
   beforeEach(() => {
     agentActionLog = {
-      record: jest.fn(
+      record: vi.fn(
         async (_input: unknown, work: () => Promise<unknown>) => ({
           id: 'log-1',
           traceId: '6f1c2b7e-3d4a-4b8e-9c2d-1a2b3c4d5e6f',
@@ -53,18 +54,18 @@ describe('McpToolHandlerService documents and history reads', () => {
       ),
     };
     orderHistoryReads = {
-      getCustomer: jest.fn().mockResolvedValue({ id: CUSTOMER_ID }),
-      getVehicleHistory: jest
+      getCustomer: vi.fn().mockResolvedValue({ id: CUSTOMER_ID }),
+      getVehicleHistory: vi
         .fn()
         .mockResolvedValue({ vehicle: { id: VEHICLE_ID } }),
     };
     documentReads = {
-      listDocuments: jest.fn().mockResolvedValue({
+      listDocuments: vi.fn().mockResolvedValue({
         data: [],
         meta: { page_size: 25, next_cursor: null },
         truncated: false,
       }),
-      getDocumentPdf: jest.fn().mockResolvedValue(PDF_RESULT),
+      getDocumentPdf: vi.fn().mockResolvedValue(PDF_RESULT),
     };
 
     const readTools = new McpReadToolService(
@@ -138,7 +139,7 @@ describe('McpToolHandlerService documents and history reads', () => {
         expect.any(Function),
       );
       expect(
-        (services[service] as Record<string, jest.Mock>)[method],
+        (services[service] as Record<string, Mock>)[method],
       ).toHaveBeenCalledTimes(1);
     },
   );

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   NotificationChannel,
   NotificationEventType,
@@ -33,13 +34,13 @@ function task(overrides: {
 }
 
 function setup(tasks: ReturnType<typeof task>[]) {
-  const findMany = jest.fn().mockResolvedValue(tasks);
-  const createMany = jest.fn().mockResolvedValue({ count: tasks.length });
+  const findMany = vi.fn().mockResolvedValue(tasks);
+  const createMany = vi.fn().mockResolvedValue({ count: tasks.length });
   const tx = {
     workshopTask: { findMany },
     notificationOutbox: { createMany },
   } as unknown as Prisma.TransactionClient;
-  const pushNotifier = { enqueueInTx: jest.fn().mockResolvedValue(['push-1']) };
+  const pushNotifier = { enqueueInTx: vi.fn().mockResolvedValue(['push-1']) };
   return { tx, findMany, createMany, pushNotifier };
 }
 

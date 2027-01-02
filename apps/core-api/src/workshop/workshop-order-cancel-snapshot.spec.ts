@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PartsReservationStatus, Prisma } from '@prisma/client';
 import { captureCancelSnapshot } from './workshop-order-cancel-snapshot.js';
 
@@ -27,7 +28,7 @@ async function reservedByLine(
   rows: ReturnType<typeof reservation>[],
   returnedReservationIds: string[],
 ) {
-  const findMany = jest.fn(
+  const findMany = vi.fn(
     ({
       where,
     }: {
@@ -43,7 +44,7 @@ async function reservedByLine(
   );
   const tx = {
     partsReservation: { findMany },
-    vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicleNotice: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const snapshot = await captureCancelSnapshot(tx as never, {
     tenantId: 'tenant-1',

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -15,7 +16,7 @@ async function scopedArgs(
   model: string,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const query = jest.fn().mockResolvedValue([]);
+  const query = vi.fn().mockResolvedValue([]);
   await TenantContextStorage.run(() => {
     TenantContextStorage.setUser({
       userId: 'user-1',

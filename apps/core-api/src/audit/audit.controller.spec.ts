@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditController } from './audit.controller.js';
@@ -10,13 +11,13 @@ import { QueryAuditLogsDto } from './dto/index.js';
 describe('AuditController', () => {
   let controller: AuditController;
   let service: {
-    findAll: jest.Mock;
-    findEntityTypes: jest.Mock;
-    getIntegrity: jest.Mock;
-    runIntegrityCheck: jest.Mock;
+    findAll: Mock;
+    findEntityTypes: Mock;
+    getIntegrity: Mock;
+    runIntegrityCheck: Mock;
   };
   let tenantContext: {
-    getAuthenticatedUser: jest.Mock;
+    getAuthenticatedUser: Mock;
   };
 
   const sampleResponse = {
@@ -53,15 +54,15 @@ describe('AuditController', () => {
 
   beforeEach(async () => {
     service = {
-      findAll: jest.fn().mockResolvedValue(sampleResponse),
-      findEntityTypes: jest
+      findAll: vi.fn().mockResolvedValue(sampleResponse),
+      findEntityTypes: vi
         .fn()
         .mockResolvedValue({ data: ['Customer', 'Invoice'] }),
-      getIntegrity: jest.fn().mockResolvedValue({ status: 'OK' }),
-      runIntegrityCheck: jest.fn().mockResolvedValue({ status: 'OK' }),
+      getIntegrity: vi.fn().mockResolvedValue({ status: 'OK' }),
+      runIntegrityCheck: vi.fn().mockResolvedValue({ status: 'OK' }),
     };
     tenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
 
     const module: TestingModule = await Test.createTestingModule({

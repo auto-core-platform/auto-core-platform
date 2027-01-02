@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   WARMUP_CONNECTIONS,
   WARMUP_MODEL,
@@ -6,15 +7,15 @@ import {
 import { GLOBAL_MODELS } from './tenant-isolation.extension.js';
 
 function createClient(failOn?: 'raw' | 'tx' | 'hang') {
-  const txFindFirst = jest.fn().mockResolvedValue(null);
-  const poolFindFirst = jest.fn(() => {
+  const txFindFirst = vi.fn().mockResolvedValue(null);
+  const poolFindFirst = vi.fn(() => {
     if (failOn === 'raw') return Promise.reject(new Error('connection refused'));
     if (failOn === 'hang') return new Promise(() => undefined);
     return Promise.resolve(null);
   });
   const client = {
     tenant: { findFirst: poolFindFirst },
-    $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
+    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
       if (failOn === 'tx') throw new Error('tx timeout');
       return fn({ tenant: { findFirst: txFindFirst } });
     }),
@@ -23,8 +24,8 @@ function createClient(failOn?: 'raw' | 'tx' | 'hang') {
 }
 
 describe('warmUpPrisma', () => {
-  const logger = { log: jest.fn(), warn: jest.fn() };
-  beforeEach(() => jest.clearAllMocks());
+  const logger = { log: vi.fn(), warn: vi.fn() };
+  beforeEach(() => vi.clearAllMocks());
 
   it('queries a global model the tenant-isolation extension passes through without tenant context', () => {
     expect(GLOBAL_MODELS.has(WARMUP_MODEL)).toBe(true);

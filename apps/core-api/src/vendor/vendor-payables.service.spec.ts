@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -50,25 +51,25 @@ describe('isOverdue Vienna day cut-off (AUT-2165)', () => {
 describe('VendorPayablesService (AUT-1841)', () => {
   let service: VendorPayablesService;
   const prisma = {
-    vendor: { findFirst: jest.fn() },
+    vendor: { findFirst: vi.fn() },
     purchaseInvoice: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-      aggregate: jest.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      aggregate: vi.fn(),
     },
-    vendorCreditNote: { findMany: jest.fn() },
-    site: { findMany: jest.fn() },
+    vendorCreditNote: { findMany: vi.fn() },
+    site: { findMany: vi.fn() },
   };
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     const module = await Test.createTestingModule({
       providers: [
         VendorPayablesService,
         { provide: PrismaService, useValue: prisma },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('t1') },
+          useValue: { getTenantId: vi.fn().mockResolvedValue('t1') },
         },
         {
           provide: SiteContextService,

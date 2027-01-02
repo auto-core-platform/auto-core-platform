@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PrismaRateLimitStore } from './prisma-rate-limit.store.js';
@@ -17,9 +18,9 @@ const NOW_MS = 1_700_000_000_000;
 
 function createStore(prisma: {
   voiceNoteRateLimit: {
-    updateMany: jest.Mock;
-    findFirst: jest.Mock;
-    create: jest.Mock;
+    updateMany: Mock;
+    findFirst: Mock;
+    create: Mock;
   };
 }) {
   return new PrismaRateLimitStore(
@@ -31,18 +32,18 @@ function createStore(prisma: {
 describe('PrismaRateLimitStore', () => {
   let prisma: {
     voiceNoteRateLimit: {
-      updateMany: jest.Mock;
-      findFirst: jest.Mock;
-      create: jest.Mock;
+      updateMany: Mock;
+      findFirst: Mock;
+      create: Mock;
     };
   };
 
   beforeEach(() => {
     prisma = {
       voiceNoteRateLimit: {
-        updateMany: jest.fn(),
-        findFirst: jest.fn(),
-        create: jest.fn(),
+        updateMany: vi.fn(),
+        findFirst: vi.fn(),
+        create: vi.fn(),
       },
     };
   });

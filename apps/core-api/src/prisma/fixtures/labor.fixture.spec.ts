@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   LABOR_CATEGORIES_TO_SEED,
   LABOR_OPERATION_DEFS,
@@ -23,30 +24,30 @@ describe('seedLabor', () => {
 
     const mockPrisma: any = {
       laborCategory: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        upsert: jest.fn().mockImplementation(async ({ create }) => ({
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        upsert: vi.fn().mockImplementation(async ({ create }) => ({
           id: `cat-${create.name.toLowerCase()}`,
           name: create.name,
         })),
       },
       laborOperation: {
-        upsert: jest.fn().mockImplementation(async ({ create }) => {
+        upsert: vi.fn().mockImplementation(async ({ create }) => {
           upsertedOps.push(create.code);
           return { id: `op-${create.code}`, ...create };
         }),
-        updateMany: jest.fn().mockImplementation(async (args) => {
+        updateMany: vi.fn().mockImplementation(async (args) => {
           updateManyCalls.push(args);
           return { count: 1 };
         }),
-        findFirst: jest.fn().mockImplementation(async ({ where }) => ({
+        findFirst: vi.fn().mockImplementation(async ({ where }) => ({
           id: `op-${where.code}`,
           code: where.code,
         })),
       },
       laborFitment: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue({ id: 'fitment-1' }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 'fitment-1' }),
       },
     };
 
@@ -63,21 +64,21 @@ describe('seedLabor', () => {
     const categoryUpserts: any[] = [];
     const mockPrisma: any = {
       laborCategory: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        upsert: jest.fn().mockImplementation(async (args) => {
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        upsert: vi.fn().mockImplementation(async (args) => {
           categoryUpserts.push(args);
           return { id: `cat-${args.create.name}`, name: args.create.name };
         }),
       },
       laborOperation: {
-        upsert: jest.fn().mockResolvedValue({ id: 'operation-1' }),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        findFirst: jest.fn().mockResolvedValue(null),
+        upsert: vi.fn().mockResolvedValue({ id: 'operation-1' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       laborFitment: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn(),
       },
     };
 
@@ -116,12 +117,12 @@ describe('seedLabor', () => {
   });
 
   it('renames legacy English categories in place, scoped to the seeded tenant', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const mockPrisma: any = {
       laborCategory: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
         updateMany,
-        upsert: jest
+        upsert: vi
           .fn()
           .mockImplementation(async ({ create }) => ({
             id: create.name,
@@ -129,13 +130,13 @@ describe('seedLabor', () => {
           })),
       },
       laborOperation: {
-        upsert: jest.fn().mockResolvedValue({ id: 'op' }),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        findFirst: jest.fn().mockResolvedValue(null),
+        upsert: vi.fn().mockResolvedValue({ id: 'op' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       laborFitment: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn(),
       },
     };
     await seedLabor(mockPrisma, 'tenant-1');

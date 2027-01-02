@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   pickClientSafeHttpErrorParams,
   pickClientSafeHttpErrorStructuredDetails,
@@ -23,7 +23,7 @@ const selection = (
 });
 
 const transaction = (rows: unknown[]) => {
-  const findMany = jest
+  const findMany = vi
     .fn<(args: unknown) => Promise<unknown[]>>()
     .mockResolvedValue(rows);
   const tx = {

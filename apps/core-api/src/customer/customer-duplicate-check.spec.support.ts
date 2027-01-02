@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 export const DUPLICATE_CHECK_TENANT_ID = 'tenant-1';
@@ -25,7 +26,7 @@ export function duplicateCheckCustomerRow(
 export function createDuplicateCheckPrisma(
   rows: Record<string, unknown>[],
 ): PrismaService {
-  const findMany = jest.fn(async ({ where, select }) => {
+  const findMany = vi.fn(async ({ where, select }) => {
     return rows
       .filter((row) => matchesDuplicateCheckWhere(row, where))
       .map((row) => {
@@ -39,7 +40,7 @@ export function createDuplicateCheckPrisma(
       });
   });
   const site = {
-    findFirst: jest.fn(async () => ({ legal_entity: { country_iso: 'AT' } })),
+    findFirst: vi.fn(async () => ({ legal_entity: { country_iso: 'AT' } })),
   };
   return { customer: { findMany }, site } as unknown as PrismaService;
 }

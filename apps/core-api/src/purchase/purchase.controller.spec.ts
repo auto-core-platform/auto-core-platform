@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RequestMethod } from '@nestjs/common';
@@ -22,20 +23,20 @@ import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
 
 describe('PurchaseController', () => {
   let controller: PurchaseController;
-  let history: { getHistory: jest.Mock };
+  let history: { getHistory: Mock };
   let service: {
-    createPurchaseOrder: jest.Mock;
-    receiveItems: jest.Mock;
-    markAsSent: jest.Mock;
-    findAll: jest.Mock;
-    findAllByTotal: jest.Mock;
-    findOne: jest.Mock;
-    remove: jest.Mock;
-    getPurchaseOrderItems: jest.Mock;
-    getPurchaseOrderItem: jest.Mock;
-    addItemsToPurchaseOrder: jest.Mock;
-    updatePurchaseOrderItem: jest.Mock;
-    deleteItemFromPurchaseOrder: jest.Mock;
+    createPurchaseOrder: Mock;
+    receiveItems: Mock;
+    markAsSent: Mock;
+    findAll: Mock;
+    findAllByTotal: Mock;
+    findOne: Mock;
+    remove: Mock;
+    getPurchaseOrderItems: Mock;
+    getPurchaseOrderItem: Mock;
+    addItemsToPurchaseOrder: Mock;
+    updatePurchaseOrderItem: Mock;
+    deleteItemFromPurchaseOrder: Mock;
   };
 
   const sampleOrder: PurchaseOrderWithRelations = {
@@ -98,24 +99,24 @@ describe('PurchaseController', () => {
 
   beforeEach(async () => {
     service = {
-      createPurchaseOrder: jest.fn().mockResolvedValue(sampleOrder),
-      receiveItems: jest.fn().mockResolvedValue(sampleOrder),
-      markAsSent: jest.fn().mockResolvedValue(sampleOrder),
-      findAll: jest.fn().mockResolvedValue({ data: [sampleOrder], total: 1 }),
-      findAllByTotal: jest
+      createPurchaseOrder: vi.fn().mockResolvedValue(sampleOrder),
+      receiveItems: vi.fn().mockResolvedValue(sampleOrder),
+      markAsSent: vi.fn().mockResolvedValue(sampleOrder),
+      findAll: vi.fn().mockResolvedValue({ data: [sampleOrder], total: 1 }),
+      findAllByTotal: vi
         .fn()
         .mockResolvedValue({ data: [sampleOrder], total: 1 }),
-      findOne: jest.fn().mockResolvedValue(sampleOrder),
-      remove: jest.fn().mockResolvedValue(sampleOrder),
-      getPurchaseOrderItems: jest.fn().mockResolvedValue([sampleItem]),
-      getPurchaseOrderItem: jest.fn().mockResolvedValue(sampleItem),
-      addItemsToPurchaseOrder: jest.fn().mockResolvedValue(sampleOrder),
-      updatePurchaseOrderItem: jest.fn().mockResolvedValue(sampleOrder),
-      deleteItemFromPurchaseOrder: jest.fn().mockResolvedValue(sampleOrder),
+      findOne: vi.fn().mockResolvedValue(sampleOrder),
+      remove: vi.fn().mockResolvedValue(sampleOrder),
+      getPurchaseOrderItems: vi.fn().mockResolvedValue([sampleItem]),
+      getPurchaseOrderItem: vi.fn().mockResolvedValue(sampleItem),
+      addItemsToPurchaseOrder: vi.fn().mockResolvedValue(sampleOrder),
+      updatePurchaseOrderItem: vi.fn().mockResolvedValue(sampleOrder),
+      deleteItemFromPurchaseOrder: vi.fn().mockResolvedValue(sampleOrder),
     };
 
     history = {
-      getHistory: jest.fn().mockResolvedValue({ data: [], nextCursor: null }),
+      getHistory: vi.fn().mockResolvedValue({ data: [], nextCursor: null }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -129,7 +130,7 @@ describe('PurchaseController', () => {
         { provide: PurchaseReceiptReversalService, useValue: {} },
         {
           provide: OrderFileService,
-          useValue: { assertClassicSendAllowed: jest.fn() },
+          useValue: { assertClassicSendAllowed: vi.fn() },
         },
       ],
     })
@@ -138,7 +139,7 @@ describe('PurchaseController', () => {
       .compile();
 
     controller = module.get<PurchaseController>(PurchaseController);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should be defined', () => {
@@ -282,10 +283,10 @@ describe('PurchaseController', () => {
         sortDirection: 'desc' as const,
       };
       const prismaQuery = { skip: 10, take: 10, where: {} };
-      const buildSpy = jest
+      const buildSpy = vi
         .spyOn(PurchaseOrderQueryBuilder, 'toPrismaQuery')
         .mockReturnValue(prismaQuery);
-      const responseSpy = jest
+      const responseSpy = vi
         .spyOn(PurchaseOrderQueryBuilder, 'toPaginatedResponse')
         .mockReturnValue({
           data: [sampleOrder],
@@ -323,7 +324,7 @@ describe('PurchaseController', () => {
     });
 
     it('uses legacy list path for open/all status without other filters', async () => {
-      const legacySpy = jest
+      const legacySpy = vi
         .spyOn(PurchaseOrderQueryBuilder, 'toLegacyPaginatedResponse')
         .mockReturnValue({
           data: [sampleOrder],

@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
 
 function db(group: { is_active: boolean } | null) {
-  const findFirst = jest.fn().mockResolvedValue(group);
+  const findFirst = vi.fn().mockResolvedValue(group);
   return {
     findFirst,
     client: {

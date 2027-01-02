@@ -3,7 +3,7 @@ import {
   VehicleLedgerEntryType,
   VehicleSaleStatus,
 } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { omitVehicleCost } from './vehicle-cost-visibility.js';
 import { findSoldSale } from './vehicle-sold-sale.js';
@@ -76,11 +76,11 @@ function creditNotes(
 }
 
 function setup(row: unknown = saleRow, notes: unknown[] = []) {
-  const findFirst = jest.fn<() => Promise<unknown>>().mockResolvedValue(row);
+  const findFirst = vi.fn<() => Promise<unknown>>().mockResolvedValue(row);
   const prisma = {
     vehicleSale: { findFirst },
     creditNote: {
-      findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(notes),
+      findMany: vi.fn<() => Promise<unknown>>().mockResolvedValue(notes),
     },
   } as unknown as PrismaService;
   return { prisma, findFirst };

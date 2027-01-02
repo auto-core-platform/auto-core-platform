@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import type { AgentPolicyService } from '../agent-policy/agent-policy.service.js';
 import type { ResolvedAgentPolicyRule } from '../agent-policy/agent-policy.types.js';
@@ -125,39 +126,39 @@ export function createService() {
     [TENANT_B.id]: TENANT_B,
   };
   const tenantContext = {
-    getAuthenticatedUser: jest.fn(() => authenticated.user),
+    getAuthenticatedUser: vi.fn(() => authenticated.user),
   };
   const siteContext = {
-    findSiteId: jest.fn().mockResolvedValue('site-a1'),
+    findSiteId: vi.fn().mockResolvedValue('site-a1'),
   };
   const decisionLiveApply = {
-    resolveEffectiveMode: jest.fn().mockResolvedValue('shadow'),
+    resolveEffectiveMode: vi.fn().mockResolvedValue('shadow'),
   };
   const prisma = {
     tenant: {
-      findUnique: jest.fn(
+      findUnique: vi.fn(
         async (args: { where: { id: string } }) =>
           tenants[args.where.id] ?? null,
       ),
     },
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: 'site-a1', name: 'Main site' }),
     },
   };
   const systemPrisma = {
     user: {
-      findUnique: jest.fn().mockResolvedValue(null),
+      findUnique: vi.fn().mockResolvedValue(null),
     },
   };
   const agentPolicy = {
-    getEffectiveRule: jest.fn(
+    getEffectiveRule: vi.fn(
       async (actionType: string) => TENANT_A_RULES[actionType] ?? null,
     ),
   };
   const mcpUserLocale = {
-    resolveEffectiveLocaleForSession: jest.fn().mockResolvedValue('de'),
+    resolveEffectiveLocaleForSession: vi.fn().mockResolvedValue('de'),
   };
   const service = new McpCapabilitiesService(
     agentPolicy as unknown as AgentPolicyService,

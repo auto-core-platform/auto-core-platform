@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { PaymentMethod, Prisma, VehicleDepositStatus } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import {
@@ -35,12 +35,12 @@ function fakeTx(
 ) {
   return {
     vehicleDeposit: {
-      findFirst: jest.fn(() => Promise.resolve(existing)),
-      create: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(() => Promise.resolve(existing)),
+      create: vi.fn(),
+      updateMany: vi.fn(),
     },
     site: {
-      findFirst: jest.fn(() =>
+      findFirst: vi.fn(() =>
         Promise.resolve({
           legal_entity_id: 'le-1',
           legal_entity: { rksv_mode: mode },
@@ -48,9 +48,9 @@ function fakeTx(
       ),
     },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn(() => Promise.resolve({ lock_date: null })),
+      findFirst: vi.fn(() => Promise.resolve({ lock_date: null })),
     },
-    $queryRaw: jest.fn(() => Promise.resolve([{ id: 'fs' }])),
+    $queryRaw: vi.fn(() => Promise.resolve([{ id: 'fs' }])),
   };
 }
 

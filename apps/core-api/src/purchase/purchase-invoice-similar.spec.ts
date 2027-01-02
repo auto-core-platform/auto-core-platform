@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 
 import {
@@ -15,8 +16,8 @@ const bill = {
 function client() {
   return {
     purchaseInvoice: {
-      findMany: jest.fn().mockResolvedValue([bill]),
-      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([bill]),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   };
 }

@@ -1,13 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { SalesQuoteService } from './sales-quote.service.js';
 
 describe('SalesQuoteService.convert with a blocked invoice recipient (AUT-3370)', () => {
   it('WHEN the stored recipient takes no orders THEN the quote stays a quote', async () => {
-    const transaction = jest.fn();
+    const transaction = vi.fn();
     const prisma = {
       salesOrder: {
-        findFirst: jest.fn<() => Promise<object>>().mockResolvedValue({
+        findFirst: vi.fn<() => Promise<object>>().mockResolvedValue({
           status: 'QUOTE',
           quote_valid_until: null,
           customer_id: 'customer-1',
@@ -15,7 +15,7 @@ describe('SalesQuoteService.convert with a blocked invoice recipient (AUT-3370)'
         }),
       },
       customer: {
-        findFirst: jest.fn((args: { where: { id: string } }) =>
+        findFirst: vi.fn((args: { where: { id: string } }) =>
           Promise.resolve({
             id: args.where.id,
             block_level: args.where.id === 'payer-1' ? 'ALL' : 'NONE',

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { MCP_TOOL_NAMES, MCP_WRITE_TOOL_NAMES } from './mcp.constants.js';
@@ -9,7 +10,7 @@ type CreateServer =
   typeof createMcpServer | typeof createMcpServerWithWave2Reads;
 
 async function connect(createServer: CreateServer) {
-  const executeTool = jest.fn().mockResolvedValue({
+  const executeTool = vi.fn().mockResolvedValue({
     data: [],
     meta: { page_size: 5, next_cursor: null, total: 0 },
     truncated: false,

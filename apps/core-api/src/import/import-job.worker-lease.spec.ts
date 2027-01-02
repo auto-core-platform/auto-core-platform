@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus } from '@prisma/client';
 import { ImportJobStore } from './import-job.store.js';
 import { IMPORT_WORKER_LEASE_MS } from './import-job.worker-state.js';
@@ -27,9 +28,9 @@ function leaseJob(overrides: Partial<LeaseJobRecord> = {}): LeaseJobRecord {
 
 function claimStore(
   job: LeaseJobRecord,
-  updateMany = jest.fn(async () => ({ count: 1 })),
+  updateMany = vi.fn(async () => ({ count: 1 })),
 ) {
-  const findFirst = jest.fn(async () => job);
+  const findFirst = vi.fn(async () => job);
   const prisma = {
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({ importJob: { findFirst, updateMany } }),
@@ -145,7 +146,7 @@ describe('ImportJobStore worker lease', () => {
   describe('extendWorkerLease', () => {
     function extendStore(
       job: LeaseJobRecord,
-      updateMany = jest.fn(
+      updateMany = vi.fn(
         async (_args: {
           data: { options_json: { worker: { lease_until: string } } };
         }) => ({
@@ -179,7 +180,7 @@ describe('ImportJobStore worker lease', () => {
       expect(
         await store.extendWorkerLease('tenant-1', 'job-1', 'token-a'),
       ).toBe(true);
-      const patch = updateMany.mock.calls[0]![0];
+      const patch = updateMany.mock.calls[0][0];
       const leaseUntil = Date.parse(patch.data.options_json.worker.lease_until);
       expect(leaseUntil).toBeGreaterThanOrEqual(
         before + IMPORT_WORKER_LEASE_MS - 50,
@@ -198,7 +199,7 @@ describe('ImportJobStore worker lease', () => {
           },
         },
       });
-      const { store, updateMany } = extendStore(job, jest.fn());
+      const { store, updateMany } = extendStore(job, vi.fn());
       expect(
         await store.extendWorkerLease('tenant-1', 'job-1', 'token-a'),
       ).toBe(false);

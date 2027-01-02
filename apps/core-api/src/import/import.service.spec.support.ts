@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, vi, type Mock } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
 import {
@@ -12,6 +13,7 @@ import { DecisionLiveApplyService } from '../decision/decision-live-apply.servic
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { ImportCloudTasksService } from './import-cloud-tasks.service.js';
+import { clearScheduledInlineImportWorkers } from './import-dispatch.js';
 import { ImportFileStorageService } from './import-file.storage.js';
 import { withApplyPersistedTotalsTransactionClient } from './import-apply-persisted-totals.test-util.js';
 import { ImportService } from './import.service.js';
@@ -77,10 +79,10 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
 };
 
 function createMockPrisma(): MockPrisma {
-  const prisma: MockPrisma = { $transaction: jest.fn() };
+  const prisma: MockPrisma = { $transaction: vi.fn() };
   for (const [model, methods] of Object.entries(PRISMA_DELEGATES)) {
     prisma[model] = Object.fromEntries(
-      methods.map((method) => [method, jest.fn()]),
+      methods.map((method) => [method, vi.fn()]),
     );
   }
   return prisma;
@@ -89,34 +91,34 @@ function createMockPrisma(): MockPrisma {
 export interface ImportHarness {
   service: ImportService;
   cloudTasks: {
-    isEnabled: jest.Mock;
-    enqueueImportWorker: jest.Mock;
+    isEnabled: Mock;
+    enqueueImportWorker: Mock;
   };
   fileStorage: {
-    storeUpload: jest.Mock;
-    readBytes: jest.Mock;
-    openReadStream: jest.Mock;
-    deleteUpload: jest.Mock;
+    storeUpload: Mock;
+    readBytes: Mock;
+    openReadStream: Mock;
+    deleteUpload: Mock;
   };
   prisma: MockPrisma;
   tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
-  decisionLive: { applyCustomerImportDecisions: jest.Mock };
-  decisionHooks: { scheduleCustomerImportDryRunShadows: jest.Mock };
+  decisionLive: { applyCustomerImportDecisions: Mock };
+  decisionHooks: { scheduleCustomerImportDryRunShadows: Mock };
   requestContext: {
-    getTraceId: jest.Mock;
-    runAsWorker: jest.Mock;
+    getTraceId: Mock;
+    runAsWorker: Mock;
   };
   systemPrisma: {
-    withCronJobLock: jest.Mock;
-    tenant: { findMany: jest.Mock };
+    withCronJobLock: Mock;
+    tenant: { findMany: Mock };
   };
 }
 
 function applyDefaults(harness: ImportHarness): void {
-  jest.resetAllMocks();
+  vi.resetAllMocks();
   harness.systemPrisma.withCronJobLock.mockImplementation(
     async (_name: string, fn: () => Promise<void>) => {
       await fn();
@@ -129,8 +131,8 @@ function applyDefaults(harness: ImportHarness): void {
     },
   );
   harness.prisma.importJob.updateMany.mockResolvedValue({ count: 1 });
-  harness.prisma.$executeRaw = jest.fn(async () => 0);
-  harness.prisma.$queryRaw = jest.fn(async () => []);
+  harness.prisma.$executeRaw = vi.fn(async () => 0);
+  harness.prisma.$queryRaw = vi.fn(async () => []);
   harness.prisma.$transaction.mockImplementation(
     (callback: (tx: MockPrisma) => unknown) =>
       callback(
@@ -221,34 +223,38 @@ function applyDefaults(harness: ImportHarness): void {
  */
 export function setupImportHarness(): ImportHarness {
   const cloudTasks = {
-    isEnabled: jest.fn().mockReturnValue(false),
-    enqueueImportWorker: jest.fn(),
+    isEnabled: vi.fn().mockReturnValue(false),
+    enqueueImportWorker: vi.fn(),
   };
 
   const harness: ImportHarness = {
     service: undefined as unknown as ImportService,
     cloudTasks,
     fileStorage: {
-      storeUpload: jest.fn(),
-      readBytes: jest.fn(),
-      openReadStream: jest.fn(),
-      deleteUpload: jest.fn(),
+      storeUpload: vi.fn(),
+      readBytes: vi.fn(),
+      openReadStream: vi.fn(),
+      deleteUpload: vi.fn(),
     },
     prisma: createMockPrisma(),
-    tenantContext: { getTenantId: jest.fn(), getAuthenticatedUser: jest.fn() },
-    decisionLive: { applyCustomerImportDecisions: jest.fn() },
-    decisionHooks: { scheduleCustomerImportDryRunShadows: jest.fn() },
+    tenantContext: { getTenantId: vi.fn(), getAuthenticatedUser: vi.fn() },
+    decisionLive: { applyCustomerImportDecisions: vi.fn() },
+    decisionHooks: { scheduleCustomerImportDryRunShadows: vi.fn() },
     requestContext: {
-      getTraceId: jest.fn(),
-      runAsWorker: jest.fn(),
+      getTraceId: vi.fn(),
+      runAsWorker: vi.fn(),
     },
     systemPrisma: {
-      withCronJobLock: jest.fn(),
+      withCronJobLock: vi.fn(),
       tenant: {
-        findMany: jest.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     },
   };
+
+  // A retry that outlives its file finds the lease expired after a minute and then repeats without end, until the worker that
+  // runs the next files has no memory left.
+  afterEach(() => clearScheduledInlineImportWorkers());
 
   beforeEach(async () => {
     applyDefaults(harness);
@@ -266,10 +272,10 @@ export function setupImportHarness(): ImportHarness {
           useValue: harness.decisionLive,
         },
         { provide: RequestContextService, useValue: harness.requestContext },
-        { provide: LedgerService, useValue: { recordTransactions: jest.fn() } },
+        { provide: LedgerService, useValue: { recordTransactions: vi.fn() } },
         {
           provide: DashboardRealtimeService,
-          useValue: { emitEntityUpdated: jest.fn() },
+          useValue: { emitEntityUpdated: vi.fn() },
         },
         { provide: SystemPrismaService, useValue: harness.systemPrisma },
         {
@@ -331,8 +337,8 @@ export function setupImportCollaborators(
       decisionHooks: harness.decisionHooks as never,
       decisionLive: harness.decisionLive as never,
       requestContext: harness.requestContext as never,
-      ledger: { recordTransactions: jest.fn() } as never,
-      dashboardRealtime: { emitEntityUpdated: jest.fn() } as never,
+      ledger: { recordTransactions: vi.fn() } as never,
+      dashboardRealtime: { emitEntityUpdated: vi.fn() } as never,
     });
     const orchestration = new ImportWorkerOrchestration({
       logger,
@@ -521,7 +527,7 @@ export function arrangeApply(
     row.row_no = rowNo;
     rowActions.set(rowNo, row.action as ImportRowAction);
   });
-  prisma.$executeRaw = jest.fn(async () => 0);
+  prisma.$executeRaw = vi.fn(async () => 0);
   prisma.$transaction.mockImplementation(
     (callback: (tx: MockPrisma) => unknown) =>
       callback(
@@ -558,7 +564,7 @@ export function arrangeApply(
       return sorted.slice(0, args?.take ?? sorted.length);
     },
   );
-  prisma.importJobRow.findFirst = jest.fn(async () => {
+  prisma.importJobRow.findFirst = vi.fn(async () => {
     const withSeq = state.rows.filter((row) => row.apply_seq != null);
     return (
       [...withSeq].sort(

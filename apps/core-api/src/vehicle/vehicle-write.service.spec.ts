@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -11,25 +12,25 @@ describe('VehicleWriteService', () => {
   const tenantId = 'tenant-1';
   const vehicleId = 'vehicle-1';
   let persistence: {
-    findIdentityForUpdate: jest.Mock;
-    customerExists: jest.Mock;
-    findMakeBrandId: jest.Mock;
-    updateIfIdentityUnchanged: jest.Mock;
-    updateIfIdentityUnchangedWithMainContact: jest.Mock;
-    vehicleExists: jest.Mock;
-    findVehicleWithCustomer: jest.Mock;
+    findIdentityForUpdate: Mock;
+    customerExists: Mock;
+    findMakeBrandId: Mock;
+    updateIfIdentityUnchanged: Mock;
+    updateIfIdentityUnchangedWithMainContact: Mock;
+    vehicleExists: Mock;
+    findVehicleWithCustomer: Mock;
   };
   let service: VehicleWriteService;
 
   beforeEach(() => {
     persistence = {
-      findIdentityForUpdate: jest.fn(),
-      customerExists: jest.fn(),
-      findMakeBrandId: jest.fn().mockResolvedValue(null),
-      updateIfIdentityUnchanged: jest.fn(),
-      updateIfIdentityUnchangedWithMainContact: jest.fn(),
-      vehicleExists: jest.fn(),
-      findVehicleWithCustomer: jest.fn(),
+      findIdentityForUpdate: vi.fn(),
+      customerExists: vi.fn(),
+      findMakeBrandId: vi.fn().mockResolvedValue(null),
+      updateIfIdentityUnchanged: vi.fn(),
+      updateIfIdentityUnchangedWithMainContact: vi.fn(),
+      vehicleExists: vi.fn(),
+      findVehicleWithCustomer: vi.fn(),
     };
     service = new VehicleWriteService(
       persistence as unknown as VehiclePersistenceService,
@@ -266,7 +267,7 @@ describe('VehicleWriteService', () => {
     });
 
     it('passes the custom_fields resolver to the guarded update', async () => {
-      const resolve = jest.fn();
+      const resolve = vi.fn();
       persistence.updateIfIdentityUnchanged.mockResolvedValue(1);
       persistence.findVehicleWithCustomer.mockResolvedValue({ id: vehicleId });
 

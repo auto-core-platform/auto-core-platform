@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { CostBearer, Prisma } from '@prisma/client';
 import {
   identityMapping,
@@ -203,7 +204,7 @@ describe('planOpenOrderLineRows', () => {
     ['100.000', '0.01', '60.00', '0.40'],
     ['10.000', '0.01', '60.00', '0.04'],
   ])(
-    'refuses %s x %s less %s %% because no unit price in cents gives %s',
+    'refuses %s x %s less %s % because no unit price in cents gives %s',
     (quantity, unit_price_net, discount_pct, net_amount) => {
       expect(
         plan([

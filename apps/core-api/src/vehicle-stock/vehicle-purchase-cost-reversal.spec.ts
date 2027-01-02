@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { postCostCounterEntries } from './vehicle-purchase-cost-reversal.js';
 
@@ -14,7 +14,7 @@ const cost = (id: string, entry_type: string, amount: number) => ({
 describe('cost counter bookings of a cancelled purchase (AUT-4528)', () => {
   it('cancels every open preparation cost of the cycle and skips the cancelled ones', async () => {
     const since = new Date();
-    const findMany = jest
+    const findMany = vi
       .fn<(args: unknown) => Promise<unknown[]>>()
       .mockResolvedValueOnce([
         cost('work', 'WORKSHOP_COST', 300),
@@ -22,7 +22,7 @@ describe('cost counter bookings of a cancelled purchase (AUT-4528)', () => {
         cost('done', 'ADJUSTMENT', 50),
       ])
       .mockResolvedValueOnce([{ reversal_of_id: 'done' }]);
-    const append = jest.fn<(input: unknown) => Promise<never>>();
+    const append = vi.fn<(input: unknown) => Promise<never>>();
     const tx = {
       vehicleLedgerEntry: { findMany },
     } as unknown as Prisma.TransactionClient;

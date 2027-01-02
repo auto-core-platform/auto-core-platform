@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -30,100 +31,100 @@ describe('PurchaseReceiptService', () => {
   let service: PurchaseReceiptService;
 
   const mockPrismaService = {
-    $transaction: jest
+    $transaction: vi
       .fn()
       .mockImplementation((cb: (tx: any) => any) => cb(mockPrismaService)),
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     workshopOrder: {
-      findMany: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
     },
     purchaseOrder: {
-      findFirst: jest.fn(),
-      update: jest.fn().mockResolvedValue({ id: 'po-1' }),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn().mockResolvedValue({ id: 'po-1' }),
+      updateMany: vi.fn(),
     },
     purchaseOrderItem: {
-      findMany: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
     },
     partsReservation: {
-      updateMany: jest.fn(),
-      create: jest.fn(),
+      updateMany: vi.fn(),
+      create: vi.fn(),
     },
     vendorArticle: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      createMany: jest.fn(),
-      findFirst: jest.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      createMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     inventoryStock: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     workshopTask: {
-      updateMany: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     workshopTaskLineItem: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn(),
     },
     notificationOutbox: {
-      createMany: jest.fn(),
+      createMany: vi.fn(),
     },
     storageLocation: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      updateMany: jest.fn(),
-      create: jest.fn(),
-      createMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      create: vi.fn(),
+      createMany: vi.fn(),
     },
-    $executeRaw: jest.fn(),
+    $executeRaw: vi.fn(),
     purchaseReceipt: {
-      create: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     httpIdempotencyKey: {
-      deleteMany: jest.fn(),
-      createMany: jest.fn(),
-      findFirst: jest.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     purchaseReceiptLine: {
-      createMany: jest.fn(),
+      createMany: vi.fn(),
     },
     user: {
-      findUnique: jest.fn(),
+      findUnique: vi.fn(),
     },
     tenantMember: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
   };
 
   const mockLedgerService = {
-    recordTransactions: jest.fn(),
+    recordTransactions: vi.fn(),
   };
 
   const mockTenantContextService = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue(undefined),
   };
 
   const mockPushNotifier = {
-    enqueueInTx: jest.fn().mockResolvedValue(['push-1']),
-    wakeUp: jest.fn().mockResolvedValue(undefined),
+    enqueueInTx: vi.fn().mockResolvedValue(['push-1']),
+    wakeUp: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockAtpService = {
-    reserveOnHand: jest.fn(),
+    reserveOnHand: vi.fn(),
   };
 
-  const mockReturns = { record: jest.fn() };
+  const mockReturns = { record: vi.fn() };
   const mockSalesPickService = {
-    reserveReceivedInTx: jest.fn(),
-    lockForReceipt: jest.fn(),
+    reserveReceivedInTx: vi.fn(),
+    lockForReceipt: vi.fn(),
   };
 
   const mockSiteContextService = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
   };
 
   const warehouse = {
@@ -156,7 +157,7 @@ describe('PurchaseReceiptService', () => {
 
     service = module.get<PurchaseReceiptService>(PurchaseReceiptService);
 
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrismaService.$queryRaw.mockReset().mockResolvedValue([]);
     mockPrismaService.$transaction
       .mockReset()

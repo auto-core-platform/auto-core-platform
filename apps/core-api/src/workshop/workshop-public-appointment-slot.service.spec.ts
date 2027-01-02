@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopPublicAppointmentSlotService } from './workshop-public-appointment-slot.service.js';
 import type { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -43,30 +44,30 @@ function build(
 ) {
   const prisma = {
     bay: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'bay-b', sort_order: 2 },
         { id: 'bay-a', sort_order: 1 },
       ]),
     },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-    domainEvent: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+    domainEvent: { findMany: vi.fn().mockResolvedValue([]) },
     employee: {
-      findMany: jest.fn().mockResolvedValue(options.employees ?? []),
+      findMany: vi.fn().mockResolvedValue(options.employees ?? []),
     },
-    employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
-    leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+    employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
+    leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue(options.orders ?? []),
+      findMany: vi.fn().mockResolvedValue(options.orders ?? []),
     },
     workshopBookingRequest: {
-      findMany: jest.fn().mockResolvedValue(options.holds ?? []),
+      findMany: vi.fn().mockResolvedValue(options.holds ?? []),
     },
     workshopAppointmentType: {
-      findFirst: jest.fn().mockResolvedValue(options.type ?? null),
+      findFirst: vi.fn().mockResolvedValue(options.type ?? null),
     },
   };
   const settings = {
-    getSettingsForSite: jest.fn().mockResolvedValue({
+    getSettingsForSite: vi.fn().mockResolvedValue({
       timezone: 'Europe/Vienna',
       slot_minutes: 30,
       openingHours: openingHours().map((row) =>

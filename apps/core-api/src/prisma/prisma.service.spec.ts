@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from './prisma.service.js';
@@ -7,6 +8,10 @@ import { SystemPrismaService } from './system-prisma.service.js';
 import { resetSharedRuntimePool } from './shared-pg-pool.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { PrismaTransactionContext } from './prisma-transaction-context.js';
+
+type TransactionClient = {
+  $transaction: (callback: any) => Promise<unknown>;
+};
 
 describe('PrismaService', () => {
   const originalDatabaseUrl = process.env.DATABASE_URL;
@@ -67,7 +72,7 @@ describe('PrismaService', () => {
   it('routes model delegate calls to DryRunStorage transaction client when active', async () => {
     service = await createPrismaService();
     const mockTxCustomer = {
-      create: jest.fn().mockResolvedValue({ id: 'mock-1' }),
+      create: vi.fn().mockResolvedValue({ id: 'mock-1' }),
     };
     const mockTx = { customer: mockTxCustomer };
 
@@ -80,7 +85,7 @@ describe('PrismaService', () => {
   it('routes calls to transaction client when transaction client is a Proxy without has trap', async () => {
     service = await createPrismaService();
     const mockTxCustomer = {
-      create: jest.fn().mockResolvedValue({ id: 'proxy-1' }),
+      create: vi.fn().mockResolvedValue({ id: 'proxy-1' }),
     };
     const rawTarget = {};
     const mockTxProxy = new Proxy(rawTarget, {
@@ -102,8 +107,8 @@ describe('PrismaService', () => {
   it('preserves PrismaTransactionContext while resolving a thenable returned by an interactive transaction callback', async () => {
     service = await createPrismaService();
     const mockTx = { isTx: true };
-    jest
-      .spyOn(service.client as any, '$transaction')
+    vi
+      .spyOn(service.client as unknown as TransactionClient, '$transaction')
       .mockImplementation(async (callback: any) => callback(mockTx));
 
     let contextInsideThenable: unknown;
@@ -118,7 +123,7 @@ describe('PrismaService', () => {
   });
 
   it('buffers realtime emits inside $transaction and flushes them only after commit', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
     const module: TestingModule = await Test.createTestingModule({
       imports: [PrismaModule],
     })
@@ -128,8 +133,8 @@ describe('PrismaService', () => {
     service = module.get(PrismaService);
 
     let resolveCommit: () => void = () => undefined;
-    jest
-      .spyOn(service.client as any, '$transaction')
+    vi
+      .spyOn(service.client as unknown as TransactionClient, '$transaction')
       .mockImplementation(async (callback: any) => {
         const result = await callback({ isTx: true });
         await new Promise<void>((resolve) => {
@@ -177,7 +182,7 @@ describe('PrismaService', () => {
   });
 
   it('drops buffered realtime emits when $transaction rolls back', async () => {
-    const emitEntityUpdated = jest.fn();
+    const emitEntityUpdated = vi.fn();
     const module: TestingModule = await Test.createTestingModule({
       imports: [PrismaModule],
     })
@@ -186,8 +191,8 @@ describe('PrismaService', () => {
       .compile();
     service = module.get(PrismaService);
 
-    jest
-      .spyOn(service.client as any, '$transaction')
+    vi
+      .spyOn(service.client as unknown as TransactionClient, '$transaction')
       .mockImplementation(async (callback: any) => callback({ isTx: true }));
 
     const { emitRealtimeForOperation } = await import(
@@ -223,7 +228,7 @@ async function createPrismaService(): Promise<PrismaService> {
     imports: [PrismaModule],
   })
     .overrideProvider(DashboardRealtimeService)
-    .useValue({ emitEntityUpdated: jest.fn() })
+    .useValue({ emitEntityUpdated: vi.fn() })
     .compile();
 
   return module.get(PrismaService);

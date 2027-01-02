@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { sumCustomerCredit } from './customer-credit.js';
@@ -15,13 +16,13 @@ function prismaWith(opts: {
   advances?: string;
 }) {
   const mocks = {
-    advanceAggregate: jest.fn().mockResolvedValue({
+    advanceAggregate: vi.fn().mockResolvedValue({
       _sum: { remaining_amount: opts.advances ? dec(opts.advances) : null },
     }),
-    paymentGroupBy: jest.fn().mockResolvedValue(opts.paid ?? []),
-    creditGroupBy: jest.fn().mockResolvedValue(opts.credited ?? []),
-    invoiceFindMany: jest.fn().mockResolvedValue(opts.invoices ?? []),
-    writeOffGroupBy: jest.fn().mockResolvedValue(opts.writtenOff ?? []),
+    paymentGroupBy: vi.fn().mockResolvedValue(opts.paid ?? []),
+    creditGroupBy: vi.fn().mockResolvedValue(opts.credited ?? []),
+    invoiceFindMany: vi.fn().mockResolvedValue(opts.invoices ?? []),
+    writeOffGroupBy: vi.fn().mockResolvedValue(opts.writtenOff ?? []),
   };
   const prisma = {
     payment: { groupBy: mocks.paymentGroupBy },

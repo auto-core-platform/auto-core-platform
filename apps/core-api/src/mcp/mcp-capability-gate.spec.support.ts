@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { AuthSessionService } from '../auth/auth-session.service.js';
@@ -27,7 +28,7 @@ export const GATED_TOOLS = [
 
 export function buildHarness(effectiveCapabilities: Capabilities) {
   const sessions = {
-    getSessionForAuthenticatedUser: jest
+    getSessionForAuthenticatedUser: vi
       .fn()
       .mockResolvedValue({ effectiveCapabilities }),
   };
@@ -39,10 +40,10 @@ export function buildHarness(effectiveCapabilities: Capabilities) {
     tenantContext as unknown as TenantContextService,
   );
   const vehicles = {
-    getPickerlDuePage: jest.fn().mockResolvedValue({ rows: [], total: 0 }),
+    getPickerlDuePage: vi.fn().mockResolvedValue({ rows: [], total: 0 }),
   };
   const nova = {
-    calculate: jest.fn().mockResolvedValue({
+    calculate: vi.fn().mockResolvedValue({
       novaAmountEuro: 900,
       tariffVersionId: 'tariff-2026-01',
       appliedRuleIds: [],

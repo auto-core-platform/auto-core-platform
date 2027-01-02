@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { findIntakeCustomerMatch } from '../workshop/workshop-intake-customer-match.helpers.js';
 import { lookupCustomerDuplicates } from './customer-duplicate-lookup.js';
 import { enrichCustomerCreateProposal } from './customer-propose.js';
@@ -91,7 +92,7 @@ describe('lookupCustomerDuplicates (AUT-2822)', () => {
       vat_id: 'ATU12345678',
     });
 
-    const calls = jest.mocked(prisma.customer.findMany).mock.calls;
+    const calls = vi.mocked(prisma.customer.findMany).mock.calls;
     expect(calls.length).toBeGreaterThan(0);
     for (const [args] of calls) {
       expect(args?.where?.tenant_id).toBe(DUPLICATE_CHECK_TENANT_ID);

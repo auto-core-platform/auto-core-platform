@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma, type BankTransaction } from '@prisma/client';
 import { isReturnTarget, scoreReturnCandidate } from './bank-return-debit.js';
 

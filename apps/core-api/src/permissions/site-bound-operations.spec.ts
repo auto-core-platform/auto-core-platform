@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { OPERATION_TABLE } from './operation-table.js';
 import {
   SITE_BOUND_OPERATIONS,

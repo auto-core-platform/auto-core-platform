@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -122,83 +123,83 @@ describe('SalesOrderService', () => {
   const withoutCreditLimit = async () => ({ customer: { credit_limit: null } });
 
   const mockPrisma = {
-    $transaction: jest.fn(),
-    $queryRaw: jest.fn(),
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
     catalogItem: {
-      count: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      count: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: vi.fn().mockResolvedValue([]) },
     customer: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     salesOrder: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-      findFirst: jest.fn(),
-      count: jest.fn(),
-      delete: jest.fn(),
-      deleteMany: jest.fn(),
-      updateMany: jest.fn(),
+      create: vi.fn(),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      count: vi.fn(),
+      delete: vi.fn(),
+      deleteMany: vi.fn(),
+      updateMany: vi.fn(),
     },
     salesOrderItemReservation: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     salesOrderItemPick: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     vehicle: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     user: {
-      findUnique: jest.fn(),
+      findUnique: vi.fn(),
     },
     tenantMember: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     siteMembership: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         legal_entity: { country_iso: 'AT' },
       }),
     },
   };
 
   const transactionContext = {
-    $queryRaw: jest.fn(),
+    $queryRaw: vi.fn(),
     salesOrderItemReservation: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     financeSettings: {
-      upsert: jest.fn(),
-      update: jest.fn(),
+      upsert: vi.fn(),
+      update: vi.fn(),
     },
     salesOrder: {
-      create: jest.fn(),
-      updateMany: jest.fn(),
-      findFirst: jest.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
       // AUT-4520: the credit limit check reads the order with the limit of its payer.
-      findFirstOrThrow: jest
+      findFirstOrThrow: vi
         .fn()
         .mockResolvedValue({ customer: { credit_limit: null } }),
-      deleteMany: jest.fn(),
+      deleteMany: vi.fn(),
     },
     salesOrderItem: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
-      deleteMany: jest.fn(),
-      createMany: jest.fn(),
-      aggregate: jest.fn().mockResolvedValue({ _sum: { total: null } }),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue({ _sum: { total: null } }),
     },
     customer: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     invoice: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   };
 
@@ -208,7 +209,7 @@ describe('SalesOrderService', () => {
     status: SalesOrderStatus.DRAFT,
   });
   const revenueGroupDb = {
-    $queryRaw: jest.fn(async () => [{ id: 'site-1', is_active: true }]),
+    $queryRaw: vi.fn(async () => [{ id: 'site-1', is_active: true }]),
     financeSettings: mockPrisma.financeSettings,
     salesOrderItemReservation: mockPrisma.salesOrderItemReservation,
     salesOrderItem: transactionContext.salesOrderItem,
@@ -217,29 +218,29 @@ describe('SalesOrderService', () => {
   };
 
   const mockSalesPicks = {
-    releaseForReductions: jest.fn().mockResolvedValue(undefined),
-    releaseForOrder: jest.fn().mockResolvedValue(undefined),
-    releasePicks: jest.fn(),
-    findScope: jest
+    releaseForReductions: vi.fn().mockResolvedValue(undefined),
+    releaseForOrder: vi.fn().mockResolvedValue(undefined),
+    releasePicks: vi.fn(),
+    findScope: vi
       .fn()
       .mockResolvedValue({ tenantId: 'tenant-1', siteId: 'site-1' }),
   };
 
   const mockFinance = {
-    validateTransactionDate: jest.fn(),
+    validateTransactionDate: vi.fn(),
   };
 
   const mockSiteContext = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   };
 
   const mockTenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'fb-user-1' }),
   };
 
-  const mockAudit = { recordTenantMutation: jest.fn() };
+  const mockAudit = { recordTenantMutation: vi.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -252,8 +253,8 @@ describe('SalesOrderService', () => {
         {
           provide: DownPaymentCancellationService,
           useValue: {
-            creditOpenDownPayments: jest.fn().mockResolvedValue([]),
-            requestPdfs: jest.fn(),
+            creditOpenDownPayments: vi.fn().mockResolvedValue([]),
+            requestPdfs: vi.fn(),
           },
         },
         {
@@ -268,7 +269,7 @@ describe('SalesOrderService', () => {
     }).compile();
 
     service = module.get<SalesOrderService>(SalesOrderService);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     // Row locks: one active site row, or the one locked order row.
     transactionContext.$queryRaw.mockResolvedValue([
       { id: 'site-1', is_active: true },
@@ -349,7 +350,7 @@ describe('SalesOrderService', () => {
   ])(
     'builds a zero-padded order number for prefix %s, counter %i (AUT-1631/AUT-1632)',
     async (prefix, counter, now, expected) => {
-      jest.useFakeTimers({ now: new Date(now) });
+      vi.useFakeTimers({ now: new Date(now) });
       try {
         mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
         transactionContext.$queryRaw.mockResolvedValue([
@@ -376,7 +377,7 @@ describe('SalesOrderService', () => {
           }),
         );
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     },
   );
@@ -609,7 +610,7 @@ describe('SalesOrderService', () => {
     ['customer_id', { customer_id: 'cust-2' }],
     ['vehicle_id', { vehicle_id: 'veh-2' }],
   ])('rejects %s changes on an invoiced order', async (_name, dto) => {
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(
         foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
@@ -621,7 +622,7 @@ describe('SalesOrderService', () => {
   });
 
   it('rejects item changes on an order with a linked invoice', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(
+    vi.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
         invoice: {
           id: 'inv-1',
@@ -637,7 +638,7 @@ describe('SalesOrderService', () => {
   });
 
   it('still allows notes on an invoiced order', async () => {
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(
         foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
@@ -656,7 +657,7 @@ describe('SalesOrderService', () => {
   ])(
     'rejects %s changes on a delivered order (AUT-4530)',
     async (_name, dto) => {
-      jest
+      vi
         .spyOn(service, 'findOne')
         .mockResolvedValue(
           foundSalesOrder({ status: SalesOrderStatus.DELIVERED }),
@@ -670,7 +671,7 @@ describe('SalesOrderService', () => {
   );
 
   it('still allows notes on a delivered order (AUT-4530)', async () => {
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(
         foundSalesOrder({ status: SalesOrderStatus.DELIVERED }),
@@ -682,7 +683,7 @@ describe('SalesOrderService', () => {
   });
 
   it('creates no invoice for a delivered order (AUT-4530)', async () => {
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(
         foundSalesOrder({ status: SalesOrderStatus.DELIVERED }),
@@ -694,7 +695,7 @@ describe('SalesOrderService', () => {
   });
 
   it('releases picks of lowered lines inside the update transaction', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+    vi.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
     mockPrisma.catalogItem.count.mockResolvedValue(1);
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
     transactionContext.salesOrder.findFirst.mockResolvedValue({
@@ -746,7 +747,7 @@ describe('SalesOrderService', () => {
   });
 
   it('refuses an invoice for an order without items with 422 and creates nothing (AUT-1630)', async () => {
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(foundSalesOrder({ items: [] }));
 
@@ -758,7 +759,7 @@ describe('SalesOrderService', () => {
   });
 
   it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(
+    vi.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
         invoice: {
           id: 'inv-existing',
@@ -779,7 +780,7 @@ describe('SalesOrderService', () => {
   });
 
   it('names the invoice a concurrent request created first (AUT-1595)', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(
+    vi.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
         items: [
           {
@@ -817,7 +818,7 @@ describe('SalesOrderService', () => {
         clientVersion: 'test',
       }),
     );
-    const findInvoice = jest.fn().mockResolvedValue({ id: 'inv-race' });
+    const findInvoice = vi.fn().mockResolvedValue({ id: 'inv-race' });
     (mockPrisma as unknown as { invoice: unknown }).invoice = {
       findFirst: findInvoice,
     };
@@ -832,7 +833,7 @@ describe('SalesOrderService', () => {
   });
 
   it('confirms DRAFT sales order in the same transaction as invoice creation', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(
+    vi.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
         notes: 'INTERNAL-ONLY-sales-order-note',
         items: [
@@ -878,18 +879,18 @@ describe('SalesOrderService', () => {
 
     const invoiceTransaction = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest.fn().mockImplementation(readLockedOrder),
-        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: vi.fn().mockImplementation(withoutCreditLimit),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
-        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        create: vi.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
       },
     };
 
@@ -953,23 +954,23 @@ describe('SalesOrderService', () => {
       createdAt: new Date('2026-12-06T02:25:59.844Z'),
       updatedAt: new Date('2026-12-06T02:25:59.844Z'),
     }));
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(foundSalesOrder({ items }));
     const invoiceTransaction = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest.fn().mockImplementation(readLockedOrder),
-        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: vi.fn().mockImplementation(withoutCreditLimit),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
-        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        create: vi.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
       },
     };
     mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
@@ -1028,23 +1029,23 @@ describe('SalesOrderService', () => {
       createdAt: new Date('2026-12-06T02:25:59.844Z'),
       updatedAt: new Date('2026-12-06T02:25:59.844Z'),
     }));
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(foundSalesOrder({ items }));
     const invoiceTransaction = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest.fn().mockImplementation(readLockedOrder),
-        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: vi.fn().mockImplementation(withoutCreditLimit),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
-        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        create: vi.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
       },
     };
     mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
@@ -1067,7 +1068,7 @@ describe('SalesOrderService', () => {
   });
 
   it('Scenario 3: createInvoiceFromOrder uses shared per-line half-up totals matching snapshot', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(
+    vi.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
         items: [
           {
@@ -1148,18 +1149,18 @@ describe('SalesOrderService', () => {
 
     const invoiceTransaction = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest.fn().mockImplementation(readLockedOrder),
-        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: vi.fn().mockImplementation(withoutCreditLimit),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
-        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        create: vi.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
       },
     };
 
@@ -1183,7 +1184,7 @@ describe('SalesOrderService', () => {
   });
 
   it('createInvoiceFromOrder carries the line discount into the invoice draft', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(
+    vi.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
         items: [
           {
@@ -1227,18 +1228,18 @@ describe('SalesOrderService', () => {
     );
     const invoiceTransaction = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest.fn().mockImplementation(readLockedOrder),
-        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: vi.fn().mockImplementation(withoutCreditLimit),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
-        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        create: vi.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
       },
     };
     mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
@@ -1310,7 +1311,7 @@ describe('SalesOrderService', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(
         foundSalesOrder({ items: [line('cat', 'cat-1'), line('free', null)] }),
@@ -1326,18 +1327,18 @@ describe('SalesOrderService', () => {
     ]);
     const invoiceTransaction = {
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest.fn().mockImplementation(readLockedOrder),
-        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: vi.fn().mockImplementation(withoutCreditLimit),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
-        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        create: vi.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
       },
     };
     mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
@@ -1413,25 +1414,25 @@ describe('SalesOrderService', () => {
       });
       const free = line('item-free', null, 'Altbatterie Pfand', 15);
       const catalog = line('item-cat', 'cat-1', 'Brake pads', 10);
-      jest.spyOn(service, 'findOne').mockResolvedValue(
+      vi.spyOn(service, 'findOne').mockResolvedValue(
         foundSalesOrder({
           items: freeFirst ? [free, catalog] : [catalog, free],
         }),
       );
       const invoiceTransaction = {
         site: {
-          findFirst: jest
+          findFirst: vi
             .fn()
             .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
         },
         ...revenueGroupDb,
         salesOrder: {
-          findFirst: jest.fn().mockImplementation(readLockedOrder),
-          findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: vi.fn().mockImplementation(readLockedOrder),
+          findFirstOrThrow: vi.fn().mockImplementation(withoutCreditLimit),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         invoice: {
-          create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+          create: vi.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
         },
       };
       mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
@@ -1495,7 +1496,7 @@ describe('SalesOrderService', () => {
   });
 
   it('replaces items and recalculates total when update payload includes items', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+    vi.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
 
     mockPrisma.catalogItem.count.mockResolvedValue(1);
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
@@ -1675,7 +1676,7 @@ describe('SalesOrderService', () => {
   ])(
     'writes no content when the locked order %s',
     async (_case, lockedRow, error) => {
-      jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+      vi.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
       transactionContext.salesOrder.findFirst.mockResolvedValueOnce(lockedRow);
       mockPrisma.$transaction.mockImplementation(async (callback: any) =>
         callback(transactionContext),
@@ -1694,7 +1695,7 @@ describe('SalesOrderService', () => {
 
   it('compares the loaded version in the row lock and in no later write (AUT-3355)', async () => {
     const updatedAt = new Date();
-    jest
+    vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(foundSalesOrder({ updatedAt }));
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
@@ -1739,7 +1740,7 @@ describe('SalesOrderService', () => {
   });
 
   it('stores a replacement item without catalog_item_id as a free line', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+    vi.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
     transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
     transactionContext.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
@@ -1898,7 +1899,7 @@ describe('SalesOrderService', () => {
       dto: Parameters<SalesOrderService['update']>[1],
     ) => {
       const order = foundSalesOrder(stored);
-      jest.spyOn(service, 'findOne').mockResolvedValue(order);
+      vi.spyOn(service, 'findOne').mockResolvedValue(order);
       mockPrisma.customer.findFirst.mockImplementation(async ({ where }) => ({
         id: where.id,
         block_level: 'NONE',
@@ -2057,7 +2058,7 @@ describe('SalesOrderService', () => {
     });
 
     it('rejects moving an order to a fully blocked customer', async () => {
-      jest
+      vi
         .spyOn(service, 'findOne')
         .mockResolvedValue(foundSalesOrder({ customer_id: 'cust-1' }));
       mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));

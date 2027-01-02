@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { BankTransaction } from '@prisma/client';
 import {
@@ -15,7 +16,7 @@ const transfer = (reference: string | null) =>
 
 function dbReturning(rows: unknown[], hidden: unknown[] = []) {
   // First query: permitted sites. Second: the number-only lookup of other sites.
-  const findMany = jest
+  const findMany = vi
     .fn()
     .mockResolvedValueOnce(rows)
     .mockResolvedValueOnce(hidden);

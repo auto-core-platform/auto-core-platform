@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { loadTyreSetIdsByCondition } from './tyre-set-condition.js';
 
 const scope = { tenantId: 't1', siteId: 's1' };
@@ -21,23 +21,23 @@ function prismaWith(
 ) {
   const measuredAt = new Date('2026-05-01T00:00:00Z');
   return {
-    tyreSet: { findMany: jest.fn(async () => sets) },
+    tyreSet: { findMany: vi.fn(async () => sets) },
     tyreMeasurement: {
-      groupBy: jest.fn(async () =>
+      groupBy: vi.fn(async () =>
         measured.map((row) => ({
           tyre_set_id: row.tyre_set_id,
           _max: { measured_at: measuredAt },
         })),
       ),
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         measured.map((row) => ({
           tyre_set_id: row.tyre_set_id,
           wheels: [{ evaluation: { reasonCodes: row.reasonCodes } }],
         })),
       ),
     },
-    legalEntity: { findFirst: jest.fn(async () => ({ country_iso: 'AT' })) },
-    tyreStorageSettings: { findFirst: jest.fn(async () => null) },
+    legalEntity: { findFirst: vi.fn(async () => ({ country_iso: 'AT' })) },
+    tyreStorageSettings: { findFirst: vi.fn(async () => null) },
   };
 }
 

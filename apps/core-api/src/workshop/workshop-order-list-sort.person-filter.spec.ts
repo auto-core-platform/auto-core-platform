@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import { buildPersonWhere } from './workshop-order-list-sort.js';
 
@@ -23,22 +24,22 @@ describe('WorkshopOrderListService service adviser filter (AUT-4906)', () => {
     const calls: string[] = [];
     const service = new WorkshopOrderListService(
       {
-        read: jest.fn(() => {
+        read: vi.fn(() => {
           calls.push('snapshot');
           return Promise.resolve({ count: 0 });
         }),
       } as never,
       {
         employee: {
-          findFirst: jest.fn(() => {
+          findFirst: vi.fn(() => {
             calls.push('employee');
             return Promise.resolve({ id: 'emp-1' });
           }),
         },
       } as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi
           .fn()
           .mockReturnValue({ userId: 'u-1', email: 'eva@example.com' }),
       } as never,

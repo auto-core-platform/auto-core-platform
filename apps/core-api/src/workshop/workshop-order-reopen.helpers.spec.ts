@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { executeReopenCancelledOrder } from './workshop-order-reopen.helpers.js';
@@ -45,41 +46,41 @@ function createServices(options: {
   };
   const tx = {
     workshopOrder: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirstOrThrow: jest.fn().mockResolvedValue(restored),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: vi.fn().mockResolvedValue(restored),
     },
     workshopTaskLineItem: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    auditLog: { create: jest.fn() },
+    auditLog: { create: vi.fn() },
   };
-  const tryReservePartLine = jest
+  const tryReservePartLine = vi
     .fn()
     .mockResolvedValue(options.reserved ?? true);
-  const assertBayFreeForOrder = jest.fn(async () => {
+  const assertBayFreeForOrder = vi.fn(async () => {
     if (options.bayError) throw options.bayError;
   });
-  const appendInTx = jest.fn();
+  const appendInTx = vi.fn();
   const services = {
     tenantContext: {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     },
     siteContext: {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     },
     scheduleService: { assertBayFreeForOrder },
     domainEventStore: { appendInTx },
     positionPlan: { tryReservePartLine },
     prisma: {
       workshopOrder: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValueOnce({
             status: options.status ?? WorkshopOrderStatus.CANCELLED,
@@ -95,7 +96,7 @@ function createServices(options: {
             cancel_note: null,
           }),
       },
-      $transaction: jest.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
+      $transaction: vi.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
     },
   };
   return {

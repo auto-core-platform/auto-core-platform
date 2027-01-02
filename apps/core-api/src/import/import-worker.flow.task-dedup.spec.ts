@@ -1,5 +1,5 @@
 import { ImportJobStatus } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   enqueueImportWorkerContinuation,
   handoffImportWorkerAfterBatch,
@@ -34,15 +34,15 @@ describe('import worker task identity dedup', () => {
   };
 
   function buildDeps(
-    enqueueImportWorker: jest.Mock<
+    enqueueImportWorker: Mock<
       (args: EnqueueImportWorkerArgs) => Promise<void>
     >,
   ) {
     return {
       jobStore: {
-        findJob: jest.fn(async () => job),
-        releaseWorkerLeaseForHandoff: jest.fn(async () => true),
-        touchWorkerHandoff: jest.fn(async () => ({ count: 1 })),
+        findJob: vi.fn(async () => job),
+        releaseWorkerLeaseForHandoff: vi.fn(async () => true),
+        touchWorkerHandoff: vi.fn(async () => ({ count: 1 })),
       },
       cloudTasks: {
         isEnabled: () => true,
@@ -50,12 +50,12 @@ describe('import worker task identity dedup', () => {
       },
       targetBaseUrl: 'http://127.0.0.1:3000/api/',
       nodeEnv: 'test',
-      runInline: jest.fn(),
+      runInline: vi.fn(),
     };
   }
 
   it('uses one task name for duplicate lease-skips and the holder handoff', async () => {
-    const enqueueImportWorker = jest.fn(
+    const enqueueImportWorker = vi.fn(
       async (_args: EnqueueImportWorkerArgs) => undefined,
     );
     const deps = buildDeps(enqueueImportWorker);
@@ -94,7 +94,7 @@ describe('import worker task identity dedup', () => {
   });
 
   it('uses a different task name after a retryable error handoff', async () => {
-    const enqueueImportWorker = jest.fn(
+    const enqueueImportWorker = vi.fn(
       async (_args: EnqueueImportWorkerArgs) => undefined,
     );
     const deps = buildDeps(enqueueImportWorker);
@@ -105,7 +105,7 @@ describe('import worker task identity dedup', () => {
       phase: 'apply',
     });
     const claimedJob = { ...job, worker_claim_seq: 5 };
-    deps.jobStore.findJob = jest.fn(async () => claimedJob);
+    deps.jobStore.findJob = vi.fn(async () => claimedJob);
     await enqueueImportWorkerContinuation(deps as never, {
       tenantId: 'tenant-1',
       jobId: 'job-1',

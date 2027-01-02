@@ -1,3 +1,12 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   AutosignConnectionService,
@@ -45,7 +54,7 @@ describe('normalizeAutosignBaseUrl', () => {
 
 describe('AutosignConnectionService.test', () => {
   const previousKey = process.env.SECRET_ENCRYPTION_KEY;
-  const listClients = jest.fn();
+  const listClients = vi.fn();
   const row = {
     id: 'conn-1',
     tenant_id: TENANT,
@@ -55,13 +64,13 @@ describe('AutosignConnectionService.test', () => {
     retired_at: null,
   };
   const prisma = {
-    autosignConnection: { findFirst: jest.fn() },
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    autosignConnection: { findFirst: vi.fn() },
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }) },
   };
   const health = {
-    resume: jest.fn().mockResolvedValue('RESUMED'),
-    recordProbeFailure: jest.fn().mockResolvedValue('STILL_DOWN'),
-    probe: jest.fn(),
+    resume: vi.fn().mockResolvedValue('RESUMED'),
+    recordProbeFailure: vi.fn().mockResolvedValue('STILL_DOWN'),
+    probe: vi.fn(),
   };
   const service = new AutosignConnectionService(
     prisma as never,

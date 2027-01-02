@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { DOMAIN_EVENT_TYPES } from './domain-event.constants.js';
 import { DomainEventStoreService } from './domain-event-store.service.js';
@@ -10,8 +11,8 @@ describe('DomainEventStoreService.appendInTx', () => {
   });
 
   it('creates a row in the caller transaction when not in dry-run', async () => {
-    const $executeRaw = jest.fn().mockResolvedValue(1);
-    const create = jest.fn().mockResolvedValue({ id: 'ev-1', sequence: BigInt(7) });
+    const $executeRaw = vi.fn().mockResolvedValue(1);
+    const create = vi.fn().mockResolvedValue({ id: 'ev-1', sequence: BigInt(7) });
     const tx = { $executeRaw, domainEvent: { create } };
 
     const result = await service.appendInTx(tx as never, {
@@ -30,8 +31,8 @@ describe('DomainEventStoreService.appendInTx', () => {
   });
 
   it('skips the insert during dry-run preview', async () => {
-    const $executeRaw = jest.fn();
-    const create = jest.fn();
+    const $executeRaw = vi.fn();
+    const create = vi.fn();
     const tx = { $executeRaw, domainEvent: { create } };
 
     const result = await DryRunStorage.run({ isDryRun: true }, () =>

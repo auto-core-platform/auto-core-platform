@@ -1,5 +1,5 @@
 import { evaluateTyreWheel } from '../../tyre-measurement/tyre-evaluation.js';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { LocationType } from '@prisma/client';
 import { LocationService } from '../../inventory/location.service.js';
 import { TyreStorageService } from '../../tyre-storage/tyre-storage.service.js';
@@ -84,7 +84,7 @@ type Run = {
 function buildSeed(run: Run) {
   const shelfId = (code: string) => `loc-${code}`;
   const storageLocation = {
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async (args: {
         where: { code: string };
       }): Promise<{ id: string } | null> => {
@@ -97,26 +97,26 @@ function buildSeed(run: Run) {
     ),
   };
   const tyreSet = {
-    findFirst: jest.fn(async (args: { where: { idempotency_key: string } }) => {
+    findFirst: vi.fn(async (args: { where: { idempotency_key: string } }) => {
       const status = run.existingSets[args.where.idempotency_key];
       return status
         ? { id: `set-${args.where.idempotency_key}`, status }
         : null;
     }),
-    update: jest.fn(async () => ({})),
+    update: vi.fn(async () => ({})),
   };
-  const tyreStorageSettings = { upsert: jest.fn(async () => ({})) };
+  const tyreStorageSettings = { upsert: vi.fn(async () => ({})) };
   const prisma = { storageLocation, tyreSet, tyreStorageSettings };
   const locations = {
-    create: jest.fn(async (dto: { code: string }) => ({
+    create: vi.fn(async (dto: { code: string }) => ({
       id: shelfId(dto.code),
     })),
   };
   const tyres = {
-    createIdempotent: jest.fn(async (_dto: unknown, key: string) => ({
+    createIdempotent: vi.fn(async (_dto: unknown, key: string) => ({
       response: { id: `set-${key}` },
     })),
-    checkOut: jest.fn(async () => ({})),
+    checkOut: vi.fn(async () => ({})),
   };
   const services = new Map<unknown, unknown>([
     [LocationService, locations],
@@ -128,7 +128,7 @@ function buildSeed(run: Run) {
     tenantId: TENANT,
     sites: { main: SITE, graz: 'site-graz' },
     admin: { firebaseUid: 'fb', email: 'a@b.c', role: 'ADMIN' },
-    log: jest.fn(),
+    log: vi.fn(),
   } as unknown as UiAuditSeedContext;
   const master = {
     vehicles: Object.fromEntries(

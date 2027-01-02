@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { siteDay } from '../common/i18n/vienna-date-time.js';
 import {
   buildLoanerDriverRows,

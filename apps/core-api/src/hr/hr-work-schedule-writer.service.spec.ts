@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -12,17 +21,17 @@ import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 function createTransactionClient() {
   return {
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
     employeeWorkSchedule: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi
         .fn()
         .mockResolvedValue(createSchedule('schedule-2', '2026-09-01')),
-      update: jest.fn().mockResolvedValue(createSchedule()),
+      update: vi.fn().mockResolvedValue(createSchedule()),
     },
     employeeWorkScheduleDay: {
-      deleteMany: jest.fn(),
-      createMany: jest.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
     },
   };
 }
@@ -39,27 +48,27 @@ function createPayload(overrides: Record<string, unknown> = {}) {
 describe('HrWorkScheduleWriter', () => {
   let transaction: ReturnType<typeof createTransactionClient>;
   let prisma: {
-    employee: { findFirst: jest.Mock };
-    employeeWorkSchedule: { findFirst: jest.Mock; deleteMany: jest.Mock };
-    $transaction: jest.Mock;
+    employee: { findFirst: Mock };
+    employeeWorkSchedule: { findFirst: Mock; deleteMany: Mock };
+    $transaction: Mock;
   };
-  let settingsService: { readSettings: jest.Mock };
-  let identityService: { assertOwnerAdmin: jest.Mock };
-  let tenantContext: { getTenantId: jest.Mock };
-  let siteContext: { listAuthorizedSiteIds: jest.Mock };
+  let settingsService: { readSettings: Mock };
+  let identityService: { assertOwnerAdmin: Mock };
+  let tenantContext: { getTenantId: Mock };
+  let siteContext: { listAuthorizedSiteIds: Mock };
   let leaveConversion: {
-    applyOnCreate: jest.Mock;
-    assertWeekStable: jest.Mock;
-    preview: jest.Mock;
+    applyOnCreate: Mock;
+    assertWeekStable: Mock;
+    preview: Mock;
   };
   let writer: HrWorkScheduleWriter;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     // Only Date is faked: "today" is 2026-06-15 in the tenant timezone, whatever day CI runs on.
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2026-06-15T10:00:00.000Z'),
-      doNotFake: [
+      toNotFake: [
         'nextTick',
         'setImmediate',
         'setInterval',
@@ -71,28 +80,28 @@ describe('HrWorkScheduleWriter', () => {
       ],
     });
     settingsService = {
-      readSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
+      readSettings: vi.fn().mockResolvedValue({ timezone: 'UTC' }),
     };
     transaction = createTransactionClient();
     prisma = {
       employee: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'employee-1' }),
       },
       employeeWorkSchedule: {
-        findFirst: jest.fn().mockResolvedValue(createSchedule()),
-        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(createSchedule()),
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      $transaction: jest.fn(async (callback) => callback(transaction)),
+      $transaction: vi.fn(async (callback) => callback(transaction)),
     };
-    identityService = { assertOwnerAdmin: jest.fn() };
+    identityService = { assertOwnerAdmin: vi.fn() };
     leaveConversion = {
-      applyOnCreate: jest.fn().mockResolvedValue(undefined),
-      assertWeekStable: jest.fn().mockResolvedValue(undefined),
-      preview: jest.fn(),
+      applyOnCreate: vi.fn().mockResolvedValue(undefined),
+      assertWeekStable: vi.fn().mockResolvedValue(undefined),
+      preview: vi.fn(),
     };
-    tenantContext = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
+    tenantContext = { getTenantId: vi.fn().mockResolvedValue('tenant-1') };
     siteContext = {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
     writer = new HrWorkScheduleWriter(
       prisma as never,
@@ -106,7 +115,7 @@ describe('HrWorkScheduleWriter', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('previewLeaveConversion', () => {

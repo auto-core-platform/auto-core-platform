@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -25,18 +26,18 @@ const bookedAt = new Date();
 function fakeDb(receipts: ReturnType<typeof receipt>[] = []) {
   return {
     creditNote: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest.fn().mockResolvedValue(finalized),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(finalized),
     },
     creditNoteItem: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([
           creditItem('item-1', '1'),
           creditItem('item-1', '1'),
         ]),
     },
-    inventoryTransaction: { findMany: jest.fn().mockResolvedValue(receipts) },
+    inventoryTransaction: { findMany: vi.fn().mockResolvedValue(receipts) },
   };
 }
 

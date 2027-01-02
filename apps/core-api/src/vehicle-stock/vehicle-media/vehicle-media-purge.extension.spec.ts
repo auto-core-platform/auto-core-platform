@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getVehicleMediaPurgeStorage,
   registerVehicleMediaPurgeStorage,
@@ -16,23 +17,23 @@ describe('vehicle-media-purge extension helpers', () => {
   const purgeStorage: VehicleMediaStorage = {
     resolveBucket: () => 'b',
     objectPrefix: () => 'p/',
-    readObject: jest.fn(),
+    readObject: vi.fn(),
     storeProcessedObject: async () => 'k',
     deleteObjects: async () => undefined,
-    deleteVehicleMediaPrefix: jest.fn(),
-    deleteTenantVehicleMediaPrefix: jest.fn(),
+    deleteVehicleMediaPrefix: vi.fn(),
+    deleteTenantVehicleMediaPrefix: vi.fn(),
   };
   beforeEach(() => {
     registerVehicleMediaPurgeStorage(purgeStorage);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('does not purge storage when the vehicle delete fails', async () => {
     const vehicleDelegate = {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 'vehicle-1', tenant_id: 'tenant-1' }]),
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     };
 
     await expect(
@@ -50,10 +51,10 @@ describe('vehicle-media-purge extension helpers', () => {
 
   it('purges storage after a successful vehicle delete without re-querying', async () => {
     const vehicleDelegate = {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 'vehicle-1', tenant_id: 'tenant-1' }]),
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     };
 
     await runVehicleDeleteWithMediaPurge(
@@ -73,14 +74,14 @@ describe('vehicle-media-purge extension helpers', () => {
     registerVehicleMediaPurgeStorage(
       undefined as unknown as VehicleMediaStorage,
     );
-    const query = jest.fn();
+    const query = vi.fn();
     await expect(
       runVehicleDeleteWithMediaPurge(
         {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([{ id: 'vehicle-1', tenant_id: 'tenant-1' }]),
-          findFirst: jest.fn(),
+          findFirst: vi.fn(),
         },
         { id: 'vehicle-1' },
         query,
@@ -129,7 +130,7 @@ describe('vehicle-media-purge extension helpers', () => {
   });
 
   it('rejects when post-commit purge fails', async () => {
-    jest.mocked(purgeStorage.deleteVehicleMediaPrefix).mockRejectedValueOnce(
+    vi.mocked(purgeStorage.deleteVehicleMediaPrefix).mockRejectedValueOnce(
       new Error('storage down'),
     );
 
@@ -144,11 +145,11 @@ describe('vehicle-media-purge extension helpers', () => {
 
   it('purges using the transaction delegate when deleteMany count is partial', async () => {
     const vehicleDelegate = {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'vehicle-1', tenant_id: 'tenant-1' },
         { id: 'vehicle-2', tenant_id: 'tenant-1' },
       ]),
-      findFirst: jest.fn().mockImplementation(async ({ where }) =>
+      findFirst: vi.fn().mockImplementation(async ({ where }) =>
         where.id === 'vehicle-1' ? null : { id: where.id },
       ),
     };
@@ -172,8 +173,8 @@ describe('vehicle-media-purge extension helpers', () => {
       { id: 'vehicle-2', tenant_id: 'tenant-1' },
     ];
     const vehicleDelegate = {
-      findMany: jest.fn().mockResolvedValue(candidates),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue(candidates),
+      findFirst: vi.fn(),
     };
 
     const toPurge = await resolveVehiclesToPurgeAfterDeleteMany(

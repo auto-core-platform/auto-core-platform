@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from './mcp-read-wave2-catalog.js';
@@ -12,7 +13,7 @@ describe('MCP delegated permissions', () => {
     tenantId: 't1',
     role: 'ADMIN',
   };
-  const findFirst = jest.fn();
+  const findFirst = vi.fn();
   const authorization = new McpAuthorization(
     new PermissionResolver({ tenantMember: { findFirst } } as never),
     { getAuthenticatedUser: () => ({ ...user }) } as TenantContextService,

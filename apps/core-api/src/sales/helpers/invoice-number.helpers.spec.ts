@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,7 @@ function collectNonSpecTsFiles(dir: string): string[] {
 
 describe('generateInvoiceNumber', () => {
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   function singleEntityTx(prefix = 'RE-{YYYY}-', timezone = 'Europe/Vienna') {
@@ -45,7 +46,7 @@ describe('generateInvoiceNumber', () => {
 
   // AUT-1008 Scenario 1: 2027-01-01 00:30 Vienna = 2026-12-31 23:30 UTC
   it('uses Europe/Vienna year at 2027-01-01 00:30 Vienna (23:30 UTC) and returns number 1 of 2027', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-31T23:30:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-31T23:30:00.000Z') });
     const { tx, sequenceRows, tenantRow } = singleEntityTx();
 
     const result = await generateInvoiceNumber(tx, 'tenant-1');
@@ -74,7 +75,7 @@ describe('generateInvoiceNumber', () => {
   ])(
     'formats prefix "$prefix" with sequence $current as "$expected"',
     async ({ prefix, current, expected, year }) => {
-      jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
       const { tx, sequenceRows } = singleEntityTx(prefix);
       sequenceRows.push({
         id: 'seq-0',
@@ -95,7 +96,7 @@ describe('generateInvoiceNumber', () => {
 
   it('uses the issuing site timezone when siteId is provided', async () => {
     // 2027-01-01 02:00 UTC is 2026-12-31 21:00 in America/New_York
-    jest.useFakeTimers({ now: new Date('2027-01-01T02:00:00.000Z') });
+    vi.useFakeTimers({ now: new Date('2027-01-01T02:00:00.000Z') });
     const { tx, sequenceRows } = singleEntityTx(
       'RE-{YYYY}-',
       'America/New_York',
@@ -142,7 +143,7 @@ describe('generateInvoiceNumber', () => {
     }
 
     it('numbers each legal entity in its own gap-free series', async () => {
-      jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
       const { tx } = twoEntityTx();
 
       const numbers = [
@@ -165,7 +166,7 @@ describe('generateInvoiceNumber', () => {
     });
 
     it('prefers an explicit legal entity over the site', async () => {
-      jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
       const { tx } = twoEntityTx();
 
       const result = await generateInvoiceNumber(tx, 'tenant-1', {
@@ -177,7 +178,7 @@ describe('generateInvoiceNumber', () => {
     });
 
     it('creates the settings of a new entity with its own free prefix', async () => {
-      jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
       const { tx, entityRows } = createFinanceFakeTx({
         entities: [{ id: 'le-a' }, { id: 'le-b' }],
         sites: { 'site-b': 'le-b' },

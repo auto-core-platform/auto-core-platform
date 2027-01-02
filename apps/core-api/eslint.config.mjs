@@ -60,6 +60,55 @@ function restrictedSyntax({ execute = [], query = [] } = {}) {
   ];
 }
 
+const USE_VITEST =
+  "Unit specs run in Vitest: import this from 'vitest' (`vi` instead of `jest`). Only the E2E specs in test/ run in Jest.";
+const JEST_GLOBALS = [
+  ...['jest', 'describe', 'it', 'test', 'expect'],
+  ...['beforeAll', 'beforeEach', 'afterAll', 'afterEach'],
+].map((name) => ({ name, message: USE_VITEST }));
+
+/** Jest habits that fail in Vitest or, worse, pass and test something else. */
+const JEST_HABITS = [
+  {
+    selector: "TSQualifiedName[left.name='jest']",
+    message: USE_VITEST,
+  },
+  {
+    selector: [
+      'CallExpression.body',
+      'AssignmentExpression.body > CallExpression',
+    ]
+      .map(
+        (result) =>
+          `CallExpression[callee.name=/^before(Each|All)$/] > ArrowFunctionExpression > ${result}[callee.property.name=/^(mock[A-Z]|fn$|spyOn$)/]`,
+      )
+      .join(', '),
+    message:
+      'Put braces around the body: Vitest calls a function that a hook returns as its cleanup, and a mock is a function.',
+  },
+  {
+    selector: ['> ArrayExpression', '> TSAsExpression > ArrayExpression']
+      .map(
+        (table) =>
+          `CallExpression[callee.property.name='each'] ${table}:has(> ArrayExpression):has(> :not(ArrayExpression, SpreadElement))`,
+      )
+      .join(', '),
+    message:
+      'Wrap every row in an array: Vitest spreads each row that is an array, also when other rows are plain values.',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='mockImplementation'][arguments.length=0]",
+    message:
+      'Pass a function, for example `() => undefined`: without one Vitest calls the original.',
+  },
+  {
+    selector:
+      "CallExpression[callee.name=/^(it|test)$/] > :function[params.0.name='done']",
+    message: 'Return a promise: Vitest has no `done` callback.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: ['eslint.config.mjs'],
@@ -139,5 +188,19 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': 'off',
       'no-restricted-syntax': 'off',
     },
+  },
+  {
+    files: ['src/**/*.ts', 'scripts/**/*.ts'],
+    rules: {
+      'no-restricted-globals': ['error', ...JEST_GLOBALS],
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: '@jest/globals', message: USE_VITEST }] },
+      ],
+    },
+  },
+  {
+    files: ['{src,scripts}/**/*.spec.ts', '{src,scripts}/**/*.spec.support.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...JEST_HABITS] },
   },
 );

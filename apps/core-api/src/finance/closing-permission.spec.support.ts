@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 

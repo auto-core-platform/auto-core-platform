@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { loadMechanicDayOverview } from './mechanic-day-overview.js';
 
@@ -42,11 +43,11 @@ function build(orders: unknown[], done: unknown[] = []) {
   }));
   const prisma = {
     workshopOpeningHour: {
-      findMany: jest.fn().mockResolvedValue(openingHours),
+      findMany: vi.fn().mockResolvedValue(openingHours),
     },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopOrder: { findMany: jest.fn().mockResolvedValue(orders) },
-    workshopTask: { findMany: jest.fn().mockResolvedValue(done) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopOrder: { findMany: vi.fn().mockResolvedValue(orders) },
+    workshopTask: { findMany: vi.fn().mockResolvedValue(done) },
   };
   const run = () =>
     loadMechanicDayOverview(prisma as unknown as PrismaService, {

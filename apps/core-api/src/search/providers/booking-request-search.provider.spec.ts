@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { WorkshopBookingRequestStatus } from '@prisma/client';
 import { parseSearchQuery } from '../search-query.parser.js';
 import type { SearchContext } from '../search.types.js';
@@ -12,7 +13,7 @@ const ROW = {
 };
 
 function setup(rows: unknown[] = [ROW]) {
-  const findMany = jest.fn().mockResolvedValue(rows);
+  const findMany = vi.fn().mockResolvedValue(rows);
   const provider = new BookingRequestSearchProvider({
     workshopBookingRequest: { findMany },
   } as never);

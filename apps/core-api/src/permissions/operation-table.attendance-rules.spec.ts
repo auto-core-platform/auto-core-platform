@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { OPERATION_TABLE } from './operation-table.js';
 
 describe('working time limits operation table (AUT-3010)', () => {

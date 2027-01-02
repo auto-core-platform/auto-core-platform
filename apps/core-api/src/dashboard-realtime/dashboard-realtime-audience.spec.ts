@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { DashboardEntityType } from './dashboard-events.types.js';
 import {
   ENTITY_AUDIENCE,
@@ -277,8 +278,8 @@ describe('entity audience (AUT-2508)', () => {
     it('joins missing rooms, leaves lost managed rooms and keeps foreign rooms', async () => {
       const socket = {
         rooms: new Set(['socket-1', 'site_old', 'tech_t1', 'tenant_t1']),
-        join: jest.fn(),
-        leave: jest.fn(),
+        join: vi.fn(),
+        leave: vi.fn(),
         data: {},
       };
 

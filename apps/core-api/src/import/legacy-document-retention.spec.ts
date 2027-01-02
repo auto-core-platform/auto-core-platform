@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { LegacyDocumentType } from '@prisma/client';
 import { legacyRetainUntil } from './legacy-document-retention.js';
 

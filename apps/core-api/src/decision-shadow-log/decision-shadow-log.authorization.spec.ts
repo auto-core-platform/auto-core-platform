@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DecisionShadowLogAuthorization } from './decision-shadow-log.authorization.js';
@@ -10,7 +11,7 @@ describe('DecisionShadowLogAuthorization', () => {
     role?: string;
   }) =>
     ({
-      getAuthenticatedUser: jest.fn().mockReturnValue(user),
+      getAuthenticatedUser: vi.fn().mockReturnValue(user),
     }) as unknown as TenantContextService;
 
   it('allows OWNER and ADMIN roles', () => {

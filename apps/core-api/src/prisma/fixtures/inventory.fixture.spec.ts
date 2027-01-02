@@ -1,31 +1,32 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedInventory } from './inventory.fixture.js';
 
 describe('seedInventory', () => {
   const createMockPrisma = () => ({
     storageLocation: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockImplementation(async ({ data }) => ({
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockImplementation(async ({ data }) => ({
         id: `loc-${data.code}`,
         site_id: data.site_id,
         ...data,
       })),
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     catalogItem: {
-      upsert: jest.fn().mockImplementation(async ({ create }) => ({
+      upsert: vi.fn().mockImplementation(async ({ create }) => ({
         id: `part-${create.sku}`,
         ...create,
       })),
-      update: jest.fn().mockResolvedValue({}),
+      update: vi.fn().mockResolvedValue({}),
     },
     inventoryTransaction: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      createMany: jest.fn().mockResolvedValue({ count: 10 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      createMany: vi.fn().mockResolvedValue({ count: 10 }),
     },
     inventoryStock: {
-      createMany: jest.fn().mockResolvedValue({ count: 10 }),
-      findMany: jest.fn().mockResolvedValue([]),
-      update: jest.fn().mockResolvedValue({}),
+      createMany: vi.fn().mockResolvedValue({ count: 10 }),
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn().mockResolvedValue({}),
     },
   });
 

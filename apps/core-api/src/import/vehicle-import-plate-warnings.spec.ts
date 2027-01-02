@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
@@ -42,7 +42,7 @@ function setup(
   vehicles: (typeof golf)[] = [golf],
   mappings: Record<string, string>[] = [],
 ) {
-  const findVehicles = jest.fn(() => Promise.resolve(vehicles));
+  const findVehicles = vi.fn(() => Promise.resolve(vehicles));
   const prisma = {
     externalIdMapping: { findMany: () => Promise.resolve(mappings) },
     vehicle: { findMany: findVehicles },

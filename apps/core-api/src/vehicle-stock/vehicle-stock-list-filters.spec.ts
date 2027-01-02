@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   applyDraftListFilters,
   applyVehicleListFilters,
@@ -8,7 +9,7 @@ const draftScope = { tenantId: 't1', siteId: 's1' };
 const stored = [{ make: 'Škoda' }, { make: 'Citroën' }, { make: 'Audi' }];
 
 function reader() {
-  const findMany = jest.fn().mockResolvedValue(stored);
+  const findMany = vi.fn().mockResolvedValue(stored);
   return {
     findMany,
     db: { vehicle: { findMany }, vehiclePurchase: { findMany } },

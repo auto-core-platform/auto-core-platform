@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { NotExportedItem } from './not-exported-kinds.js';
 import {
   buildNotExportedRows,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { ParsedCsv } from './csv-parse.util.js';
 import { FileBillToIndex } from './customer-import.file-bill-to.js';
 import { readImportCsvFileSlices } from './import-csv-stream.util.js';
@@ -78,7 +79,7 @@ describe('FileBillToIndex', () => {
 
   it('reads the file once for all batches, and again for another mapping', async () => {
     const index = new FileBillToIndex();
-    const fileSlices = jest.fn(input().fileSlices);
+    const fileSlices = vi.fn(input().fileSlices);
 
     await index.load(input({ fileSlices }), batch);
     await index.load(input({ fileSlices }), batch);
@@ -108,7 +109,7 @@ describe('FileBillToIndex', () => {
   });
 
   it('does not read the file without a bill-to column', async () => {
-    const fileSlices = jest.fn(input().fileSlices);
+    const fileSlices = vi.fn(input().fileSlices);
 
     await new FileBillToIndex().load(
       input({ fileSlices, mapping: { external_id: 'id' } }),

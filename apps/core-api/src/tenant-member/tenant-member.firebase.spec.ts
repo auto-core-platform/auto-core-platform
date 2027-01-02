@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   Logger,
   ServiceUnavailableException,
@@ -15,15 +16,15 @@ const verifiedUser = {
   emailVerified: true,
 } as UserRecord;
 
-function createFirebaseAuth(getUserByEmail: jest.Mock, createUser = jest.fn()) {
+function createFirebaseAuth(getUserByEmail: Mock, createUser = vi.fn()) {
   return { getUserByEmail, createUser } as unknown as Auth;
 }
 
 describe('resolveFirebaseUser', () => {
   it('returns an existing Firebase account whose email is verified', async () => {
-    const createUser = jest.fn();
+    const createUser = vi.fn();
     const auth = createFirebaseAuth(
-      jest.fn().mockResolvedValue(verifiedUser),
+      vi.fn().mockResolvedValue(verifiedUser),
       createUser,
     );
 
@@ -34,9 +35,9 @@ describe('resolveFirebaseUser', () => {
   });
 
   it('rejects an existing account whose email is not verified', async () => {
-    const createUser = jest.fn();
+    const createUser = vi.fn();
     const auth = createFirebaseAuth(
-      jest.fn().mockResolvedValue({ ...verifiedUser, emailVerified: false }),
+      vi.fn().mockResolvedValue({ ...verifiedUser, emailVerified: false }),
       createUser,
     );
 
@@ -47,9 +48,9 @@ describe('resolveFirebaseUser', () => {
   });
 
   it('provisions a Firebase account when none exists for the email', async () => {
-    const createUser = jest.fn().mockResolvedValue(verifiedUser);
+    const createUser = vi.fn().mockResolvedValue(verifiedUser);
     const auth = createFirebaseAuth(
-      jest.fn().mockRejectedValue({ code: 'auth/user-not-found' }),
+      vi.fn().mockRejectedValue({ code: 'auth/user-not-found' }),
       createUser,
     );
 
@@ -65,10 +66,10 @@ describe('resolveFirebaseUser', () => {
   ])(
     'maps lookup failures (%s) to TENANT_MEMBER_IDP_UNAVAILABLE (503) without raw text',
     async (_label, failure) => {
-      const logSpy = jest
+      const logSpy = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
-      const auth = createFirebaseAuth(jest.fn().mockRejectedValue(failure));
+      const auth = createFirebaseAuth(vi.fn().mockRejectedValue(failure));
 
       const error = await resolveFirebaseUser(auth, 'tech@autocore.com').catch(
         (e: unknown) => e,

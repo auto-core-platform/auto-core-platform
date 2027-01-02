@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   PartsReservationKind,
@@ -48,7 +49,7 @@ describe('parts-requisition-lifecycle characterization', () => {
     it('increments line_items_version for all task ids', async () => {
       const tx = {
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 2 }),
         },
       } as any;
 
@@ -61,7 +62,7 @@ describe('parts-requisition-lifecycle characterization', () => {
 
     it('no-ops when task id list is empty', async () => {
       const tx = {
-        workshopTask: { updateMany: jest.fn() },
+        workshopTask: { updateMany: vi.fn() },
       } as any;
       await incrementTaskVersions(tx, tenantId, []);
       expect(tx.workshopTask.updateMany).not.toHaveBeenCalled();
@@ -72,7 +73,7 @@ describe('parts-requisition-lifecycle characterization', () => {
     it('throws NotFoundException when requisition is missing', async () => {
       const tx = {
         partsRequisition: {
-          findFirst: jest.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       } as any;
 
@@ -85,7 +86,7 @@ describe('parts-requisition-lifecycle characterization', () => {
       const now = new Date();
       const tx = {
         partsRequisition: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'req-1',
             tenant_id: tenantId,
             vehicle_make_brand_id: 3,
@@ -108,7 +109,7 @@ describe('parts-requisition-lifecycle characterization', () => {
     it('returns only lines with positive shortage and meta totals', async () => {
       const prisma = {
         workshopTaskLineItem: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'line-short',
               workshop_task_id: 'task-1',
@@ -173,13 +174,13 @@ describe('parts-requisition-lifecycle characterization', () => {
             },
           ]),
         },
-        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
-        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
-        site: { findMany: jest.fn().mockResolvedValue([]) },
-        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
-        vendorArticle: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryStock: { findMany: vi.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: vi.fn().mockResolvedValue([]) },
+        site: { findMany: vi.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: vi.fn().mockResolvedValue([]) },
+        vendorArticle: { findMany: vi.fn().mockResolvedValue([]) },
       } as any;
-      const atpService = { sumAtp: jest.fn() } as any;
+      const atpService = { sumAtp: vi.fn() } as any;
 
       const result = await fetchShortages(
         prisma,
@@ -199,11 +200,11 @@ describe('parts-requisition-lifecycle characterization', () => {
 
   describe('fetchShortages status filter', () => {
     it('keeps lines without execution status and excludes only CANCELLED', async () => {
-      const findMany = jest.fn().mockResolvedValue([]);
+      const findMany = vi.fn().mockResolvedValue([]);
       const prisma = { workshopTaskLineItem: { findMany } } as any;
 
       await fetchShortages(prisma, tenantId, siteId, {}, {
-        sumAtp: jest.fn(),
+        sumAtp: vi.fn(),
       } as any);
 
       const where = findMany.mock.calls[0][0].where;
@@ -227,17 +228,17 @@ describe('parts-requisition-lifecycle characterization', () => {
       };
       const tx = {
         workshopTaskLineItem: {
-          findFirst: jest.fn().mockResolvedValue(line),
+          findFirst: vi.fn().mockResolvedValue(line),
         },
         storageLocation: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: locationId,
             site_id: siteId,
           }),
         },
         partsReservation: {
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi.fn().mockResolvedValue({
             id: 'res-new',
             tenant_id: tenantId,
             workshop_task_line_item_id: lineId,
@@ -253,18 +254,18 @@ describe('parts-requisition-lifecycle characterization', () => {
           }),
         },
         inventoryStock: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: stockId,
             site_id: siteId,
           }),
         },
         workshopTask: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: vi.fn().mockResolvedValue([]),
       } as any;
       const atpService = {
-        reserveOnHand: jest.fn().mockResolvedValue(undefined),
+        reserveOnHand: vi.fn().mockResolvedValue(undefined),
       } as any;
 
       const result = await executeCreateOnHandReservation(

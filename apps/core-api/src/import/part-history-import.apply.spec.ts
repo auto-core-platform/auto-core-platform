@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction, Prisma } from '@prisma/client';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import type { ImportApplyRow } from './import-type-handler.js';
@@ -41,16 +42,16 @@ type Payload = Record<string, string | number | null>;
 
 function table(stored: object | null) {
   return {
-    findFirst: jest.fn().mockResolvedValue(stored),
-    upsert: jest.fn().mockResolvedValue({}),
-    deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+    findFirst: vi.fn().mockResolvedValue(stored),
+    upsert: vi.fn().mockResolvedValue({}),
+    deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
 }
 
 function setup(stored: { dates?: object; quantity?: number } = {}) {
   const tx = {
-    catalogItem: { findFirst: jest.fn().mockResolvedValue({ id: 'part-1' }) },
-    site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
+    catalogItem: { findFirst: vi.fn().mockResolvedValue({ id: 'part-1' }) },
+    site: { findFirst: vi.fn().mockResolvedValue({ id: 'site-1' }) },
     catalogItemSiteHistory: table(stored.dates ?? null),
     catalogItemMonthlyHistory: table(
       stored.quantity === undefined

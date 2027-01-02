@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import {
@@ -69,7 +70,7 @@ describe('invoice-split.helpers', () => {
       ['0.333', '19.99', '66.67'],
       ['7', '13.37', '12.5'],
     ])(
-      'the two parts add up exactly to the line net (qty %s x %s at %s %%)',
+      'the two parts add up exactly to the line net (qty %s x %s at %s %)',
       (qty, price, share) => {
         const original = line('g', {
           cost_bearer: CostBearer.GOODWILL,

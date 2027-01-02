@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   loadShelfReturns,
   shelfReturnReason,
@@ -39,7 +40,7 @@ function preparation(overrides: {
 
 function reader(rows: unknown[]) {
   return {
-    tyreSetPreparation: { findMany: jest.fn().mockResolvedValue(rows) },
+    tyreSetPreparation: { findMany: vi.fn().mockResolvedValue(rows) },
   };
 }
 

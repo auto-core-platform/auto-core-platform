@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
@@ -33,7 +34,7 @@ function build(dates: { lock?: string; closing?: string } = {}) {
     getAuthenticatedUser: () => ({ role: 'OWNER' }),
   } as never;
   const site = { tryGetSite: () => Promise.resolve(null) } as never;
-  const audit = { recordTenantMutation: jest.fn() };
+  const audit = { recordTenantMutation: vi.fn() };
   const finance = new FinanceService(fake.prisma, context, site);
   const services = [fake.prisma, context, site, audit as never] as const;
   const row = (id = 'le-1') =>
@@ -49,10 +50,10 @@ function build(dates: { lock?: string; closing?: string } = {}) {
 
 describe('closing date of a company (AUT-4900)', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: NOW });
+    vi.useFakeTimers({ now: NOW });
   });
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('starts the closing of one company and logs old and new date', async () => {
@@ -164,7 +165,7 @@ describe('FiscalClosingController role matrix (AUT-4900)', () => {
   const pass = (role: string) => {
     const resolver = new PermissionResolver({
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue(memberRow(role as LegacyRole)),
+        findFirst: vi.fn().mockResolvedValue(memberRow(role as LegacyRole)),
       },
     } as never);
     const request = {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from '../document-branding/theme-v1.js';
 import {
   maskBankValue,

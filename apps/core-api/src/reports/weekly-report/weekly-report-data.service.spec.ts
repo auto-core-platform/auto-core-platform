@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AuditLogAction, WorkshopOrderStatus } from '@prisma/client';
 import { WeeklyReportDataService } from './weekly-report-data.service.js';
 
@@ -7,12 +8,12 @@ describe('WeeklyReportDataService completed orders', () => {
   const timeZone = 'Europe/Vienna';
   const period = { from: '2026-10-12', to: '2026-10-18', iso_week: '2026-W42' };
 
-  const finance = { getRevenueReport: jest.fn() };
-  const workshopKpis = { getReport: jest.fn() };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue(tenantId) };
+  const finance = { getRevenueReport: vi.fn() };
+  const workshopKpis = { getReport: vi.fn() };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue(tenantId) };
 
-  let auditFindMany: jest.Mock;
-  let workshopOrderFindMany: jest.Mock;
+  let auditFindMany: Mock;
+  let workshopOrderFindMany: Mock;
   let completionOrdersResponse: Array<{
     id: string;
     order_number: string;
@@ -21,9 +22,9 @@ describe('WeeklyReportDataService completed orders', () => {
   let service: WeeklyReportDataService;
 
   beforeEach(() => {
-    auditFindMany = jest.fn();
+    auditFindMany = vi.fn();
     completionOrdersResponse = [];
-    workshopOrderFindMany = jest.fn().mockImplementation((args: { where?: { status?: string } }) => {
+    workshopOrderFindMany = vi.fn().mockImplementation((args: { where?: { status?: string } }) => {
       if (args?.where?.status === WorkshopOrderStatus.COMPLETED) {
         return Promise.resolve(completionOrdersResponse);
       }
@@ -31,7 +32,7 @@ describe('WeeklyReportDataService completed orders', () => {
     });
     const prisma = {
       site: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: siteId,
           name: 'Site',
           timezone: timeZone,

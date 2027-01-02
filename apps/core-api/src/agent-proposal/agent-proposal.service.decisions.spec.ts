@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
 import { AgentProposalStatus } from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';
@@ -217,13 +218,13 @@ describe('AgentProposalService decisions', () => {
           .mockResolvedValueOnce({ ...proposal, status });
         mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
         mockPrisma.workshopTask = {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             mechanic_id: 'mechanic-1',
             workshop_order: { id: 'order-1', mechanic_id: null },
           }),
         };
         mockPrisma.employee = {
-          findFirst: jest.fn().mockResolvedValue({ user_id: 'user-9' }),
+          findFirst: vi.fn().mockResolvedValue({ user_id: 'user-9' }),
         };
         mockPushNotifier.enqueueUserInTx.mockResolvedValue(['row-1']);
 

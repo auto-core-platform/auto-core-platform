@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -7,10 +8,10 @@ describe('CashRegisterSiteService (S23)', () => {
   it.each(['OWNER', 'ADMIN'] as const)(
     'rejects %s without an active site membership on loadSite',
     async (role) => {
-      const siteMembershipFindFirst = jest.fn().mockResolvedValue(null);
+      const siteMembershipFindFirst = vi.fn().mockResolvedValue(null);
       const prisma = {
         site: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'site-b',
             is_active: true,
             legal_entity_id: 'le-1',
@@ -22,18 +23,18 @@ describe('CashRegisterSiteService (S23)', () => {
           }),
         },
         user: {
-          findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+          findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }),
         },
         tenantMember: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
         },
         siteMembership: {
           findFirst: siteMembershipFindFirst,
         },
       } as unknown as PrismaService;
       const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({
           userId: 'fb-1',
           tenantId: 'tenant-1',
           role,

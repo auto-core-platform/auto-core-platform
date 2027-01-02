@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -15,34 +16,34 @@ describe('MarginRuleService', () => {
 
   const mockPrisma = {
     marginRule: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      deleteMany: jest.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      deleteMany: vi.fn(),
     },
     brand: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     catalogItem: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     revenueGroup: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
       // Default group of the tenant with 20 % VAT.
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValue([{ id: 1, tax_rate: 20, is_default: true }]),
     },
     financeSettings: {
-      findFirst: jest.fn(),
-      upsert: jest.fn(),
+      findFirst: vi.fn(),
+      upsert: vi.fn(),
     },
   };
 
   const mockTenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       userId: 'user-admin',
       tenantId: 'tenant-1',
       role: 'ADMIN',
@@ -59,7 +60,7 @@ describe('MarginRuleService', () => {
     }).compile();
 
     service = module.get<MarginRuleService>(MarginRuleService);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.marginRule.findFirst.mockReset();
 
     mockTenantContext.getTenantId.mockResolvedValue('tenant-1');
@@ -388,7 +389,7 @@ describe('MarginRuleService', () => {
       [100, 50],
       [10, 10],
     ])(
-      'rejects creation with cost_min %p and cost_max %p (empty or inverted range)',
+      'rejects creation with cost_min %o and cost_max %o (empty or inverted range)',
       async (cost_min, cost_max) => {
         await expect(
           service.create({ name: 'Invalid Range Rule', cost_min, cost_max }),
@@ -517,7 +518,7 @@ describe('MarginRuleService', () => {
       [100, 50],
       [10, 10],
     ])(
-      'rejects update to cost_min %p and cost_max %p (empty or inverted range)',
+      'rejects update to cost_min %o and cost_max %o (empty or inverted range)',
       async (cost_min, cost_max) => {
         mockPrisma.marginRule.findFirst.mockResolvedValueOnce({
           id: 'rule-1',

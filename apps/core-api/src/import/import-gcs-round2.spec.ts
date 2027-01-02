@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { createHash } from 'node:crypto';
 import { PassThrough, Readable } from 'node:stream';
 import { GcsImportFileStorage } from './import-file.storage.js';
@@ -46,12 +47,12 @@ describe('committed upload 412', () => {
     const content = Buffer.from('h1;h2\n1;2\n3;4\n', 'utf8');
     const jobs: string[] = [];
     let saves = 0;
-    const deleteObject = jest.fn(async () => undefined);
+    const deleteObject = vi.fn(async () => undefined);
     const storage = new StorageUnderTest({
       retryOptions: { autoRetry: true },
       bucket: () => ({
         file: () => ({
-          save: jest.fn(async () => {
+          save: vi.fn(async () => {
             saves += 1;
             if (saves === 1) {
               throw resetError();
@@ -59,7 +60,7 @@ describe('committed upload 412', () => {
             throw Object.assign(new Error('precondition'), { code: 412 });
           }),
           delete: deleteObject,
-          getMetadata: jest.fn(async () => {
+          getMetadata: vi.fn(async () => {
             if (saves < 2) {
               throw Object.assign(new Error('metadata unavailable'), {
                 code: 'ECONNRESET',
@@ -72,7 +73,7 @@ describe('committed upload 412', () => {
               },
             ];
           }),
-          download: jest.fn(async () => [content]),
+          download: vi.fn(async () => [content]),
         }),
       }),
     });
@@ -100,7 +101,7 @@ describe('staged upload retry', () => {
       retryOptions: { autoRetry: true },
       bucket: () => ({
         file: () => ({
-          delete: jest.fn(async () => undefined),
+          delete: vi.fn(async () => undefined),
           getMetadata: async () => {
             throw Object.assign(new Error('missing'), { code: 404 });
           },
@@ -244,7 +245,7 @@ describe('412 confirmation retries', () => {
   function storageFor(
     save: () => Promise<void>,
     committed: () => Promise<boolean>,
-    deleteObject: jest.Mock,
+    deleteObject: Mock,
   ) {
     return new StorageUnderTest({
       retryOptions: { autoRetry: true },
@@ -263,7 +264,7 @@ describe('412 confirmation retries', () => {
     const content = Buffer.from('h1;h2\n1;2\n', 'utf8');
     const md5 = createHash('md5').update(content).digest('base64');
     let checks = 0;
-    const deleteObject = jest.fn(async () => undefined);
+    const deleteObject = vi.fn(async () => undefined);
     const storage = storageFor(
       async () => {
         throw Object.assign(new Error('precondition'), { code: 412 });
@@ -292,7 +293,7 @@ describe('412 confirmation retries', () => {
 
   it('returns storage unavailable when confirmation keeps failing', async () => {
     const content = Buffer.from('h1;h2\n1;2\n', 'utf8');
-    const deleteObject = jest.fn(async () => undefined);
+    const deleteObject = vi.fn(async () => undefined);
     const storage = storageFor(
       async () => {
         throw Object.assign(new Error('precondition'), { code: 412 });

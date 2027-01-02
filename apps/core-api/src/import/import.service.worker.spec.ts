@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   setupImportCollaborators,
   setupImportHarness,
@@ -23,7 +23,7 @@ describe('ImportService.recoverStaleImportJobs', () => {
         return true;
       },
     );
-    h.requestContext.runAsWorker = jest.fn(
+    h.requestContext.runAsWorker = vi.fn(
       async (tenantId: string, fn: () => Promise<void>) => {
         activeTenant = tenantId;
         await fn();
@@ -33,7 +33,7 @@ describe('ImportService.recoverStaleImportJobs', () => {
       { id: 'tenant-a' },
       { id: 'tenant-b' },
     ]);
-    h.prisma.importJob.findMany = jest.fn().mockImplementation(() => {
+    h.prisma.importJob.findMany = vi.fn().mockImplementation(() => {
       if (activeTenant === 'tenant-a') {
         return Promise.resolve([
           {
@@ -57,7 +57,7 @@ describe('ImportService.recoverStaleImportJobs', () => {
       }
       return Promise.resolve([]);
     });
-    h.prisma.importJob.findFirst = jest.fn(async () => ({
+    h.prisma.importJob.findFirst = vi.fn(async () => ({
       id: 'job-a',
       tenant_id: 'tenant-a',
       worker_claim_seq: 2,
@@ -72,15 +72,15 @@ describe('ImportService.recoverStaleImportJobs', () => {
         },
       },
     }));
-    h.prisma.importJob.updateMany = jest.fn(async () => ({ count: 1 }));
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-    jest
+    h.prisma.importJob.updateMany = vi.fn(async () => ({ count: 1 }));
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    vi
       .spyOn(h.service, 'runImportWorkerAttempt')
       .mockResolvedValue(undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete process.env.CLOUD_TASKS_TARGET_BASE_URL;
   });
 
@@ -132,8 +132,8 @@ describe('ImportService worker retryable apply errors', () => {
   beforeEach(() => {
     process.env.CLOUD_TASKS_TARGET_BASE_URL = 'http://127.0.0.1:3000/api/';
     h.cloudTasks.enqueueImportWorker.mockResolvedValue(undefined);
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-    h.prisma.importJob.findFirst = jest.fn(async () => ({
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    h.prisma.importJob.findFirst = vi.fn(async () => ({
       id: 'job-1',
       tenant_id: 'tenant-1',
       status: ImportJobStatus.APPLYING,
@@ -142,13 +142,13 @@ describe('ImportService worker retryable apply errors', () => {
       attempts_without_progress: 0,
       options_json: { worker },
     }));
-    jest
+    vi
       .spyOn(c.jobStore, 'releaseWorkerLeaseForRetry')
       .mockResolvedValue(true);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete process.env.CLOUD_TASKS_TARGET_BASE_URL;
   });
 
@@ -183,11 +183,11 @@ describe('Import worker background P2034 handling', () => {
     process.env.CLOUD_TASKS_TARGET_BASE_URL = 'http://127.0.0.1:3000/api/';
     h.cloudTasks.isEnabled.mockReturnValue(true);
     h.cloudTasks.enqueueImportWorker.mockResolvedValue(undefined);
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-    jest
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    vi
       .spyOn(c.jobStore, 'releaseWorkerLeaseForRetry')
       .mockImplementation(() => Promise.resolve(true));
-    jest
+    vi
       .spyOn(c.jobStore, 'touchWorkerHandoff')
       .mockResolvedValue({ count: 1 });
     process.env.GOOGLE_CLOUD_PROJECT = 'test-project';
@@ -198,13 +198,13 @@ describe('Import worker background P2034 handling', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete process.env.CLOUD_TASKS_TARGET_BASE_URL;
   });
 
   it('keeps the lease released for retry and enqueues a continuation with retry delay', async () => {
     const attempts = 2;
-    jest.spyOn(c.jobStore, 'findJob').mockResolvedValue({
+    vi.spyOn(c.jobStore, 'findJob').mockResolvedValue({
       id: 'job-1',
       tenant_id: 'tenant-1',
       status: ImportJobStatus.APPLYING,
@@ -242,11 +242,11 @@ describe('Import worker import.job.failed logging', () => {
   beforeEach(() => {
     process.env.CLOUD_TASKS_TARGET_BASE_URL = 'http://127.0.0.1:3000/api/';
     h.cloudTasks.isEnabled.mockReturnValue(true);
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
   });
 
   it('logs when poison cap marks the job FAILED', async () => {
-    const errorLog = jest
+    const errorLog = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
     const job = {
@@ -270,8 +270,8 @@ describe('Import worker import.job.failed logging', () => {
         },
       },
     };
-    jest.spyOn(c.jobStore, 'claimWorkerLease').mockResolvedValue(null);
-    jest.spyOn(c.jobStore, 'findJob').mockResolvedValue(job as never);
+    vi.spyOn(c.jobStore, 'claimWorkerLease').mockResolvedValue(null);
+    vi.spyOn(c.jobStore, 'findJob').mockResolvedValue(job as never);
 
     await c.orchestration.runWorkerAttempt({
       tenantId: 'tenant-1',
@@ -297,7 +297,7 @@ describe('Import worker background dry-run custom_field_counts', () => {
   };
 
   it('records custom_field_counts from final row actions and normalized custom_fields when finishCreate is absent', async () => {
-    jest.spyOn(c.jobStore, 'findJob').mockResolvedValue({
+    vi.spyOn(c.jobStore, 'findJob').mockResolvedValue({
       id: 'job-cf-1',
       tenant_id: 'tenant-1',
       status: ImportJobStatus.APPLYING,
@@ -309,7 +309,7 @@ describe('Import worker background dry-run custom_field_counts', () => {
       totals_json: { rows: 4, create: 1, update: 1, skip: 1, error: 1 },
       options_json: { worker },
     } as never);
-    jest.spyOn(c.jobStore, 'findRowsPage').mockResolvedValue([
+    vi.spyOn(c.jobStore, 'findRowsPage').mockResolvedValue([
       [
         {
           row_no: 1,
@@ -350,7 +350,7 @@ describe('Import worker background dry-run custom_field_counts', () => {
       ],
       4,
     ] as never);
-    const finishSpy = jest
+    const finishSpy = vi
       .spyOn(c.jobStore, 'finishDryRunIfStillApplying')
       .mockResolvedValue({ count: 1 });
 
@@ -378,7 +378,7 @@ describe('Import worker background dry-run custom_field_counts', () => {
   });
 
   it('omits custom_field_counts and skips row scan when mapping has no custom_fields', async () => {
-    jest.spyOn(c.jobStore, 'findJob').mockResolvedValue({
+    vi.spyOn(c.jobStore, 'findJob').mockResolvedValue({
       id: 'job-cf-2',
       tenant_id: 'tenant-1',
       status: ImportJobStatus.APPLYING,
@@ -386,8 +386,8 @@ describe('Import worker background dry-run custom_field_counts', () => {
       totals_json: { rows: 1, create: 1, update: 0, skip: 0, error: 0 },
       options_json: { worker },
     } as never);
-    const findRowsSpy = jest.spyOn(c.jobStore, 'findRowsPage');
-    const finishSpy = jest
+    const findRowsSpy = vi.spyOn(c.jobStore, 'findRowsPage');
+    const finishSpy = vi
       .spyOn(c.jobStore, 'finishDryRunIfStillApplying')
       .mockResolvedValue({ count: 1 });
 

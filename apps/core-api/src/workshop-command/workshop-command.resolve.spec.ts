@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { PrismaService } from '../prisma/prisma.service.js';

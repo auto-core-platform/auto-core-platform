@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { LocationType } from '@prisma/client';
 import { validateLocationHierarchy } from './location-hierarchy.helpers.js';
@@ -8,7 +9,7 @@ describe('validateLocationHierarchy', () => {
   it('rejects a bin under a bin with LOCATION_PARENT_TYPE_INVALID', async () => {
     const prisma = {
       storageLocation: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'p1', type: 'bin', is_active: true }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'p1', type: 'bin', is_active: true }),
       },
     };
     await expect(

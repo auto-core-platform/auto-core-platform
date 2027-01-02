@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { DryRunChangeCollector } from './dry-run-change-collector.js';
 import type { WouldChangeRecord } from './dry-run.types.js';
 

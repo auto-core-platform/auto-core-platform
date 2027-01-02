@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { PurchaseDeliveryService } from './purchase-delivery.service.js';
 
 describe('PurchaseDeliveryService.receive', () => {
@@ -6,16 +6,16 @@ describe('PurchaseDeliveryService.receive', () => {
     const calls: string[] = [];
     const tx = {
       purchaseOrder: {
-        findMany: jest.fn(async () => [{ id: 'po-a' }, { id: 'po-b' }]),
+        findMany: vi.fn(async () => [{ id: 'po-a' }, { id: 'po-b' }]),
       },
     };
     const receipts = {
-      lockReceiptsInTransaction: jest.fn(
+      lockReceiptsInTransaction: vi.fn(
         async (_tx: unknown, orders: Array<{ orderId: string }>) => {
           calls.push(`lock ${orders.map((o) => o.orderId).join(',')}`);
         },
       ),
-      receiveItemsInTransaction: jest.fn(
+      receiveItemsInTransaction: vi.fn(
         async (_tx: unknown, orderId: string) => {
           calls.push(`book ${orderId}`);
           return { pushRowIds: [] };
@@ -31,7 +31,7 @@ describe('PurchaseDeliveryService.receive', () => {
         getAuthenticatedUser: () => undefined,
       } as never,
       { getSiteId: async () => 'site-1' } as never,
-      { wakeUp: jest.fn(async () => undefined) } as never,
+      { wakeUp: vi.fn(async () => undefined) } as never,
       receipts as never,
     );
 

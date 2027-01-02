@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -117,7 +118,7 @@ describe('mapScannerFailure', () => {
     [new NotFoundError('x'), 'ARTICLE_STORAGE_INFO', 'A40101'],
     [new BadRequestException(), 'ARTICLE_STORING', 'A10401'],
     [new ForbiddenException(), 'INVENTORY', 'A30501'],
-  ] as const)('maps %p', (error, module, code) => {
+  ] as const)('maps %o', (error, module, code) => {
     expect(mapScannerFailure(error, module)?.statusCode).toBe(code);
   });
 

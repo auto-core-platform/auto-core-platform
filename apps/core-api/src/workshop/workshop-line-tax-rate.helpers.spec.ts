@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   assertLineTaxRatesAllowed,
@@ -10,10 +11,10 @@ describe('workshop line tax rate helpers (AUT-4368)', () => {
     country_iso: string,
     stored: Array<{ id: string; tax_rate: Prisma.Decimal | null }> = [],
   ) => {
-    const findFirst = jest
+    const findFirst = vi
       .fn()
       .mockResolvedValue({ legal_entity: { country_iso } });
-    const findMany = jest.fn().mockResolvedValue(stored);
+    const findMany = vi.fn().mockResolvedValue(stored);
     return {
       findFirst,
       findMany,

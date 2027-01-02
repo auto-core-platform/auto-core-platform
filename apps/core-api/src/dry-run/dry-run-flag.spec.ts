@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parseDryRunFlag } from './dry-run-flag.js';
 
 describe('parseDryRunFlag', () => {

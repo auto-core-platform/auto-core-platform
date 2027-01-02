@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { HttpException } from '@nestjs/common';
 import {
   MCP_MAX_SESSIONS_PER_TENANT,

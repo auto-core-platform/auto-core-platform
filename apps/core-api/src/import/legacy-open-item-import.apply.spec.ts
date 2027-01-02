@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportRowAction, Prisma } from '@prisma/client';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import { ImportAuditWriter } from './import-audit.writer.js';
@@ -35,12 +36,12 @@ function makeTx(
   const created: Prisma.LegacyDocumentUncheckedCreateInput[] = [];
   const tx = {
     importJob: {
-      findFirst: jest.fn().mockResolvedValue({ migration_run_id: 'run-1' }),
+      findFirst: vi.fn().mockResolvedValue({ migration_run_id: 'run-1' }),
     },
-    customer: { findFirst: jest.fn().mockResolvedValue({ id: 'customer-1' }) },
+    customer: { findFirst: vi.fn().mockResolvedValue({ id: 'customer-1' }) },
     legacyDocument: {
-      findFirst: jest.fn().mockResolvedValue(existing),
-      create: jest.fn(
+      findFirst: vi.fn().mockResolvedValue(existing),
+      create: vi.fn(
         async ({
           data,
         }: {
@@ -50,16 +51,16 @@ function makeTx(
           return { id: 'doc-1' };
         },
       ),
-      updateMany: jest.fn().mockResolvedValue({ count: 3 }),
-      aggregate: jest.fn().mockResolvedValue({
+      updateMany: vi.fn().mockResolvedValue({ count: 3 }),
+      aggregate: vi.fn().mockResolvedValue({
         _sum: { remaining_amount: new Prisma.Decimal('58') },
         _count: { _all: 2 },
       }),
     },
-    legalEntity: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    importJobRow: { update: jest.fn().mockResolvedValue({}) },
+    legalEntity: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    importJobRow: { update: vi.fn().mockResolvedValue({}) },
     migrationRun: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         legal_entity_id: 'entity-1',
         legal_entity: { country_iso: country },
         manifest_json: {
@@ -67,17 +68,17 @@ function makeTx(
           open_items_as_of: ITEM.balance_as_of,
         },
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    invoice: { create: jest.fn() },
-    payment: { create: jest.fn() },
-    invoiceSettlement: { create: jest.fn() },
+    invoice: { create: vi.fn() },
+    payment: { create: vi.fn() },
+    invoiceSettlement: { create: vi.fn() },
   };
   return { tx, created };
 }
 
 const audit = {
-  writeEntityAudit: jest.fn().mockResolvedValue(undefined),
+  writeEntityAudit: vi.fn().mockResolvedValue(undefined),
 } as unknown as ImportAuditWriter;
 
 const ctx = {

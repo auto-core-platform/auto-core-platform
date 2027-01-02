@@ -283,7 +283,7 @@ test('the CLI writes the domain and UI smoke outputs to GITHUB_OUTPUT', () => {
     assert.ok(lines.includes('ui_smoke_mode=pr'))
     assert.ok(lines.includes('ui_smoke_shards=[1,2,3]'))
     assert.ok(lines.includes('ui_smoke_changed_specs=e2e/a.spec.ts'))
-    assert.ok(lines.includes('backend_unit_shards=[1,2,3,4,5]'))
+    assert.ok(lines.includes('backend_unit_shards=[1,2,3]'))
     assert.ok(lines.includes('pdf_image_targets=["worker","api"]'))
   } finally {
     rmSync(dir, { recursive: true, force: true })

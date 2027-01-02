@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { buildTyreSetListWhere } from './tyre-set-list.query.js';

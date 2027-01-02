@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   formatPersonName,
@@ -22,7 +23,7 @@ describe('tenant-user-contact.util', () => {
 
   describe('loadTenantUserContacts', () => {
     it('skips the query when there are no user ids', async () => {
-      const prisma = { user: { findMany: jest.fn() } };
+      const prisma = { user: { findMany: vi.fn() } };
 
       const contacts = await loadTenantUserContacts(
         prisma as unknown as PrismaService,
@@ -37,7 +38,7 @@ describe('tenant-user-contact.util', () => {
     it('loads each distinct user once and only users with a membership in the tenant', async () => {
       const prisma = {
         user: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             {
               id: 'user-1',
               email: 'sam@example.com',
@@ -80,7 +81,7 @@ describe('tenant-user-contact.util', () => {
 
     it('leaves out ids that do not resolve inside the tenant', async () => {
       const prisma = {
-        user: { findMany: jest.fn().mockResolvedValue([]) },
+        user: { findMany: vi.fn().mockResolvedValue([]) },
       };
 
       const contacts = await loadTenantUserContacts(

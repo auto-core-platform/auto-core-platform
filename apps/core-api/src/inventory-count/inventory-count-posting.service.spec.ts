@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { InventoryCountPostingService } from './inventory-count-posting.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
@@ -326,8 +327,8 @@ describe('InventoryCountPostingService', () => {
   describe('posting date (AUT-4893)', () => {
     const access = { tenantId: 't-1', siteId: 'site-1' };
     const at = (now: string) =>
-      jest.useFakeTimers({ now: new Date(now), doNotFake: ['nextTick'] });
-    afterEach(() => jest.useRealTimers());
+      vi.useFakeTimers({ now: new Date(now), toNotFake: ['nextTick'] });
+    afterEach(() => vi.useRealTimers());
 
     it.each([
       ['COUNT_DATE', '2026-12-31', '2026-12-31'],

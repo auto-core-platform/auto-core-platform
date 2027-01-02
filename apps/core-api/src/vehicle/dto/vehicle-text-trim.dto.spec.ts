@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { createGlobalValidationPipe } from '../../common/index.js';
 import { CreateVehicleDto } from './create-vehicle.dto.js';

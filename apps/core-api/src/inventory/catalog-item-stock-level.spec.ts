@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   changeStockLevel,
@@ -100,7 +100,7 @@ describe('writing stock levels (AUT-4903)', () => {
   const scope = { tenantId: 't1', siteId: 's1', itemId: 'i1' };
   const key = { tenant_id: 't1', site_id: 's1', catalog_item_id: 'i1' };
   const createDb = () => {
-    const call = () => jest.fn<(args: unknown) => Promise<unknown>>();
+    const call = () => vi.fn<(args: unknown) => Promise<unknown>>();
     const findFirst = call().mockResolvedValue({
       min_quantity: new Prisma.Decimal(4),
       refill_to: new Prisma.Decimal(10),
@@ -188,12 +188,12 @@ describe('findBelowMinimumItemIds (AUT-3142)', () => {
   };
 
   it('reads levels and stock of one tenant and site only', async () => {
-    const levels = jest.fn<(args: unknown) => Promise<unknown>>();
+    const levels = vi.fn<(args: unknown) => Promise<unknown>>();
     levels.mockResolvedValue([
       { catalog_item_id: 'empty', min_quantity: decimal(1) },
       { catalog_item_id: 'enough', min_quantity: decimal(2) },
     ]);
-    const stocks = jest.fn<(args: unknown) => Promise<unknown>>();
+    const stocks = vi.fn<(args: unknown) => Promise<unknown>>();
     stocks.mockResolvedValue([
       { catalog_item_id: 'enough', quantity_on_hand: decimal(2) },
     ]);

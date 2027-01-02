@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { isHandoverOffered } from './sales-delivery-eligibility.js';
 
@@ -31,14 +32,14 @@ function setup(
 ) {
   const db = {
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ counter_collective_billing_enabled: flag }),
     },
-    salesOrder: { findFirst: jest.fn().mockResolvedValue(order) },
-    invoiceDownPayment: { count: jest.fn().mockResolvedValue(downPayments) },
+    salesOrder: { findFirst: vi.fn().mockResolvedValue(order) },
+    invoiceDownPayment: { count: vi.fn().mockResolvedValue(downPayments) },
     // The document kind of the tax case looks for parts and labor.
-    salesOrderItem: { count: jest.fn().mockResolvedValue(1) },
+    salesOrderItem: { count: vi.fn().mockResolvedValue(1) },
   };
   return {
     db,

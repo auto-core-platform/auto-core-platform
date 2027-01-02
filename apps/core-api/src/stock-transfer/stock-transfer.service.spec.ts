@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -102,106 +111,106 @@ function buildTransfer(overrides: Record<string, unknown> = {}) {
 
 function buildTransactionClient() {
   return {
-    $queryRaw: jest.fn(),
+    $queryRaw: vi.fn(),
     user: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     siteMembership: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     site: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     stockTransfer: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      updateMany: jest.fn(),
-      count: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     stockTransferLine: {
-      findMany: jest.fn(),
-      findFirstOrThrow: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: vi.fn(),
+      findFirstOrThrow: vi.fn(),
+      updateMany: vi.fn(),
     },
     stockTransferCommand: {
-      findUnique: jest.fn(),
-      findFirst: jest.fn(),
-      create: jest.fn(),
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
     },
     inventoryTransaction: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     catalogItem: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      findFirstOrThrow: jest.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      findFirstOrThrow: vi.fn(),
     },
     workshopOrder: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     storageLocation: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      create: jest.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
     },
     inventoryStock: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     stockTransferReservation: {
-      findMany: jest.fn().mockResolvedValue([]),
-      createMany: jest.fn(),
-      updateManyAndReturn: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
+      createMany: vi.fn(),
+      updateManyAndReturn: vi.fn().mockResolvedValue([]),
     },
     financeSettings: {
-      upsert: jest.fn(),
-      update: jest.fn(),
+      upsert: vi.fn(),
+      update: vi.fn(),
     },
   };
 }
 
 describe('StockTransferService', () => {
   const tenantContext = {
-    getTenantId: jest.fn(),
-    getAuthenticatedUser: jest.fn(),
-    setAuthenticatedUser: jest.fn(),
-    setPublicEstimateApprovalTenant: jest.fn(),
-    setPublicOnlineBookingTenant: jest.fn(),
-    setTenantIdForWorker: jest.fn(),
-    getRequiredTenantId: jest.fn(),
+    getTenantId: vi.fn(),
+    getAuthenticatedUser: vi.fn(),
+    setAuthenticatedUser: vi.fn(),
+    setPublicEstimateApprovalTenant: vi.fn(),
+    setPublicOnlineBookingTenant: vi.fn(),
+    setTenantIdForWorker: vi.fn(),
+    getRequiredTenantId: vi.fn(),
   };
   const ledgerService = {
-    recordTransactions: jest.fn(),
+    recordTransactions: vi.fn(),
   } as unknown as Pick<LedgerService, 'recordTransactions'>;
   const realtimeService = {
-    emitStockTransferUpdated: jest.fn(),
+    emitStockTransferUpdated: vi.fn(),
   } as unknown as Pick<DashboardRealtimeService, 'emitStockTransferUpdated'>;
-  const notificationOutbox = { enqueueInTx: jest.fn() };
+  const notificationOutbox = { enqueueInTx: vi.fn() };
   const pushNotifier = {
-    enqueueInTx: jest.fn().mockResolvedValue([]),
-    wakeUp: jest.fn(),
+    enqueueInTx: vi.fn().mockResolvedValue([]),
+    wakeUp: vi.fn(),
   };
   const atpService = {
-    reserveOnHand: jest.fn(),
-    changeReservedMany: jest.fn(),
+    reserveOnHand: vi.fn(),
+    changeReservedMany: vi.fn(),
   };
 
   let prisma: ReturnType<typeof buildTransactionClient> & {
-    $transaction: jest.Mock;
+    $transaction: Mock;
   };
   let tx: ReturnType<typeof buildTransactionClient>;
   let service: StockTransferService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx = buildTransactionClient();
     prisma = Object.assign(buildTransactionClient(), {
-      $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) =>
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) =>
         callback(tx),
       ),
     });
@@ -270,10 +279,10 @@ describe('StockTransferService', () => {
     );
     tx.stockTransfer.updateMany.mockResolvedValue({ count: 1 });
 
-    (ledgerService.recordTransactions as jest.Mock).mockResolvedValue(
+    (ledgerService.recordTransactions as Mock).mockResolvedValue(
       undefined,
     );
-    jest
+    vi
       .mocked(realtimeService.emitStockTransferUpdated)
       .mockResolvedValue(undefined);
 
@@ -290,7 +299,7 @@ describe('StockTransferService', () => {
 
   describe('commit boundary', () => {
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     function prepareAction(action: string) {
@@ -390,7 +399,7 @@ describe('StockTransferService', () => {
       async (action, failurePoint) => {
         const invoke = prepareAction(action);
         const failure = new Error('Notification unavailable');
-        const warning = jest
+        const warning = vi
           .spyOn(Logger.prototype, 'warn')
           .mockImplementation(() => undefined);
         prisma.$transaction.mockImplementation(async (callback) => {
@@ -398,7 +407,7 @@ describe('StockTransferService', () => {
           if (failurePoint === 'recipient lookup') {
             prisma.siteMembership.findMany.mockRejectedValue(failure);
           } else {
-            jest
+            vi
               .mocked(realtimeService.emitStockTransferUpdated)
               .mockRejectedValue(failure);
           }
@@ -441,7 +450,7 @@ describe('StockTransferService', () => {
         events.push('commit');
         return result;
       });
-      jest
+      vi
         .mocked(realtimeService.emitStockTransferUpdated)
         .mockImplementation(async () => {
           events.push('emit');
@@ -702,7 +711,7 @@ describe('StockTransferService', () => {
     it('ships from loaded lines with one catalog cost fetch', async () => {
       await prepareMovement('ship')();
 
-      const [movements] = (ledgerService.recordTransactions as jest.Mock).mock
+      const [movements] = (ledgerService.recordTransactions as Mock).mock
         .calls[0] as [Array<Record<string, unknown>>];
       expect(
         movements.map(({ itemId, costBasis, quantity }) => ({
@@ -732,7 +741,7 @@ describe('StockTransferService', () => {
       async (action) => {
         await prepareMovement(action)();
 
-        const [movements] = (ledgerService.recordTransactions as jest.Mock).mock
+        const [movements] = (ledgerService.recordTransactions as Mock).mock
           .calls[0] as [Array<Record<string, unknown>>];
         expect(movements.map(({ costBasis }) => costBasis)).toEqual([
           10.25,
@@ -821,7 +830,7 @@ describe('StockTransferService', () => {
     );
 
     it('resolves the {YYYY} prefix with the issue year (AUT-1631)', async () => {
-      jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2027-01-02T12:00:00.000Z') });
       try {
         tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
         tx.financeSettings.update.mockResolvedValue({
@@ -838,7 +847,7 @@ describe('StockTransferService', () => {
 
         expect(result.transferNumber).toBe('TR-2027-0042');
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -920,7 +929,7 @@ describe('StockTransferService', () => {
         'UPDATED',
         buildTransfer(),
       );
-      const [, input] = jest.mocked(realtimeService.emitStockTransferUpdated)
+      const [, input] = vi.mocked(realtimeService.emitStockTransferUpdated)
         .mock.calls[0];
       expect(input.recipients).toEqual([
         {
@@ -1420,7 +1429,7 @@ describe('StockTransferService', () => {
       expect(result.status).toBe(StockTransferStatus.SHIPPED);
       expect(ledgerService.recordTransactions).toHaveBeenCalledTimes(1);
       const [recorded, , options] = (
-        ledgerService.recordTransactions as jest.Mock
+        ledgerService.recordTransactions as Mock
       ).mock.calls[0];
       expect(recorded).toEqual(
         expect.arrayContaining([
@@ -1506,7 +1515,7 @@ describe('StockTransferService', () => {
           }),
         }),
       );
-      const recorded = (ledgerService.recordTransactions as jest.Mock).mock
+      const recorded = (ledgerService.recordTransactions as Mock).mock
         .calls[0][0] as Array<{ itemId: string }>;
       expect(recorded).toHaveLength(2);
       expect(recorded.every((entry) => entry.itemId === itemId)).toBe(true);
@@ -1681,7 +1690,7 @@ describe('StockTransferService', () => {
       const result = await service.receive(transferId, receiveDto);
 
       expect(result.status).toBe(StockTransferStatus.COMPLETED);
-      const recorded = (ledgerService.recordTransactions as jest.Mock).mock
+      const recorded = (ledgerService.recordTransactions as Mock).mock
         .calls[0][0] as Array<Record<string, unknown>>;
       expect(recorded).toHaveLength(2);
       expect(recorded[0]).toMatchObject({
@@ -2200,7 +2209,7 @@ describe('StockTransferService', () => {
 
       await accept();
 
-      const [movements] = (ledgerService.recordTransactions as jest.Mock).mock
+      const [movements] = (ledgerService.recordTransactions as Mock).mock
         .calls[0] as [Array<Record<string, unknown>>];
       expect(movements).toMatchObject([
         { locationId: transitLocationId, quantity: -3 },
@@ -2243,7 +2252,7 @@ describe('StockTransferService', () => {
           }),
         }),
       );
-      const [movements] = (ledgerService.recordTransactions as jest.Mock).mock
+      const [movements] = (ledgerService.recordTransactions as Mock).mock
         .calls[0] as [Array<Record<string, unknown>>];
       expect(movements[1]).toMatchObject({ locationId: 'blocked-1' });
       expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
@@ -2632,7 +2641,7 @@ describe('StockTransferService', () => {
             lines: [{ sku: 'BRK-1', name: 'Brake pad', quantity: '2' }],
           });
           expect(
-            jest.mocked(realtimeService.emitStockTransferUpdated).mock
+            vi.mocked(realtimeService.emitStockTransferUpdated).mock
               .calls[0][1].transfer.notice,
           ).toMatchObject({ kind: 'DISCREPANCY', reason });
         },
@@ -2703,7 +2712,7 @@ describe('StockTransferService', () => {
           }),
         );
         expect(
-          jest.mocked(realtimeService.emitStockTransferUpdated).mock.calls[0][1]
+          vi.mocked(realtimeService.emitStockTransferUpdated).mock.calls[0][1]
             .transfer.notice,
         ).toMatchObject({ kind: 'RECEIVED', siteId: 'order-site' });
       });
@@ -2768,7 +2777,7 @@ describe('StockTransferService', () => {
           tenantMember: { is_active: true },
         }),
       );
-      const [, payload] = jest.mocked(realtimeService.emitStockTransferUpdated)
+      const [, payload] = vi.mocked(realtimeService.emitStockTransferUpdated)
         .mock.calls[0];
       expect(
         payload.recipients.map((r: { firebaseUid: string }) => r.firebaseUid),
@@ -3022,7 +3031,7 @@ describe('StockTransferService', () => {
     ];
 
     function fakeClient(rows: unknown[] = binRows) {
-      const findMany = jest.fn().mockResolvedValue(rows);
+      const findMany = vi.fn().mockResolvedValue(rows);
       const client = {
         storageLocation: { findMany },
       } as unknown as Prisma.TransactionClient;

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   invoiceRevision,
@@ -30,11 +31,11 @@ async function reopen(storedRevision: string) {
   let current = paid;
   const tx = {
     invoice: {
-      findMany: jest.fn(() => Promise.resolve([current])),
+      findMany: vi.fn(() => Promise.resolve([current])),
     },
     payment: {
-      findMany: jest.fn().mockResolvedValue([payment]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([payment]),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   await keepBankUndoPossible(

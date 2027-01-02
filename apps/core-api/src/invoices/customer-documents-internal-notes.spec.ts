@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   CustomerType,
   InvoiceStatus,
@@ -77,12 +78,12 @@ async function invoiceRowCreatedFromOrder(
 ) {
   const tx = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
     },
     invoice: {
-      create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+      create: vi.fn(({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve(data),
       ),
     },

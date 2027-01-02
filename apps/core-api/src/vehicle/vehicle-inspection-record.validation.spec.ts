@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertVehicleInspectionRecordFields } from './vehicle-inspection-record.validation.js';
 
 describe('assertVehicleInspectionRecordFields', () => {

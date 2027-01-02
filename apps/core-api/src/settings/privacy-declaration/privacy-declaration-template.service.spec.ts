@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { AuditService } from '../../audit/audit.service.js';
 import type { TenantContextService } from '../../common/services/tenant-context.service.js';
@@ -7,13 +8,13 @@ import { PrivacyDeclarationTemplateService } from './privacy-declaration-templat
 
 /** The API route needs settings.integrations.autosign.manage; the service adds customer.consent.record (AUT-2732). */
 describe('PrivacyDeclarationTemplateService consent permission', () => {
-  const findMany = jest.fn().mockResolvedValue([]);
+  const findMany = vi.fn().mockResolvedValue([]);
   const prisma = {
     privacyDeclarationTemplate: { findMany },
   } as unknown as PrismaService;
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ userId: 'user-1', role: 'ADMIN' }),
   } as unknown as TenantContextService;
@@ -24,7 +25,7 @@ describe('PrivacyDeclarationTemplateService consent permission', () => {
       tenantContext,
       {} as AuditService,
       {
-        resolve: jest.fn().mockResolvedValue({
+        resolve: vi.fn().mockResolvedValue({
           permissions: new Set(permissions),
         }),
       } as unknown as PermissionResolver,

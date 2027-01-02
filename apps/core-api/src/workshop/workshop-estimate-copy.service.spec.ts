@@ -1,23 +1,24 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, WorkshopLineItemType } from '@prisma/client';
 import { WorkshopEstimateCopyService } from './workshop-estimate-copy.service.js';
 
 function setup(reused: boolean) {
-  const none = { findMany: jest.fn().mockResolvedValue([]) };
+  const none = { findMany: vi.fn().mockResolvedValue([]) };
   const prisma = {
     laborOperation: none,
     laborCategory: none,
     standardFee: none,
-    customer: { findFirst: jest.fn().mockResolvedValue(null) },
+    customer: { findFirst: vi.fn().mockResolvedValue(null) },
     workshopEstimateVersion: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         status: 'DRAFT',
         snapshot: null,
         estimate: { workshop_order_id: 'source' },
       }),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           title: 'Service',
           cost_bearer: null,
@@ -48,15 +49,15 @@ function setup(reused: boolean) {
           ],
         },
       ]),
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const quotes = {
-    target: jest.fn().mockResolvedValue({ target: 'NEW_ORDER' }),
-    create: jest.fn().mockResolvedValue({
+    target: vi.fn().mockResolvedValue({ target: 'NEW_ORDER' }),
+    create: vi.fn().mockResolvedValue({
       orderId: 'order',
       versionId: 'version',
       reused,
@@ -64,12 +65,12 @@ function setup(reused: boolean) {
     }),
   };
   const tasks = {
-    createTasksWithLines: jest
+    createTasksWithLines: vi
       .fn()
       .mockRejectedValue(new BadRequestException('refused line')),
   };
-  const discards = { discard: jest.fn() };
-  const intake = { cancelOrder: jest.fn() };
+  const discards = { discard: vi.fn() };
+  const intake = { cancelOrder: vi.fn() };
   const service = new WorkshopEstimateCopyService(
     prisma as never,
     {

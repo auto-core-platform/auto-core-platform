@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { atEstimatePricing } from '../invoices/line-tax-rate.spec.support.js';
 import {
   Prisma,
@@ -140,7 +141,7 @@ function row(
 
 describe('loadEstimateDeviations', () => {
   it('reads the orders of the approved rows in tenant and site and prices their lines', async () => {
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       {
         id: 'order-a',
         tasks: [
@@ -199,7 +200,7 @@ describe('loadEstimateDeviations', () => {
       part_execution_status: null,
       package_version_id: null,
     };
-    const findMany = jest.fn().mockResolvedValue([
+    const findMany = vi.fn().mockResolvedValue([
       { id: 'order-d', tasks: [{ id: 't1', line_items: [line] }] },
       { id: 'order-e', tasks: [{ id: 't2', line_items: [] }] },
     ]);
@@ -234,7 +235,7 @@ describe('loadEstimateDeviations', () => {
   });
 
   it('skips the read when no row is approved or a draft', async () => {
-    const findMany = jest.fn();
+    const findMany = vi.fn();
     const result = await loadEstimateDeviations(
       { findMany } as never,
       SCOPE,
@@ -275,12 +276,12 @@ describe('loadEstimateDeviations for sent versions (AUT-3878)', () => {
     lineNow: object,
     orderStatus: WorkshopOrderStatus = WorkshopOrderStatus.IN_PROGRESS,
   ) => {
-    const versionsFindMany = jest
+    const versionsFindMany = vi
       .fn()
       .mockResolvedValue([{ id: 'b', snapshot: sentSnapshot() }]);
     const result = await loadEstimateDeviations(
       {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'order-b',
             status: orderStatus,
@@ -327,7 +328,7 @@ describe('loadEstimateDeviations for sent versions (AUT-3878)', () => {
 describe('findDeviatingVersionIds', () => {
   it('asks for over-threshold records of the tenant without a notice of the current total', async () => {
     const detected = Symbol('detected_total_gross');
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValue([
         { workshop_estimate_version_id: 'v1' },

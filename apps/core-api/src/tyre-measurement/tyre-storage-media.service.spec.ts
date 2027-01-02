@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import sharp from 'sharp';
 import { TyreStorageMediaService } from './tyre-storage-media.service.js';
@@ -10,9 +11,9 @@ const PHOTO_ID = '83200000-0000-4000-8000-000000000031';
 function build(role: string) {
   const prisma = {
     tyreStorageMedia: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi
         .fn()
         .mockImplementation(({ data }: { data: object }) =>
           Promise.resolve({ ...data, mime_type: 'image/jpeg' }),
@@ -20,12 +21,12 @@ function build(role: string) {
     },
   };
   const storage = {
-    uploadTyreStoragePhoto: jest.fn().mockResolvedValue({
+    uploadTyreStoragePhoto: vi.fn().mockResolvedValue({
       storageBucket: 'bucket',
       storageKey: `tenants/${TENANT}/tyre-storage/x.jpg`,
     }),
-    generateSignedReadUrl: jest.fn().mockResolvedValue('https://signed.test/p'),
-    deleteObjectIfExists: jest.fn().mockResolvedValue(undefined),
+    generateSignedReadUrl: vi.fn().mockResolvedValue('https://signed.test/p'),
+    deleteObjectIfExists: vi.fn().mockResolvedValue(undefined),
   };
   const tenantContext = {
     getAuthenticatedUser: () => ({ role, userId: 'user-1' }),

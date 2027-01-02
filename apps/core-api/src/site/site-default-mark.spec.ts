@@ -1,14 +1,15 @@
+import { describe, expect, it, vi } from 'vitest';
 import { claimsDefaultSite } from './site-default-mark.js';
 
 function transaction(existing: { id: string } | null) {
   const calls: string[] = [];
   const tx = {
-    $executeRaw: jest.fn().mockImplementation(() => {
+    $executeRaw: vi.fn().mockImplementation(() => {
       calls.push('lock');
       return Promise.resolve(1);
     }),
     site: {
-      findFirst: jest.fn().mockImplementation(() => {
+      findFirst: vi.fn().mockImplementation(() => {
         calls.push('read');
         return Promise.resolve(existing);
       }),

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { LocationType, Prisma, TransactionType } from '@prisma/client';
 import type { AtpService } from '../../inventory/atp.service.js';
@@ -5,21 +6,21 @@ import { processSaleInventoryDeduction } from './invoice-inventory.helpers.js';
 
 describe('invoice-inventory.helpers', () => {
   const tx = {
-    $queryRaw: jest.fn(),
+    $queryRaw: vi.fn(),
     inventoryStock: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     catalogItem: {
-      findFirst: jest.fn(),
+      findFirst: vi.fn(),
     },
     inventoryTransaction: {
-      createMany: jest.fn(),
-      createManyAndReturn: jest.fn(),
+      createMany: vi.fn(),
+      createManyAndReturn: vi.fn(),
     },
   };
 
   const atpService = {
-    calculateAtp: jest.fn(
+    calculateAtp: vi.fn(
       (stock: {
         quantity_on_hand: Prisma.Decimal;
         quantity_reserved: Prisma.Decimal;
@@ -29,7 +30,7 @@ describe('invoice-inventory.helpers', () => {
         ),
       }),
     ),
-    deductOnHandForSale: jest.fn(),
+    deductOnHandForSale: vi.fn(),
   } as unknown as AtpService;
 
   const baseParams = {
@@ -41,11 +42,11 @@ describe('invoice-inventory.helpers', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx.$queryRaw.mockResolvedValue([]);
     tx.inventoryStock.findMany.mockResolvedValue([]);
     tx.catalogItem.findFirst.mockResolvedValue({ sku: 'OF-1' });
-    jest.mocked(atpService.deductOnHandForSale).mockResolvedValue(undefined);
+    vi.mocked(atpService.deductOnHandForSale).mockResolvedValue(undefined);
   });
 
   it('deducts free ATP and records SALE_ISSUE inventory transactions', async () => {
@@ -273,7 +274,7 @@ describe('invoice-inventory.helpers', () => {
         quantity_reserved: new Prisma.Decimal(0),
       },
     ]);
-    jest
+    vi
       .mocked(atpService.deductOnHandForSale)
       .mockRejectedValue(new ConflictException('Insufficient ATP'));
 
@@ -358,14 +359,14 @@ describe('invoice-inventory.helpers', () => {
     };
     const pickTx = {
       ...tx,
-      salesOrderItem: { updateMany: jest.fn() },
+      salesOrderItem: { updateMany: vi.fn() },
       salesOrderItemPick: {
-        findMany: jest.fn().mockResolvedValue([pick]),
-        updateMany: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([pick]),
+        updateMany: vi.fn(),
       },
       inventoryStock: {
         ...tx.inventoryStock,
-        findFirst: jest.fn().mockResolvedValue({ id: 'stock-kom' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'stock-kom' }),
       },
     };
     tx.inventoryStock.findMany.mockResolvedValue(
@@ -390,11 +391,11 @@ describe('invoice-inventory.helpers', () => {
       tx: pickTx as never,
       atpService: {
         ...atpService,
-        releaseOnHand: jest.fn(),
-        reconcileStock: jest.fn(),
+        releaseOnHand: vi.fn(),
+        reconcileStock: vi.fn(),
       } as unknown as AtpService,
       salesOrderId: 'so-1',
-      stockMoveService: { moveWithinSite: jest.fn() } as never,
+      stockMoveService: { moveWithinSite: vi.fn() } as never,
       invoiceItems: [line('line-1', 4), line('line-2', 1)],
     });
 
@@ -423,7 +424,7 @@ describe('invoice-inventory.helpers', () => {
       events.push('lock');
       return [];
     });
-    jest.mocked(atpService.deductOnHandForSale).mockImplementation(async () => {
+    vi.mocked(atpService.deductOnHandForSale).mockImplementation(async () => {
       events.push('deduct');
     });
     tx.inventoryStock.findMany.mockResolvedValue([
@@ -479,11 +480,11 @@ describe('invoice-inventory.helpers', () => {
   it('locks valuation rows before locking sale stock rows to match LedgerService lock order', async () => {
     const events: string[] = [];
     const mockValuationService = {
-      prepareAndLockBatch: jest.fn(async () => {
+      prepareAndLockBatch: vi.fn(async () => {
         events.push('lock-valuation');
         return {
           stampedCostBasisByIndex: [new Prisma.Decimal('12.5000')],
-          commit: jest.fn(async () => {
+          commit: vi.fn(async () => {
             events.push('commit-valuation');
           }),
         };
@@ -493,7 +494,7 @@ describe('invoice-inventory.helpers', () => {
       events.push('lock-stock');
       return [];
     });
-    jest.mocked(atpService.deductOnHandForSale).mockImplementation(async () => {
+    vi.mocked(atpService.deductOnHandForSale).mockImplementation(async () => {
       events.push('deduct-stock');
     });
     tx.inventoryTransaction.createManyAndReturn.mockImplementation(async () => {

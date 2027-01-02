@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { MechanicTechMcpAccessService } from './mechanic-tech-mcp-access.service.js';
 
@@ -9,11 +10,11 @@ function build(
   employee: { id: string } | null = { id: 'mech-1' },
 ) {
   const prisma = {
-    employee: { findFirst: jest.fn().mockResolvedValue(employee) },
+    employee: { findFirst: vi.fn().mockResolvedValue(employee) },
     workshopTask: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      count: jest.fn().mockResolvedValue(0),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     },
   };
   const tenantContext = {
@@ -23,11 +24,11 @@ function build(
       tenantId: 't1',
       role,
     }),
-    getTenantId: jest.fn().mockResolvedValue('t1'),
+    getTenantId: vi.fn().mockResolvedValue('t1'),
   };
-  const siteAccess = { memberSiteIds: jest.fn().mockResolvedValue(['site-1']) };
+  const siteAccess = { memberSiteIds: vi.fn().mockResolvedValue(['site-1']) };
   const permissions = {
-    resolveUser: jest.fn().mockResolvedValue({
+    resolveUser: vi.fn().mockResolvedValue({
       role,
       permissions: new Set(role === 'TECH' ? ['mechanic.queue.read'] : []),
     }),

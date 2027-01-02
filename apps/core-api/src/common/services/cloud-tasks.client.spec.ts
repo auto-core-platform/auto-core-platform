@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@nestjs/common';
 import { CloudTasksClient } from '@google-cloud/tasks';
 import { initializeCloudTasksClient } from './cloud-tasks.client.js';
@@ -17,7 +10,7 @@ const SERVICE_ACCOUNT_KEY = JSON.stringify({
 });
 
 function createLogger() {
-  return { log: jest.fn(), error: jest.fn() };
+  return { log: vi.fn(), error: vi.fn() };
 }
 
 describe('initializeCloudTasksClient', () => {

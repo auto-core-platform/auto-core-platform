@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { conflictingCustomFieldKeys } from './custom-field-expected.js';
 
 describe('conflictingCustomFieldKeys (AUT-4283)', () => {

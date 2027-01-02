@@ -5,7 +5,7 @@ import {
   TransactionType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   returnStagedLineQuantity,
   WORKSHOP_PART_RETURN_QUANTITY_INVALID,
@@ -15,34 +15,34 @@ import { collectEstimateSourceLines } from './workshop-estimate-lines.helpers.js
 
 describe('returnStagedLineQuantity (AUT-3125)', () => {
   const tx = {
-    $queryRaw: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    $queryRaw: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     storageLocation: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     partsReservation: {
-      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      updateMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      create: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     inventoryStock: {
-      findFirstOrThrow: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirstOrThrow: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     workshopTaskLineItem: {
       // No EUR discount on the line.
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      updateMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     workshopTask: {
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      updateMany: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
   };
   const ledger = {
-    recordTransactions: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    recordTransactions: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx.$queryRaw.mockResolvedValue([]);
     tx.storageLocation.findFirst.mockResolvedValue({ id: 'bin-1' });
     tx.partsReservation.updateMany.mockResolvedValue({ count: 1 });
@@ -227,7 +227,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       .mockResolvedValueOnce([]);
     tx.inventoryStock.findFirstOrThrow.mockResolvedValue({ id: 'stock-1' });
     const atp = {
-      reserveOnHand: jest.fn<(...args: unknown[]) => Promise<void>>(),
+      reserveOnHand: vi.fn<(...args: unknown[]) => Promise<void>>(),
     };
 
     await returnStagedLineQuantity(tx as never, {
@@ -281,7 +281,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       .mockResolvedValueOnce([slice])
       .mockResolvedValueOnce([]);
     const atp = {
-      reserveOnHand: jest.fn<(...args: unknown[]) => Promise<void>>(),
+      reserveOnHand: vi.fn<(...args: unknown[]) => Promise<void>>(),
     };
 
     await returnStagedLineQuantity(tx as never, {

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
@@ -35,7 +36,7 @@ const input: ImportDryRunInput = {
 };
 
 const prismaWith = (rows: unknown[]) => {
-  const findMany = jest.fn().mockResolvedValue(rows);
+  const findMany = vi.fn().mockResolvedValue(rows);
   return {
     findMany,
     prisma: { legacyDocument: { findMany } } as unknown as PrismaService,
@@ -111,7 +112,7 @@ describe('loadCorrectedInvoices (AUT-4371)', () => {
   });
 
   it('reads the whole upload once when only a batch of it is planned', async () => {
-    const fileSlices = jest.fn(async function* () {
+    const fileSlices = vi.fn(async function* () {
       yield file(memo);
       yield file(legacyDocRecord());
     });

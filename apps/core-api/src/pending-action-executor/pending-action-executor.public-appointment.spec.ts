@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import {
   applyPublicAppointment,
@@ -57,14 +58,14 @@ describe('public appointment executor', () => {
   it('rethrows the bay conflict and passes the linked records and bay to the booking package', async () => {
     const prisma = {
       customer: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'customer-1' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'customer-1' }]),
       },
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'vehicle-1' }),
       },
     };
     const conflict = new Error('bay taken');
-    const applyPackage = jest.fn().mockRejectedValue(conflict);
+    const applyPackage = vi.fn().mockRejectedValue(conflict);
 
     await expect(
       applyPublicAppointment(
@@ -105,7 +106,7 @@ describe('public appointment executor', () => {
       });
       const prisma = {
         customer: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([
               holder('customer-max', 'Max'),
@@ -113,10 +114,10 @@ describe('public appointment executor', () => {
             ]),
         },
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
+          findFirst: vi.fn().mockResolvedValue({ id: 'vehicle-1' }),
         },
       };
-      const applyPackage = jest.fn().mockRejectedValue(new Error('stop'));
+      const applyPackage = vi.fn().mockRejectedValue(new Error('stop'));
 
       await expect(
         applyPublicAppointment(

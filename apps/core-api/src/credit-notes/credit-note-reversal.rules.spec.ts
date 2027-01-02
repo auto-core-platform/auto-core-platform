@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { findCreditNoteReversalBlock } from './credit-note-reversal.rules.js';
 
 const creditNote = {
@@ -13,10 +14,10 @@ const creditNote = {
 function check(taxMode: string, writtenOff: boolean) {
   const db = {
     invoiceWriteOff: {
-      findFirst: jest.fn().mockResolvedValue(writtenOff ? { id: 'w' } : null),
+      findFirst: vi.fn().mockResolvedValue(writtenOff ? { id: 'w' } : null),
     },
-    invoiceDelivery: { findMany: jest.fn().mockResolvedValue([]) },
-    invoiceDownPayment: { findFirst: jest.fn().mockResolvedValue(null) },
+    invoiceDelivery: { findMany: vi.fn().mockResolvedValue([]) },
+    invoiceDownPayment: { findFirst: vi.fn().mockResolvedValue(null) },
   };
   const invoice = {
     id: 'inv-1',

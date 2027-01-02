@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { createHash } from 'node:crypto';
 import { Storage, type Bucket } from '@google-cloud/storage';
 import sharp from 'sharp';
@@ -25,8 +34,8 @@ describe('DocumentBrandingUploadWorkerService', () => {
     validation_attempt_count: 0,
     expires_at: lease,
   };
-  const findFirst = jest.fn().mockResolvedValue(asset);
-  const updateMany = jest
+  const findFirst = vi.fn().mockResolvedValue(asset);
+  const updateMany = vi
     .fn()
     .mockResolvedValueOnce({ count: 1 })
     .mockResolvedValueOnce({ count: 1 });
@@ -34,38 +43,38 @@ describe('DocumentBrandingUploadWorkerService', () => {
     documentBrandAsset: { findFirst, updateMany },
   } as unknown as PrismaService;
   const storage = {
-    readGeneration: jest.fn(),
-    storeImmutableOrAdopt: jest
+    readGeneration: vi.fn(),
+    storeImmutableOrAdopt: vi
       .fn()
       .mockResolvedValue({ bucket: 'private-branding', generation: '456' }),
-    deleteGeneration: jest.fn(),
-    deleteObjectIfPresent: jest.fn().mockResolvedValue(undefined),
+    deleteGeneration: vi.fn(),
+    deleteObjectIfPresent: vi.fn().mockResolvedValue(undefined),
   } as unknown as DocumentBrandingAssetStorage;
   const pdfParser = {
-    validateAndRasterize: jest.fn(),
+    validateAndRasterize: vi.fn(),
   } as unknown as DocumentBrandingPdfParser;
-  const scheduleDocumentSortForText = jest.fn();
-  const classifyDocumentTextForOutcome = jest.fn().mockReturnValue('Sonstiges');
-  const isLiveForTenant = jest.fn().mockResolvedValue(false);
-  const applyDocumentSortForAsset = jest.fn().mockResolvedValue(undefined);
+  const scheduleDocumentSortForText = vi.fn();
+  const classifyDocumentTextForOutcome = vi.fn().mockReturnValue('Sonstiges');
+  const isLiveForTenant = vi.fn().mockResolvedValue(false);
+  const applyDocumentSortForAsset = vi.fn().mockResolvedValue(undefined);
   let service: DocumentBrandingUploadWorkerService;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
-    jest.useFakeTimers().setSystemTime(lease.getTime() - 5 * 60 * 1000);
+    vi.clearAllMocks();
+    vi.useFakeTimers().setSystemTime(lease.getTime() - 5 * 60 * 1000);
     findFirst.mockResolvedValue({ ...asset });
     updateMany
       .mockReset()
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 1 });
-    (storage.readGeneration as jest.Mock).mockResolvedValue(
+    (storage.readGeneration as Mock).mockResolvedValue(
       await sharp({
         create: { width: 2, height: 3, channels: 4, background: '#ff0000' },
       })
         .png()
         .toBuffer(),
     );
-    (storage.storeImmutableOrAdopt as jest.Mock).mockResolvedValue({
+    (storage.storeImmutableOrAdopt as Mock).mockResolvedValue({
       bucket: 'private-branding',
       generation: '456',
     });
@@ -80,7 +89,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
     );
   });
 
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('re-encodes a quarantined logo then atomically publishes its immutable generation', async () => {
     await expect(service.validate('asset-1', 'tenant-1')).resolves.toEqual({
@@ -129,7 +138,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
   });
 
   it('rejects malformed PNG content and retains it in quarantine for expiry cleanup', async () => {
-    (storage.readGeneration as jest.Mock).mockResolvedValue(
+    (storage.readGeneration as Mock).mockResolvedValue(
       Buffer.from('bad PNG'),
     );
     await expect(service.validate('asset-1', 'tenant-1')).resolves.toEqual({
@@ -148,7 +157,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
   });
 
   it('reports pixel-limit PNGs as dimension failures and never publishes them', async () => {
-    (storage.readGeneration as jest.Mock).mockResolvedValue(
+    (storage.readGeneration as Mock).mockResolvedValue(
       await sharp({
         create: {
           width: 4097,
@@ -177,7 +186,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
   });
 
   it('rejects PNGs whose side exceeds the per-image limit', async () => {
-    (storage.readGeneration as jest.Mock).mockResolvedValue(
+    (storage.readGeneration as Mock).mockResolvedValue(
       await sharp({
         create: {
           width: 8193,
@@ -211,7 +220,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
     })
       .png()
       .toBuffer();
-    (storage.readGeneration as jest.Mock).mockResolvedValue(
+    (storage.readGeneration as Mock).mockResolvedValue(
       validPng.subarray(0, Math.floor(validPng.length / 2)),
     );
 
@@ -222,7 +231,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
   });
 
   it('resizes large logos to a 1024-pixel maximum side', async () => {
-    (storage.readGeneration as jest.Mock).mockResolvedValue(
+    (storage.readGeneration as Mock).mockResolvedValue(
       await sharp({
         create: {
           width: 1200,
@@ -237,7 +246,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
 
     await service.validate('asset-1', 'tenant-1');
 
-    const published = (storage.storeImmutableOrAdopt as jest.Mock).mock
+    const published = (storage.storeImmutableOrAdopt as Mock).mock
       .calls[0][0];
     await expect(sharp(published.bytes).metadata()).resolves.toEqual(
       expect.objectContaining({ width: 1024, height: 512 }),
@@ -250,10 +259,10 @@ describe('DocumentBrandingUploadWorkerService', () => {
       purpose: 'SOURCE',
       detected_mime_type: 'application/pdf',
     });
-    (storage.readGeneration as jest.Mock).mockResolvedValue(
+    (storage.readGeneration as Mock).mockResolvedValue(
       Buffer.from('%PDF-1.7 fixture'),
     );
-    (pdfParser.validateAndRasterize as jest.Mock).mockResolvedValue({
+    (pdfParser.validateAndRasterize as Mock).mockResolvedValue({
       pageCount: 2,
       width: 1024,
       height: 1448,
@@ -300,10 +309,10 @@ describe('DocumentBrandingUploadWorkerService', () => {
         purpose: 'SOURCE',
         detected_mime_type: 'application/pdf',
       });
-      (storage.readGeneration as jest.Mock).mockResolvedValue(
+      (storage.readGeneration as Mock).mockResolvedValue(
         Buffer.from('%PDF-1.7 fixture'),
       );
-      (pdfParser.validateAndRasterize as jest.Mock).mockResolvedValue({
+      (pdfParser.validateAndRasterize as Mock).mockResolvedValue({
         pageCount: 1,
         width: 10,
         height: 10,
@@ -420,10 +429,10 @@ describe('DocumentBrandingUploadWorkerService', () => {
 
     it('ends READY with the existing generation when the first save fails with 412 and an identical object exists', async () => {
       const file = {
-        save: jest
+        save: vi
           .fn()
           .mockRejectedValue(Object.assign(new Error('412'), { code: 412 })),
-        getMetadata: jest.fn().mockImplementation(async () => {
+        getMetadata: vi.fn().mockImplementation(async () => {
           const published = file.save.mock.calls[0][0] as Buffer;
           return [
             {
@@ -432,12 +441,12 @@ describe('DocumentBrandingUploadWorkerService', () => {
             },
           ];
         }),
-        delete: jest.fn(),
+        delete: vi.fn(),
       };
-      const bucketSpy = jest
+      const bucketSpy = vi
         .spyOn(Storage.prototype, 'bucket')
         .mockReturnValue(
-          asBucket({ file: jest.fn().mockReturnValue(file) }),
+          asBucket({ file: vi.fn().mockReturnValue(file) }),
         );
       restoreBucket = () => bucketSpy.mockRestore();
       const realStorage = new DocumentBrandingAssetStorage();
@@ -449,10 +458,10 @@ describe('DocumentBrandingUploadWorkerService', () => {
       const adopting = new DocumentBrandingUploadWorkerService(
         prisma,
         {
-          readGeneration: jest.fn().mockResolvedValue(quarantined),
+          readGeneration: vi.fn().mockResolvedValue(quarantined),
           storeImmutableOrAdopt:
             realStorage.storeImmutableOrAdopt.bind(realStorage),
-          deleteGeneration: jest.fn(),
+          deleteGeneration: vi.fn(),
         } as never,
         pdfParser,
         {
@@ -479,7 +488,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
     });
 
     it('removes both fixed keys when a validation failure rejects the asset', async () => {
-      (storage.readGeneration as jest.Mock).mockResolvedValue(
+      (storage.readGeneration as Mock).mockResolvedValue(
         Buffer.from('not a png'),
       );
       await expect(service.validate('asset-1', 'tenant-1')).resolves.toEqual({
@@ -498,8 +507,8 @@ describe('DocumentBrandingUploadWorkerService', () => {
     it('removes both fixed keys when retries are exhausted and still throws the original error', async () => {
       const error = new Error('precondition failed');
       findFirst.mockResolvedValue({ ...asset, validation_attempt_count: 2 });
-      (storage.storeImmutableOrAdopt as jest.Mock).mockRejectedValue(error);
-      (storage.deleteObjectIfPresent as jest.Mock).mockRejectedValueOnce(
+      (storage.storeImmutableOrAdopt as Mock).mockRejectedValue(error);
+      (storage.deleteObjectIfPresent as Mock).mockRejectedValueOnce(
         new Error('delete failed'),
       );
 
@@ -524,7 +533,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
     });
 
     it('does not delete leftovers while retries remain', async () => {
-      (storage.storeImmutableOrAdopt as jest.Mock).mockRejectedValue(
+      (storage.storeImmutableOrAdopt as Mock).mockRejectedValue(
         new Error('transient'),
       );
       await expect(service.validate('asset-1', 'tenant-1')).rejects.toThrow(

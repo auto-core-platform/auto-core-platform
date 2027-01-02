@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDecisionProvider } from './decision-provider.factory.js';
 
 describe('createDecisionProvider', () => {
@@ -11,7 +12,7 @@ describe('createDecisionProvider', () => {
     delete process.env.DECISION_PROVIDER;
     const provider = createDecisionProvider(process.env);
     expect(provider.providerId).toBe('noop');
-    const fetchSpy = jest.spyOn(globalThis, 'fetch');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const result = await provider.decide({
       useCase: 'document_sort',
       input: { text: 'demo' },

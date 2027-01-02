@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { buildStockAdjustmentRows } from './accounting-export-booking-rows.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';

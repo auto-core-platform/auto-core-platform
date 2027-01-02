@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { WorkshopCapacityController } from './workshop-capacity.controller.js';
 import { WorkshopCapacityService } from './workshop-capacity.service.js';

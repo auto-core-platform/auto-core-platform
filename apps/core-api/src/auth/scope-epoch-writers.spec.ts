@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { REGISTERED_SCOPE_EPOCH_WRITER_PATHS } from './scope-epoch-writers.inventory.js';
 import {
   countAccessWrites,

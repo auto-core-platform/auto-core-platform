@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { InventoryController } from '../inventory/inventory.controller.js';
 import { MechanicController } from '../mechanic/mechanic.controller.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
@@ -17,7 +17,7 @@ function setup(
 ) {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(membership),
     },
@@ -69,17 +69,17 @@ describe('permission guard', () => {
     const { guard, context } = setup(sales, findOne);
     await expect(guard.canActivate(context)).resolves.toBe(true);
 
-    const siteMembership = jest
+    const siteMembership = vi
       .fn<(args: object) => Promise<object | null>>()
       .mockResolvedValue(null);
     const prisma = {
       user: {
-        findUnique: jest
+        findUnique: vi
           .fn<(args: object) => Promise<object | null>>()
           .mockResolvedValue({ id: 'user-1' }),
       },
       tenantMember: {
-        findFirst: jest
+        findFirst: vi
           .fn<(args: object) => Promise<object | null>>()
           .mockResolvedValue({ id: 'm-1' }),
       },
@@ -113,17 +113,17 @@ describe('permission guard', () => {
   it.each(['OWNER', 'ADMIN'] as const)(
     'denies %s without active site membership in assertSiteReadAccess (S23)',
     async (role) => {
-      const siteMembership = jest
+      const siteMembership = vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(null);
       const prisma = {
         user: {
-          findUnique: jest
+          findUnique: vi
             .fn<(args: object) => Promise<object | null>>()
             .mockResolvedValue({ id: 'user-1' }),
         },
         tenantMember: {
-          findFirst: jest
+          findFirst: vi
             .fn<(args: object) => Promise<object | null>>()
             .mockResolvedValue({ id: 'm-1' }),
         },

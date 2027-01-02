@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 import {
   exactPartWhere,
@@ -24,7 +25,7 @@ describe('order part search (AUT-4055)', () => {
   });
 
   it('WHEN there are more hits than the limit THEN the exact one stays on top, once', async () => {
-    const find = jest
+    const find = vi
       .fn()
       .mockResolvedValueOnce(rows('exact'))
       .mockResolvedValueOnce(rows('a', 'b', 'exact'));
@@ -36,7 +37,7 @@ describe('order part search (AUT-4055)', () => {
   });
 
   it('WHEN the typed spelling finds nothing THEN folded spellings are asked', async () => {
-    const find = jest
+    const find = vi
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])

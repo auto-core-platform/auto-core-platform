@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SignatureRequestController } from './signature-request.controller.js';
 
@@ -11,10 +12,10 @@ const request = (kind: string) => ({
 function setup(
   permissions: string[],
   kind: string,
-  extras: { reveal?: jest.Mock; row?: unknown } = {},
+  extras: { reveal?: Mock; row?: unknown } = {},
 ) {
   const refreshService = {
-    refresh: jest.fn(
+    refresh: vi.fn(
       (
         _id: string,
         _tenant: string,
@@ -27,11 +28,11 @@ function setup(
     ),
   };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('t1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'u1' }),
+    getTenantId: vi.fn().mockResolvedValue('t1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ userId: 'u1' }),
   };
   const resolver = {
-    resolveUser: jest
+    resolveUser: vi
       .fn()
       .mockResolvedValue({ permissions: new Set(permissions) }),
   };
@@ -42,10 +43,10 @@ function setup(
     {} as never,
     {} as never,
     {} as never,
-    { reveal: extras.reveal ?? jest.fn() } as never,
+    { reveal: extras.reveal ?? vi.fn() } as never,
     {
       signatureRequest: {
-        findFirst: jest.fn().mockResolvedValue(extras.row ?? null),
+        findFirst: vi.fn().mockResolvedValue(extras.row ?? null),
       },
     } as never,
   );
@@ -83,7 +84,7 @@ describe('SignatureRequestController.refresh', () => {
 
 describe('SignatureRequestController.signingLink (AUT-2735)', () => {
   it('WHEN the member may request signatures THEN the link service answers with the url only', async () => {
-    const reveal = jest
+    const reveal = vi
       .fn()
       .mockImplementation(
         (_id: string, _t: string, authorize: (r: unknown) => void) => {
@@ -102,7 +103,7 @@ describe('SignatureRequestController.signingLink (AUT-2735)', () => {
   });
 
   it('WHEN the member only reads estimates (TECH) THEN the link is 403', async () => {
-    const reveal = jest
+    const reveal = vi
       .fn()
       .mockImplementation(
         (_id: string, _t: string, authorize: (r: unknown) => void) => {

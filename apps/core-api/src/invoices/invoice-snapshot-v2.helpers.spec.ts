@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from '../document-branding/theme-v1.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
@@ -309,7 +310,7 @@ describe('invoice-snapshot-v2.helpers', () => {
 
     it('returns default branding snapshot when no profile exists', async () => {
       const tx = {
-        documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
+        documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
       };
       const now = new Date('2026-09-30T10:00:00Z');
 
@@ -352,7 +353,7 @@ describe('invoice-snapshot-v2.helpers', () => {
       };
       const tx = {
         documentBrandProfile: {
-          findFirst: jest.fn().mockResolvedValue({
+          findFirst: vi.fn().mockResolvedValue({
             id: 'profile-1',
             active_revision: 1,
             active_logo_asset_id: null,
@@ -363,7 +364,7 @@ describe('invoice-snapshot-v2.helpers', () => {
           }),
         },
         legalEntity: {
-          findFirstOrThrow: jest.fn().mockImplementation(() => ({ ...entity })),
+          findFirstOrThrow: vi.fn().mockImplementation(() => ({ ...entity })),
         },
       };
 
@@ -417,10 +418,10 @@ describe('invoice-snapshot-v2.helpers', () => {
 
       const tx = {
         documentBrandProfile: {
-          findFirst: jest.fn().mockResolvedValue(profile),
+          findFirst: vi.fn().mockResolvedValue(profile),
         },
-        $queryRaw: jest.fn().mockResolvedValue([{ id: logoAssetId }]),
-        documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(asset) },
+        $queryRaw: vi.fn().mockResolvedValue([{ id: logoAssetId }]),
+        documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(asset) },
       };
       const now = new Date('2026-09-30T10:00:00Z');
 
@@ -478,17 +479,17 @@ describe('invoice-snapshot-v2.helpers', () => {
       const now = new Date('2026-09-30T10:00:00Z');
       const lockingTx = {
         documentBrandProfile: {
-          findFirst: jest.fn().mockResolvedValue(profile),
+          findFirst: vi.fn().mockResolvedValue(profile),
         },
-        $queryRaw: jest.fn().mockResolvedValue([{ id: logoAssetId }]),
-        documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(asset) },
+        $queryRaw: vi.fn().mockResolvedValue([{ id: logoAssetId }]),
+        documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(asset) },
       };
       const readOnlyTx = {
         documentBrandProfile: {
-          findFirst: jest.fn().mockResolvedValue(profile),
+          findFirst: vi.fn().mockResolvedValue(profile),
         },
-        $queryRaw: jest.fn(),
-        documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(asset) },
+        $queryRaw: vi.fn(),
+        documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(asset) },
       };
 
       const locked = await resolveBrandingSnapshot(
@@ -531,10 +532,10 @@ describe('invoice-snapshot-v2.helpers', () => {
       };
       const readOnlyTx = {
         documentBrandProfile: {
-          findFirst: jest.fn().mockResolvedValue(profile),
+          findFirst: vi.fn().mockResolvedValue(profile),
         },
-        $queryRaw: jest.fn(),
-        documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
+        $queryRaw: vi.fn(),
+        documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(null) },
       };
 
       await expect(
@@ -901,7 +902,7 @@ describe('invoice-snapshot-v2.helpers', () => {
   describe('resolveInvoiceLineAllocations', () => {
     it('AUT-2376: names the line and tax rate when the accounting mapping is missing', async () => {
       const tx = {
-        catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+        catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
       } as unknown as Prisma.TransactionClient;
       const invoice = {
         tax_mode: InvoiceTaxMode.STANDARD,
@@ -946,7 +947,7 @@ describe('invoice-snapshot-v2.helpers', () => {
         defaultDebtorAccount: string | null,
       ): Promise<unknown> => {
         const tx = {
-          catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+          catalogItem: { findMany: vi.fn().mockResolvedValue([]) },
         } as unknown as Prisma.TransactionClient;
         const invoice = {
           tax_mode: InvoiceTaxMode.STANDARD,

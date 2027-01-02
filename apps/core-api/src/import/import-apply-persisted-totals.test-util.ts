@@ -1,5 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { vi, type Mock } from 'vitest';
 
 /** Adds groupBy + job metadata mocks needed when markJobApplied runs in tests. */
 export function withApplyPersistedTotalsTransactionClient(
@@ -22,7 +22,7 @@ export function withApplyPersistedTotalsTransactionClient(
   }
   const existingRowClient = (tx.importJobRow ?? {}) as Record<string, unknown>;
   const rowUpdate = existingRowClient.update as
-    | jest.Mock
+    | Mock
     | ((args: { data?: { action?: ImportRowAction } }) => Promise<unknown>)
     | undefined;
   const groupedActions = () => {
@@ -44,8 +44,8 @@ export function withApplyPersistedTotalsTransactionClient(
     ...existingRowClient,
     groupBy:
       existingRowClient.groupBy ??
-      jest.fn(() => Promise.resolve(groupedActions())),
-    update: jest.fn(
+      vi.fn(() => Promise.resolve(groupedActions())),
+    update: vi.fn(
       (args: {
         where?: {
           row_no?: number;
@@ -59,7 +59,7 @@ export function withApplyPersistedTotalsTransactionClient(
         if (args.data?.action && rowNo !== undefined) {
           actionsByRow.set(rowNo, args.data.action);
         }
-        return rowUpdate?.(args);
+        return rowUpdate?.(args) as unknown;
       },
     ),
   };
@@ -68,7 +68,7 @@ export function withApplyPersistedTotalsTransactionClient(
     ...existingJobClient,
     findFirst:
       existingJobClient.findFirst ??
-      jest.fn(() =>
+      vi.fn(() =>
         Promise.resolve({
           tenant_id: tenantId,
           totals_json: {

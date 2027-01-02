@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CatalogService } from './catalog.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -12,40 +13,40 @@ describe('CatalogService Search (Mocked)', () => {
 
   const mockPrisma = {
     workshopOrder: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
     },
     laborOperation: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     masterPart: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     catalogItem: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     partFitment: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     laborFitment: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     catalogProviderSettings: {
-      findFirst: jest.fn().mockResolvedValue({ aw_minutes: 6 }),
+      findFirst: vi.fn().mockResolvedValue({ aw_minutes: 6 }),
     },
-    vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
-    catalogOemConcernMake: { findFirst: jest.fn().mockResolvedValue(null) },
-    brand: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicle: { findFirst: vi.fn().mockResolvedValue(null) },
+    catalogOemConcernMake: { findFirst: vi.fn().mockResolvedValue(null) },
+    brand: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: vi.fn().mockResolvedValue([]) },
   };
 
   const mockTenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('test-tenant-id'),
-    getAuthenticatedUser: jest.fn(() => ({ role: 'OWNER' })),
+    getTenantId: vi.fn().mockResolvedValue('test-tenant-id'),
+    getAuthenticatedUser: vi.fn(() => ({ role: 'OWNER' })),
   };
 
   const mockSiteContext = {
-    getSiteId: jest.fn().mockResolvedValue('test-site-id'),
+    getSiteId: vi.fn().mockResolvedValue('test-site-id'),
   };
 
   beforeEach(async () => {
@@ -71,7 +72,7 @@ describe('CatalogService Search (Mocked)', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.laborFitment.findMany.mockReset().mockResolvedValue([]);
   });
 

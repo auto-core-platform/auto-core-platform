@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingAssetStorage } from './document-branding-asset-storage.js';
@@ -13,49 +14,49 @@ describe('DocumentBrandingProfilePreviewService', () => {
   const legalEntityId = 'entity-1';
 
   let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
   let tx: Record<string, any>;
   let prisma: Record<string, any>;
-  let profiles: Record<string, jest.Mock>;
-  let storage: { readGeneration: jest.Mock };
-  let renderer: { render: jest.Mock };
+  let profiles: Record<string, Mock>;
+  let storage: { readGeneration: Mock };
+  let renderer: { render: Mock };
   let service: DocumentBrandingProfilePreviewService;
 
   beforeEach(() => {
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(tenantId),
-      getAuthenticatedUser: jest.fn().mockReturnValue({
+      getTenantId: vi.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: vi.fn().mockReturnValue({
         role: 'OWNER',
         userId: 'firebase-user-1',
       }),
     };
     tx = {
       documentBrandQuotaLock: {
-        upsert: jest.fn().mockResolvedValue({ id: 'lock-1' }),
+        upsert: vi.fn().mockResolvedValue({ id: 'lock-1' }),
       },
       documentBrandQuotaEvent: {
-        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn().mockResolvedValue({ id: 'event-1' }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn().mockResolvedValue({ id: 'event-1' }),
       },
     };
     prisma = {
-      documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
-      $transaction: jest.fn(async (callback) => callback(tx)),
+      documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn(async (callback) => callback(tx)),
     };
     profiles = {
-      requireActiveUser: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      requireActiveLegalEntity: jest
+      requireActiveUser: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      requireActiveLegalEntity: vi
         .fn()
         .mockResolvedValue({ id: legalEntityId, is_active: true }),
     };
     storage = {
-      readGeneration: jest.fn().mockResolvedValue(Buffer.from('png-bytes')),
+      readGeneration: vi.fn().mockResolvedValue(Buffer.from('png-bytes')),
     };
     renderer = {
-      render: jest.fn().mockResolvedValue(Buffer.from('pdf')),
+      render: vi.fn().mockResolvedValue(Buffer.from('pdf')),
     };
     service = new DocumentBrandingProfilePreviewService(
       prisma as unknown as PrismaService,

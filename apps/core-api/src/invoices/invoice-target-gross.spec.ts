@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { computeStandardInvoiceTotals } from './invoice-snapshot-v2.js';
 import { resolveTargetGrossDiscount } from './invoice-target-gross.js';
@@ -39,7 +40,7 @@ describe('resolveTargetGrossDiscount (AUT-4064)', () => {
   });
 
   it.each(['10', '13', '0'])(
-    'WHEN lines have 20 %% and %s %% VAT THEN every whole euro is met to the cent',
+    'WHEN lines have 20 % and %s % VAT THEN every whole euro is met to the cent',
     (rate) => {
       const mixed = [
         line('a', '199.99', '20', '2'),

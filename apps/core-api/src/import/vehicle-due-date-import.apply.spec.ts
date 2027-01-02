@@ -1,3 +1,4 @@
+import { expect, it } from 'vitest';
 import type { Prisma, VehicleNotice } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { ImportAuditWriter } from './import-audit.writer.js';

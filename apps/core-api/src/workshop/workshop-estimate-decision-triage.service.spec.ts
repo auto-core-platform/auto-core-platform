@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   WorkshopEstimateStatus,
   WorkshopOrderStatus,
@@ -42,10 +43,10 @@ function buildService(mocks: {
 }) {
   const prisma = {
     notificationOutbox: {
-      findMany: jest.fn().mockResolvedValue(mocks.outboxRows),
+      findMany: vi.fn().mockResolvedValue(mocks.outboxRows),
     },
     workshopEstimateVersion: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: VERSION,
           status: mocks.versionStatus ?? WorkshopEstimateStatus.APPROVED,
@@ -53,7 +54,7 @@ function buildService(mocks: {
       ]),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: ORDER,
           status: mocks.orderStatus ?? WorkshopOrderStatus.IN_PROGRESS,
@@ -61,7 +62,7 @@ function buildService(mocks: {
       ]),
     },
     workshopTask: {
-      groupBy: jest.fn().mockResolvedValue(
+      groupBy: vi.fn().mockResolvedValue(
         (mocks.waitingCustomerCount ?? 0) > 0
           ? [
               {

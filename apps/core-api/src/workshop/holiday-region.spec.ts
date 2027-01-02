@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { findHolidayRegionError } from './holiday-region.js';
 
 describe('findHolidayRegionError', () => {

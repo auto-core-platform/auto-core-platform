@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { InvoiceLineKind, InvoiceTaxMode, Prisma } from '@prisma/client';
 import { allocateCreditLineAmounts } from '../credit-notes/credit-note-allocation.js';
 import {

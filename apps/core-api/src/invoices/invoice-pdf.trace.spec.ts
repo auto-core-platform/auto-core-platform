@@ -1,4 +1,12 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type Mocked,
+} from 'vitest';
 import { InvoiceStatus } from '@prisma/client';
 import type { CloudTasksService } from '../common/services/cloud-tasks.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -7,20 +15,20 @@ import type { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import type { PdfStorage } from '../common/pdf/pdf-storage.js';
 
 function asyncMock() {
-  return jest.fn<(args: unknown) => Promise<unknown>>();
+  return vi.fn<(args: unknown) => Promise<unknown>>();
 }
 
 type FakeSpan = {
   name: string;
   op: string;
   attributes: Record<string, unknown>;
-  setAttribute: jest.Mock;
-  setAttributes: jest.Mock;
+  setAttribute: Mock;
+  setAttributes: Mock;
 };
 
 const recordedSpans: FakeSpan[] = [];
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   getClient: () => ({}),
   startSpan: (
     options: {
@@ -34,18 +42,18 @@ jest.unstable_mockModule('@sentry/node', () => ({
       name: options.name,
       op: options.op,
       attributes: { ...options.attributes },
-      setAttribute: jest.fn(),
-      setAttributes: jest.fn(),
+      setAttribute: vi.fn(),
+      setAttributes: vi.fn(),
     };
     recordedSpans.push(span);
     return callback(span);
   },
   getActiveSpan: () => undefined,
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
-  getTraceData: jest.fn(),
-  captureException: jest.fn(),
-  addBreadcrumb: jest.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
+  getTraceData: vi.fn(),
+  captureException: vi.fn(),
+  addBreadcrumb: vi.fn(),
 }));
 
 const { InvoicePdfService } = await import('./invoice-pdf.service.js');
@@ -64,7 +72,7 @@ describe('InvoicePdfService.requestGeneration span', () => {
   };
 
   let service: InstanceType<typeof InvoicePdfService>;
-  let cloudTasks: jest.Mocked<
+  let cloudTasks: Mocked<
     Pick<CloudTasksService, 'isEnabled' | 'enqueuePdfGeneration'>
   >;
 
@@ -72,8 +80,8 @@ describe('InvoicePdfService.requestGeneration span', () => {
     recordedSpans.length = 0;
     delete process.env.NODE_ENV;
     cloudTasks = {
-      isEnabled: jest.fn(),
-      enqueuePdfGeneration: jest.fn(),
+      isEnabled: vi.fn(),
+      enqueuePdfGeneration: vi.fn(),
     };
     const prisma = {
       client: {

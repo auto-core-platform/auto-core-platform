@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { LegalEntityAccountingProfile } from '@prisma/client';
 import { toAccountingProfileResponse } from './accounting-profile.mapper.js';
 

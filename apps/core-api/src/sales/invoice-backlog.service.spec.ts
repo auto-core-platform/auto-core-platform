@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   billableCustomerName,
@@ -55,8 +56,8 @@ function build(overrides?: {
   const deliveries = overrides?.deliveries ?? [];
   const prisma = {
     salesOrder: {
-      count: jest.fn().mockResolvedValue(overrides?.salesTotal ?? 1),
-      findMany: jest.fn().mockResolvedValue([
+      count: vi.fn().mockResolvedValue(overrides?.salesTotal ?? 1),
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'so-1',
           order_number: 'SO-2026-4',
@@ -66,8 +67,8 @@ function build(overrides?: {
       ]),
     },
     workshopOrder: {
-      count: jest.fn().mockResolvedValue(overrides?.workshopTotal ?? 1),
-      findMany: jest.fn().mockResolvedValue([
+      count: vi.fn().mockResolvedValue(overrides?.workshopTotal ?? 1),
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'wo-1',
           order_number: 'WO-2026-0005',
@@ -78,19 +79,19 @@ function build(overrides?: {
       ]),
     },
     salesDelivery: {
-      count: jest.fn().mockResolvedValue(deliveries.length),
-      groupBy: jest.fn().mockResolvedValue(countedByDay(deliveries)),
-      findMany: jest.fn(async ({ where }: { where: { OR: GroupFilter[] } }) =>
+      count: vi.fn().mockResolvedValue(deliveries.length),
+      groupBy: vi.fn().mockResolvedValue(countedByDay(deliveries)),
+      findMany: vi.fn(async ({ where }: { where: { OR: GroupFilter[] } }) =>
         deliveries.filter((row) =>
           where.OR.some((group) => inGroup(row, group)),
         ),
       ),
     },
   };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
+  const tenantContext = { getTenantId: vi.fn().mockResolvedValue('t-1') };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
-    listAuthorizedSiteIds: jest
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
+    listAuthorizedSiteIds: vi
       .fn()
       .mockResolvedValue(overrides?.authorizedSites ?? ['site-1']),
   };
@@ -153,7 +154,7 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
   });
 
   describe('unbilled deliveries (AUT-4530)', () => {
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     const deliveryLine = (
       net: string,
@@ -184,7 +185,7 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
 
     it('groups by recipient, site and month with the VAT once per rate', async () => {
       // 1 March, 00:30 in Vienna: February is over there, although UTC still has the 28th.
-      jest.useFakeTimers({ now: new Date('2026-02-28T23:30:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-02-28T23:30:00.000Z') });
       const { service } = build({
         deliveries: [
           delivery('2026-02-10', ['0.33', '0.33']),

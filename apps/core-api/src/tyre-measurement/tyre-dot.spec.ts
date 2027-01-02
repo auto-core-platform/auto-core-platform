@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parseTyreDot } from './tyre-dot.js';
 
 const asOf = new Date('2026-10-29T12:00:00Z');

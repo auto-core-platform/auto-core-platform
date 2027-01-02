@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   NotFoundException,
@@ -47,11 +48,11 @@ const COMPLETE_CUSTOMER = {
 
 describe('WorkshopIntakeService', () => {
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   let service: WorkshopIntakeService;
-  const rescheduleOrder = jest.fn();
+  const rescheduleOrder = vi.fn();
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -63,23 +64,23 @@ describe('WorkshopIntakeService', () => {
         workshopAuthorizedSiteProvider,
         {
           provide: WorkshopScheduleService,
-          useValue: { assertCanBook: jest.fn(), rescheduleOrder },
+          useValue: { assertCanBook: vi.fn(), rescheduleOrder },
         },
         {
           provide: PartsRequisitionService,
-          useValue: { releaseReservation: jest.fn() },
+          useValue: { releaseReservation: vi.fn() },
         },
         {
           provide: DomainEventStoreService,
-          useValue: { appendInTx: jest.fn() },
+          useValue: { appendInTx: vi.fn() },
         },
         {
           provide: RequestContextService,
-          useValue: { getTraceId: jest.fn() },
+          useValue: { getTraceId: vi.fn() },
         },
         {
           provide: WorkshopOrderReadyEmailService,
-          useValue: { loadNoticeForOrder: jest.fn().mockResolvedValue(null) },
+          useValue: { loadNoticeForOrder: vi.fn().mockResolvedValue(null) },
         },
         workshopPositionPlanProvider,
         { provide: OnlineBookingNotificationService, useValue: {} },
@@ -93,9 +94,9 @@ describe('WorkshopIntakeService', () => {
     rescheduleOrder.mockReset();
   });
   it('creates workshop order with generated order number', async () => {
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2026-06-15T10:00:00Z'),
-      doNotFake: [
+      toNotFake: [
         'nextTick',
         'setImmediate',
         'setTimeout',
@@ -482,8 +483,8 @@ describe('WorkshopIntakeService', () => {
 
   it('does not expose identity resolution state from direct or customer-nested search vehicles', async () => {
     Object.assign(mockPrisma, {
-      inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
-      externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
+      inspectionExchangeImport: { findMany: vi.fn().mockResolvedValue([]) },
+      externalInspectionResult: { findMany: vi.fn().mockResolvedValue([]) },
     });
     mockPrisma.vehicle.findMany.mockResolvedValue([
       {
@@ -837,9 +838,9 @@ describe('WorkshopIntakeService', () => {
   it('picks the scheduled order closest to now when several exist', async () => {
     // Without a decision only an appointment of today is taken over (AUT-1955). "Now + 30 min" is tomorrow in
     // Europe/Vienna after 23:30, so the clock is pinned to a weekday morning; only Date is faked.
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2026-06-15T08:00:00.000Z'),
-      doNotFake: [
+      toNotFake: [
         'nextTick',
         'setImmediate',
         'clearImmediate',

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   batchMatchStatuses,
   findCustomerMatch,
@@ -28,9 +29,9 @@ const request = (customer_name: string) => ({
 
 const client = () =>
   ({
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    customer: { findMany: jest.fn().mockResolvedValue([anna, bernd]) },
-    vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    customer: { findMany: vi.fn().mockResolvedValue([anna, bernd]) },
+    vehicle: { findMany: vi.fn().mockResolvedValue([]) },
   }) as never;
 
 describe('shared customer e-mail (AUT-4311)', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { lockTasksForStandardFees } from './workshop-order-tasks-lock.js';
 
@@ -9,11 +9,11 @@ describe('lockTasksForStandardFees', () => {
     const tx = {
       standardFee: { findFirst: () => Promise.resolve(fee) },
       workshopTask: {
-        findMany: jest
+        findMany: vi
           .fn<(args: unknown) => Promise<Array<{ id: string }>>>()
           .mockResolvedValue([{ id: 'task-2' }, { id: 'task-1' }]),
       },
-      $queryRaw: jest.fn(() => Promise.resolve([])),
+      $queryRaw: vi.fn(() => Promise.resolve([])),
     };
     return { tx, asClient: tx as unknown as Prisma.TransactionClient };
   };

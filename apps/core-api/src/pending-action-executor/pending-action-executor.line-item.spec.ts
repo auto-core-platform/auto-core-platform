@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { fixedPriceColumns } from './pending-action-executor.line-item.js';
 
@@ -6,13 +6,13 @@ describe('proposed fixed-price line (AUT-4352)', () => {
   const prisma = (awMinutes: number | null) =>
     ({
       laborOperation: {
-        findFirst: jest.fn(async () => ({
+        findFirst: vi.fn(async () => ({
           fixed_price_net: new Prisma.Decimal(49),
           standard_aw: new Prisma.Decimal(5),
         })),
       },
       catalogProviderSettings: {
-        findFirst: jest.fn(async () =>
+        findFirst: vi.fn(async () =>
           awMinutes === null ? null : { aw_minutes: awMinutes },
         ),
       },

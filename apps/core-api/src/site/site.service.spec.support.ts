@@ -1,3 +1,4 @@
+import { vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
@@ -16,73 +17,73 @@ export const adminUser = {
 export function createPrismaMock() {
   const mock = {
     legalEntity: {
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      delete: jest.fn(),
-      findMany: jest.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      delete: vi.fn(),
+      findMany: vi.fn(),
     },
     site: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      delete: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      delete: vi.fn(),
     },
     siteMembership: {
-      findFirst: jest.fn(),
-      findMany: jest.fn(),
-      create: jest.fn(),
-      delete: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      delete: vi.fn(),
     },
     tenant: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     tenantMember: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     storageLocation: {
-      create: jest.fn(),
-      createMany: jest.fn(),
-      deleteMany: jest.fn(),
+      create: vi.fn(),
+      createMany: vi.fn(),
+      deleteMany: vi.fn(),
     },
     workshopOpeningHour: {
-      createMany: jest.fn(),
-      deleteMany: jest.fn(),
+      createMany: vi.fn(),
+      deleteMany: vi.fn(),
     },
     workshopHoliday: {
-      deleteMany: jest.fn(),
+      deleteMany: vi.fn(),
     },
     vehicle: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     inventoryStock: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
-    workshopOrder: { count: jest.fn().mockResolvedValue(0) },
-    salesOrder: { count: jest.fn().mockResolvedValue(0) },
-    purchaseOrder: { count: jest.fn().mockResolvedValue(0) },
-    vehiclePurchase: { count: jest.fn().mockResolvedValue(0) },
-    vehicleSale: { count: jest.fn().mockResolvedValue(0) },
-    vehicleOrder: { count: jest.fn().mockResolvedValue(0) },
+    workshopOrder: { count: vi.fn().mockResolvedValue(0) },
+    salesOrder: { count: vi.fn().mockResolvedValue(0) },
+    purchaseOrder: { count: vi.fn().mockResolvedValue(0) },
+    vehiclePurchase: { count: vi.fn().mockResolvedValue(0) },
+    vehicleSale: { count: vi.fn().mockResolvedValue(0) },
+    vehicleOrder: { count: vi.fn().mockResolvedValue(0) },
     stockTransfer: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     fiscalRegister: {
-      upsert: jest.fn(),
+      upsert: vi.fn(),
     },
     user: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
     },
-    $executeRaw: jest.fn(),
-    $transaction: jest.fn(),
+    $executeRaw: vi.fn(),
+    $transaction: vi.fn(),
   };
   mock.$transaction.mockImplementation((callback: (tx: unknown) => unknown) =>
     callback(mock),
@@ -93,12 +94,12 @@ export function createPrismaMock() {
 export type SiteServiceTestHarness = {
   prisma: ReturnType<typeof createPrismaMock>;
   tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
   dashboardRealtime: {
-    emitSiteContextUpdated: jest.Mock;
-    emitSiteAccessScopeUpdated: jest.Mock;
+    emitSiteContextUpdated: Mock;
+    emitSiteAccessScopeUpdated: Mock;
   };
 };
 
@@ -106,12 +107,12 @@ export function createSiteServiceTestHarness(): SiteServiceTestHarness {
   return {
     prisma: createPrismaMock(),
     tenantContext: {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue(adminUser),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: vi.fn().mockReturnValue(adminUser),
     },
     dashboardRealtime: {
-      emitSiteContextUpdated: jest.fn(),
-      emitSiteAccessScopeUpdated: jest.fn(),
+      emitSiteContextUpdated: vi.fn(),
+      emitSiteAccessScopeUpdated: vi.fn(),
     },
   };
 }

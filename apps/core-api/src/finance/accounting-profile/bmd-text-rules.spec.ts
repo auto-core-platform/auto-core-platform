@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isBmdSafeText } from './bmd-text-rules.js';
 
 describe('bmd-text-rules', () => {

@@ -1,9 +1,9 @@
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockStartSpan = jest.fn();
-const mockGetClient = jest.fn();
+const mockStartSpan = vi.fn();
+const mockGetClient = vi.fn();
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   startSpan: mockStartSpan,
   getClient: mockGetClient,
 }));
@@ -28,8 +28,8 @@ function provider(
 
 describe('traceDecisionProvider', () => {
   const span = {
-    setAttribute: jest.fn(),
-    setAttributes: jest.fn(),
+    setAttribute: vi.fn(),
+    setAttributes: vi.fn(),
   };
 
   beforeEach(() => {
@@ -43,7 +43,7 @@ describe('traceDecisionProvider', () => {
 
   it('returns the provider suggestion unchanged when Sentry is not initialised', async () => {
     mockGetClient.mockReturnValue(undefined);
-    const decide = jest.fn<DecisionProviderType['decide']>(async () => suggestion);
+    const decide = vi.fn<DecisionProviderType['decide']>(async () => suggestion);
     const input = {
       useCase: 'document_sort' as const,
       input: { text: 'customer note' },
@@ -59,7 +59,7 @@ describe('traceDecisionProvider', () => {
 
   it('records provider, use case, choice count and outcome, never the input', async () => {
     mockGetClient.mockReturnValue({});
-    const decide = jest.fn<DecisionProviderType['decide']>(async () => suggestion);
+    const decide = vi.fn<DecisionProviderType['decide']>(async () => suggestion);
 
     await traceDecisionProvider(provider(decide), {
       useCase: 'document_sort',
@@ -90,7 +90,7 @@ describe('traceDecisionProvider', () => {
 
   it('records outcome none when the provider returns no suggestion', async () => {
     mockGetClient.mockReturnValue({});
-    const decide = jest.fn<DecisionProviderType['decide']>(async () => null);
+    const decide = vi.fn<DecisionProviderType['decide']>(async () => null);
 
     await expect(
       traceDecisionProvider(provider(decide), {
@@ -108,7 +108,7 @@ describe('traceDecisionProvider', () => {
   it('rethrows provider errors unchanged', async () => {
     mockGetClient.mockReturnValue({});
     const failure = new Error('provider down');
-    const decide = jest.fn<DecisionProviderType['decide']>(async () => {
+    const decide = vi.fn<DecisionProviderType['decide']>(async () => {
       throw failure;
     });
 

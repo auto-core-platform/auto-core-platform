@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { LegalEntityCountry } from '@prisma/client';
 import {
@@ -88,10 +89,10 @@ describe('assertInvoiceItemsValid tax rate (AUT-1607)', () => {
   it('resolves the country from the legal entity, else the site, else null', async () => {
     const prisma = {
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ country_iso: 'DE' }),
+        findFirst: vi.fn().mockResolvedValue({ country_iso: 'DE' }),
       },
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
       },

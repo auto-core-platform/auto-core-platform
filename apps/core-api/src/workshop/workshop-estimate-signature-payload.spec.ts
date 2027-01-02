@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { SignatureRequest } from '@prisma/client';
 import { buildEstimateSignatureFolder } from './workshop-estimate-signature-payload.js';
 

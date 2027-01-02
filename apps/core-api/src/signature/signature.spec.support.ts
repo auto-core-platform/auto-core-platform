@@ -1,3 +1,4 @@
+import { vi, type Mocked } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
@@ -343,15 +344,15 @@ export function createFakeSignatureDb(
   };
 }
 
-export function createFakeProvider(): jest.Mocked<SignatureProviderPort> {
+export function createFakeProvider(): Mocked<SignatureProviderPort> {
   return {
-    createRequest: jest.fn(),
-    pushToClient: jest.fn(),
-    listClients: jest.fn(),
-    fetchStatus: jest.fn(),
-    listPendingAcknowledgement: jest.fn(),
-    downloadSignedDocument: jest.fn(),
-    acknowledge: jest.fn(),
+    createRequest: vi.fn(),
+    pushToClient: vi.fn(),
+    listClients: vi.fn(),
+    fetchStatus: vi.fn(),
+    listPendingAcknowledgement: vi.fn(),
+    downloadSignedDocument: vi.fn(),
+    acknowledge: vi.fn(),
   };
 }
 
@@ -360,9 +361,9 @@ export const NOW = new Date('2026-12-18T10:30:00.000Z');
 
 /** Fakes `Date` only: promises, timers and `nextTick` keep running for real. */
 export function freezeClock(now: Date = NOW): void {
-  jest.useFakeTimers({
+  vi.useFakeTimers({
     now,
-    doNotFake: [
+    toNotFake: [
       'hrtime',
       'nextTick',
       'performance',
@@ -386,9 +387,9 @@ export const PDF_BYTES = Buffer.from('%PDF-1.7 test document');
 export function createTransitionHarness(
   transitionsCtor: new (...args: never[]) => unknown,
 ) {
-  const domainEvents = { appendInTx: jest.fn().mockResolvedValue(null) };
+  const domainEvents = { appendInTx: vi.fn().mockResolvedValue(null) };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const transitions = new (
     transitionsCtor as new (...args: unknown[]) => never
@@ -405,7 +406,7 @@ export function createFakePdfStorage() {
   const sha = (body: Buffer) => createHash('sha256').update(body).digest('hex');
   return {
     objects,
-    publishImmutableObject: jest.fn(
+    publishImmutableObject: vi.fn(
       (params: {
         key: string;
         body: Buffer;
@@ -430,7 +431,7 @@ export function createFakePdfStorage() {
         });
       },
     ),
-    readImmutableObjectByKey: jest.fn(
+    readImmutableObjectByKey: vi.fn(
       (params: {
         bucket: string;
         key: string;
@@ -456,7 +457,7 @@ export function createFakePdfStorage() {
 /** Captures everything the services log (what reaches Sentry via logger errors) as one string. */
 export function captureLogs(): { text: () => string } {
   const spies = (['log', 'warn', 'error'] as const).map((level) =>
-    jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
+    vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
   );
   return {
     text: () => JSON.stringify(spies.flatMap((spy) => spy.mock.calls)),

@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'vitest';
 import { TyreReceiptLegalConfig } from './tyre-receipt.legal-config.js';
 
 describe('TyreReceiptLegalConfig', () => {
@@ -14,7 +15,7 @@ describe('TyreReceiptLegalConfig', () => {
     ['', null],
     ['tyre-storage-receipt-v0.9', null],
     ['tyre-storage-receipt-v1.0', 'tyre-storage-receipt-v1.0'],
-  ])('maps %p to %p (fails closed)', (value, expected) => {
+  ])('maps %o to %o (fails closed)', (value, expected) => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
     expect(new TyreReceiptLegalConfig().configuredVersion()).toBe(expected);

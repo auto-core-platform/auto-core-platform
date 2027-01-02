@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
   loadCollectiveSource,
   MAX_DELIVERIES,
@@ -59,7 +59,7 @@ describe('source of a collective invoice (AUT-4537)', () => {
 
   it('refuses an unknown recipient', async () => {
     const db = sourceDb();
-    db.customer.findFirst = jest.fn(async () => null) as never;
+    db.customer.findFirst = vi.fn(async () => null) as never;
     await expect(
       loadCollectiveSource(db as unknown as Db, SCOPE),
     ).rejects.toBeInstanceOf(NotFoundException);

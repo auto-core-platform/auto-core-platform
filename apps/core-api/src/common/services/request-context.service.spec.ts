@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { RequestContextService } from './request-context.service.js';
 import { TenantContextStorage } from './tenant-context.storage.js';
 

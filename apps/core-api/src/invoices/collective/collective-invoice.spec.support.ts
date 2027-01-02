@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { customerRow } from '../invoice-fixtures.spec.support.js';
 import { prepareCollectiveInvoice } from './collective-invoice-snapshot.js';
@@ -78,17 +79,17 @@ const mappingRule = (taxRate: string) => ({
 /** Only the reads of the collective invoice; any other access fails the test. */
 export function collectiveTx(sellerOverrides: Record<string, unknown> = {}) {
   return {
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'asset-1' }]),
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'asset-1' }]),
     tenant: {
-      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      findFirst: vi.fn().mockResolvedValue({ default_locale: 'de' }),
     },
     legalEntity: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ ...collectiveSeller, ...sellerOverrides }),
     },
     legalEntityAccountingProfile: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         profile_code: 'ACP-DATEV-DE-EUR-1',
         version: 1,
         default_debtor_account: '10000',
@@ -96,10 +97,10 @@ export function collectiveTx(sellerOverrides: Record<string, unknown> = {}) {
       }),
     },
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+      findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
     },
-    documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
-    documentBrandAsset: { findFirst: jest.fn() },
+    documentBrandProfile: { findFirst: vi.fn().mockResolvedValue(null) },
+    documentBrandAsset: { findFirst: vi.fn() },
   };
 }
 

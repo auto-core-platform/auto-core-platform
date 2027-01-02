@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   findValidatedActiveSiteIdForTenant,
   type ScopeContextSiteReader,
@@ -10,14 +10,14 @@ type SiteUserSnapshot = {
 } | null;
 
 function createSiteReader(
-  findFirst: jest.Mock<() => Promise<SiteUserSnapshot>>,
+  findFirst: Mock<() => Promise<SiteUserSnapshot>>,
 ): ScopeContextSiteReader {
   return { user: { findFirst } };
 }
 
 describe('findValidatedActiveSiteIdForTenant (AUT-937)', () => {
   it('returns null when active_tenant does not match the session tenant', async () => {
-    const findFirst = jest.fn<() => Promise<SiteUserSnapshot>>(async () => ({
+    const findFirst = vi.fn<() => Promise<SiteUserSnapshot>>(async () => ({
       active_tenant_id: 'other-tenant',
       active_site_id: 'site-1',
     }));
@@ -29,7 +29,7 @@ describe('findValidatedActiveSiteIdForTenant (AUT-937)', () => {
   });
 
   it('returns null when site membership is inactive', async () => {
-    const findFirst = jest.fn<() => Promise<SiteUserSnapshot>>();
+    const findFirst = vi.fn<() => Promise<SiteUserSnapshot>>();
     findFirst
       .mockResolvedValueOnce({
         active_tenant_id: 'tenant-a',
@@ -44,7 +44,7 @@ describe('findValidatedActiveSiteIdForTenant (AUT-937)', () => {
   });
 
   it('returns the site when membership and site are active', async () => {
-    const findFirst = jest.fn<() => Promise<SiteUserSnapshot>>();
+    const findFirst = vi.fn<() => Promise<SiteUserSnapshot>>();
     findFirst
       .mockResolvedValueOnce({
         active_tenant_id: 'tenant-a',

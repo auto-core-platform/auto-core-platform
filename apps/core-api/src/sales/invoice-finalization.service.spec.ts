@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import {
   BadRequestException,
@@ -15,7 +16,7 @@ describe('InvoiceFinalizationService', () => {
   let service: InvoiceFinalizationService;
 
   const atpService = {
-    calculateAtp: jest.fn(
+    calculateAtp: vi.fn(
       (stock: {
         quantity_on_hand: Prisma.Decimal | number;
         quantity_reserved: Prisma.Decimal | number;
@@ -25,78 +26,78 @@ describe('InvoiceFinalizationService', () => {
         ),
       }),
     ),
-    deductOnHandForSale: jest.fn(),
+    deductOnHandForSale: vi.fn(),
   } as unknown as AtpService;
   const stockMoveService = {
-    moveWithinSite: jest.fn(),
+    moveWithinSite: vi.fn(),
   } as unknown as StockMoveService;
-  const prepareV2Snapshot = jest.fn().mockResolvedValue({
+  const prepareV2Snapshot = vi.fn().mockResolvedValue({
     snapshot: { schema_version: 2 },
     ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
     dueDate: new Date(),
     supplyFrom: new Date(),
     supplyTo: new Date(),
   });
-  const lockCommitmentContext = jest.fn().mockResolvedValue({});
-  const lockInvoiceRow = jest.fn().mockResolvedValue(undefined);
+  const lockCommitmentContext = vi.fn().mockResolvedValue({});
+  const lockInvoiceRow = vi.fn().mockResolvedValue(undefined);
   const snapshotCommit = {
     prepareV2Snapshot,
     lockCommitmentContext,
     lockInvoiceRow,
-    persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
+    persistV2Snapshot: vi.fn().mockResolvedValue(undefined),
   } as unknown as InvoiceSnapshotCommitService;
 
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-owner-1' }) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 'user-owner-1' }) },
     ...invoiceNumberTableMocks(),
-    financeSettings: { updateMany: jest.fn() },
+    financeSettings: { updateMany: vi.fn() },
     invoiceSequence: {
-      upsert: jest.fn().mockResolvedValue({ current: 1 }),
+      upsert: vi.fn().mockResolvedValue({ current: 1 }),
     },
     inventoryStock: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
-      findFirst: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     inventoryTransaction: {
-      createMany: jest.fn(),
-      createManyAndReturn: jest.fn().mockResolvedValue([{ seq: BigInt(1) }]),
+      createMany: vi.fn(),
+      createManyAndReturn: vi.fn().mockResolvedValue([{ seq: BigInt(1) }]),
     },
-    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
+    invoiceDownPayment: { findMany: vi.fn().mockResolvedValue([]) },
     invoice: {
-      count: jest.fn().mockResolvedValue(0),
-      updateMany: jest.fn(),
-      findFirst: jest.fn(),
+      count: vi.fn().mockResolvedValue(0),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     salesOrder: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
-    auditLog: { createMany: jest.fn() },
+    auditLog: { createMany: vi.fn() },
     salesOrderItem: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
     salesOrderItemReservation: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     salesOrderItemPick: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
     },
   };
 
   const inventoryValuationService = {
-    lockForCostDecision: jest.fn().mockResolvedValue(undefined),
-    prepareAndLockBatch: jest.fn().mockResolvedValue({
+    lockForCostDecision: vi.fn().mockResolvedValue(undefined),
+    prepareAndLockBatch: vi.fn().mockResolvedValue({
       stampedCostBasisByIndex: [],
-      commit: jest.fn().mockResolvedValue(undefined),
+      commit: vi.fn().mockResolvedValue(undefined),
     }),
   } as never;
 
-  const defaultAudit = { recordTenantMutation: jest.fn() };
+  const defaultAudit = { recordTenantMutation: vi.fn() };
 
   beforeEach(() => {
     service = new InvoiceFinalizationService(
@@ -106,13 +107,13 @@ describe('InvoiceFinalizationService', () => {
       stockMoveService,
       defaultAudit as never,
     );
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tx.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     tx.$queryRaw.mockResolvedValue([]);
     tx.inventoryTransaction.createManyAndReturn.mockResolvedValue([
       { seq: BigInt(1) },
     ]);
-    jest.mocked(atpService.deductOnHandForSale).mockResolvedValue(undefined);
+    vi.mocked(atpService.deductOnHandForSale).mockResolvedValue(undefined);
   });
 
   it('finalizes invoice and transitions linked sales order', async () => {
@@ -296,7 +297,7 @@ describe('InvoiceFinalizationService', () => {
         quantity_reserved: 0,
       },
     ]);
-    jest
+    vi
       .mocked(atpService.deductOnHandForSale)
       .mockRejectedValue(new ConflictException('Insufficient ATP'));
 
@@ -601,7 +602,7 @@ describe('InvoiceFinalizationService', () => {
       });
       tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });
       const auditService = {
-        recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+        recordTenantMutation: vi.fn().mockResolvedValue(undefined),
       };
       const serviceWithAudit = new InvoiceFinalizationService(
         atpService,

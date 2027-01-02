@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -18,39 +19,39 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 // ---------------------------------------------------------------------------
 
 const mockRepository = {
-  findMany: jest.fn(),
-  findManyPaginated: jest.fn(),
-  findById: jest.fn(),
-  create: jest.fn(),
-  update: jest.fn(),
-  delete: jest.fn(),
-  count: jest.fn(),
+  findMany: vi.fn(),
+  findManyPaginated: vi.fn(),
+  findById: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+  count: vi.fn(),
 };
 
 // Cross-entity dependency checks use raw PrismaService — these stay as
 // Prisma-level mocks intentionally (see C4 boundary rule).
 const mockPrisma = {
   brand: {
-    findMany: jest.fn(),
-    findFirst: jest.fn(),
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
-    count: jest.fn(),
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    count: vi.fn(),
   },
-  catalogItem: { count: jest.fn() },
-  vendor: { count: jest.fn() },
-  marginRule: { count: jest.fn() },
-  laborOperation: { count: jest.fn() },
-  vehicle: { count: jest.fn() },
-  vehicleMakeAlias: { count: jest.fn() },
-  catalogOemConcernMake: { count: jest.fn() },
-  partsRequisition: { count: jest.fn() },
+  catalogItem: { count: vi.fn() },
+  vendor: { count: vi.fn() },
+  marginRule: { count: vi.fn() },
+  laborOperation: { count: vi.fn() },
+  vehicle: { count: vi.fn() },
+  vehicleMakeAlias: { count: vi.fn() },
+  catalogOemConcernMake: { count: vi.fn() },
+  partsRequisition: { count: vi.fn() },
 };
 
 const mockTenantContext = {
-  getTenantId: jest.fn().mockResolvedValue('test-tenant-id'),
+  getTenantId: vi.fn().mockResolvedValue('test-tenant-id'),
 };
 
 describe('BrandService', () => {
@@ -63,20 +64,20 @@ describe('BrandService', () => {
     );
     // Replace the private repository with our mock
     (service as any).brandRepository = mockRepository;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.brand.findFirst.mockReset();
     mockTenantContext.getTenantId.mockResolvedValue('test-tenant-id');
   });
 
   it('resolves the brand delegate lazily after construction', async () => {
     const delayedPrisma: {
-      brand?: Record<string, jest.Mock>;
-      catalogItem: { count: jest.Mock };
-      vendor: { count: jest.Mock };
+      brand?: Record<string, Mock>;
+      catalogItem: { count: Mock };
+      vendor: { count: Mock };
     } = {
       brand: undefined,
-      catalogItem: { count: jest.fn() },
-      vendor: { count: jest.fn() },
+      catalogItem: { count: vi.fn() },
+      vendor: { count: vi.fn() },
     };
 
     const delayedService = new BrandService(
@@ -85,13 +86,13 @@ describe('BrandService', () => {
     );
 
     delayedPrisma.brand = {
-      findMany: jest.fn().mockResolvedValue([{ id: 1, name: 'Audi' }]),
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      count: jest.fn(),
+      findMany: vi.fn().mockResolvedValue([{ id: 1, name: 'Audi' }]),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      count: vi.fn(),
     };
 
     const result = await delayedService.findAll();
@@ -666,12 +667,12 @@ describe('BrandService', () => {
 
     function mockTx() {
       const upd = () => ({
-        updateMany: jest.fn().mockResolvedValue({ count: 3 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 3 }),
       });
       const tx = {
         vendor: {
-          findMany: jest.fn().mockResolvedValue([{ id: 'v1' }]),
-          update: jest.fn(),
+          findMany: vi.fn().mockResolvedValue([{ id: 'v1' }]),
+          update: vi.fn(),
         },
         catalogItem: upd(),
         marginRule: upd(),
@@ -680,30 +681,30 @@ describe('BrandService', () => {
         vehicle: upd(),
         vehicleMakeAlias: {
           ...upd(),
-          upsert: jest.fn(),
+          upsert: vi.fn(),
         },
         partsRequisition: upd(),
         vehicleOrder: upd(),
         catalogOemConcernMake: {
-          count: jest.fn().mockResolvedValue(0),
-          deleteMany: jest.fn(),
-          updateMany: jest.fn(),
+          count: vi.fn().mockResolvedValue(0),
+          deleteMany: vi.fn(),
+          updateMany: vi.fn(),
         },
         costBearerPayer: {
-          findMany: jest
+          findMany: vi
             .fn()
             .mockResolvedValue([
               { cost_bearer: 'WARRANTY', legal_entity_id: null },
             ]),
-          deleteMany: jest.fn(),
-          updateMany: jest.fn(),
+          deleteMany: vi.fn(),
+          updateMany: vi.fn(),
         },
         brand: {
-          delete: jest.fn(),
-          update: jest.fn().mockResolvedValue({ id: 2 }),
+          delete: vi.fn(),
+          update: vi.fn().mockResolvedValue({ id: 2 }),
         },
       };
-      (mockPrisma as any).$transaction = jest.fn((fn: any) => fn(tx));
+      (mockPrisma as any).$transaction = vi.fn((fn: any) => fn(tx));
       return tx;
     }
 

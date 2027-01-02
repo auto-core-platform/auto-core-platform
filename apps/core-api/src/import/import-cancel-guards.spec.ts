@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportJobStatus } from '@prisma/client';
 import { ImportJobStore } from './import-job.store.js';
 
 describe('ImportJobStore cancel and worker guards', () => {
   it('cancels only a background dry-run job', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const prisma = {
       importJob: {
         findFirst: async () => ({
@@ -36,8 +37,8 @@ describe('ImportJobStore cancel and worker guards', () => {
   });
 
   it('does not append dry-run rows after cancel', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
-    const update = jest.fn();
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    const update = vi.fn();
     const prisma = {
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({

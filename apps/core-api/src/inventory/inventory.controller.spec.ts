@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -18,27 +19,27 @@ describe('InventoryController', () => {
   let service: InventoryService;
 
   const mockInventoryService = {
-    checkAvailability: jest.fn(),
-    findAll: jest.fn(),
-    findAllWithCursor: jest.fn(),
-    findOne: jest.fn(),
-    createItem: jest.fn(),
+    checkAvailability: vi.fn(),
+    findAll: vi.fn(),
+    findAllWithCursor: vi.fn(),
+    findOne: vi.fn(),
+    createItem: vi.fn(),
   };
   const mockLedgerService = {
-    getTransactionHistoryPage: jest.fn(),
-    findTransactionHistoryEntry: jest.fn(),
+    getTransactionHistoryPage: vi.fn(),
+    findTransactionHistoryEntry: vi.fn(),
   };
   const mockMutationsService = {
-    receiveStock: jest.fn(),
-    adjustStock: jest.fn(),
-    updateItem: jest.fn(),
-    createItemWithInitialStock: jest.fn(),
+    receiveStock: vi.fn(),
+    adjustStock: vi.fn(),
+    updateItem: vi.fn(),
+    createItemWithInitialStock: vi.fn(),
   };
   const mockGuardedPrice = {
-    patchGuardedPrice: jest.fn(),
+    patchGuardedPrice: vi.fn(),
   };
-  const mockCostSummary = { findForCaller: jest.fn() };
-  const mockMovementSummary = { findForActiveSite: jest.fn() };
+  const mockCostSummary = { findForCaller: vi.fn() };
+  const mockMovementSummary = { findForActiveSite: vi.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -51,11 +52,11 @@ describe('InventoryController', () => {
           useValue: mockMutationsService,
         },
         { provide: GuardedPriceService, useValue: mockGuardedPrice },
-        { provide: PermissionResolver, useValue: { resolveUser: jest.fn() } },
-        { provide: StockMoveService, useValue: { moveWithinSite: jest.fn() } },
+        { provide: PermissionResolver, useValue: { resolveUser: vi.fn() } },
+        { provide: StockMoveService, useValue: { moveWithinSite: vi.fn() } },
         {
           provide: CatalogItemDefaultLocationService,
-          useValue: { clearForActiveSite: jest.fn() },
+          useValue: { clearForActiveSite: vi.fn() },
         },
         InventoryPatchBodyPipe,
         { provide: InventoryCostSummaryService, useValue: mockCostSummary },

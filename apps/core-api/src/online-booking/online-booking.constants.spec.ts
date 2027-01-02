@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import {
   ONLINE_BOOKING_THROTTLER_OPTIONS,

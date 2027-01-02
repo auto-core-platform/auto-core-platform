@@ -1,14 +1,14 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { reserveReceivedForJob } from './stock-transfer-job-reservation.js';
 
 const decimal = (value: string) => new Prisma.Decimal(value);
 
 async function reserve(unit: string, needed: string) {
-  const reserveOnHand = jest.fn<() => Promise<void>>().mockResolvedValue();
+  const reserveOnHand = vi.fn<() => Promise<void>>().mockResolvedValue();
   const tx = {
     workshopTaskLineItem: {
-      findMany: jest
+      findMany: vi
         .fn<() => Promise<unknown[]>>()
         .mockResolvedValue([
           {
@@ -19,7 +19,7 @@ async function reserve(unit: string, needed: string) {
         ]),
     },
     inventoryStock: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue({
         id: 'stock-1',
         quantity_on_hand: decimal('2'),
         quantity_reserved: decimal('0'),
@@ -27,11 +27,11 @@ async function reserve(unit: string, needed: string) {
       }),
     },
     partsReservation: {
-      findMany: jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
-      create: jest.fn<() => Promise<unknown>>().mockResolvedValue({}),
+      findMany: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
+      create: vi.fn<() => Promise<unknown>>().mockResolvedValue({}),
     },
     workshopTask: {
-      updateMany: jest.fn<() => Promise<unknown>>().mockResolvedValue({}),
+      updateMany: vi.fn<() => Promise<unknown>>().mockResolvedValue({}),
     },
   };
   const result = await reserveReceivedForJob(

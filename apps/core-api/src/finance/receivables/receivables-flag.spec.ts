@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { addDays, viennaToday } from './receivables-bucket.js';
 import { filterByFlag, loadReceivableFlags } from './receivables-flag.js';
@@ -16,7 +16,7 @@ const state = (invoiceId: string, days: number | null) => ({
   block_until: days === null ? null : new Date(addDays(today, days)),
 });
 
-const findMany = jest
+const findMany = vi
   .fn<(args: unknown) => Promise<unknown[]>>()
   .mockResolvedValue([
     state('open', null),

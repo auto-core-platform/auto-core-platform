@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { AttendanceEventType } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
@@ -13,29 +14,29 @@ const EMPLOYEE = '11111111-1111-4111-8111-111111111111';
 function setup(options: { country?: string; youthUntil?: string } = {}) {
   const prisma: any = {
     tenant: {
-      findUnique: jest.fn().mockResolvedValue({ attendance_rules: null }),
-      update: jest.fn(),
+      findUnique: vi.fn().mockResolvedValue({ attendance_rules: null }),
+      update: vi.fn(),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         timezone: 'Europe/Vienna',
         legal_entity: { country_iso: options.country ?? 'AT' },
       }),
     },
     employee: {
-      findFirst: jest.fn().mockResolvedValue({ id: EMPLOYEE }),
-      findMany: jest
+      findFirst: vi.fn().mockResolvedValue({ id: EMPLOYEE }),
+      findMany: vi
         .fn()
         .mockResolvedValue(
           options.youthUntil
             ? [{ id: EMPLOYEE, youth_until: new Date(options.youthUntil) }]
             : [],
         ),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
+    employeeWorkSchedule: { findFirst: vi.fn().mockResolvedValue(null) },
     attendanceEvent: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           employee_id: EMPLOYEE,
           type: AttendanceEventType.CLOCK_IN,
@@ -49,15 +50,15 @@ function setup(options: { country?: string; youthUntil?: string } = {}) {
       ]),
     },
   };
-  prisma.$transaction = jest.fn((run: (tx: unknown) => unknown) => run(prisma));
+  prisma.$transaction = vi.fn((run: (tx: unknown) => unknown) => run(prisma));
   const identity: any = {
-    assertOwnerAdmin: jest.fn(),
-    assertTenantAdminRole: jest.fn(),
-    assertAttendanceReportReader: jest.fn(),
-    seesAttendanceDetails: jest.fn().mockReturnValue(true),
-    resolveMe: jest.fn().mockResolvedValue({ id: EMPLOYEE }),
+    assertOwnerAdmin: vi.fn(),
+    assertTenantAdminRole: vi.fn(),
+    assertAttendanceReportReader: vi.fn(),
+    seesAttendanceDetails: vi.fn().mockReturnValue(true),
+    resolveMe: vi.fn().mockResolvedValue({ id: EMPLOYEE }),
   };
-  const context: any = { getTenantId: jest.fn().mockResolvedValue(TENANT) };
+  const context: any = { getTenantId: vi.fn().mockResolvedValue(TENANT) };
   return {
     prisma,
     identity,

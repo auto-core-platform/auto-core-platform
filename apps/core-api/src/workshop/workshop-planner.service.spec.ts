@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { LeaveRequestStatus, WorkshopOrderStatus } from '@prisma/client';
@@ -37,11 +38,11 @@ const settings = {
 describe('WorkshopPlannerService', () => {
   let service: WorkshopPlannerService;
   const settingsService = {
-    getSettingsForSite: jest.fn(),
+    getSettingsForSite: vi.fn(),
   };
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   beforeEach(async () => {
@@ -55,7 +56,7 @@ describe('WorkshopPlannerService', () => {
         {
           provide: WorkshopCapacityService,
           useValue: {
-            getCapacityWeek: jest.fn().mockResolvedValue({ mechanics: [] }),
+            getCapacityWeek: vi.fn().mockResolvedValue({ mechanics: [] }),
           },
         },
       ],
@@ -85,9 +86,9 @@ describe('WorkshopPlannerService', () => {
     mockTenantContext.getTenantId.mockRejectedValue(new Error('implicit'));
     mockSiteContext.getSiteId.mockRejectedValue(new Error('implicit'));
     // Past slots are filtered, so the clock must sit before the queried day.
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2026-12-13T10:00:00.000Z'),
-      doNotFake: [
+      toNotFake: [
         'setTimeout',
         'setInterval',
         'setImmediate',
@@ -626,8 +627,8 @@ describe('WorkshopPlannerService', () => {
   });
 
   it('synthesizes unscheduled on-floor occupancy for today', async () => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-08-21T10:00:00.000Z'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-08-21T10:00:00.000Z'));
 
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
@@ -666,7 +667,7 @@ describe('WorkshopPlannerService', () => {
     );
     expect(result.bookings[0]?.scheduledStartAt).toBeTruthy();
     expect(result.bookings[0]?.scheduledEndAt).toBeTruthy();
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('stored tyre sets', () => {
@@ -854,12 +855,12 @@ describe('WorkshopPlannerService', () => {
     const SITE_ID = 'site-1';
 
     beforeEach(() => {
-      jest.useFakeTimers({ now: new Date('2026-12-08T06:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-08T06:00:00.000Z') });
       mockSiteContext.getSiteId.mockResolvedValue(SITE_ID);
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('proposes distinct earliest slots with the bay name for the active site', async () => {
@@ -911,7 +912,7 @@ describe('WorkshopPlannerService', () => {
     });
 
     it('skips a booked bay window and never returns slots in the past', async () => {
-      jest.setSystemTime(new Date('2026-12-08T07:10:00.000Z'));
+      vi.setSystemTime(new Date('2026-12-08T07:10:00.000Z'));
       mockPrisma.workshopOrder.findMany.mockResolvedValue([
         {
           id: 'order-1',

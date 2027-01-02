@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   discloseOrder,
   fetchBookingRequests,
@@ -17,9 +18,9 @@ async function exportRequest(
   otherHolders: Array<{ first_name: string; last_name: string }> = [],
 ) {
   const prisma = {
-    customer: { findMany: jest.fn().mockResolvedValue(otherHolders) },
+    customer: { findMany: vi.fn().mockResolvedValue(otherHolders) },
     workshopOrder: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockResolvedValueOnce([
           { id: 'order-1', online_booking_request_id: 'request-1' },
@@ -27,7 +28,7 @@ async function exportRequest(
         .mockResolvedValueOnce([]),
     },
     workshopBookingRequest: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         {
           id: 'request-1',
           customer_name: 'Max Muster',

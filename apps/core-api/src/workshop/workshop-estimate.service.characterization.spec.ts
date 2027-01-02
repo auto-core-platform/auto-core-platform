@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   NotFoundException,
@@ -18,15 +18,15 @@ import {
 
 const SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
 
-jest.mock('./workshop-task.helpers.js', () => ({
-  lockWorkshopRows: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+vi.mock('./workshop-task.helpers.js', () => ({
+  lockWorkshopRows: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
-jest.mock('../common/i18n/customer-document-language.js', () => ({
-  loadTenantDefaultLocale: jest
+vi.mock('../common/i18n/customer-document-language.js', () => ({
+  loadTenantDefaultLocale: vi
     .fn<() => Promise<string>>()
     .mockResolvedValue('de'),
-  resolveCustomerDocumentLanguage: jest.fn().mockReturnValue('de'),
+  resolveCustomerDocumentLanguage: vi.fn().mockReturnValue('de'),
 }));
 
 type Harness = ReturnType<typeof buildWorkshopEstimateServiceHarness>;
@@ -44,12 +44,12 @@ describe('WorkshopEstimateService characterization', () => {
 
   describe('sendVersion', () => {
     beforeEach(() => {
-      jest.useFakeTimers({ now: new Date('2026-10-10T08:00:00.000Z') });
+      vi.useFakeTimers({ now: new Date('2026-10-10T08:00:00.000Z') });
       process.env[SEND_FLAG] = 'true';
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     function wireSendSuccess(harness: Harness) {

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { summarizePurchaseInvoices } from './purchase-invoice-due.js';
 
 describe('summarizePurchaseInvoices (AUT-1531)', () => {

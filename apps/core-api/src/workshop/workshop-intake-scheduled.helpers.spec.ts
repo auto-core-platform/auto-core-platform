@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   assertScheduledTextsUnchanged,
@@ -12,11 +13,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function txWith(orders: unknown[], live: unknown = null) {
   return {
     site: {
-      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
     workshopOrder: {
-      findMany: jest.fn().mockResolvedValue(orders),
-      findFirst: jest.fn().mockResolvedValue(live),
+      findMany: vi.fn().mockResolvedValue(orders),
+      findFirst: vi.fn().mockResolvedValue(live),
     },
   } as any;
 }
@@ -129,7 +130,7 @@ describe('appointment text guard (AUT-3906)', () => {
   const where = { id: 'a', tenantId: 't', siteId: 's' };
   const tx = (found: { id: string } | null) =>
     ({
-      workshopOrder: { findFirst: jest.fn().mockResolvedValue(found) },
+      workshopOrder: { findFirst: vi.fn().mockResolvedValue(found) },
     }) as never;
 
   it('adds no condition when the client sends no expected text', () => {
@@ -255,7 +256,7 @@ describe('a second appointment next to a live order (AUT-3776)', () => {
   });
 
   it('asks only the live orders of this tenant, site and vehicle', async () => {
-    const findMany = jest.fn().mockResolvedValue([] as never);
+    const findMany = vi.fn().mockResolvedValue([] as never);
     const tx = { workshopOrder: { findMany } } as never;
 
     await assertNoLiveOrderOnDays(tx, 'tenant-1', 'site-1', {
@@ -277,7 +278,7 @@ describe('a second appointment next to a live order (AUT-3776)', () => {
   it('blocks every live order when the new order has no window', async () => {
     const tx = {
       workshopOrder: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([{ id: 'o-1', order_number: 'WO-1' }] as never),
       },
@@ -302,10 +303,10 @@ describe('the guard reads a window as the booking stores it (AUT-3776)', () => {
   const guard = (day: string, start: string, end: string) => {
     const tx = {
       site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        findFirst: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       workshopOrder: {
-        findMany: jest.fn().mockResolvedValue([orderOn(day)] as never),
+        findMany: vi.fn().mockResolvedValue([orderOn(day)] as never),
       },
     } as never;
     return assertNoLiveOrderOnDays(tx, 'tenant-1', 'site-1', {

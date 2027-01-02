@@ -50,4 +50,4 @@ Never an MCP tool (HUMAN_ONLY): consents, invoice finalize/cancel/send, credit n
 7. Registration scan upload and read, so the intake does not start from a reviewed record.
 8. Wave 2 read tools take camelCase arguments (`orderId`, `customerId`); the rule is snake_case, so rename with an alias period in a separate ticket.
 
-The matrix is updated whenever a tool is added; Jest keeps the tool list in [mcp-server.md](./mcp-server.md) in sync, and this table is checked by hand.
+The matrix is updated whenever a tool is added; a unit test keeps the tool list in [mcp-server.md](./mcp-server.md) in sync, and this table is checked by hand.

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import {
   complainedUnits,
@@ -31,7 +32,7 @@ describe('receiptDeliveries (AUT-4880)', () => {
 
 describe('complainedUnits (AUT-4880)', () => {
   const load = (received: number, quantity: number, uncounted: number) => {
-    const findComplaints = jest.fn().mockResolvedValue([
+    const findComplaints = vi.fn().mockResolvedValue([
       {
         purchase_order_item_id: 'poi-1',
         quantity: dec(quantity),
@@ -41,7 +42,7 @@ describe('complainedUnits (AUT-4880)', () => {
     ]);
     const prisma = {
       supplierReturnLine: { findMany: findComplaints },
-      purchaseReceipt: { findMany: jest.fn().mockResolvedValue([november]) },
+      purchaseReceipt: { findMany: vi.fn().mockResolvedValue([november]) },
     } as unknown as Prisma.TransactionClient;
     const units = complainedUnits(prisma, 'tenant-1', [
       {

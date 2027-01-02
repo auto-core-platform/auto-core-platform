@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { autoscout24ProvisionalGoldenInput } from './fixtures/autoscout24-provisional-golden.fixture.js';
 import { sha256Buffer } from './listing-export-zip.js';
 import {

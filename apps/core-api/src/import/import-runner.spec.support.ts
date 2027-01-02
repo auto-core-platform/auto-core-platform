@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ImportJobStatus, Prisma } from '@prisma/client';
 import type { ImportJobWorkerState } from './import-job.worker-state.js';
 import type {
@@ -76,7 +77,7 @@ const appliedSerializer = (
 export function makeRowRunner(prisma: unknown): RowByRowApplyRunner {
   return new RowByRowApplyRunner(
     prisma as never,
-    { writeImportJobAudit: jest.fn() } as never,
+    { writeImportJobAudit: vi.fn() } as never,
     echoSerializer,
   );
 }
@@ -85,7 +86,7 @@ export function makeRowRunner(prisma: unknown): RowByRowApplyRunner {
 export function makeAppliedRowRunner(prisma: unknown): RowByRowApplyRunner {
   return new RowByRowApplyRunner(
     prisma as never,
-    { writeImportJobAudit: jest.fn() } as never,
+    { writeImportJobAudit: vi.fn() } as never,
     appliedSerializer,
   );
 }
@@ -95,7 +96,7 @@ export function makeSupplierRunner(
 ): SupplierChunkedApplyRunner {
   return new SupplierChunkedApplyRunner(
     prisma as never,
-    { writeImportJobAudit: jest.fn() } as never,
+    { writeImportJobAudit: vi.fn() } as never,
     echoSerializer,
   );
 }

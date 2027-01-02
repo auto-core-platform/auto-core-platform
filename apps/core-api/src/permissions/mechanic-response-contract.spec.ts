@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { ApiRootModule } from '../api-root.module.js';
 import { OPERATION_TABLE } from './operation-table.js';

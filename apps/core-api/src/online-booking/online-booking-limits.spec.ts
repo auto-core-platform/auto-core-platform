@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import {
   assertWithinOnlineLimits,
@@ -6,13 +7,13 @@ import {
 
 describe('assertWithinOnlineLimits (AUT-3781)', () => {
   it('WHEN the bookings of a day are read THEN holds and online orders are scoped to tenant and site', async () => {
-    const findHolds = jest.fn().mockResolvedValue([]);
-    const findOrders = jest.fn().mockResolvedValue([]);
+    const findHolds = vi.fn().mockResolvedValue([]);
+    const findOrders = vi.fn().mockResolvedValue([]);
     const slotStart = new Date('2030-03-04T09:00:00Z');
     const ctx: CapacityContext = {
       tx: {
         workshopBookingRequest: {
-          count: jest.fn().mockResolvedValue(0),
+          count: vi.fn().mockResolvedValue(0),
           findMany: findHolds,
         },
         workshopOrder: { findMany: findOrders },
@@ -87,10 +88,10 @@ describe('assertWithinOnlineLimits (AUT-3781)', () => {
       const check = assertWithinOnlineLimits({
         tx: {
           workshopBookingRequest: {
-            count: jest.fn().mockResolvedValue(0),
-            findMany: jest.fn().mockResolvedValue([booked]),
+            count: vi.fn().mockResolvedValue(0),
+            findMany: vi.fn().mockResolvedValue([booked]),
           },
-          workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+          workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
         } as unknown as Prisma.TransactionClient,
         site: {
           tenantId: 'tenant-1',

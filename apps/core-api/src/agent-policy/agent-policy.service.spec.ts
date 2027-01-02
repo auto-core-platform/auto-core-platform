@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -74,8 +75,8 @@ function expectListRulesIncludesCustomerDefaults(
 }
 
 function createService() {
-  const tenantFindFirst = jest.fn();
-  const platformFindFirst = jest.fn();
+  const tenantFindFirst = vi.fn();
+  const platformFindFirst = vi.fn();
   const prisma = {
     agentPolicyRule: { findFirst: tenantFindFirst },
   } as unknown as PrismaService;
@@ -115,7 +116,7 @@ const ROW_TIMESTAMP = '2026-10-01T00:00:00.000Z';
 const NOW = new Date('2026-10-02T00:00:00.000Z');
 
 /**
- * Service wired to jest doubles for Prisma, the system client, audit and the
+ * Service wired to test doubles for Prisma, the system client, audit and the
  * tenant context, so each test states the exact rows and identity it needs.
  * Transactions run the callback against `tx`, whose create echoes the data back
  * as a stored row.
@@ -126,7 +127,7 @@ function buildHarness({
 }: { role?: string | null; tenantId?: string } = {}) {
   const tx = {
     agentPolicyRule: {
-      create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
         id: NEW_ROW_ID,
         created_at: NOW,
         updated_at: NOW,
@@ -136,33 +137,33 @@ function buildHarness({
   };
   const prisma = {
     agentPolicyRule: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: USER_ROW_ID }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: USER_ROW_ID }) },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }),
     },
-    $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) =>
+    $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) =>
       callback(tx),
     ),
   };
   const systemPrisma = {
     agentPolicyRule: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
   const audit = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const authUser =
     role === null
       ? undefined
       : { userId: FIREBASE_UID, email: 'user@example.invalid', tenantId, role };
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue(tenantId),
-    getAuthenticatedUser: jest.fn().mockReturnValue(authUser),
+    getTenantId: vi.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: vi.fn().mockReturnValue(authUser),
   };
   const service = new AgentPolicyService(
     prisma as unknown as PrismaService,
@@ -232,7 +233,7 @@ async function expectValidationBeforeMembership(
 }
 
 function expectLatestRuleLookup(
-  query: jest.Mock,
+  query: Mock,
   where: Record<string, unknown>,
 ): void {
   expect(query).toHaveBeenCalledWith({ where, orderBy: { version: 'desc' } });

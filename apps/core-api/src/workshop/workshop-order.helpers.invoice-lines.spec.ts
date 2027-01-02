@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 
 describe('normalizeWorkshopOrder invoice lines (AUT-4962)', () => {

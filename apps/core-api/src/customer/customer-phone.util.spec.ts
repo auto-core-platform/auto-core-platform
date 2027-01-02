@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { normalizePhone, withPhoneDigits } from './customer-phone.util.js';
 
 describe('normalizePhone', () => {
@@ -12,12 +13,12 @@ describe('normalizePhone', () => {
     ['0170 1234567', '01701234567'],
     ['43', '43'],
     ['00', null],
-  ])('normalises %p to %p', (input, expected) => {
+  ])('normalises %o to %o', (input, expected) => {
     expect(normalizePhone(input)).toBe(expected);
   });
 
   it.each([[null], [undefined], [''], ['   '], ['abc']])(
-    'returns null for empty input %p',
+    'returns null for empty input %o',
     (input) => {
       expect(normalizePhone(input)).toBeNull();
     },

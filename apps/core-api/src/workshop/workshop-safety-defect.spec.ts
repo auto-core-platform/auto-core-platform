@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -8,8 +9,8 @@ import {
 } from './workshop-safety-defect.js';
 
 describe('requireSafetyDefectAnswer (AUT-3197)', () => {
-  const findMany = jest.fn();
-  const updateMany = jest.fn();
+  const findMany = vi.fn();
+  const updateMany = vi.fn();
   const tx = { workshopSafetyDefect: { findMany, updateMany } } as never;
   const actorUserId = () => Promise.resolve('user-1');
   const run = (
@@ -23,7 +24,7 @@ describe('requireSafetyDefectAnswer (AUT-3197)', () => {
     });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     findMany.mockResolvedValue([{ id: 'd1' }]);
   });
 

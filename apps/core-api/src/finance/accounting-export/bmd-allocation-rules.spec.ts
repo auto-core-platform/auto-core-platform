@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import {
   allocationRulesForProfile,

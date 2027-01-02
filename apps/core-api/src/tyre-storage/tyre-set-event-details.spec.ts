@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadTyreSetEventDetails } from './tyre-set-event-details.js';
 
 const member = {
@@ -28,8 +28,8 @@ function event(id: string, eventType: string, extra: object = {}) {
 const scope = { tenantId: 'tenant-1', siteId: 'site-1' };
 
 describe('loadTyreSetEventDetails', () => {
-  const locations = jest.fn<(args: unknown) => Promise<unknown[]>>();
-  const members = jest.fn<(args: unknown) => Promise<unknown[]>>();
+  const locations = vi.fn<(args: unknown) => Promise<unknown[]>>();
+  const members = vi.fn<(args: unknown) => Promise<unknown[]>>();
   const prisma = {
     storageLocation: { findMany: locations },
     tenantMember: { findMany: members },

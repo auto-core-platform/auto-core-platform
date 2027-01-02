@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 
@@ -7,19 +8,19 @@ const TASK_ID = '22222222-2222-4222-8222-222222222222';
 function build(proposals: unknown[], orderFound = true, role = 'OWNER') {
   const prisma = {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
+      findFirst: vi.fn().mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
     },
-    agentProposal: { findMany: jest.fn().mockResolvedValue(proposals) },
-    workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
+    agentProposal: { findMany: vi.fn().mockResolvedValue(proposals) },
+    workshopMedia: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const service = new WorkshopMechanicFindingService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
     } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-    { generateSignedReadUrl: jest.fn() } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+    { generateSignedReadUrl: vi.fn() } as never,
   );
   return service;
 }
@@ -45,20 +46,20 @@ describe('WorkshopMechanicFindingService mechanic name', () => {
     };
   };
   const setup = (rows: unknown[]) => {
-    const findMany = jest.fn().mockResolvedValue([{ id: 'emp-1', name: 'Lukas Hofer' }]);
+    const findMany = vi.fn().mockResolvedValue([{ id: 'emp-1', name: 'Lukas Hofer' }]);
     const service = new WorkshopMechanicFindingService(
       {
-        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
-        agentProposal: { findMany: jest.fn().mockResolvedValue(rows) },
-        workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopOrder: { findFirst: vi.fn().mockResolvedValue({ id: ORDER_ID }) },
+        agentProposal: { findMany: vi.fn().mockResolvedValue(rows) },
+        workshopMedia: { findMany: vi.fn().mockResolvedValue([]) },
         employee: { findMany },
       } as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'SALES' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'SALES' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { generateSignedReadUrl: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { generateSignedReadUrl: vi.fn() } as never,
     );
     return { service, findMany };
   };
@@ -83,7 +84,7 @@ describe('WorkshopMechanicFindingService mechanic name', () => {
 
 describe('WorkshopMechanicFindingService created task (AUT-4825)', () => {
   const setup = (finding: Record<string, unknown>, found: string[]) => {
-    const findMany = jest.fn().mockResolvedValue(found.map((id) => ({ id })));
+    const findMany = vi.fn().mockResolvedValue(found.map((id) => ({ id })));
     const row = {
       ...proposal(finding),
       status: 'EXECUTED',
@@ -91,17 +92,17 @@ describe('WorkshopMechanicFindingService created task (AUT-4825)', () => {
     };
     const service = new WorkshopMechanicFindingService(
       {
-        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
-        agentProposal: { findMany: jest.fn().mockResolvedValue([row]) },
-        workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopOrder: { findFirst: vi.fn().mockResolvedValue({ id: ORDER_ID }) },
+        agentProposal: { findMany: vi.fn().mockResolvedValue([row]) },
+        workshopMedia: { findMany: vi.fn().mockResolvedValue([]) },
         workshopTask: { findMany },
       } as never,
       {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'SALES' }),
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'SALES' }),
       } as never,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
-      { generateSignedReadUrl: jest.fn() } as never,
+      { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
+      { generateSignedReadUrl: vi.fn() } as never,
     );
     return { service, findMany };
   };
@@ -169,28 +170,28 @@ const mediaRow = (id: string) => ({
 function buildWithMedia(role = 'OWNER', orderFound = true) {
   const prisma = {
     workshopOrder: {
-      findFirst: jest.fn().mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
+      findFirst: vi.fn().mockResolvedValue(orderFound ? { id: ORDER_ID } : null),
     },
     agentProposal: {
-      findMany: jest
+      findMany: vi
         .fn()
         // the listed findings, then the not-rejected proposals that decide "sent"
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([{ payload_json: { finding: { media: [{ id: 'm-sent' }] } } }]),
     },
     workshopMedia: {
-      findMany: jest.fn().mockResolvedValue([mediaRow('m-sent'), mediaRow('m-open')]),
+      findMany: vi.fn().mockResolvedValue([mediaRow('m-sent'), mediaRow('m-open')]),
     },
   };
   const service = new WorkshopMechanicFindingService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
     } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    { getSiteId: vi.fn().mockResolvedValue('site-1') } as never,
     {
-      generateSignedReadUrl: jest.fn((_bucket: string, key: string) =>
+      generateSignedReadUrl: vi.fn((_bucket: string, key: string) =>
         Promise.resolve(`https://storage.test/${key}`),
       ),
     } as never,

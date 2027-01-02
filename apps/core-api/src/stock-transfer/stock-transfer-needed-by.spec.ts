@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { assertNeededByNotPast } from './stock-transfer-needed-by.js';
 
 describe('assertNeededByNotPast (AUT-2687)', () => {

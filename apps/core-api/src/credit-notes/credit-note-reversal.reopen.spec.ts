@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   CreditNoteStatus,
   InvoiceStatus,
@@ -13,7 +14,7 @@ function fakeTx(options: {
 }) {
   return {
     invoice: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         status: options.status ?? InvoiceStatus.PAID,
         total_gross: new Prisma.Decimal('120.00'),
         payments: [
@@ -30,10 +31,10 @@ function fakeTx(options: {
           },
         ],
       }),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     payment: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           options.settledFrom

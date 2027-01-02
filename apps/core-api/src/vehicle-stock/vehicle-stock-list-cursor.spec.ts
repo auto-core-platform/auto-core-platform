@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { VehicleStockStatus } from '@prisma/client';
 import { resolveVehicleStockCursorSort } from './vehicle-stock-list-cursor.js';
 

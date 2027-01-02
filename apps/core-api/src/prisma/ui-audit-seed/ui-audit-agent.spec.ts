@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { AgentPolicyService } from '../../agent-policy/agent-policy.service.js';
 import { AgentProposalService } from '../../agent-proposal/agent-proposal.service.js';
@@ -28,28 +29,28 @@ function build(existingProposals: number) {
   const created: CreateCall[] = [];
   const taskIdsByOrder = new Map<string, string[]>();
   const proposals = {
-    submitPendingAction: jest.fn((dto: SubmitCall) => {
+    submitPendingAction: vi.fn((dto: SubmitCall) => {
       submitted.push(dto);
       return Promise.resolve({ id: `p-${submitted.length}` });
     }),
-    createProposal: jest.fn((dto: CreateCall) => {
+    createProposal: vi.fn((dto: CreateCall) => {
       created.push(dto);
       return Promise.resolve({ id: `c-${created.length}` });
     }),
-    approveProposal: jest.fn().mockResolvedValue({}),
-    rejectProposal: jest.fn().mockResolvedValue({}),
-    listProposals: jest.fn().mockResolvedValue([]),
+    approveProposal: vi.fn().mockResolvedValue({}),
+    rejectProposal: vi.fn().mockResolvedValue({}),
+    listProposals: vi.fn().mockResolvedValue([]),
   };
-  const policies = { upsertRule: jest.fn().mockResolvedValue({}) };
+  const policies = { upsertRule: vi.fn().mockResolvedValue({}) };
   const prisma = {
     agentProposal: {
-      count: jest.fn().mockResolvedValue(existingProposals),
-      updateMany: jest.fn().mockResolvedValue({}),
+      count: vi.fn().mockResolvedValue(existingProposals),
+      updateMany: vi.fn().mockResolvedValue({}),
     },
-    agentPolicyRule: { findFirst: jest.fn().mockResolvedValue(null) },
-    salesOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'so-1' }) },
+    agentPolicyRule: { findFirst: vi.fn().mockResolvedValue(null) },
+    salesOrder: { findFirst: vi.fn().mockResolvedValue({ id: 'so-1' }) },
     workshopTask: {
-      findFirst: jest.fn(
+      findFirst: vi.fn(
         (args: { where: { workshop_order_id: string }; skip?: number }) => {
           const ids = ['task-a', 'task-b'].map(
             (id) => `${args.where.workshop_order_id}:${id}`,
@@ -61,7 +62,7 @@ function build(existingProposals: number) {
       ),
     },
   };
-  const log = jest.fn();
+  const log = vi.fn();
   const ctx = {
     tenantId: 't1',
     sites: { main: 'site-main', graz: 'site-graz' },

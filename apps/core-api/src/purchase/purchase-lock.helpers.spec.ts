@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import {
 } from './purchase-lock.helpers.js';
 
 function createTx() {
-  const queryRaw = jest.fn().mockResolvedValue([]);
+  const queryRaw = vi.fn().mockResolvedValue([]);
   return {
     queryRaw,
     tx: { $queryRaw: queryRaw } as unknown as Prisma.TransactionClient,

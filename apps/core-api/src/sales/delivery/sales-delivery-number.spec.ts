@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import {
   allocateDeliveryNumber,
@@ -10,11 +11,11 @@ function createTx(prefix: string, current: number) {
     legal_entity_id: 'entity-1',
     delivery_note_prefix: prefix,
   };
-  const upsert = jest.fn().mockResolvedValue({ current });
-  const update = jest.fn().mockResolvedValue(settings);
+  const upsert = vi.fn().mockResolvedValue({ current });
+  const update = vi.fn().mockResolvedValue(settings);
   const tx = {
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue(settings),
+      findFirst: vi.fn().mockResolvedValue(settings),
       update,
     },
     salesDeliverySequence: { upsert },

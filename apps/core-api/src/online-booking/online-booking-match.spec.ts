@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   batchMatchStatuses,
   findCustomerMatch,
@@ -72,16 +73,16 @@ describe('plate holder and name variants (AUT-3780)', () => {
   });
   /** First call: e-mail holders, later calls: name lookup and suggestions. */
   const client = (suggested: unknown[], emailHolders: unknown[] = []) => {
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce(emailHolders)
       .mockResolvedValue(suggested);
     return {
       findMany,
       db: {
-        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
         customer: { findMany },
-        vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicle: { findMany: vi.fn().mockResolvedValue([]) },
       } as never,
     };
   };
@@ -169,9 +170,9 @@ describe('plate holder and name variants (AUT-3780)', () => {
     const ask = async (phone: string) => {
       const [status] = await batchMatchStatuses(
         {
-          auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-          customer: { findMany: jest.fn().mockResolvedValue([byWork]) },
-          vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+          auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+          customer: { findMany: vi.fn().mockResolvedValue([byWork]) },
+          vehicle: { findMany: vi.fn().mockResolvedValue([]) },
         } as never,
         't-1',
         [{ ...request('Somebody Else'), phone }],
@@ -219,10 +220,10 @@ describe('plate holder and name variants (AUT-3780)', () => {
 
   it('marks the list entry as candidate and names the holder of the plate', async () => {
     const db = {
-      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-      customer: { findMany: jest.fn().mockResolvedValue([max]) },
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+      customer: { findMany: vi.fn().mockResolvedValue([max]) },
       vehicle: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             customer_id: 'c-max',
             plate_normalized: 'W12345AB',

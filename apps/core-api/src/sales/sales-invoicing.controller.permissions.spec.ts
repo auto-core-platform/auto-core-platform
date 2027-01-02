@@ -1,6 +1,6 @@
 import { AccountingWriteGuard } from '../permissions/accounting-write.guard.js';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiRootModule } from '../api-root.module.js';
 import { InvoicesController } from '../invoices/invoices.controller.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
@@ -108,7 +108,7 @@ const READS: Route[] = [
 function canActivate(role: string, route: Route): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: jest
+      findFirst: vi
         .fn<(args: object) => Promise<object | null>>()
         .mockResolvedValue(memberRow(role as LegacyRole)),
     },
@@ -217,7 +217,7 @@ describe('Sales invoicing permissions (AUT-1582)', () => {
   it('rejects a caller without an active membership', async () => {
     const resolver = new PermissionResolver({
       tenantMember: {
-        findFirst: jest
+        findFirst: vi
           .fn<(args: object) => Promise<object | null>>()
           .mockResolvedValue(null),
       },

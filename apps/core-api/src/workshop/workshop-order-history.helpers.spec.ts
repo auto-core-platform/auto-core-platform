@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { loadOrderHistory } from './workshop-order-history.helpers.js';
 
 type Row = Record<string, unknown>;
@@ -24,17 +24,17 @@ function setup(options: {
   created?: Row[];
   order?: object | null;
 }) {
-  const findOrder = jest.fn((_args: unknown) =>
+  const findOrder = vi.fn((_args: unknown) =>
     Promise.resolve(options.order === undefined ? { id: 'o1' } : options.order),
   );
-  const findRows = jest.fn((args: { where: { action: string } }) =>
+  const findRows = vi.fn((args: { where: { action: string } }) =>
     Promise.resolve(
       args.where.action === 'CREATE'
         ? (options.created ?? [])
         : (options.updates ?? []),
     ),
   );
-  const findEmployees = jest.fn(() =>
+  const findEmployees = vi.fn(() =>
     Promise.resolve([{ id: 'e1', name: 'Eva Berger' }]),
   );
   const services = {
@@ -43,7 +43,7 @@ function setup(options: {
       auditLog: { findMany: findRows },
       employee: { findMany: findEmployees },
       tenantMember: {
-        findMany: jest.fn(() =>
+        findMany: vi.fn(() =>
           Promise.resolve([
             {
               user: {

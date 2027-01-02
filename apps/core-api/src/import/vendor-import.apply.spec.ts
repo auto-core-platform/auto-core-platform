@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import { applyVendorImportRow } from './vendor-import.apply.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -5,23 +6,23 @@ import type { ImportAuditWriter } from './import-audit.writer.js';
 function createTxMock() {
   return {
     vendor: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
     },
     externalIdMapping: {
-      create: jest.fn(),
-      upsert: jest.fn(),
+      create: vi.fn(),
+      upsert: vi.fn(),
     },
     importJobRow: {
-      update: jest.fn(),
+      update: vi.fn(),
     },
   };
 }
 
 describe('vendor-import.apply', () => {
   const audit: ImportAuditWriter = {
-    writeEntityAudit: jest.fn(),
+    writeEntityAudit: vi.fn(),
   } as unknown as ImportAuditWriter;
 
   const ctx = {
@@ -36,7 +37,7 @@ describe('vendor-import.apply', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('creates vendor with account_number, email, supportedBrands, and external mapping', async () => {
@@ -194,7 +195,7 @@ describe('vendor-import.apply', () => {
   });
 
   it.each([false, true])(
-    'keeps stored brands for an empty brand list (fill_empty_only %p)',
+    'keeps stored brands for an empty brand list (fill_empty_only %o)',
     async (fillEmptyOnly) => {
       const tx = createTxMock();
       const stored = {
@@ -331,7 +332,7 @@ describe('vendor-import.apply', () => {
     [null, { iban: 'DE89370400440532013000', bank_confirmation_id: null }],
     ['AT611904300234573201', {}],
   ])(
-    'resets a left-over phone confirmation only with a first IBAN (stored %p)',
+    'resets a left-over phone confirmation only with a first IBAN (stored %o)',
     async (storedIban, written) => {
       const tx = createTxMock();
       const existing = {

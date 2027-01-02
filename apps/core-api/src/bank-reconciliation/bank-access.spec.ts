@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertBankReconciliationRole } from './bank-access.js';
@@ -21,14 +22,14 @@ describe('bank reconciliation role access (AUT-1328)', () => {
   });
 
   it('loadBankAccess looks up an ACCOUNTING member within the tenant and rejects other roles', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn()
       .mockResolvedValueOnce({ user_id: 'user-1' })
       .mockResolvedValueOnce(null);
     const db = {
       tenantMember: { findFirst },
-      siteMembership: { findMany: jest.fn().mockResolvedValue([]) },
-      site: { findMany: jest.fn().mockResolvedValue([]) },
+      siteMembership: { findMany: vi.fn().mockResolvedValue([]) },
+      site: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const context = contextFor('ACCOUNTING');
     await expect(

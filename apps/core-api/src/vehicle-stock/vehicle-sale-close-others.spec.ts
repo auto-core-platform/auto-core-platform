@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service.js';
 import { closeOtherDrafts } from './vehicle-sale-close-others.js';
@@ -15,11 +15,11 @@ const sold = {
 
 describe('closeOtherDrafts', () => {
   it('leaves a draft with an open down payment invoice for a person to cancel', async () => {
-    const updateMany = jest.fn();
-    const recordTenantMutation = jest.fn();
+    const updateMany = vi.fn();
+    const recordTenantMutation = vi.fn();
     const tx = {
       vehicleSale: {
-        findMany: jest
+        findMany: vi
           .fn<() => Promise<unknown>>()
           .mockResolvedValue([
             { id: 'other', site_id: 'site-1', trade_in_purchase_id: null },
@@ -27,7 +27,7 @@ describe('closeOtherDrafts', () => {
         updateMany,
       },
       invoiceDownPayment: {
-        count: jest.fn<() => Promise<number>>().mockResolvedValue(1),
+        count: vi.fn<() => Promise<number>>().mockResolvedValue(1),
       },
     } as unknown as Prisma.TransactionClient;
 
@@ -42,11 +42,11 @@ describe('closeOtherDrafts', () => {
   });
 
   it('leaves a draft whose trade-in is already received', async () => {
-    const updateMany = jest.fn();
-    const deleteMany = jest.fn();
+    const updateMany = vi.fn();
+    const deleteMany = vi.fn();
     const tx = {
       vehicleSale: {
-        findMany: jest
+        findMany: vi
           .fn<() => Promise<unknown>>()
           .mockResolvedValue([
             { id: 'other', site_id: 'site-1', trade_in_purchase_id: 'trade' },
@@ -54,10 +54,10 @@ describe('closeOtherDrafts', () => {
         updateMany,
       },
       invoiceDownPayment: {
-        count: jest.fn<() => Promise<number>>().mockResolvedValue(0),
+        count: vi.fn<() => Promise<number>>().mockResolvedValue(0),
       },
       vehiclePurchase: {
-        count: jest.fn<() => Promise<number>>().mockResolvedValue(1),
+        count: vi.fn<() => Promise<number>>().mockResolvedValue(1),
         deleteMany,
       },
     } as unknown as Prisma.TransactionClient;

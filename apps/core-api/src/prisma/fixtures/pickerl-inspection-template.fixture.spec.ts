@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedPickerlInspectionTemplate } from './pickerl-inspection-template.fixture.js';
 
 describe('pickerl-inspection-template.fixture', () => {
@@ -5,10 +6,10 @@ describe('pickerl-inspection-template.fixture', () => {
     const template = { id: 'template-1', tenant_id: 'tenant-1' };
     const mockPrisma: any = {
       inspectionTemplate: {
-        upsert: jest.fn().mockResolvedValue(template),
+        upsert: vi.fn().mockResolvedValue(template),
       },
       inspectionTemplateItem: {
-        upsert: jest.fn().mockImplementation(({ create }) =>
+        upsert: vi.fn().mockImplementation(({ create }) =>
           Promise.resolve(create),
         ),
       },

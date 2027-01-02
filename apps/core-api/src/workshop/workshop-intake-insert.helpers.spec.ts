@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 import {
@@ -20,13 +21,13 @@ const baseDto = {
 function buildCreateTx() {
   return {
     customer: {
-      findFirst: jest.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     workshopOrder: {
-      create: jest.fn().mockResolvedValue({ id: 'wo-1' }),
+      create: vi.fn().mockResolvedValue({ id: 'wo-1' }),
     },
     vehicle: {
-      findFirst: jest.fn().mockResolvedValue({ mileage: 1000 }),
+      findFirst: vi.fn().mockResolvedValue({ mileage: 1000 }),
     },
   } as any;
 }
@@ -313,19 +314,19 @@ describe('service adviser of an order (AUT-4906)', () => {
   });
 
   async function takeOver(receivingAdvisorId: string | null) {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 100 }) },
-      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage: 100 }) },
+      workshopTaskLineItem: { findMany: vi.fn().mockResolvedValue([]) },
       workshopOrder: {
         updateMany,
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'wo-1',
             scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
           },
         ]),
-        findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'wo-1' }),
       },
     } as any;
     await tryPromoteScheduledOrder(
@@ -333,7 +334,7 @@ describe('service adviser of an order (AUT-4906)', () => {
       'tenant-1',
       'site-1',
       { vehicleId: 'v-1', scheduledOrderId: 'wo-1' },
-      { appendInTx: jest.fn() },
+      { appendInTx: vi.fn() },
       receivingAdvisorId,
     );
     return updateMany;
@@ -388,14 +389,14 @@ describe('attachPickerlTaskIfRequested', () => {
   it('creates the §57a task from the active template and reloads the order', async () => {
     const tx = {
       inspectionTemplate: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'tpl-1', title: 'Checklist', items: [] }),
       },
-      workshopTask: { create: jest.fn().mockResolvedValue({ id: 'task-1' }) },
-      workshopInspection: { create: jest.fn().mockResolvedValue({}) },
+      workshopTask: { create: vi.fn().mockResolvedValue({ id: 'task-1' }) },
+      workshopInspection: { create: vi.fn().mockResolvedValue({}) },
       workshopOrder: {
-        findFirstOrThrow: jest.fn().mockResolvedValue(reloaded),
+        findFirstOrThrow: vi.fn().mockResolvedValue(reloaded),
       },
     } as any;
 
@@ -418,8 +419,8 @@ describe('attachPickerlTaskIfRequested', () => {
 
   it('fails without creating a partial task when the tenant has no §57a template', async () => {
     const tx = {
-      inspectionTemplate: { findFirst: jest.fn().mockResolvedValue(null) },
-      workshopTask: { create: jest.fn() },
+      inspectionTemplate: { findFirst: vi.fn().mockResolvedValue(null) },
+      workshopTask: { create: vi.fn() },
     } as any;
 
     await expect(
@@ -434,8 +435,8 @@ describe('attachPickerlTaskIfRequested at intake (AUT-3922)', () => {
 
   it('adds no second §57a task while an open order of the vehicle has one', async () => {
     const tx = {
-      workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-0' }) },
-      workshopTask: { create: jest.fn() },
+      workshopOrder: { findFirst: vi.fn().mockResolvedValue({ id: 'wo-0' }) },
+      workshopTask: { create: vi.fn() },
     } as any;
 
     await expect(
@@ -455,15 +456,15 @@ describe('attachPickerlTaskIfRequested at intake (AUT-3922)', () => {
   it('adds the §57a task when no open order has one', async () => {
     const tx = {
       inspectionTemplate: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'tpl-1', title: 'Checklist', items: [] }),
       },
-      workshopTask: { create: jest.fn().mockResolvedValue({ id: 'task-1' }) },
-      workshopInspection: { create: jest.fn().mockResolvedValue({}) },
+      workshopTask: { create: vi.fn().mockResolvedValue({ id: 'task-1' }) },
+      workshopInspection: { create: vi.fn().mockResolvedValue({}) },
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findFirstOrThrow: jest.fn().mockResolvedValue(order),
+        findFirst: vi.fn().mockResolvedValue(null),
+        findFirstOrThrow: vi.fn().mockResolvedValue(order),
       },
     } as any;
 
@@ -484,7 +485,7 @@ describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
   const reloaded = { id: 'wo-1', tasks: [{ title: 'Service' }] } as any;
 
   it('returns the order untouched without an appointment type', async () => {
-    const tx = { workshopAppointmentType: { findFirst: jest.fn() } } as any;
+    const tx = { workshopAppointmentType: { findFirst: vi.fn() } } as any;
     await expect(
       attachAppointmentTypeTaskIfRequested(
         tx,
@@ -500,16 +501,16 @@ describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
   it('creates the type task tenant-scoped and reloads the order', async () => {
     const tx = {
       workshopAppointmentType: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'type-1' }),
-        findFirstOrThrow: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({ id: 'type-1' }),
+        findFirstOrThrow: vi.fn().mockResolvedValue({
           name: 'Service',
           seed_key: null,
           default_duration_minutes: 120,
         }),
       },
-      workshopTask: { create: jest.fn() },
+      workshopTask: { create: vi.fn() },
       workshopOrder: {
-        findFirstOrThrow: jest.fn().mockResolvedValue(reloaded),
+        findFirstOrThrow: vi.fn().mockResolvedValue(reloaded),
       },
     } as any;
 
@@ -538,8 +539,8 @@ describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
 
   it('rejects an unknown, inactive or foreign-tenant type without creating a task', async () => {
     const tx = {
-      workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
-      workshopTask: { create: jest.fn() },
+      workshopAppointmentType: { findFirst: vi.fn().mockResolvedValue(null) },
+      workshopTask: { create: vi.fn() },
     } as any;
     await expect(
       attachAppointmentTypeTaskIfRequested(

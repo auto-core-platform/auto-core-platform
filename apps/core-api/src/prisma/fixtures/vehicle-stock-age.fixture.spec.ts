@@ -1,8 +1,9 @@
+import { describe, expect, it, vi } from 'vitest';
 import { seedVehicleStockAgeDemo } from './vehicle-stock-age.fixture.js';
 
 describe('seedVehicleStockAgeDemo', () => {
   it('creates a demo dealer vehicle in every stock age bucket', async () => {
-    const prisma = { vehicle: { create: jest.fn().mockResolvedValue({ id: 'vehicle' }) } } as any;
+    const prisma = { vehicle: { create: vi.fn().mockResolvedValue({ id: 'vehicle' }) } } as any;
     const foundation = {
       defaultTenant: { id: 'tenant-1' },
       mainSite: { id: 'site-main' },

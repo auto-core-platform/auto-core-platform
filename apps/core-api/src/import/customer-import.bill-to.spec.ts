@@ -1,9 +1,10 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyRowBillTo,
   linkDeferredBillToDependents,
 } from './customer-import.bill-to.js';
 
-const writeEntityAudit = jest.fn().mockResolvedValue(undefined);
+const writeEntityAudit = vi.fn().mockResolvedValue(undefined);
 const ctx = {
   tenantId: 'tenant-1',
   sourceSystem: 'src',
@@ -22,7 +23,7 @@ function makeTx(
 ) {
   return {
     externalIdMapping: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           overrides.mapped === null || overrides.mapped === undefined
@@ -31,7 +32,7 @@ function makeTx(
         ),
     },
     customer: {
-      findFirst: jest.fn().mockImplementation(({ where, select }) => {
+      findFirst: vi.fn().mockImplementation(({ where, select }) => {
         if (select?.default_bill_to_customer_id && !select.id) {
           return { default_bill_to_customer_id: overrides.current ?? null };
         }
@@ -40,11 +41,11 @@ function makeTx(
           default_bill_to_customer_id: overrides.payerChain ?? null,
         };
       }),
-      count: jest.fn().mockResolvedValue(0),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      count: vi.fn().mockResolvedValue(0),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     importJobRow: {
-      findMany: jest.fn().mockResolvedValue(overrides.dependents ?? []),
+      findMany: vi.fn().mockResolvedValue(overrides.dependents ?? []),
     },
   };
 }

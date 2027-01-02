@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import {
   assertCatalogItemsBelongToTenant,
@@ -9,14 +10,14 @@ import { fakePrisma } from './prisma-fake.spec.support.js';
 
 describe('sales-tenant-validation.helpers', () => {
   const prisma = {
-    customer: { findFirst: jest.fn() },
-    vehicle: { findFirst: jest.fn() },
-    catalogItem: { count: jest.fn() },
+    customer: { findFirst: vi.fn() },
+    vehicle: { findFirst: vi.fn() },
+    catalogItem: { count: vi.fn() },
   };
   const scoped = fakePrisma<TenantScopedPrisma>(prisma);
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('passes when customer belongs to tenant', async () => {

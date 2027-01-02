@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { confirmationAfterEmailWrite } from './customer-contact-email.js';
 
 describe('confirmationAfterEmailWrite (ADR-0025 §8)', () => {

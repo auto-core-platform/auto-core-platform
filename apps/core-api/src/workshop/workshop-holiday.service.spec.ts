@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadGatewayException,
@@ -45,10 +46,10 @@ const settings = {
 describe('WorkshopHolidayService', () => {
   let service: WorkshopHolidayService;
   const settingsService = {
-    getSettingsForSite: jest.fn(),
+    getSettingsForSite: vi.fn(),
   };
-  const fetchMock = jest.fn();
-  const leaveRecalc = { notify: jest.fn() };
+  const fetchMock = vi.fn();
+  const leaveRecalc = { notify: vi.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -65,9 +66,9 @@ describe('WorkshopHolidayService', () => {
 
     service = module.get(WorkshopHolidayService);
     // AUT-3436: an import only touches days from today on.
-    jest.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2026-01-01T08:00:00.000Z'),
-      advanceTimers: true,
+      shouldAdvanceTime: true,
     });
     resetWorkshopMocks();
     mockTenantContext.getTenantId.mockResolvedValue(TENANT_ID);
@@ -84,7 +85,7 @@ describe('WorkshopHolidayService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('creates a closed manual holiday', async () => {
@@ -683,7 +684,7 @@ describe('WorkshopHolidayService', () => {
     const pending = service.importPublicHolidays({});
     const assertion =
       expect(pending).rejects.toBeInstanceOf(BadGatewayException);
-    await jest.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(3000);
     await assertion;
     expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
   });
@@ -746,7 +747,7 @@ describe('WorkshopHolidayService', () => {
       ).map(([arg]) => arg.data.observed_on.toISOString().slice(0, 10));
 
     beforeEach(() => {
-      jest.setSystemTime(new Date('2026-06-15T08:00:00.000Z'));
+      vi.setSystemTime(new Date('2026-06-15T08:00:00.000Z'));
     });
 
     it('removes future imported days the country does not have and keeps own and past days', async () => {

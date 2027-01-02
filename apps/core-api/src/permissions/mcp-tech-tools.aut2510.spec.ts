@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from '../mcp/mcp-read-wave2-catalog.js';
 import {
   isMcpToolAllowed,

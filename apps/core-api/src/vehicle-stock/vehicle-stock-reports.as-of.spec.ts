@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { stockAgeAsOf } from './vehicle-stock-reports.as-of.js';
 import {
@@ -51,16 +52,16 @@ async function report(
 ) {
   const prisma = {
     legalEntity: {
-      findMany: jest.fn().mockResolvedValue([
+      findMany: vi.fn().mockResolvedValue([
         { id: 'a', name: 'Auto Wien GmbH', sites: [{ id: 'wien' }] },
         { id: 'b', name: 'Auto Graz GmbH', sites: [{ id: 'graz' }] },
       ]),
     },
     vehicle: {
-      findMany: jest.fn().mockResolvedValue(cars),
+      findMany: vi.fn().mockResolvedValue(cars),
     },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    storageLocation: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const companies = await loadReportCompanies(prisma as never, 'tenant-a');
   const reportSiteIds = ['wien', 'graz'];

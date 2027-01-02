@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { ApiKeyAuthenticatorService } from './api-key-authenticator.service.js';
 import {
@@ -41,8 +50,8 @@ async function storedRow(
 function createPrismaMock() {
   return {
     tenantApiKey: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
     },
   };
 }
@@ -64,14 +73,14 @@ describe('ApiKeyAuthenticatorService', () => {
   const originalPepper = process.env.API_KEY_PEPPER;
   const originalNodeEnv = process.env.NODE_ENV;
   let prisma: ReturnType<typeof createPrismaMock>;
-  let lookup: { findForVerification: jest.Mock };
+  let lookup: { findForVerification: Mock };
   let service: ApiKeyAuthenticatorService;
 
   beforeEach(() => {
     process.env.API_KEY_PEPPER = PEPPER.toString('base64');
     process.env.NODE_ENV = 'test';
     prisma = createPrismaMock();
-    lookup = { findForVerification: jest.fn() };
+    lookup = { findForVerification: vi.fn() };
     service = new ApiKeyAuthenticatorService(prisma as never, lookup as never);
   });
 

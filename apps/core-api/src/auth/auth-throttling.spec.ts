@@ -1,3 +1,13 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Controller, Get, Module } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
@@ -79,14 +89,14 @@ class CustomersController {
     {
       provide: AuthSessionService,
       useValue: {
-        getSessionForAuthenticatedUser: jest.fn().mockResolvedValue({}),
-        switchTenant: jest.fn().mockResolvedValue({}),
+        getSessionForAuthenticatedUser: vi.fn().mockResolvedValue({}),
+        switchTenant: vi.fn().mockResolvedValue({}),
       },
     },
     {
       provide: ScopeContextService,
       useValue: {
-        handshake: jest.fn().mockResolvedValue({
+        handshake: vi.fn().mockResolvedValue({
           scopeContext: 'sc',
           scopeContextDigest: 'digest',
           continuityDigest: 'lineage',
@@ -95,7 +105,7 @@ class CustomersController {
     },
     {
       provide: ScopeContextLogoutService,
-      useValue: { logout: jest.fn() },
+      useValue: { logout: vi.fn() },
     },
     ScopeContextResponseHeadersInterceptor,
     {

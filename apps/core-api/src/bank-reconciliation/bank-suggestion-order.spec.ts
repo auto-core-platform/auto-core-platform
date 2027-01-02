@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { compareRankedSuggestions } from './bank-suggestion-order.js';
 
 function ranked(

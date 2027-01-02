@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { loadAccountingExportCandidates } from './accounting-export-candidates.js';
@@ -159,7 +159,8 @@ function books([code, formatVersion]: Profile, rows: object[]) {
   return { params, next, deliver };
 }
 
-describe.each(PROFILES)('bad debt export with %s (AUT-4237)', (...profile) => {
+describe.each(PROFILES)('bad debt export with %s (AUT-4237)', (...row) => {
+  const profile = row as Profile;
   const country = profile[2];
   const text = 'Forderungsverlust RE-1 20% USt 03/2027';
 

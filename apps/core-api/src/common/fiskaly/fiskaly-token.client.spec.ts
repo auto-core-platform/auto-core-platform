@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   FiskalyAuthError,
   FiskalyTokenClient,
@@ -41,7 +42,7 @@ function client(fetchImpl: typeof fetch) {
 describe('FiskalyTokenClient', () => {
   it('refreshes after a 401 and repeats the same call once', async () => {
     const { bodies, fetchImpl } = authFetch([token(1), token(2)]);
-    const request = jest
+    const request = vi
       .fn()
       .mockResolvedValueOnce(respond(401))
       .mockResolvedValueOnce(respond(200));
@@ -59,7 +60,7 @@ describe('FiskalyTokenClient', () => {
       [401, { code: 'E_AUTHENTICATION_ERROR' }],
       token(3),
     ]);
-    const request = jest
+    const request = vi
       .fn()
       .mockResolvedValueOnce(respond(401))
       .mockResolvedValueOnce(respond(200));
@@ -76,7 +77,7 @@ describe('FiskalyTokenClient', () => {
 
   it('renews an expired token before the next call', async () => {
     const { bodies, fetchImpl } = authFetch([token(1, 30), token(2)]);
-    const request = jest.fn().mockResolvedValue(respond(200));
+    const request = vi.fn().mockResolvedValue(respond(200));
     const tokens = client(fetchImpl);
 
     await tokens.send(credentials, request);
@@ -88,7 +89,7 @@ describe('FiskalyTokenClient', () => {
 
   it('never runs the call when authentication fails', async () => {
     const { fetchImpl } = authFetch([[500, {}]]);
-    const request = jest.fn();
+    const request = vi.fn();
 
     await expect(
       client(fetchImpl).send(credentials, request),

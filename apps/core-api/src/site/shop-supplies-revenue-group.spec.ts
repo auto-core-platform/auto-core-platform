@@ -1,9 +1,9 @@
-import { jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertShopSuppliesRevenueGroup } from './shop-supplies-revenue-group.js';
 
 describe('assertShopSuppliesRevenueGroup (AUT-3400)', () => {
   const findFirst =
-    jest.fn<(args: unknown) => Promise<{ id: number } | null>>();
+    vi.fn<(args: unknown) => Promise<{ id: number } | null>>();
   const db = { revenueGroup: { findFirst } } as never;
 
   beforeEach(() => {
@@ -29,7 +29,7 @@ describe('assertShopSuppliesRevenueGroup (AUT-3400)', () => {
     });
   });
 
-  it.each([undefined, null, '  '])('accepts %p without a lookup', async (v) => {
+  it.each([undefined, null, '  '])('accepts %o without a lookup', async (v) => {
     await assertShopSuppliesRevenueGroup(db, 'tenant-1', v);
     expect(findFirst).not.toHaveBeenCalled();
   });

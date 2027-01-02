@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { LegalEntityService } from './legal-entity.service.js';
 import { LegalEntityBankAccountService } from './legal-entity-bank-account.service.js';
@@ -7,9 +8,9 @@ const IBAN = 'AT611904300234573201';
 function build(opts: { other?: 'main' | 'account'; own?: boolean } = {}) {
   const prisma = {
     legalEntity: {
-      count: jest.fn().mockResolvedValue(1),
-      update: jest.fn(),
-      findFirst: jest.fn((args: { where: { id?: unknown; iban?: string } }) => {
+      count: vi.fn().mockResolvedValue(1),
+      update: vi.fn(),
+      findFirst: vi.fn((args: { where: { id?: unknown; iban?: string } }) => {
         if (args.where.iban) {
           // own-main lookup has a plain id, the other-owner lookup has id: { not }.
           const isOwnLookup = typeof args.where.id === 'string';
@@ -21,14 +22,14 @@ function build(opts: { other?: 'main' | 'account'; own?: boolean } = {}) {
       }),
     },
     legalEntityBankAccount: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(opts.other === 'account' ? { id: 'a-9' } : null),
-      findMany: jest.fn().mockResolvedValue([]),
-      create: jest
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi
         .fn()
         .mockResolvedValue({ id: 'a-1', iban: IBAN, label: 'Bank' }),
-      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const tenantContext = {
@@ -140,22 +141,22 @@ describe('LegalEntityService IBAN conflict on save (AUT-2922)', () => {
   };
 
   function build(ownerOfNewIban: boolean) {
-    const update = jest.fn().mockResolvedValue({ ...entity, iban: IBAN });
-    const deleteMany = jest.fn().mockResolvedValue({ count: 0 });
+    const update = vi.fn().mockResolvedValue({ ...entity, iban: IBAN });
+    const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
     const tx = {
       legalEntity: { update },
       legalEntityBankAccount: { deleteMany },
     };
     const prisma = {
       legalEntity: {
-        findFirst: jest.fn((args: { where: { iban?: string } }) =>
+        findFirst: vi.fn((args: { where: { iban?: string } }) =>
           Promise.resolve(
             args.where.iban ? (ownerOfNewIban ? { id: 'le-2' } : null) : entity,
           ),
         ),
       },
-      legalEntityBankAccount: { findFirst: jest.fn().mockResolvedValue(null) },
-      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      legalEntityBankAccount: { findFirst: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
     };
     return {
       update,

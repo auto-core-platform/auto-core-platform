@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { EmailProviderError } from './email-provider.js';
 import { FakeEmailProvider } from './fake-email-provider.js';
 

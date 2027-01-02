@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { DocumentBrandingAssetStorage } from './document-branding-asset-storage.js';
@@ -15,18 +15,18 @@ type FakeSpan = {
   name: string;
   op: string;
   attributes: Record<string, unknown>;
-  setAttribute: jest.Mock;
-  setAttributes: jest.Mock;
+  setAttribute: Mock;
+  setAttributes: Mock;
 };
 
 function asyncMock() {
-  return jest.fn<(args: unknown) => Promise<unknown>>();
+  return vi.fn<(args: unknown) => Promise<unknown>>();
 }
 
 // Each startSpan call is recorded, so the branding.extract tree can be read back by op.
 const recordedSpans: FakeSpan[] = [];
 
-jest.unstable_mockModule('@sentry/node', () => ({
+vi.doMock('@sentry/node', () => ({
   getClient: () => ({}),
   startSpan: (
     options: {
@@ -40,16 +40,16 @@ jest.unstable_mockModule('@sentry/node', () => ({
       name: options.name,
       op: options.op,
       attributes: { ...options.attributes },
-      setAttribute: jest.fn(),
-      setAttributes: jest.fn(),
+      setAttribute: vi.fn(),
+      setAttributes: vi.fn(),
     };
     recordedSpans.push(span);
     return callback(span);
   },
   getActiveSpan: () => undefined,
-  getCurrentScope: jest.fn(),
-  getIsolationScope: jest.fn(),
-  getTraceData: jest.fn(),
+  getCurrentScope: vi.fn(),
+  getIsolationScope: vi.fn(),
+  getTraceData: vi.fn(),
 }));
 
 const { DocumentBrandingExtractionWorkerService } = await import(
@@ -98,12 +98,12 @@ describe('DocumentBrandingExtractionWorkerService spans', () => {
   let storage: Record<string, ReturnType<typeof asyncMock>>;
   let processor: Record<string, ReturnType<typeof asyncMock>>;
   let provider: {
-    isAvailable: jest.Mock<() => boolean>;
-    getMetadata: jest.Mock<() => { providerId: string; modelId: string }>;
+    isAvailable: Mock<() => boolean>;
+    getMetadata: Mock<() => { providerId: string; modelId: string }>;
     extract: ReturnType<typeof asyncMock>;
   };
   let tasks: {
-    enqueue: jest.Mock<DocumentBrandingExtractionTaskService['enqueue']>;
+    enqueue: Mock<DocumentBrandingExtractionTaskService['enqueue']>;
   };
   let service: InstanceType<typeof DocumentBrandingExtractionWorkerService>;
 
@@ -136,7 +136,7 @@ describe('DocumentBrandingExtractionWorkerService spans', () => {
         findFirst: asyncMock().mockResolvedValue({ id: 'entity-1' }),
       },
       documentBrandAsset: { findFirst: asyncMock().mockResolvedValue(source) },
-      $transaction: jest.fn<(callback: (tx: unknown) => unknown) => unknown>(
+      $transaction: vi.fn<(callback: (tx: unknown) => unknown) => unknown>(
         (callback) => callback(transaction),
       ),
     };
@@ -161,8 +161,8 @@ describe('DocumentBrandingExtractionWorkerService spans', () => {
       }),
     };
     provider = {
-      isAvailable: jest.fn<() => boolean>().mockReturnValue(true),
-      getMetadata: jest
+      isAvailable: vi.fn<() => boolean>().mockReturnValue(true),
+      getMetadata: vi
         .fn<() => { providerId: string; modelId: string }>()
         .mockReturnValue({
           providerId: 'mock-provider',
@@ -171,7 +171,7 @@ describe('DocumentBrandingExtractionWorkerService spans', () => {
       extract: asyncMock().mockResolvedValue(response),
     };
     tasks = {
-      enqueue: jest
+      enqueue: vi
         .fn<DocumentBrandingExtractionTaskService['enqueue']>()
         .mockResolvedValue({ taskId: 'task-1' }),
     };

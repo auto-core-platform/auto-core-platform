@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DocumentBrandingConfirmationService } from './document-branding-confirmation.service.js';
 import type { DocumentBrandingProfileStore } from './document-branding-profile-store.service.js';
 import { requestHashFor } from './document-branding-profile.rules.js';
@@ -21,7 +22,7 @@ describe('DocumentBrandingConfirmationService', () => {
   };
 
   let tx: Record<string, any>;
-  let profiles: Record<string, jest.Mock>;
+  let profiles: Record<string, Mock>;
   let service: DocumentBrandingConfirmationService;
 
   function lockedProfileIs(profile: Record<string, unknown>) {
@@ -32,18 +33,18 @@ describe('DocumentBrandingConfirmationService', () => {
 
   beforeEach(() => {
     tx = {
-      documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
+      documentBrandAsset: { findFirst: vi.fn().mockResolvedValue(null) },
       documentBrandProfile: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
     profiles = {
-      withLockedProfile: jest.fn(),
-      requireActiveUser: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      readResponse: jest
+      withLockedProfile: vi.fn(),
+      requireActiveUser: vi.fn().mockResolvedValue({ id: 'user-1' }),
+      readResponse: vi
         .fn()
         .mockResolvedValue({ revision: 4, activeRevision: 4 }),
-      toResponse: jest.fn((profile) => ({ replayed: profile.revision })),
+      toResponse: vi.fn((profile) => ({ replayed: profile.revision })),
     };
     service = new DocumentBrandingConfirmationService(
       profiles as unknown as DocumentBrandingProfileStore,

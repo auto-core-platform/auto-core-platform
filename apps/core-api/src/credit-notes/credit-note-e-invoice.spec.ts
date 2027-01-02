@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { creditNoteInput } from '../finance/einvoice/einvoice-credit-note.spec.support.js';
 import { einvoiceProfiles } from '../finance/einvoice/einvoice-profile.registry.js';
 import {
@@ -21,8 +21,8 @@ const note = {
 } as CreditNoteSnapshotV2;
 
 const row = (value: unknown) => ({
-  findFirst: jest.fn(async () => value),
-  findFirstOrThrow: jest.fn(async () => value),
+  findFirst: vi.fn(async () => value),
+  findFirstOrThrow: vi.fn(async () => value),
 });
 
 describe('creditNoteCandidate', () => {

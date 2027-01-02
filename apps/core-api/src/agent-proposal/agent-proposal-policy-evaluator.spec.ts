@@ -1,20 +1,21 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import { AgentProposalPolicyEvaluator } from './agent-proposal-policy-evaluator.service.js';
 
 describe('AgentProposalPolicyEvaluator', () => {
-  let agentPolicyService: { evaluate: jest.Mock };
-  let executor: { buildPolicyContext: jest.Mock };
+  let agentPolicyService: { evaluate: Mock };
+  let executor: { buildPolicyContext: Mock };
   let evaluator: AgentProposalPolicyEvaluator;
 
   beforeEach(() => {
     agentPolicyService = {
-      evaluate: jest.fn().mockResolvedValue({
+      evaluate: vi.fn().mockResolvedValue({
         tier: AgentPolicyTier.PROPOSE,
         reasons: [],
       }),
     };
     executor = {
-      buildPolicyContext: jest.fn().mockResolvedValue({ reversible: false }),
+      buildPolicyContext: vi.fn().mockResolvedValue({ reversible: false }),
     };
     evaluator = new AgentProposalPolicyEvaluator(agentPolicyService as any);
   });

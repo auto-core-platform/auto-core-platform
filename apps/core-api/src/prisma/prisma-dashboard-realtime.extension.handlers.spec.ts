@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PrismaTransactionContext } from './prisma-transaction-context.js';
 import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import { DryRunChangeCollector } from '../dry-run/dry-run-change-collector.js';
@@ -37,7 +38,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const result = { id: 'cust-1' };
       const args = { where: { id: 'cust-1' } };
-      const query = jest.fn().mockResolvedValue(result);
+      const query = vi.fn().mockResolvedValue(result);
 
       const returned = await runWithTenant(() =>
         handlers[operation].call(undefined, { model: 'Customer', args, query }),
@@ -55,7 +56,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
     it('emits only after the query has resolved', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       let resolveQuery: (value: { id: string }) => void = () => undefined;
-      const query = jest.fn(
+      const query = vi.fn(
         () =>
           new Promise<{ id: string }>((resolve) => {
             resolveQuery = resolve;
@@ -79,7 +80,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('does not emit when the query rejects', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockRejectedValue(new Error('write failed'));
+      const query = vi.fn().mockRejectedValue(new Error('write failed'));
 
       await expect(
         runWithTenant(() =>
@@ -95,7 +96,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('emits nothing for models outside the realtime entity map', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({ id: 'tenant-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'tenant-1' });
 
       await runWithTenant(() =>
         handlers[operation].call(undefined, {
@@ -109,7 +110,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('still runs the query but emits nothing without a tenant in context', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({ id: 'cust-2' });
+      const query = vi.fn().mockResolvedValue({ id: 'cust-2' });
 
       const returned = await handlers[operation].call(undefined, {
         model: 'Customer',
@@ -125,7 +126,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
   describe('FISCAL_RECEIPT enrichment', () => {
     it('includes siteId from an included payment relation on update', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({
+      const query = vi.fn().mockResolvedValue({
         id: 'fr-1',
         state: 'SIGNED',
         payment: { site_id: 'site-9' },
@@ -152,7 +153,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
   describe('WORKSHOP_ORDER enrichment (AUT-2705)', () => {
     it('scopes a workshop order write to the site room of the order', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest
+      const query = vi
         .fn()
         .mockResolvedValue({ id: 'order-1', site_id: 'site-A' });
 
@@ -202,7 +203,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
       'sends a back-office %s write without request scope to the site room of its order',
       async (model, type, path) => {
         const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-        const findFirst = jest
+        const findFirst = vi
           .fn()
           .mockResolvedValue(rowWithSite('r1', path, 'site-B'));
 
@@ -212,7 +213,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
             {
               model,
               args: { where: { id: 'r1' }, data: {} },
-              query: jest.fn().mockResolvedValue({ id: 'r1' }),
+              query: vi.fn().mockResolvedValue({ id: 'r1' }),
             },
           ),
         );
@@ -231,11 +232,11 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
       await runWithTenant(() =>
         handlers.update.call(
-          { workshopTask: { findFirst: jest.fn().mockResolvedValue(null) } },
+          { workshopTask: { findFirst: vi.fn().mockResolvedValue(null) } },
           {
             model: 'WorkshopTask',
             args: { where: { id: 'r1' }, data: {} },
-            query: jest.fn().mockResolvedValue({ id: 'r1' }),
+            query: vi.fn().mockResolvedValue({ id: 'r1' }),
           },
         ),
       );
@@ -245,7 +246,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('emits one event per task id and site for a bulk write', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findMany = jest
+      const findMany = vi
         .fn()
         .mockResolvedValue([
           rowWithSite('t1', TASK_PATH, 'site-B'),
@@ -262,7 +263,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
               where: { id: { in: ['t1', 't2', 't3'] } },
               data: { status: 'PAUSED' },
             },
-            query: jest.fn().mockResolvedValue({ count: 3 }),
+            query: vi.fn().mockResolvedValue({ count: 3 }),
           },
         ),
       );
@@ -278,7 +279,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('sends a task deleteMany to the site room of the task read before the delete', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findMany = jest
+      const findMany = vi
         .fn()
         .mockResolvedValue([rowWithSite('t1', TASK_PATH, 'site-B')]);
 
@@ -288,7 +289,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
           {
             model: 'WorkshopTask',
             args: { where: { id: 't1', workshop_order_id: 'o1' } },
-            query: jest.fn().mockResolvedValue({ count: 1 }),
+            query: vi.fn().mockResolvedValue({ count: 1 }),
           },
         ),
       );
@@ -306,11 +307,11 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
       await runWithTenant(() =>
         handlers.updateMany.call(
-          { workshopTask: { findMany: jest.fn().mockResolvedValue([]) } },
+          { workshopTask: { findMany: vi.fn().mockResolvedValue([]) } },
           {
             model: 'WorkshopTask',
             args: { where: { status: 'OPEN' }, data: {} },
-            query: jest.fn().mockResolvedValue({ count: 0 }),
+            query: vi.fn().mockResolvedValue({ count: 0 }),
           },
         ),
       );
@@ -320,11 +321,11 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('resolves the site of a task created in the same open transaction through the transaction client', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const txFindFirst = jest
+      const txFindFirst = vi
         .fn()
         .mockResolvedValue(rowWithSite('r1', TASK_PATH, 'site-TX'));
       // The pool client cannot see the uncommitted rows.
-      const poolFindFirst = jest.fn().mockResolvedValue(null);
+      const poolFindFirst = vi.fn().mockResolvedValue(null);
 
       await runWithTenant(() =>
         PrismaTransactionContext.run(
@@ -335,7 +336,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
               {
                 model: 'WorkshopTask',
                 args: { data: {} },
-                query: jest.fn().mockResolvedValue({ id: 'r1' }),
+                query: vi.fn().mockResolvedValue({ id: 'r1' }),
               },
             ),
         ),
@@ -354,7 +355,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
   describe('request site scope (AUT-2705)', () => {
     it('sends a task write of a guarded mechanic request to the site room of the order', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const query = vi.fn().mockResolvedValue({ id: 'task-1' });
 
       await runWithTenant(() => {
         DashboardRealtimeSiteStorage.enter('site-A');
@@ -377,7 +378,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
   describe('TYRE_SET enrichment', () => {
     it('scopes a tyre set write to its own site room', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest
+      const query = vi
         .fn()
         .mockResolvedValue({ id: 'set-1', site_id: 'site-A' });
 
@@ -399,7 +400,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('never carries customer fields into the payload (AUT-2493)', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({
+      const query = vi.fn().mockResolvedValue({
         id: 'set-1',
         site_id: 'site-A',
         customer_id: 'cust-1',
@@ -433,7 +434,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('does not emit for id-less bulk results', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({ count: 3 });
+      const query = vi.fn().mockResolvedValue({ count: 3 });
 
       await runWithTenant(() =>
         handlers.updateMany.call(undefined, {
@@ -450,7 +451,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
   describe('createMany', () => {
     it('never emits realtime events, even outside dry run', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({ count: 2 });
+      const query = vi.fn().mockResolvedValue({ count: 2 });
 
       const returned = await runWithTenant(() =>
         handlers.createMany.call(undefined, {
@@ -467,7 +468,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
     it('records each row with an id in the dry-run collector without emitting', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const collector = new DryRunChangeCollector();
-      const query = jest.fn().mockResolvedValue({ count: 2 });
+      const query = vi.fn().mockResolvedValue({ count: 2 });
 
       await DryRunStorage.run({ isDryRun: true, collector }, () =>
         runWithTenant(() =>
@@ -491,7 +492,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
     it('treats a single data object as one record and records nothing without data', async () => {
       const { handlers } = buildAllModelsHandlers();
       const collector = new DryRunChangeCollector();
-      const query = jest.fn().mockResolvedValue({ count: 0 });
+      const query = vi.fn().mockResolvedValue({ count: 0 });
 
       await DryRunStorage.run({ isDryRun: true, collector }, () =>
         runWithTenant(async () => {
@@ -518,11 +519,11 @@ describe('createDashboardRealtimeExtension handlers', () => {
     it('checks for an existing row before the query, then emits UPDATED when one exists', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const calls: string[] = [];
-      const findFirst = jest.fn(async () => {
+      const findFirst = vi.fn(async () => {
         calls.push('findFirst');
         return { id: 'cust-1' };
       });
-      const query = jest.fn(async () => {
+      const query = vi.fn(async () => {
         calls.push('query');
         return { id: 'cust-1' };
       });
@@ -550,8 +551,8 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('emits CREATED when no row matches the where clause', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findFirst = jest.fn().mockResolvedValue(null);
-      const query = jest.fn().mockResolvedValue({ id: 'cust-new' });
+      const findFirst = vi.fn().mockResolvedValue(null);
+      const query = vi.fn().mockResolvedValue({ id: 'cust-new' });
 
       await runWithTenant(() =>
         handlers.upsert.call(
@@ -569,8 +570,8 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('looks up the delegate by raw model name when no camelCase delegate exists', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const findFirst = jest.fn().mockResolvedValue(null);
-      const query = jest.fn().mockResolvedValue({ id: 'veh-1' });
+      const findFirst = vi.fn().mockResolvedValue(null);
+      const query = vi.fn().mockResolvedValue({ id: 'veh-1' });
 
       await runWithTenant(() =>
         handlers.upsert.call(
@@ -589,7 +590,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('emits CREATED without a pre-check when the context has no findFirst delegate', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({ id: 'cust-3' });
+      const query = vi.fn().mockResolvedValue({ id: 'cust-3' });
 
       await runWithTenant(() =>
         handlers.upsert.call(
@@ -615,21 +616,21 @@ describe('createDashboardRealtimeExtension handlers', () => {
           await handlers.upsert.call(
             {
               customer: {
-                findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
+                findFirst: vi.fn().mockResolvedValue({ id: 'cust-1' }),
               },
             },
             {
               model: 'Customer',
               args: { where: { id: 'cust-1' } },
-              query: jest.fn().mockResolvedValue({ id: 'cust-1' }),
+              query: vi.fn().mockResolvedValue({ id: 'cust-1' }),
             },
           );
           await handlers.upsert.call(
-            { customer: { findFirst: jest.fn().mockResolvedValue(null) } },
+            { customer: { findFirst: vi.fn().mockResolvedValue(null) } },
             {
               model: 'Customer',
               args: { where: { id: 'cust-new' } },
-              query: jest.fn().mockResolvedValue({ id: 'cust-new' }),
+              query: vi.fn().mockResolvedValue({ id: 'cust-new' }),
             },
           );
         }),
@@ -644,7 +645,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
 
     it('emits slim SAVED_VIEW payload with entityId and listPath only (no name or href)', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-      const query = jest.fn().mockResolvedValue({
+      const query = vi.fn().mockResolvedValue({
         id: 'sv-1',
         list_path: '/sales/invoices',
         name: 'Sensitive view name',
@@ -678,11 +679,11 @@ describe('createDashboardRealtimeExtension handlers', () => {
     it.each(['update', 'updateMany'] as const)(
       '%s of mechanic_id names the previous and the new mechanic',
       async (operation) => {
-        const findMany = jest
+        const findMany = vi
           .fn()
           .mockResolvedValueOnce([taskRow('uid-old')])
           .mockResolvedValue([taskRow('uid-new')]);
-        const findFirst = jest.fn().mockResolvedValue(taskRow('uid-new'));
+        const findFirst = vi.fn().mockResolvedValue(taskRow('uid-new'));
         const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
 
         await runWithTenant(() =>
@@ -694,7 +695,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
                 where: { id: 'task-1' },
                 data: { mechanic_id: 'employee-new' },
               },
-              query: jest.fn().mockResolvedValue({ id: 'task-1' }),
+              query: vi.fn().mockResolvedValue({ id: 'task-1' }),
             },
           ),
         );

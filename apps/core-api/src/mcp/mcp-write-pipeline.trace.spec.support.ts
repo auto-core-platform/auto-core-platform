@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 /** Typed stubs for the three host deps added after invoiceWorkshopDraftPropose. */
 export function mcpWriteTracePipelineHostDeps() {
@@ -7,13 +7,13 @@ export function mcpWriteTracePipelineHostDeps() {
       enrichInput: async (input: unknown) => input,
     },
     workshopMediaUploadMcp: {
-      previewUploadSlot: jest.fn(),
-      createUploadSlot: jest.fn(),
+      previewUploadSlot: vi.fn(),
+      createUploadSlot: vi.fn(),
     },
     weeklyReportMcp: {
-      preview: jest.fn(),
-      execute: jest.fn(),
-      refreshReplayResult: jest.fn(),
+      preview: vi.fn(),
+      execute: vi.fn(),
+      refreshReplayResult: vi.fn(),
     },
   };
 }

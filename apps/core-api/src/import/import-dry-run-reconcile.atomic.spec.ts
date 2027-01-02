@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ImportEntityType } from '@prisma/client';
 import { computeImportDryRunReconcileUnits } from './import-dry-run-reconcile.units.js';
 import { importDryRunReconcileProgress } from './import-job.worker-state.js';
@@ -37,7 +38,7 @@ describe('atomic reconcile units', () => {
   it('a far-apart duplicate yields one unit with two row numbers', async () => {
     const prisma = {
       importJobRow: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { row_no: 1, external_id: 'dup', normalized_json: {} },
           { row_no: 21_000, external_id: 'dup', normalized_json: {} },
         ]),
@@ -56,7 +57,7 @@ describe('atomic reconcile units', () => {
   it('does not merge unrelated cross-batch keys into one replan set', async () => {
     const prisma = {
       importJobRow: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { row_no: 1, external_id: 'far', normalized_json: {} },
           { row_no: 100, external_id: 'mid', normalized_json: {} },
           { row_no: 600, external_id: 'mid', normalized_json: {} },
@@ -85,7 +86,7 @@ describe('atomic reconcile units', () => {
       { row_no: 21_000, external_id: 'x', normalized_json: {} },
     ];
     const prisma = {
-      importJobRow: { findMany: jest.fn().mockResolvedValue(rows) },
+      importJobRow: { findMany: vi.fn().mockResolvedValue(rows) },
     };
     const units = await computeImportDryRunReconcileUnits(prisma as never, {
       tenantId: 't',

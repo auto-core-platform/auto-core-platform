@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { resolveInventoryCountName } from './inventory-count-default-name.js';
 
 describe('resolveInventoryCountName (AUT-2561)', () => {

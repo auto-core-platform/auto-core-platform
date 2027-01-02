@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
@@ -15,54 +16,54 @@ import { AuditService } from '../audit/audit.service.js';
 describe('VendorService', () => {
   let service: VendorService;
 
-  const mockResolver = { resolve: jest.fn() };
+  const mockResolver = { resolve: vi.fn() };
 
-  const mockAudit = { recordTenantMutation: jest.fn() };
+  const mockAudit = { recordTenantMutation: vi.fn() };
 
   const mockPrisma = {
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
     vendorBankConfirmation: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     vendor: {
-      create: jest.fn(),
-      findUnique: jest.fn(),
-      findMany: jest.fn(),
-      count: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      deleteMany: jest.fn(),
+      create: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     brand: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     vendorArticle: {
-      findMany: jest.fn(),
-      count: jest.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
     },
     auditLog: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
     },
     tenantMember: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     purchaseOrder: {
-      count: jest.fn(),
-      findMany: jest.fn(),
+      count: vi.fn(),
+      findMany: vi.fn(),
     },
     purchaseInvoice: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     vehiclePurchase: {
-      count: jest.fn(),
+      count: vi.fn(),
     },
     vehicleOrder: {
-      count: jest.fn().mockResolvedValue(0),
+      count: vi.fn().mockResolvedValue(0),
     },
     vendorCreditNote: {
-      count: jest.fn().mockResolvedValue(0),
+      count: vi.fn().mockResolvedValue(0),
     },
   };
 
@@ -75,8 +76,8 @@ describe('VendorService', () => {
         {
           provide: TenantContextService,
           useValue: {
-            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-            getAuthenticatedUser: jest
+            getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: vi
               .fn()
               .mockReturnValue({ userId: 'uid-1', tenantId: 'tenant-1' }),
           },
@@ -85,7 +86,7 @@ describe('VendorService', () => {
         {
           provide: SiteContextService,
           useValue: {
-            listAuthorizedSiteIds: jest
+            listAuthorizedSiteIds: vi
               .fn()
               .mockResolvedValue(['site-1', 'site-2']),
           },
@@ -94,7 +95,7 @@ describe('VendorService', () => {
     }).compile();
 
     service = module.get<VendorService>(VendorService);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPrisma.$transaction.mockImplementation(
       (work: (tx: unknown) => unknown) => work(mockPrisma),
     );
@@ -777,7 +778,7 @@ describe('VendorService', () => {
       });
       expect(
         mockPrisma.vendor.update.mock.calls.map(
-          (call: [{ data: { default_cost_type?: string | null } }]) =>
+          (call: { data: { default_cost_type?: string | null } }[]) =>
             call[0].data.default_cost_type,
         ),
       ).toEqual(['RENT', null]);

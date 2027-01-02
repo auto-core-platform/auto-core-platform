@@ -1,26 +1,27 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { WeeklyReportPdfService } from './weekly-report-pdf.service.js';
 
 describe('WeeklyReportPdfService', () => {
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
   };
   const siteContext = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    getSiteId: vi.fn().mockResolvedValue('site-1'),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   };
   const prisma = {
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'site-1',
         timezone: 'Europe/Vienna',
       }),
     },
   };
   const data = {
-    load: jest.fn().mockResolvedValue({
+    load: vi.fn().mockResolvedValue({
       period: {
         from: '2026-10-12',
         to: '2026-10-18',
@@ -56,26 +57,26 @@ describe('WeeklyReportPdfService', () => {
     }),
   };
   const renderer = {
-    render: jest
+    render: vi
       .fn()
       .mockResolvedValue(Buffer.from('%PDF-1.4\n1 0 obj\n/Type /Page\n')),
   };
   const storage = {
-    deleteExpiredEphemeralWeeklyReports: jest.fn().mockResolvedValue(0),
-    uploadEphemeralWeeklyReportPdf: jest
+    deleteExpiredEphemeralWeeklyReports: vi.fn().mockResolvedValue(0),
+    uploadEphemeralWeeklyReportPdf: vi
       .fn()
       .mockResolvedValue({ bucket: 'pdf-bucket', key: 'ephemeral/k.pdf' }),
-    createSignedReadUrl: jest.fn().mockResolvedValue({
+    createSignedReadUrl: vi.fn().mockResolvedValue({
       url: 'https://storage.example/report.pdf',
       expiresAt: new Date('2026-10-17T13:00:00.000Z'),
     }),
   };
-  const rateLimit = { assertAllowed: jest.fn().mockResolvedValue(undefined) };
+  const rateLimit = { assertAllowed: vi.fn().mockResolvedValue(undefined) };
 
   let service: WeeklyReportPdfService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service = new WeeklyReportPdfService(
       prisma as never,
       tenantContext as never,

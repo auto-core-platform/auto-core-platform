@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { evaluateRecordedTyreSet } from './tyre-set-recorded-evaluation.js';
 
 const ASOF = new Date('2026-06-01T00:00:00Z');
@@ -5,9 +6,9 @@ const SCOPE = { tenantId: 't1', siteId: 's1' };
 
 function prismaFor(country: string, overrides: unknown = {}) {
   return {
-    legalEntity: { findFirst: jest.fn().mockResolvedValue({ country_iso: country }) },
+    legalEntity: { findFirst: vi.fn().mockResolvedValue({ country_iso: country }) },
     tyreStorageSettings: {
-      findFirst: jest.fn().mockResolvedValue({ recommendation_overrides: overrides }),
+      findFirst: vi.fn().mockResolvedValue({ recommendation_overrides: overrides }),
     },
   } as never;
 }

@@ -1,8 +1,9 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { deleteCommandReplays } from './workshop-command-session-cleanup.js';
 
 function createClient() {
-  const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+  const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
   const client = {
     workshopCommandSession: { deleteMany },
   } as unknown as Prisma.TransactionClient;

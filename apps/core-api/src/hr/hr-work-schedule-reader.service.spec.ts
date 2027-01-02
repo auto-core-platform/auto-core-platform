@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -9,33 +10,33 @@ import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 describe('HrWorkScheduleReader', () => {
   let prisma: {
-    employee: { findFirst: jest.Mock };
-    employeeWorkSchedule: { findMany: jest.Mock; findFirst: jest.Mock };
+    employee: { findFirst: Mock };
+    employeeWorkSchedule: { findMany: Mock; findFirst: Mock };
   };
-  let settingsService: { readSettings: jest.Mock };
+  let settingsService: { readSettings: Mock };
   let tenantContext: {
-    getTenantId: jest.Mock;
-    getAuthenticatedUser: jest.Mock;
+    getTenantId: Mock;
+    getAuthenticatedUser: Mock;
   };
   let reader: HrWorkScheduleReader;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     prisma = {
       employee: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'employee-1' }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'employee-1' }),
       },
       employeeWorkSchedule: {
-        findMany: jest.fn().mockResolvedValue([]),
-        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     };
     settingsService = {
-      readSettings: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      readSettings: vi.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     };
     tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     reader = new HrWorkScheduleReader(
       prisma as never,

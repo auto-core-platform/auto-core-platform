@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { McpAvailabilityReadService } from './mcp-availability-read.service.js';
@@ -20,17 +21,17 @@ describe('McpToolHandlerService AUT-512 availability reads', () => {
   const context = HANDLER_SPEC_CONTEXT;
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
+  let agentActionLog: { record: Mock };
   let availabilityReads: {
-    listWorkshopSlots: jest.Mock;
-    listAvailableLoaners: jest.Mock;
+    listWorkshopSlots: Mock;
+    listAvailableLoaners: Mock;
   };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     availabilityReads = {
-      listWorkshopSlots: jest.fn().mockResolvedValue({ site_id: SITE_ID }),
-      listAvailableLoaners: jest.fn().mockResolvedValue({ site_id: SITE_ID }),
+      listWorkshopSlots: vi.fn().mockResolvedValue({ site_id: SITE_ID }),
+      listAvailableLoaners: vi.fn().mockResolvedValue({ site_id: SITE_ID }),
     };
     const unused = {} as never;
 

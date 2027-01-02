@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CustomerActivityService } from './customer-activity.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -7,26 +8,26 @@ import type { SiteContextService } from '../../site/site-context.service.js';
 function createMockPrisma() {
   return {
     customer: {
-      findFirst: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-    salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
-    invoice: { findMany: jest.fn().mockResolvedValue([]) },
-    creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-    notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
-    customerConsent: { findMany: jest.fn().mockResolvedValue([]) },
-    vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
-    loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
-    customerNote: { findMany: jest.fn().mockResolvedValue([]) },
-    staffTask: { findMany: jest.fn().mockResolvedValue([]) },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    pickerlContactLog: { findMany: jest.fn().mockResolvedValue([]) },
-    followUpEntry: { findMany: jest.fn().mockResolvedValue([]) },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
-    dunningNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicle: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleParty: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+    salesOrder: { findMany: vi.fn().mockResolvedValue([]) },
+    invoice: { findMany: vi.fn().mockResolvedValue([]) },
+    creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+    notificationOutbox: { findMany: vi.fn().mockResolvedValue([]) },
+    customerConsent: { findMany: vi.fn().mockResolvedValue([]) },
+    vehicleNotice: { findMany: vi.fn().mockResolvedValue([]) },
+    loanerBooking: { findMany: vi.fn().mockResolvedValue([]) },
+    customerNote: { findMany: vi.fn().mockResolvedValue([]) },
+    staffTask: { findMany: vi.fn().mockResolvedValue([]) },
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    pickerlContactLog: { findMany: vi.fn().mockResolvedValue([]) },
+    followUpEntry: { findMany: vi.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: vi.fn().mockResolvedValue(null) },
+    dunningNotice: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 
@@ -35,8 +36,8 @@ function createService(
   role: string | null = 'SALES',
 ) {
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       userId: 'user-1',
       email: 'advisor@example.com',
       tenantId: 'tenant-1',
@@ -45,7 +46,7 @@ function createService(
   } as unknown as TenantContextService;
 
   const siteContext = {
-    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
   } as unknown as SiteContextService;
 
   return new CustomerActivityService(
@@ -596,8 +597,8 @@ describe('CustomerActivityService', () => {
         dunning_enabled: true,
       });
       const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({
+        getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: vi.fn().mockReturnValue({
           userId: 'user-1',
           email: 'acc@example.com',
           tenantId: 'tenant-1',
@@ -605,7 +606,7 @@ describe('CustomerActivityService', () => {
         }),
       } as unknown as TenantContextService;
       const siteContext = {
-        listAuthorizedSiteIds: jest.fn().mockResolvedValue([]),
+        listAuthorizedSiteIds: vi.fn().mockResolvedValue([]),
       } as unknown as SiteContextService;
       const service = new CustomerActivityService(
         prisma as unknown as PrismaService,

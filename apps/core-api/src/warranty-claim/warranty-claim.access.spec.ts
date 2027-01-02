@@ -1,6 +1,6 @@
 import type { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
 import type { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { AuditService } from '../audit/audit.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -9,20 +9,20 @@ import type { SiteContextService } from '../site/site-context.service.js';
 
 // Access is checked before any of these is used. Their real modules (browser, fonts, storage, branding) are
 // heavy to load for every run, so empty stand-ins replace them before the services are imported.
-jest.unstable_mockModule('./warranty-claim-pdf.renderer.js', () => ({
+vi.doMock('./warranty-claim-pdf.renderer.js', () => ({
   WarrantyClaimPdfRenderer: class {},
 }));
-jest.unstable_mockModule(
+vi.doMock(
   '../document-branding/document-branding-asset-storage.js',
   () => ({
     DocumentBrandingAssetStorage: class {},
   }),
 );
-jest.unstable_mockModule('../invoices/invoice-snapshot-v2.helpers.js', () => ({
-  resolveBrandingSnapshot: jest.fn(),
+vi.doMock('../invoices/invoice-snapshot-v2.helpers.js', () => ({
+  resolveBrandingSnapshot: vi.fn(),
 }));
-jest.unstable_mockModule('../invoices/invoice-pdf-branding.helpers.js', () => ({
-  brandRenderInputUnavailable: jest.fn(),
+vi.doMock('../invoices/invoice-pdf-branding.helpers.js', () => ({
+  brandRenderInputUnavailable: vi.fn(),
 }));
 
 const { WarrantyClaimPdfService } =

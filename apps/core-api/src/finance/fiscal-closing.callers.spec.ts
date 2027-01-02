@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Prisma, VehicleLedgerEntryType } from '@prisma/client';
@@ -23,7 +32,7 @@ const DAY = new Date(`${IN_CLOSING}T00:00:00.000Z`);
 /** Thrown by the first write of a booking: the closing month let it through. */
 const BOOKED = 'booked';
 
-type Table = Record<string, jest.Mock>;
+type Table = Record<string, Mock>;
 
 /** December is in closing for company `le-1`; `write` is the first row the booking stores. */
 function database(
@@ -31,35 +40,35 @@ function database(
   rows: Record<string, Table> = {},
   closingUntil = IN_CLOSING,
 ) {
-  const written = jest.fn(() => Promise.reject(new Error(BOOKED)));
+  const written = vi.fn(() => Promise.reject(new Error(BOOKED)));
   const tables: Record<string, Table> = {
     legalEntityFinanceSettings: {
-      findFirst: jest.fn().mockResolvedValue(inClosingUntil(closingUntil)),
+      findFirst: vi.fn().mockResolvedValue(inClosingUntil(closingUntil)),
     },
-    legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
+    legalEntity: { findFirst: vi.fn().mockResolvedValue({ id: 'le-1' }) },
     financeSettings: {
-      findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+      findFirst: vi.fn().mockResolvedValue({ lock_date: null }),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         legal_entity_id: 'le-1',
         legal_entity: { id: 'le-1', country_iso: 'AT' },
       }),
     },
     user: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'u-1' }),
-      findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'u-1' }),
+      findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }),
     },
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
-    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 's-1' }) },
+    tenantMember: { findFirst: vi.fn().mockResolvedValue({ id: 'm-1' }) },
+    siteMembership: { findFirst: vi.fn().mockResolvedValue({ id: 's-1' }) },
     ...rows,
   };
   tables[write[0]] = { ...tables[write[0]], [write[1]]: written };
   const db = {
     ...tables,
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
-    $executeRaw: jest.fn(),
-    $transaction: jest.fn((run: (tx: unknown) => unknown) => run(db)),
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
+    $executeRaw: vi.fn(),
+    $transaction: vi.fn((run: (tx: unknown) => unknown) => run(db)),
   } as Record<string, unknown>;
   return { db, written };
 }
@@ -79,7 +88,7 @@ const none = {} as never;
 
 /** A car bought with an open loan; `payments` are those already made. */
 const carPurchase = (payments: object[]) => ({
-  findMany: jest.fn().mockResolvedValue([
+  findMany: vi.fn().mockResolvedValue([
     {
       id: 'p-1',
       site_id: 'site-1',
@@ -89,10 +98,10 @@ const carPurchase = (payments: object[]) => ({
       payments,
     },
   ]),
-  updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+  updateMany: vi.fn().mockResolvedValue({ count: 1 }),
 });
 
-const payables = (db: object, recordTenantMutation: jest.Mock = jest.fn()) =>
+const payables = (db: object, recordTenantMutation: Mock = vi.fn()) =>
   new VehiclePayableService(
     db as never,
     tenantContext as never,
@@ -130,31 +139,31 @@ const draftCredit = {
 
 const bankRows = (transfer: object): Record<string, Table> => ({
   financeSettings: {
-    findFirst: jest.fn().mockResolvedValue({
+    findFirst: vi.fn().mockResolvedValue({
       lock_date: null,
       bank_reconciliation_enabled: true,
     }),
   },
-  tenantMember: { findFirst: jest.fn().mockResolvedValue({ user_id: 'u-1' }) },
+  tenantMember: { findFirst: vi.fn().mockResolvedValue({ user_id: 'u-1' }) },
   siteMembership: {
-    findMany: jest
+    findMany: vi
       .fn()
       .mockResolvedValue([
         { site_id: 'site-1', site: { legal_entity_id: 'le-1' } },
       ]),
   },
-  bankTransaction: { findFirst: jest.fn().mockResolvedValue(transfer) },
-  payment: { findMany: jest.fn().mockResolvedValue([]) },
-  invoice: { findMany: jest.fn().mockResolvedValue([]) },
+  bankTransaction: { findFirst: vi.fn().mockResolvedValue(transfer) },
+  payment: { findMany: vi.fn().mockResolvedValue([]) },
+  invoice: { findMany: vi.fn().mockResolvedValue([]) },
 });
 
 /** The bank service over the two services that write the payments of supplier bills. */
-const bank = (db: object, written: jest.Mock) =>
+const bank = (db: object, written: Mock) =>
   new BankAllocationService(
     db as never,
     tenantContext as never,
     {
-      allocations: jest.fn().mockResolvedValue([]),
+      allocations: vi.fn().mockResolvedValue([]),
       confirm: written,
       reverse: written,
     } as never,
@@ -182,7 +191,7 @@ type Caller = {
   write: [string, string];
   rows?: Record<string, Table>;
   closingUntil?: string;
-  book: (db: object, written: jest.Mock) => Promise<unknown>;
+  book: (db: object, written: Mock) => Promise<unknown>;
   code?: string;
 };
 
@@ -192,11 +201,11 @@ const callers: Caller[] = [
     write: ['creditNote', 'updateMany'],
     rows: {
       creditNote: {
-        findFirst: jest.fn().mockResolvedValue(draftCredit),
-        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(draftCredit),
+        findMany: vi.fn().mockResolvedValue([]),
       },
       invoice: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'inv-1',
           items: [],
           snapshot: { ...issuedSnapshot, date: '2026-12-01' },
@@ -217,10 +226,10 @@ const callers: Caller[] = [
     name: 'bank transfer of a customer for several invoices',
     write: ['payment', 'create'],
     rows: {
-      customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
-      payment: { findFirst: jest.fn().mockResolvedValue(null) },
+      customer: { findFirst: vi.fn().mockResolvedValue({ id: 'c-1' }) },
+      payment: { findFirst: vi.fn().mockResolvedValue(null) },
       invoice: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'inv-1',
             date_day: new Date('2026-12-01'),
@@ -228,7 +237,7 @@ const callers: Caller[] = [
           },
         ]),
         // The first read of the booking itself.
-        findFirst: jest.fn(() => Promise.reject(new Error(BOOKED))),
+        findFirst: vi.fn(() => Promise.reject(new Error(BOOKED))),
       },
     },
     book: (db) =>
@@ -257,7 +266,7 @@ const callers: Caller[] = [
     rows: {
       vehiclePurchase: carPurchase([{ id: 'pay-1', paid_at: DAY }]),
       vehiclePurchasePayment: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     },
     book: (db, written) =>
@@ -267,7 +276,7 @@ const callers: Caller[] = [
     name: 'vehicle cost',
     write: ['vehicleLedgerEntry', 'create'],
     rows: {
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
+      vehicle: { findFirst: vi.fn().mockResolvedValue({ id: 'v-1' }) },
     },
     book: (db) =>
       new VehicleLedgerService(
@@ -339,14 +348,14 @@ const callers: Caller[] = [
     closingUntil: '2027-01-10',
     rows: {
       customerAdvance: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           legal_entity_id: 'le-1',
           remaining_amount: new Prisma.Decimal(5),
         }),
       },
       siteMembership: {
-        findFirst: jest.fn().mockResolvedValue({ id: 's-1' }),
-        findMany: jest.fn().mockResolvedValue([{ site_id: 'site-1' }]),
+        findFirst: vi.fn().mockResolvedValue({ id: 's-1' }),
+        findMany: vi.fn().mockResolvedValue([{ site_id: 'site-1' }]),
       },
     },
     book: (db) =>
@@ -359,10 +368,10 @@ const callers: Caller[] = [
 
 describe('bookings into a month in closing (AUT-4900)', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: NOW });
+    vi.useFakeTimers({ now: NOW });
   });
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it.each(callers)(

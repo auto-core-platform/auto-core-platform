@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { Prisma, ShopSuppliesBase } from '@prisma/client';
 import {
   buildWorkshopEstimateLines,

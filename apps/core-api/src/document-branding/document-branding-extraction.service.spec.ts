@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DocumentBrandExtractionState, Prisma } from '@prisma/client';
@@ -8,34 +9,34 @@ import { DocumentBrandingExtractionService } from './document-branding-extractio
 
 describe('DocumentBrandingExtractionService', () => {
   const provider: DocumentBrandingExtractionProvider & {
-    isAvailable: jest.Mock;
-    getMetadata: jest.Mock;
-    extract: jest.Mock;
+    isAvailable: Mock;
+    getMetadata: Mock;
+    extract: Mock;
   } = {
-    isAvailable: jest.fn().mockReturnValue(false),
-    getMetadata: jest.fn().mockReturnValue({ providerId: 'disabled', modelId: 'none' }),
-    extract: jest.fn(),
+    isAvailable: vi.fn().mockReturnValue(false),
+    getMetadata: vi.fn().mockReturnValue({ providerId: 'disabled', modelId: 'none' }),
+    extract: vi.fn(),
   };
   const prisma = {
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'entity-1', is_active: true }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'entity-1', is_active: true }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: 'user-1' }) },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'membership-1' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'membership-1' }),
     },
     documentBrandAsset: {
-      findFirst: jest.fn().mockResolvedValue({
+      findFirst: vi.fn().mockResolvedValue({
         id: 'source-1',
         state: 'READY',
         expires_at: new Date(Date.now() + 60_000),
       }),
     },
-    documentBrandExtraction: { findFirst: jest.fn() },
+    documentBrandExtraction: { findFirst: vi.fn() },
   } as unknown as PrismaService;
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: jest
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: vi
       .fn()
       .mockReturnValue({ role: 'OWNER', userId: 'firebase-user-1' }),
   } as unknown as TenantContextService;
@@ -43,8 +44,8 @@ describe('DocumentBrandingExtractionService', () => {
   let service: DocumentBrandingExtractionService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.mocked(provider.isAvailable).mockReturnValue(false);
+    vi.clearAllMocks();
+    vi.mocked(provider.isAvailable).mockReturnValue(false);
     service = new DocumentBrandingExtractionService(
       prisma,
       tenantContext,
@@ -65,7 +66,7 @@ describe('DocumentBrandingExtractionService', () => {
   });
 
   it('leaves dispatch markers empty until the queued extraction is enqueued', async () => {
-    jest.mocked(provider.isAvailable).mockReturnValue(true);
+    vi.mocked(provider.isAvailable).mockReturnValue(true);
     const queuedExtraction = {
       id: 'extraction-1',
       state: 'QUEUED',
@@ -78,37 +79,37 @@ describe('DocumentBrandingExtractionService', () => {
       expires_at: null,
       failure_code: null,
     };
-    const createExtraction = jest.fn().mockResolvedValue(queuedExtraction);
+    const createExtraction = vi.fn().mockResolvedValue(queuedExtraction);
     const transaction = {
-      legalEntity: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      legalEntity: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       documentBrandAsset: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'source-1',
           state: 'READY',
           expires_at: new Date(Date.now() + 60_000),
         }),
       },
       documentBrandExtraction: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
         create: createExtraction,
       },
       documentBrandProfile: {
-        findFirst: jest.fn().mockResolvedValue({ revision: 0 }),
+        findFirst: vi.fn().mockResolvedValue({ revision: 0 }),
       },
-      documentBrandQuotaLock: { upsert: jest.fn() },
+      documentBrandQuotaLock: { upsert: vi.fn() },
       documentBrandQuotaEvent: {
-        deleteMany: jest.fn(),
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn(),
+        deleteMany: vi.fn(),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn(),
       },
     };
     const prismaWithTransaction = prisma as unknown as {
-      $transaction: jest.Mock;
+      $transaction: Mock;
     };
-    prismaWithTransaction.$transaction = jest.fn((callback) =>
+    prismaWithTransaction.$transaction = vi.fn((callback) =>
       callback(transaction),
     );
-    const tasks = { enqueue: jest.fn().mockRejectedValue(new Error('offline')) };
+    const tasks = { enqueue: vi.fn().mockRejectedValue(new Error('offline')) };
     service = new DocumentBrandingExtractionService(
       prisma,
       tenantContext,
@@ -146,13 +147,13 @@ describe('DocumentBrandingExtractionService', () => {
     const uniqueError = makeUniqueConstraintError(
       'document_brand_extractions_idempotency_key',
     );
-    const transaction = jest.fn().mockRejectedValue(uniqueError);
-    (prisma as unknown as { $transaction: jest.Mock }).$transaction = transaction;
-    jest.mocked(prisma.documentBrandExtraction.findFirst).mockResolvedValueOnce(
+    const transaction = vi.fn().mockRejectedValue(uniqueError);
+    (prisma as unknown as { $transaction: Mock }).$transaction = transaction;
+    vi.mocked(prisma.documentBrandExtraction.findFirst).mockResolvedValueOnce(
       extraction,
     );
-    jest.mocked(provider.isAvailable).mockReturnValue(true);
-    const tasks = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    vi.mocked(provider.isAvailable).mockReturnValue(true);
+    const tasks = { enqueue: vi.fn().mockResolvedValue(undefined) };
     service = new DocumentBrandingExtractionService(
       prisma,
       tenantContext,
@@ -182,13 +183,13 @@ describe('DocumentBrandingExtractionService', () => {
     const uniqueError = makeUniqueConstraintError(
       'document_brand_extractions_idempotency_key',
     );
-    (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
+    (prisma as unknown as { $transaction: Mock }).$transaction = vi
       .fn()
       .mockRejectedValue(uniqueError);
-    jest.mocked(prisma.documentBrandExtraction.findFirst).mockResolvedValueOnce(
+    vi.mocked(prisma.documentBrandExtraction.findFirst).mockResolvedValueOnce(
       makeExtraction({ request_hash: 'different-request-hash' }),
     );
-    jest.mocked(provider.isAvailable).mockReturnValue(true);
+    vi.mocked(provider.isAvailable).mockReturnValue(true);
 
     await expect(
       service.create(
@@ -202,12 +203,12 @@ describe('DocumentBrandingExtractionService', () => {
   });
 
   it('maps the active extraction unique index collision to busy', async () => {
-    (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
+    (prisma as unknown as { $transaction: Mock }).$transaction = vi
       .fn()
       .mockRejectedValue(
         makeUniqueConstraintError('document_brand_extractions_one_active_per_entity'),
       );
-    jest.mocked(provider.isAvailable).mockReturnValue(true);
+    vi.mocked(provider.isAvailable).mockReturnValue(true);
 
     await expect(
       service.create(
@@ -222,10 +223,10 @@ describe('DocumentBrandingExtractionService', () => {
 
   it('rethrows an unrelated unique index error unchanged', async () => {
     const unrelatedError = makeUniqueConstraintError('unrelated_unique_index');
-    (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
+    (prisma as unknown as { $transaction: Mock }).$transaction = vi
       .fn()
       .mockRejectedValue(unrelatedError);
-    jest.mocked(provider.isAvailable).mockReturnValue(true);
+    vi.mocked(provider.isAvailable).mockReturnValue(true);
 
     await expect(
       service.create(
@@ -244,16 +245,16 @@ describe('DocumentBrandingExtractionService', () => {
       state,
       request_hash: createHash('sha256').update(JSON.stringify(dto)).digest('hex'),
     });
-    (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
+    (prisma as unknown as { $transaction: Mock }).$transaction = vi
       .fn()
       .mockRejectedValue(
         makeUniqueConstraintError('document_brand_extractions_idempotency_key'),
       );
-    jest.mocked(prisma.documentBrandExtraction.findFirst).mockResolvedValueOnce(
+    vi.mocked(prisma.documentBrandExtraction.findFirst).mockResolvedValueOnce(
       extraction,
     );
-    jest.mocked(provider.isAvailable).mockReturnValue(true);
-    const tasks = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    vi.mocked(provider.isAvailable).mockReturnValue(true);
+    const tasks = { enqueue: vi.fn().mockResolvedValue(undefined) };
     service = new DocumentBrandingExtractionService(
       prisma,
       tenantContext,

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PublicRateLimitStore } from './public-rate-limit.store.js';
 
 describe('PublicRateLimitStore', () => {
@@ -7,17 +8,17 @@ describe('PublicRateLimitStore', () => {
 
     const systemPrisma = {
       publicRateLimitCounter: {
-        updateMany: jest.fn(async () => {
+        updateMany: vi.fn(async () => {
           if (count >= 1) {
             return { count: 0 };
           }
           count += 1;
           return { count: 1 };
         }),
-        findUnique: jest.fn(async () =>
+        findUnique: vi.fn(async () =>
           count > 0 ? { count, expires_at: future } : null,
         ),
-        create: jest.fn(async () => {
+        create: vi.fn(async () => {
           count = 1;
         }),
       },

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { loadSeedMasterCopy } from '../src/prisma/fixtures/seed-master-copy.js';
 
 describe('seed-landing-demo-tenant master copy', () => {

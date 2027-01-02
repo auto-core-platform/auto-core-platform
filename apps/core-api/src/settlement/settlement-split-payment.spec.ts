@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceStatus, PaymentStatus, Prisma } from '@prisma/client';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
@@ -17,12 +18,12 @@ const params = {
 };
 
 function txWith(invoice: Record<string, unknown>) {
-  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const tx = {
-    fiscalReceipt: { update: jest.fn() },
-    payment: { update: jest.fn() },
+    fiscalReceipt: { update: vi.fn() },
+    payment: { update: vi.fn() },
     invoice: {
-      findFirstOrThrow: jest.fn().mockResolvedValue(invoice),
+      findFirstOrThrow: vi.fn().mockResolvedValue(invoice),
       updateMany,
     },
   } as unknown as Prisma.TransactionClient;

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -20,54 +21,54 @@ import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 describe('HrController', () => {
   let controller: HrController;
   let attendanceService: {
-    getMeProfile: jest.Mock;
-    getMyClock: jest.Mock;
-    getEmployeeClock: jest.Mock;
-    punchMe: jest.Mock;
-    getAttendance: jest.Mock;
-    punchEmployee: jest.Mock;
+    getMeProfile: Mock;
+    getMyClock: Mock;
+    getEmployeeClock: Mock;
+    punchMe: Mock;
+    getAttendance: Mock;
+    punchEmployee: Mock;
   };
-  let correctionService: { cancel: jest.Mock; correct: jest.Mock };
+  let correctionService: { cancel: Mock; correct: Mock };
   let leaveService: {
-    getMyLeave: jest.Mock;
-    createMyLeave: jest.Mock;
-    createEmployeeLeave: jest.Mock;
-    cancelLeave: jest.Mock;
-    listTeamLeave: jest.Mock;
-    updateLeave: jest.Mock;
-    patchLeaveBalance: jest.Mock;
-    previewLeave: jest.Mock;
+    getMyLeave: Mock;
+    createMyLeave: Mock;
+    createEmployeeLeave: Mock;
+    cancelLeave: Mock;
+    listTeamLeave: Mock;
+    updateLeave: Mock;
+    patchLeaveBalance: Mock;
+    previewLeave: Mock;
   };
   let workScheduleService: {
-    findForEmployee: jest.Mock;
-    createForEmployee: jest.Mock;
-    updateForEmployee: jest.Mock;
+    findForEmployee: Mock;
+    createForEmployee: Mock;
+    updateForEmployee: Mock;
   };
 
   beforeEach(async () => {
     attendanceService = {
-      getMeProfile: jest.fn(),
-      getMyClock: jest.fn(),
-      getEmployeeClock: jest.fn(),
-      punchMe: jest.fn(),
-      getAttendance: jest.fn(),
-      punchEmployee: jest.fn(),
+      getMeProfile: vi.fn(),
+      getMyClock: vi.fn(),
+      getEmployeeClock: vi.fn(),
+      punchMe: vi.fn(),
+      getAttendance: vi.fn(),
+      punchEmployee: vi.fn(),
     };
-    correctionService = { cancel: jest.fn(), correct: jest.fn() };
+    correctionService = { cancel: vi.fn(), correct: vi.fn() };
     leaveService = {
-      getMyLeave: jest.fn(),
-      createMyLeave: jest.fn(),
-      createEmployeeLeave: jest.fn(),
-      cancelLeave: jest.fn(),
-      listTeamLeave: jest.fn(),
-      updateLeave: jest.fn(),
-      patchLeaveBalance: jest.fn(),
-      previewLeave: jest.fn(),
+      getMyLeave: vi.fn(),
+      createMyLeave: vi.fn(),
+      createEmployeeLeave: vi.fn(),
+      cancelLeave: vi.fn(),
+      listTeamLeave: vi.fn(),
+      updateLeave: vi.fn(),
+      patchLeaveBalance: vi.fn(),
+      previewLeave: vi.fn(),
     };
     workScheduleService = {
-      findForEmployee: jest.fn(),
-      createForEmployee: jest.fn(),
-      updateForEmployee: jest.fn(),
+      findForEmployee: vi.fn(),
+      createForEmployee: vi.fn(),
+      updateForEmployee: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -78,7 +79,7 @@ describe('HrController', () => {
         { provide: HrAttendanceRequestService, useValue: {} },
         {
           provide: HrAttendanceShiftService,
-          useValue: { createShift: jest.fn() },
+          useValue: { createShift: vi.fn() },
         },
         { provide: HrLeaveService, useValue: leaveService },
         { provide: HrLeaveSickService, useValue: {} },

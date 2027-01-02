@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 
@@ -74,39 +74,39 @@ function buildService(
 ) {
   const tx = {
     legalEntity: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<unknown>>()
         .mockResolvedValue({ id: 'le-1' }),
     },
     customer: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue({
         contact_email_ok: true,
         legacy_restricted_at: null,
         custom_fields: null,
       }),
     },
     customerCommunicationState: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue(null),
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue(null),
     },
     customerConsent: {
-      findMany: jest
+      findMany: vi
         .fn<(args: { where: { customer_id: string } }) => Promise<unknown[]>>()
         .mockImplementation(async ({ where }) =>
           where.customer_id === 'c-no-consent' ? [] : [SOFT_OPT_IN_EVENT],
         ),
     },
     tyreSet: {
-      updateMany: jest
+      updateMany: vi
         .fn<(args: object) => Promise<unknown>>()
         .mockResolvedValue({ count: 1 }),
     },
   };
   const prisma = {
-    $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<unknown>) =>
+    $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) =>
       fn(tx),
     ),
     tyreSet: {
-      findMany: jest
+      findMany: vi
         .fn<
           (args: {
             where: { swap_reminded_at?: unknown };
@@ -123,34 +123,34 @@ function buildService(
         ),
     },
     workshopOrder: {
-      findMany: jest
+      findMany: vi
         .fn<(args: object) => Promise<unknown[]>>()
         .mockResolvedValue(options.orders ?? []),
     },
     site: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue({
         legal_entity: { id: 'le-1', name: 'Autohaus Test' },
       }),
     },
     tenant: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue({
         online_booking_enabled: options.booking ?? true,
         default_locale: 'de',
       }),
     },
     workshopOnlineBookingSettings: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<unknown>>()
         .mockResolvedValue({ public_slug: 'shop-ab12' }),
     },
     workshopAppointmentType: {
-      findFirst: jest
+      findFirst: vi
         .fn<() => Promise<unknown>>()
         .mockResolvedValue({ id: 'type-tyre' }),
     },
   };
   const outbox = {
-    enqueueInTx: jest
+    enqueueInTx: vi
       .fn<
         (
           t: unknown,
@@ -169,18 +169,18 @@ function buildService(
       ),
   };
   const wakeUps = {
-    enqueueWakeUp: jest
+    enqueueWakeUp: vi
       .fn<(args: object) => Promise<void>>()
       .mockResolvedValue(),
   };
   const clock = new TyreStorageClock();
   clock.setOverride(NOW);
   const tenantContext = {
-    getTenantId: jest.fn<() => Promise<string>>().mockResolvedValue(TENANT),
-    getAuthenticatedUser: jest.fn(() => ({ role: options.role ?? 'SALES' })),
+    getTenantId: vi.fn<() => Promise<string>>().mockResolvedValue(TENANT),
+    getAuthenticatedUser: vi.fn(() => ({ role: options.role ?? 'SALES' })),
   };
   const siteContext = {
-    getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE),
+    getSiteId: vi.fn<() => Promise<string>>().mockResolvedValue(SITE),
   };
   const service = new TyreSwapReminderService(
     prisma as never,

@@ -1,11 +1,11 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { containedNovaPatch } from './vehicle-nova-status.helpers.js';
 
 const dbWithSiteIn = (country_iso: string) =>
   ({
     site: {
-      findFirst: jest.fn(async () => ({ legal_entity: { country_iso } })),
+      findFirst: vi.fn(async () => ({ legal_entity: { country_iso } })),
     },
   }) as never;
 

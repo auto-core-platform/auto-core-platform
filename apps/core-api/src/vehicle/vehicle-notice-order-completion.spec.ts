@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { VehicleNoticeStatus } from '@prisma/client';
 import { ConflictException } from '@nestjs/common';
 import {
@@ -29,14 +30,14 @@ function buildTx(
 ) {
   return {
     vehicleNotice: {
-      findMany: jest.fn().mockResolvedValue(planned),
-      updateMany: jest.fn().mockResolvedValue({ count }),
+      findMany: vi.fn().mockResolvedValue(planned),
+      updateMany: vi.fn().mockResolvedValue({ count }),
     },
     workshopTask: {
-      findMany: jest.fn().mockResolvedValue(tasks),
-      findFirst: jest.fn().mockResolvedValue(tasks[0] ?? null),
+      findMany: vi.fn().mockResolvedValue(tasks),
+      findFirst: vi.fn().mockResolvedValue(tasks[0] ?? null),
     },
-    auditLog: { create: jest.fn() },
+    auditLog: { create: vi.fn() },
   };
 }
 

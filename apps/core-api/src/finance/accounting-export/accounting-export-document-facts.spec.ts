@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readSnapshotDocumentFacts } from './accounting-export-document-facts.js';
 
 describe('readSnapshotDocumentFacts', () => {

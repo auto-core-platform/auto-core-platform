@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -84,14 +84,14 @@ describe('auditAnchorKey / createAuditAnchorStore', () => {
 });
 
 const resolves = (value?: unknown) =>
-  jest.fn<() => Promise<unknown>>().mockResolvedValue(value);
+  vi.fn<() => Promise<unknown>>().mockResolvedValue(value);
 const rejects = (error: unknown) =>
-  jest.fn<() => Promise<unknown>>().mockRejectedValue(error);
+  vi.fn<() => Promise<unknown>>().mockRejectedValue(error);
 
 describe('GcsAuditAnchorStore (AUT-2668)', () => {
-  const build = (save: unknown, getFiles: unknown = jest.fn()) => {
-    const file = jest.fn((_key: string) => ({ save }));
-    const bucket = jest.fn((_name: string) => ({ file, getFiles }));
+  const build = (save: unknown, getFiles: unknown = vi.fn()) => {
+    const file = vi.fn((_key: string) => ({ save }));
+    const bucket = vi.fn((_name: string) => ({ file, getFiles }));
     return {
       store: new GcsAuditAnchorStore('anchor-bucket', {
         bucket,
@@ -138,7 +138,7 @@ describe('GcsAuditAnchorStore (AUT-2668)', () => {
   it('reads the newest anchor: lists the tenant prefix with maxResults 1 and parses the first file', async () => {
     const download = resolves([Buffer.from(JSON.stringify(anchor(9, 'h9')))]);
     const getFiles = resolves([[{ download }]]);
-    const { store } = build(jest.fn(), getFiles);
+    const { store } = build(vi.fn(), getFiles);
 
     await expect(store.latest('tenant-1')).resolves.toEqual(anchor(9, 'h9'));
     expect(getFiles).toHaveBeenCalledWith({
@@ -148,7 +148,7 @@ describe('GcsAuditAnchorStore (AUT-2668)', () => {
   });
 
   it('returns null when the tenant has no anchor', async () => {
-    const { store } = build(jest.fn(), resolves([[]]));
+    const { store } = build(vi.fn(), resolves([[]]));
 
     await expect(store.latest('tenant-1')).resolves.toBeNull();
   });

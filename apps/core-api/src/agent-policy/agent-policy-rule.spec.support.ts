@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { AgentPolicyTier } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -30,19 +31,19 @@ export function ruleRow(overrides: Record<string, unknown> = {}) {
 export function buildRuleDeps() {
   const prisma = {
     agentPolicyRule: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
   };
   const systemPrisma = {
     agentPolicyRule: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
   const auditService = {
-    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    recordTenantMutation: vi.fn().mockResolvedValue(undefined),
   };
   const deps = {
     prisma: prisma as unknown as PrismaService,

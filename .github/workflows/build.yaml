@@ -581,25 +581,6 @@ jobs:
         if: steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
 
-      # Main saves one cache per shard. A pull request has other shards, so each one needs the files of both.
-      - name: Restore Jest cache (main shard 1)
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/core-api/.jest-cache
-          key: jest-unit-${{ runner.os }}-${{ runner.arch }}-shard1-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-${{ github.run_id }}
-          restore-keys: |
-            jest-unit-${{ runner.os }}-${{ runner.arch }}-shard1-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-
-            jest-unit-${{ runner.os }}-${{ runner.arch }}-shard1-
-
-      - name: Restore Jest cache (main shard 2)
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/core-api/.jest-cache
-          key: jest-unit-${{ runner.os }}-${{ runner.arch }}-shard2-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-${{ github.run_id }}
-          restore-keys: |
-            jest-unit-${{ runner.os }}-${{ runner.arch }}-shard2-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-
-            jest-unit-${{ runner.os }}-${{ runner.arch }}-shard2-
-
       - name: Restore KoSIT validator JAR
         # einvoice-kosit-validator.spec.ts downloads the JAR from Maven Central when it is missing. The helper
         # test/support/kosit-validator.ts checks the SHA-256 before every use, also for a restored file.
@@ -610,28 +591,17 @@ jobs:
 
       - name: Run unit tests in parallel
         # No Postgres service: no unit spec opens a database connection.
-        # A worker keeps memory of every file it ran. With two shards four of them outgrew the 16 GB runner, which then died
-        # or froze without a failing test. Above the limit Jest starts a fresh worker before the next file (AUT-4754).
+        # Workers, memory limits and the retry: apps/core-api/vitest.config.ts.
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/auto_core_test
-          NODE_OPTIONS: --max-old-space-size=8192
-        run: npm test --workspace=core-api -- --ci --maxWorkers=4 --workerIdleMemoryLimit=2GB --cacheDirectory .jest-cache --shard=${{ matrix.shard }}/${{ strategy.job-total }} --testPathIgnorePatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
+        run: npm test --workspace=core-api -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --exclude='**/document-branding-{pdf-parser,extraction-image-processor}.spec.ts'
 
       - name: Run timing-sensitive unit tests serially
         if: matrix.shard == 1
         # Sharp/PDF rasterization specs exceed their 5 s budget when they share CPU with parallel workers.
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/auto_core_test
-          NODE_OPTIONS: --max-old-space-size=8192
-        run: npm test --workspace=core-api -- --ci --runInBand --cacheDirectory .jest-cache --testPathPatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
-
-      - name: Save Jest cache
-        # Not on a pull request or in the queue: hardly any other run could read that cache, and it would push out the shared ones.
-        if: github.event_name == 'push' || inputs.shard_plan == 'workflow_dispatch'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/core-api/.jest-cache
-          key: jest-unit-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-${{ github.run_id }}
+        run: npm test --workspace=core-api -- --maxWorkers=1 src/document-branding/document-branding-pdf-parser.spec.ts src/document-branding/document-branding-extraction-image-processor.spec.ts
 
   backend-e2e:
     name: Backend E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
@@ -723,7 +693,7 @@ jobs:
           npm run test:e2e:ci --workspace=core-api -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Save Jest E2E cache
-        # See the unit test job.
+        # Not on a pull request or in the queue: hardly any other run could read that cache, and it would push out the shared ones.
         if: github.event_name == 'push' || inputs.shard_plan == 'workflow_dispatch'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

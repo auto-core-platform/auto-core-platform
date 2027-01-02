@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { McpReportReadService } from './mcp-report-read.service.js';
@@ -26,29 +27,29 @@ describe('McpToolHandlerService AUT-461 report reads', () => {
   const context = HANDLER_SPEC_CONTEXT;
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
+  let agentActionLog: { record: Mock };
   let reportReads: {
-    getWorkshopKpiReport: jest.Mock;
-    getRevenueReport: jest.Mock;
-    listPickerlDue: jest.Mock;
-    getNovaPreview: jest.Mock;
+    getWorkshopKpiReport: Mock;
+    getRevenueReport: Mock;
+    listPickerlDue: Mock;
+    getNovaPreview: Mock;
   };
   let stockReads: {
-    vehicleStockAgeReport: jest.Mock;
-    vehicleStockMarginReport: jest.Mock;
+    vehicleStockAgeReport: Mock;
+    vehicleStockMarginReport: Mock;
   };
 
   beforeEach(() => {
     agentActionLog = handlerSpecActionLog();
     reportReads = {
-      getWorkshopKpiReport: jest.fn().mockResolvedValue({ site_id: SITE_ID }),
-      getRevenueReport: jest.fn().mockResolvedValue({ site_id: SITE_ID }),
-      listPickerlDue: jest.fn().mockResolvedValue(EMPTY_RESULT),
-      getNovaPreview: jest.fn().mockResolvedValue({ vehicle_id: VEHICLE_ID }),
+      getWorkshopKpiReport: vi.fn().mockResolvedValue({ site_id: SITE_ID }),
+      getRevenueReport: vi.fn().mockResolvedValue({ site_id: SITE_ID }),
+      listPickerlDue: vi.fn().mockResolvedValue(EMPTY_RESULT),
+      getNovaPreview: vi.fn().mockResolvedValue({ vehicle_id: VEHICLE_ID }),
     };
     stockReads = {
-      vehicleStockAgeReport: jest.fn().mockResolvedValue(EMPTY_RESULT),
-      vehicleStockMarginReport: jest.fn().mockResolvedValue(EMPTY_RESULT),
+      vehicleStockAgeReport: vi.fn().mockResolvedValue(EMPTY_RESULT),
+      vehicleStockMarginReport: vi.fn().mockResolvedValue(EMPTY_RESULT),
     };
     const unused = {} as never;
 

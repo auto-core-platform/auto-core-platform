@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { TyreSetListReadService } from '../tyre-storage/tyre-set-list-read.service.js';
@@ -12,27 +13,27 @@ const VEHICLE_ID = '00000000-0000-4000-8000-0000000000v1';
 
 function buildLists(options: { role?: string } = {}) {
   const tenantContext = {
-    getAuthenticatedUser: jest.fn().mockReturnValue({
+    getAuthenticatedUser: vi.fn().mockReturnValue({
       role: options.role ?? 'SALES',
     }),
   };
   const gewaehrleistungDueList = {
-    list: jest.fn().mockResolvedValue({
+    list: vi.fn().mockResolvedValue({
       data: [],
       meta: { total: 0, page: 1, pageSize: 0, pageCount: 0 },
     }),
   };
   const tyreStorage = {
-    listDueForSwap: jest.fn().mockResolvedValue({ data: [] }),
+    listDueForSwap: vi.fn().mockResolvedValue({ data: [] }),
   };
   const tyreSetListRead = {
-    list: jest.fn().mockResolvedValue({
+    list: vi.fn().mockResolvedValue({
       data: [],
       meta: { total: 0, page: 1, pageSize: 10, pageCount: 0 },
     }),
   };
   const warrantyClaimSiteList = {
-    listAtActiveSite: jest.fn().mockResolvedValue({ rows: [], total: 0 }),
+    listAtActiveSite: vi.fn().mockResolvedValue({ rows: [], total: 0 }),
   };
 
   const service = new McpComplianceReadListsService(

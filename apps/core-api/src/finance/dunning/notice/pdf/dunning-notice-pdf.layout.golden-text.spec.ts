@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DEFAULT_DUNNING_LEVELS } from '../../dunning.constants.js';
 import { documentText } from '../../../../invoices/invoice-pdf.spec.support.js';
 import { buildDunningNoticeDocument } from './dunning-notice-pdf.document.js';

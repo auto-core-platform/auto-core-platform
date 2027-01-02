@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { createWeek } from './hr-work-schedule.spec.support.js';
 import { assertValidScheduleDays } from './hr-work-schedule.validation.js';

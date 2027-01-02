@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { WorkshopKpiReportsService } from './workshop-kpi-reports.service.js';
@@ -12,7 +13,7 @@ const fullWorkWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
 }));
 
 /** The ledger queries run in PostgreSQL: `test/parts-turnover.e2e-spec.ts` covers the figures. */
-const emptyReadDb = () => ({ rows: jest.fn().mockResolvedValue([]) });
+const emptyReadDb = () => ({ rows: vi.fn().mockResolvedValue([]) });
 
 const emptyPartsTurnover = {
   issued_cost: '0.00',
@@ -42,15 +43,15 @@ function serviceForEmployeeSchedules(
   const prisma = {
     // Per-person evaluation turned on (AUT-3975).
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ person_report_enabled_at: new Date() }),
     },
     site: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'site-1', timezone: 'UTC' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'site-1', timezone: 'UTC' }),
     },
     employee: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockImplementation((args: { where?: { is_active?: boolean } }) =>
           Promise.resolve(
@@ -62,28 +63,28 @@ function serviceForEmployeeSchedules(
           ),
         ),
     },
-    employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
+    employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
     employeeWorkSchedule: {
-      findMany: jest.fn().mockResolvedValue(schedules),
+      findMany: vi.fn().mockResolvedValue(schedules),
     },
-    leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
-    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
-    laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
-    invoice: { findMany: jest.fn().mockResolvedValue([]) },
-    creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-    attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-    catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
-    catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
-    workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+    leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
+    workshopHoliday: { findMany: vi.fn().mockResolvedValue([]) },
+    laborEntry: { findMany: vi.fn().mockResolvedValue([]) },
+    invoice: { findMany: vi.fn().mockResolvedValue([]) },
+    creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+    attendanceEvent: { findMany: vi.fn().mockResolvedValue([]) },
+    catalogItemSiteHistory: { findMany: vi.fn().mockResolvedValue([]) },
+    catalogItemMonthlyHistory: { groupBy: vi.fn().mockResolvedValue([]) },
+    workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const readDb = emptyReadDb();
   const service = new WorkshopKpiReportsService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role }),
     } as never,
-    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as never,
+    { listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']) } as never,
     readDb as never,
   );
   return { prisma, readDb, service };
@@ -141,13 +142,13 @@ describe('WorkshopKpiReportsService', () => {
   });
 
   it('rejects a requested site outside the caller authorized sites', async () => {
-    const prisma = { site: { findFirst: jest.fn() } };
+    const prisma = { site: { findFirst: vi.fn() } };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     const siteContext = {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
     const service = new WorkshopKpiReportsService(
       prisma as never,
@@ -180,17 +181,17 @@ describe('WorkshopKpiReportsService', () => {
     }));
     const prisma = {
       tenant: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ person_report_enabled_at: new Date() }),
       },
       site: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ id: 'site-1', timezone: 'UTC' }),
       },
       employee: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'employee-1',
             name: 'Alex Mechanic',
@@ -199,9 +200,9 @@ describe('WorkshopKpiReportsService', () => {
           },
         ]),
       },
-      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
       employeeWorkSchedule: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             employee_id: 'employee-1',
             site_id: 'site-1',
@@ -211,7 +212,7 @@ describe('WorkshopKpiReportsService', () => {
         ]),
       },
       leaveRequest: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             employee_id: 'employee-1',
             start_on: new Date('2026-01-01T00:00:00.000Z'),
@@ -221,7 +222,7 @@ describe('WorkshopKpiReportsService', () => {
         ]),
       },
       workshopHoliday: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             observed_on: new Date('2026-01-02T00:00:00.000Z'),
             repeats_annually: false,
@@ -230,7 +231,7 @@ describe('WorkshopKpiReportsService', () => {
         ]),
       },
       laborEntry: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValueOnce([
             {
@@ -244,7 +245,7 @@ describe('WorkshopKpiReportsService', () => {
           ]),
       },
       invoice: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'invoice-1',
             date: new Date('2026-01-03T10:00:00.000Z'),
@@ -318,18 +319,18 @@ describe('WorkshopKpiReportsService', () => {
           },
         ]),
       },
-      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
-      attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
-      catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
+      creditNote: { findMany: vi.fn().mockResolvedValue([]) },
+      attendanceEvent: { findMany: vi.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: vi.fn().mockResolvedValue([]) },
+      catalogItemSiteHistory: { findMany: vi.fn().mockResolvedValue([]) },
+      catalogItemMonthlyHistory: { groupBy: vi.fn().mockResolvedValue([]) },
     };
     const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     const siteContext = {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
     };
     const service = new WorkshopKpiReportsService(
       prisma as never,
@@ -690,12 +691,12 @@ function openEntry(employeeId: string, startedAt: string) {
 function reportService(fixture: ReportFixture) {
   const prisma = {
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ person_report_enabled_at: new Date() }),
     },
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue(
           fixture.site === undefined
@@ -704,20 +705,20 @@ function reportService(fixture: ReportFixture) {
         ),
     },
     employee: {
-      findMany: jest.fn().mockResolvedValue(fixture.employees ?? []),
+      findMany: vi.fn().mockResolvedValue(fixture.employees ?? []),
     },
-    employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
+    employeeProductivity: { findMany: vi.fn().mockResolvedValue([]) },
     employeeWorkSchedule: {
-      findMany: jest.fn().mockResolvedValue(fixture.schedules ?? []),
+      findMany: vi.fn().mockResolvedValue(fixture.schedules ?? []),
     },
     leaveRequest: {
-      findMany: jest.fn().mockResolvedValue(fixture.leaveRequests ?? []),
+      findMany: vi.fn().mockResolvedValue(fixture.leaveRequests ?? []),
     },
     workshopHoliday: {
-      findMany: jest.fn().mockResolvedValue(fixture.holidays ?? []),
+      findMany: vi.fn().mockResolvedValue(fixture.holidays ?? []),
     },
     laborEntry: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockImplementation((args: { where: { ended_at: unknown } }) =>
           Promise.resolve(
@@ -727,10 +728,10 @@ function reportService(fixture: ReportFixture) {
           ),
         ),
     },
-    invoice: { findMany: jest.fn().mockResolvedValue(fixture.invoices ?? []) },
+    invoice: { findMany: vi.fn().mockResolvedValue(fixture.invoices ?? []) },
     creditNote: {
       // AUT-2954: the second query asks for reversals dated in the period; the fixtures have none.
-      findMany: jest.fn(
+      findMany: vi.fn(
         ({ where }: { where: { date?: unknown; reversal_date?: unknown } }) =>
           Promise.resolve(
             where.reversal_date ? [] : (fixture.creditNotes ?? []),
@@ -738,12 +739,12 @@ function reportService(fixture: ReportFixture) {
       ),
     },
     attendanceEvent: {
-      findMany: jest.fn().mockResolvedValue(fixture.attendanceEvents ?? []),
+      findMany: vi.fn().mockResolvedValue(fixture.attendanceEvents ?? []),
     },
-    catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
-    catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
+    catalogItemSiteHistory: { findMany: vi.fn().mockResolvedValue([]) },
+    catalogItemMonthlyHistory: { groupBy: vi.fn().mockResolvedValue([]) },
     workshopOrder: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockImplementation((args: { select?: { check_in?: unknown } }) =>
           Promise.resolve(
@@ -758,14 +759,14 @@ function reportService(fixture: ReportFixture) {
   const service = new WorkshopKpiReportsService(
     prisma as never,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-      getAuthenticatedUser: jest
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: vi
         .fn()
         .mockReturnValue(
           fixture.role === null ? undefined : { role: fixture.role ?? 'ADMIN' },
         ),
     } as never,
-    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as never,
+    { listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']) } as never,
     readDb as never,
   );
   return { prisma, readDb, service };
@@ -2216,7 +2217,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
   });
 
   describe('availability stops at today', () => {
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     const oneMechanic = () =>
       serviceForEmployeeSchedules(
@@ -2239,7 +2240,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       );
 
     it('counts only days up to today for a month range (mid-month clock)', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
+      vi.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
       const { service } = oneMechanic();
 
       const report = await service.getReport(
@@ -2259,7 +2260,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     });
 
     const monthReport = async (now: string, from = '2026-12-01') => {
-      jest.useFakeTimers({ now: new Date(now) });
+      vi.useFakeTimers({ now: new Date(now) });
       const { service } = oneMechanic();
       return service.getReport(
         { siteId: 'site-1', from, to: '2026-12-31', groupBy: 'mechanic' },
@@ -2301,7 +2302,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     });
 
     it('has no availability when the whole range is in the future', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
+      vi.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
       const { service } = oneMechanic();
 
       const report = await service.getReport(
@@ -3163,7 +3164,7 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
 
 // AUT-1984: attended hours from attendance events, order time vs attendance, missing-attendance days.
 describe('WorkshopKpiReportsService.getReport attendance', () => {
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   const schedule = {
     employee_id: 'm1',
@@ -3195,7 +3196,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
   });
 
   it('sums attended hours without breaks, relates order time to them and counts days without clock-in', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
     const { service, prisma } = reportService({
       ...base,
       attendanceEvents: [
@@ -3244,7 +3245,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
   });
 
   it('does not count booked leave, closed holidays or today as missing attendance', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-10T08:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-10T08:00:00Z') });
     const { service } = reportService({
       ...base,
       leaveRequests: [
@@ -3273,7 +3274,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
   });
 
   it('shows no attendance for a range without events (empty state)', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-05T08:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-05T08:00:00Z') });
     const { service } = reportService(base);
 
     const report = await service.getReport(query, { mechanicDetail: true });
@@ -3286,7 +3287,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
   });
 
   it('counts only days scheduled at the report site, not clock-ins from days at another site', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
     const { service } = reportService({
       ...base,
       schedules: [
@@ -3317,7 +3318,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
   });
 
   it('does not count a day with a clock-in but no clock-out as missing', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
     const { service } = reportService({
       ...base,
       attendanceEvents: [
@@ -3333,7 +3334,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
   });
 
   it('hides attendance figures and skips the attendance query without hr.attendance.read (SALES)', async () => {
-    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
     const { service, prisma } = reportService({
       ...base,
       role: 'SALES',
@@ -3404,9 +3405,9 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
     };
 
     beforeEach(() =>
-      jest.useFakeTimers({ now: new Date('2026-04-01T08:00:00Z') }),
+      vi.useFakeTimers({ now: new Date('2026-04-01T08:00:00Z') }),
     );
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('hides the figures of a one-mechanic site from SALES, in rows and totals', async () => {
       const { service } = reportService(
@@ -3619,7 +3620,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
 
   describe('without per-mechanic detail (AUT-1988)', () => {
     it('keeps the totals but returns no mechanic rows, names or running entries', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
       const detailed = await reportService(base).service.getReport(
         { ...query, groupBy: 'mechanic' },
         { mechanicDetail: true },
@@ -3638,7 +3639,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
     });
 
     it('keeps period rows for week and month grouping', async () => {
-      jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+      vi.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
       const report = await reportService(base).service.getReport(
         { ...query, groupBy: 'week' },
         { mechanicDetail: false },
@@ -3983,7 +3984,7 @@ describe('AUT-3940: split invoices count the order hours once', () => {
         .map((credit) => ({ ...credit.items[0], credit_note: credit })),
     }));
     const invoiceItemModel = {
-      findMany: jest.fn().mockResolvedValue(siblings),
+      findMany: vi.fn().mockResolvedValue(siblings),
     };
     Object.assign(prisma, { invoiceItem: invoiceItemModel });
     return { service, invoiceItemModel };

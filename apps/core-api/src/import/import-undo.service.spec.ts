@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   ConflictException,
   ForbiddenException,
   Logger,
@@ -148,7 +157,7 @@ type Harness = {
   service: ImportUndoService;
   db: FakeDb;
   prisma: Record<string, unknown>;
-  cloudTasks: { isEnabled: jest.Mock; enqueueImportWorker: jest.Mock };
+  cloudTasks: { isEnabled: Mock; enqueueImportWorker: Mock };
   undoOutcome: () => ImportUndoOutcome | null;
   undoWorker: () => ImportUndoWorkerState | null;
   optionsJson: () => ImportJobOptionsWithUndo;
@@ -418,7 +427,7 @@ function createHarness(
 
   for (const model of GUARD_MODELS) {
     prisma[model] = {
-      findMany: jest.fn(
+      findMany: vi.fn(
         async ({ where }: { where: Record<string, unknown> }) => {
           if (model === entityModel) {
             const ids = (where.id as { in?: string[] } | undefined)?.in ?? [];
@@ -429,20 +438,20 @@ function createHarness(
           return db.refs[model] ?? [];
         },
       ),
-      findFirst: jest.fn(async () => null),
-      deleteMany: jest.fn(async () => ({ count: 0 })),
-      updateMany: jest.fn(async () => ({ count: 0 })),
+      findFirst: vi.fn(async () => null),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+      updateMany: vi.fn(async () => ({ count: 0 })),
     };
   }
 
-  prisma[entityModel].deleteMany = jest.fn(
+  prisma[entityModel].deleteMany = vi.fn(
     async ({ where }: { where: { id: string } }) => {
       db.deletedEntityIds.push(where.id);
       entities.delete(where.id);
       return { count: 1 };
     },
   );
-  prisma[entityModel].updateMany = jest.fn(
+  prisma[entityModel].updateMany = vi.fn(
     async ({
       where,
       data,
@@ -456,19 +465,19 @@ function createHarness(
   );
   for (const model of WRITER_MODELS) {
     prisma[model] = {
-      deleteMany: jest.fn(async () => ({ count: 0 })),
-      updateMany: jest.fn(async () => ({ count: 0 })),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+      updateMany: vi.fn(async () => ({ count: 0 })),
     };
   }
-  prisma.vendorArticle.findMany = jest.fn(async () => []);
-  prisma.externalIdMapping.deleteMany = jest.fn(
+  prisma.vendorArticle.findMany = vi.fn(async () => []);
+  prisma.externalIdMapping.deleteMany = vi.fn(
     async ({ where }: { where: { entity_id: string } }) => {
       db.deletedMappings.push(where.entity_id);
       return { count: 1 };
     },
   );
   prisma.catalogPriceHistory = {
-    findMany: jest.fn(
+    findMany: vi.fn(
       async ({
         where,
         take,
@@ -477,15 +486,15 @@ function createHarness(
         take?: number;
       }) => selectHistories(db, where, take),
     ),
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async ({ where }: { where: Record<string, unknown> }) =>
         selectHistories(db, where)[0] ?? null,
     ),
-    count: jest.fn(
+    count: vi.fn(
       async ({ where }: { where: Record<string, unknown> }) =>
         selectHistories(db, where).length,
     ),
-    deleteMany: jest.fn(
+    deleteMany: vi.fn(
       async ({ where }: { where: { id?: { in: string[] } } }) => {
         const ids = where.id?.in ?? [];
         db.histories = db.histories.filter(
@@ -496,18 +505,18 @@ function createHarness(
     ),
   };
   prisma.auditLog = {
-    findMany: jest.fn(async () => db.refs.auditLog ?? []),
-    create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+    findMany: vi.fn(async () => db.refs.auditLog ?? []),
+    create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
       db.audits.push(data);
       return { id: `audit-${db.audits.length}` };
     }),
   };
   prisma.importJob = {
-    findFirst: jest.fn(async () => ({ ...db.job })),
-    findMany: jest.fn(async () =>
+    findFirst: vi.fn(async () => ({ ...db.job })),
+    findMany: vi.fn(async () =>
       db.job.status === ImportJobStatus.UNDOING ? [{ id: db.job.id }] : [],
     ),
-    updateMany: jest.fn(
+    updateMany: vi.fn(
       async ({
         where,
         data,
@@ -518,7 +527,7 @@ function createHarness(
     ),
   };
   prisma.importJobRow = {
-    findMany: jest.fn(
+    findMany: vi.fn(
       async ({
         where,
         take,
@@ -527,15 +536,15 @@ function createHarness(
         take?: number;
       }) => selectRows(db, where, take),
     ),
-    findFirst: jest.fn(
+    findFirst: vi.fn(
       async ({ where }: { where: Record<string, unknown> }) =>
         selectRows(db, where)[0] ?? null,
     ),
-    count: jest.fn(
+    count: vi.fn(
       async ({ where }: { where: Record<string, unknown> }) =>
         selectRows(db, where).length,
     ),
-    updateMany: jest.fn(
+    updateMany: vi.fn(
       async ({
         where,
         data,
@@ -551,7 +560,7 @@ function createHarness(
         return { count: 1 };
       },
     ),
-    update: jest.fn(
+    update: vi.fn(
       async ({
         where,
       }: {
@@ -567,12 +576,12 @@ function createHarness(
     ),
   };
   prisma.user = {
-    findUnique: jest.fn(async () => ({ id: 'admin-user' })),
+    findUnique: vi.fn(async () => ({ id: 'admin-user' })),
   };
   prisma.tenantMember = {
-    findFirst: jest.fn(async () => ({ id: 'member-1' })),
+    findFirst: vi.fn(async () => ({ id: 'member-1' })),
   };
-  prisma.$transaction = jest.fn(
+  prisma.$transaction = vi.fn(
     async (callback: (tx: unknown) => Promise<unknown>) => {
       db.beforeTransaction?.();
       db.txCount += 1;
@@ -590,30 +599,30 @@ function createHarness(
   );
 
   const tenantContext = {
-    getTenantId: jest.fn(async () => TENANT_ID),
-    getAuthenticatedUser: jest.fn(() => ({
+    getTenantId: vi.fn(async () => TENANT_ID),
+    getAuthenticatedUser: vi.fn(() => ({
       userId: 'firebase-admin',
       email: 'admin@example.com',
       role: 'ADMIN',
     })),
   };
   const systemPrisma = {
-    withCronJobLock: jest.fn(
+    withCronJobLock: vi.fn(
       async (_name: string, task: () => Promise<void>) => {
         await task();
         return true;
       },
     ),
-    tenant: { findMany: jest.fn(async () => [{ id: TENANT_ID }]) },
+    tenant: { findMany: vi.fn(async () => [{ id: TENANT_ID }]) },
   };
   const requestContext = {
-    runAsWorker: jest.fn(async (_tenantId: string, task: () => Promise<void>) =>
+    runAsWorker: vi.fn(async (_tenantId: string, task: () => Promise<void>) =>
       task(),
     ),
   };
   const cloudTasks = {
-    isEnabled: jest.fn(() => false),
-    enqueueImportWorker: jest.fn(async () => undefined),
+    isEnabled: vi.fn(() => false),
+    enqueueImportWorker: vi.fn(async () => undefined),
   };
 
   const service = new ImportUndoService(
@@ -673,12 +682,12 @@ function expireUndoClaim(harness: Harness): void {
 
 describe('ImportUndoService', () => {
   beforeEach(() => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('claim and authorization', () => {
@@ -1564,7 +1573,7 @@ describe('ImportUndoService', () => {
         'item-1': catalogItem('item-1'),
       });
       const doubles = harness.prisma as unknown as {
-        catalogItem: { updateMany: jest.Mock };
+        catalogItem: { updateMany: Mock };
       };
       doubles.catalogItem.updateMany.mockImplementation(() => {
         throw new Error('write failed');
@@ -1631,7 +1640,7 @@ describe('ImportUndoService', () => {
       await harness.service.undoJob(JOB_ID);
 
       const { vendorArticle } = harness.prisma as unknown as {
-        vendorArticle: { updateMany: jest.Mock; deleteMany: jest.Mock };
+        vendorArticle: { updateMany: Mock; deleteMany: Mock };
       };
       const where = {
         tenant_id: TENANT_ID,
@@ -1663,7 +1672,7 @@ describe('ImportUndoService', () => {
       expect(
         (
           harness.prisma as unknown as {
-            vendorArticle: { updateMany: jest.Mock };
+            vendorArticle: { updateMany: Mock };
           }
         ).vendorArticle.updateMany,
       ).toHaveBeenCalledWith({
@@ -2157,7 +2166,7 @@ describe('ImportUndoService', () => {
      */
     function takeoverOnLeaseRead(harness: Harness, readIndex: number): void {
       const findFirst = (harness.prisma as any).importJob
-        .findFirst as jest.Mock;
+        .findFirst as Mock;
       let leaseReads = 0;
       findFirst.mockImplementation(async (args?: { select?: unknown }) => {
         if (args?.select) {

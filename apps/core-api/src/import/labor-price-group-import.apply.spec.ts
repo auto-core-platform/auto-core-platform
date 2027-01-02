@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import { applyLaborPriceGroupImportRow } from './labor-price-group-import.apply.js';
@@ -5,19 +6,19 @@ import { applyLaborPriceGroupImportRow } from './labor-price-group-import.apply.
 function createTxMock() {
   return {
     laborPriceGroup: {
-      create: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      deleteMany: jest.fn(),
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
-    externalIdMapping: { create: jest.fn(), upsert: jest.fn() },
-    laborPriceGroupRate: { create: jest.fn(), upsert: jest.fn() },
-    importJobRow: { update: jest.fn() },
+    externalIdMapping: { create: vi.fn(), upsert: vi.fn() },
+    laborPriceGroupRate: { create: vi.fn(), upsert: vi.fn() },
+    importJobRow: { update: vi.fn() },
   };
 }
 
-const audit = { writeEntityAudit: jest.fn() } as unknown as ImportAuditWriter;
+const audit = { writeEntityAudit: vi.fn() } as unknown as ImportAuditWriter;
 const ctx = {
   tenantId: 'tenant-1',
   job: { id: 'job-1', source_system: 'synthetic:src', options_json: {} },
@@ -28,7 +29,7 @@ const asTx = (tx: ReturnType<typeof createTxMock>) =>
   tx as unknown as Prisma.TransactionClient;
 
 describe('labor price group import apply', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('creates a group in the tenant with its external id mapping', async () => {
     const tx = createTxMock();

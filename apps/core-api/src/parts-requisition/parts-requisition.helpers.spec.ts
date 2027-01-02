@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
   PartsReservationStatus,
@@ -280,11 +281,11 @@ describe('recomputeRequisitionStatus', () => {
   it('does not modify terminal CANCELLED or COMPLETED requisitions', async () => {
     const mockTx = {
       partsRequisition: {
-        findFirst: jest.fn(),
-        updateMany: jest.fn(),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
       },
       partsReservation: {
-        findMany: jest.fn(),
+        findMany: vi.fn(),
       },
     } as any;
 

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { LoanerDamageInputDto } from './dto/loaner-damage.dto.js';
@@ -12,7 +13,7 @@ const PHOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
 
 describe('recordLoanerDamages', () => {
   it('stores each new damage tenant-scoped with phase, zone and photo', async () => {
-    const createMany = jest.fn().mockResolvedValue({ count: 2 });
+    const createMany = vi.fn().mockResolvedValue({ count: 2 });
     const count = await recordLoanerDamages(
       { loanerVehicleDamage: { createMany } } as never,
       {
@@ -54,7 +55,7 @@ describe('recordLoanerDamages', () => {
   });
 
   it('writes nothing when no damage is reported (empty state)', async () => {
-    const createMany = jest.fn();
+    const createMany = vi.fn();
     const count = await recordLoanerDamages(
       { loanerVehicleDamage: { createMany } } as never,
       {
@@ -83,7 +84,7 @@ describe('listLoanerVehicleDamages', () => {
       note: 'Kratzer',
       createdAt,
     });
-    const findMany = jest
+    const findMany = vi
       .fn()
       .mockResolvedValueOnce([row('d-2'), row('d-1')])
       .mockResolvedValueOnce([{ id: 'd-1' }]);
@@ -114,7 +115,7 @@ describe('listLoanerVehicleDamages', () => {
 
 describe('findLoanerDamagePhoto', () => {
   it('reads the photo scoped by tenant, vehicle and damage', async () => {
-    const findFirst = jest
+    const findFirst = vi
       .fn()
       .mockResolvedValue({ photo_data_url: 'data:image/png;base64,AA==' });
     const photo = await findLoanerDamagePhoto(
@@ -132,7 +133,7 @@ describe('findLoanerDamagePhoto', () => {
   });
 
   it('returns null for an unknown damage', async () => {
-    const findFirst = jest.fn().mockResolvedValue(null);
+    const findFirst = vi.fn().mockResolvedValue(null);
     await expect(
       findLoanerDamagePhoto(
         { loanerVehicleDamage: { findFirst } } as never,
@@ -177,7 +178,7 @@ describe('listLoanerBookingDamages', () => {
   const scope = { tenant_id: 't1', loaner_vehicle_id: 'v1' };
 
   async function wheresFor(handedOverAt: Date | null) {
-    const findMany = jest.fn().mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValue([]);
     await listLoanerBookingDamages(
       { loanerVehicleDamage: { findMany } } as never,
       't1',

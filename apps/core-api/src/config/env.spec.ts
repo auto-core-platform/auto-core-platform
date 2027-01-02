@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DOCUMENTED_ENV_KEYS, EnvValidationError, validateEnv } from './env.js';

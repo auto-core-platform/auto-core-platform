@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { UI_AUDIT_BINS } from './ui-audit-bins.js';
 import {

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
@@ -22,17 +23,17 @@ describe('McpToolHandlerService audit and agent action reads', () => {
   };
 
   let handler: McpToolHandlerService;
-  let agentActionLog: { record: jest.Mock };
+  let agentActionLog: { record: Mock };
   let auditReads: {
-    listAuditEvents: jest.Mock;
-    getEntityHistory: jest.Mock;
-    getAgentAction: jest.Mock;
-    listAgentActions: jest.Mock;
+    listAuditEvents: Mock;
+    getEntityHistory: Mock;
+    getAgentAction: Mock;
+    listAgentActions: Mock;
   };
 
   beforeEach(() => {
     agentActionLog = {
-      record: jest.fn(
+      record: vi.fn(
         async (_input: unknown, work: () => Promise<unknown>) => ({
           id: 'log-1',
           traceId: '6f1c2b7e-3d4a-4b8e-9c2d-1a2b3c4d5e6f',
@@ -41,15 +42,15 @@ describe('McpToolHandlerService audit and agent action reads', () => {
       ),
     };
     auditReads = {
-      listAuditEvents: jest.fn().mockResolvedValue(emptyPage),
-      getEntityHistory: jest.fn().mockResolvedValue(emptyPage),
-      getAgentAction: jest.fn().mockResolvedValue({
+      listAuditEvents: vi.fn().mockResolvedValue(emptyPage),
+      getEntityHistory: vi.fn().mockResolvedValue(emptyPage),
+      getAgentAction: vi.fn().mockResolvedValue({
         ...emptyPage,
         trace_id: '6f1c2b7e-3d4a-4b8e-9c2d-1a2b3c4d5e6f',
         audit_entries: [],
         audit_truncated: false,
       }),
-      listAgentActions: jest.fn().mockResolvedValue(emptyPage),
+      listAgentActions: vi.fn().mockResolvedValue(emptyPage),
     };
     const unused = {} as never;
     const pendingActionExecutors = {} as never;

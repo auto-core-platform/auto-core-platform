@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { VehicleInventoryRole, VehicleStockStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -7,8 +8,8 @@ import { VehicleStockMoveService } from './vehicle-stock-move.service.js';
 
 describe('VehicleStockMoveService', () => {
   type TestPrisma = {
-    vehicle: { findFirst: jest.Mock };
-    $transaction: jest.Mock;
+    vehicle: { findFirst: Mock };
+    $transaction: Mock;
   };
   const tenantId = 'tenant-1';
   const sourceSiteId = 'site-1';
@@ -19,10 +20,10 @@ describe('VehicleStockMoveService', () => {
   let service: VehicleStockMoveService;
   let prisma: TestPrisma;
   let transactionClient: {
-    $queryRaw: jest.Mock;
-    workshopOrder: { findFirst: jest.Mock };
-    vehicleSale: { findMany: jest.Mock; updateMany: jest.Mock };
-    vehicle: { updateMany: jest.Mock };
+    $queryRaw: Mock;
+    workshopOrder: { findFirst: Mock };
+    vehicleSale: { findMany: Mock; updateMany: Mock };
+    vehicle: { updateMany: Mock };
   };
   const move = (extra: { moveDraftSales?: boolean } = {}) =>
     service.moveAcrossSites(vehicleId, {
@@ -31,12 +32,12 @@ describe('VehicleStockMoveService', () => {
       expectedLocationId: currentLocationId,
       ...extra,
     });
-  let tenantContext: { getTenantId: jest.Mock };
-  let siteContext: { listAuthorizedSiteIds: jest.Mock };
+  let tenantContext: { getTenantId: Mock };
+  let siteContext: { listAuthorizedSiteIds: Mock };
 
   beforeEach(() => {
     const tx = {
-      $queryRaw: jest
+      $queryRaw: vi
         .fn()
         .mockResolvedValueOnce([
           { id: sourceSiteId, is_active: true },
@@ -53,25 +54,25 @@ describe('VehicleStockMoveService', () => {
         ])
         .mockResolvedValueOnce([]),
       site: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           { id: sourceSiteId, legal_entity_id: 'entity-1' },
           { id: targetSiteId, legal_entity_id: 'entity-1' },
         ]),
       },
       storageLocation: {
-        findFirst: jest.fn().mockResolvedValue({ id: targetLocationId }),
+        findFirst: vi.fn().mockResolvedValue({ id: targetLocationId }),
       },
-      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopOrder: { findFirst: vi.fn().mockResolvedValue(null) },
       vehicleSale: {
-        findMany: jest.fn().mockResolvedValue([]),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       vehicleSaleLine: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       vehicle: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findFirst: jest.fn().mockResolvedValue({
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({
           id: vehicleId,
           site_id: targetSiteId,
           location_id: targetLocationId,
@@ -81,19 +82,19 @@ describe('VehicleStockMoveService', () => {
     transactionClient = tx;
     prisma = {
       vehicle: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: vehicleId,
           site_id: sourceSiteId,
           location: { site_id: sourceSiteId },
         }),
       },
-      $transaction: jest.fn((callback: (client: unknown) => unknown) =>
+      $transaction: vi.fn((callback: (client: unknown) => unknown) =>
         callback(tx),
       ),
     };
-    tenantContext = { getTenantId: jest.fn().mockResolvedValue(tenantId) };
+    tenantContext = { getTenantId: vi.fn().mockResolvedValue(tenantId) };
     siteContext = {
-      listAuthorizedSiteIds: jest
+      listAuthorizedSiteIds: vi
         .fn()
         .mockResolvedValue([sourceSiteId, targetSiteId]),
     };
@@ -118,14 +119,14 @@ describe('VehicleStockMoveService', () => {
   });
 
   it('rejects a cross-legal-entity vehicle move', async () => {
-    prisma.$transaction = jest.fn((callback: (client: unknown) => unknown) =>
+    prisma.$transaction = vi.fn((callback: (client: unknown) => unknown) =>
       callback({
-        $queryRaw: jest.fn().mockResolvedValue([
+        $queryRaw: vi.fn().mockResolvedValue([
           { id: sourceSiteId, is_active: true },
           { id: targetSiteId, is_active: true },
         ]),
         site: {
-          findMany: jest.fn().mockResolvedValue([
+          findMany: vi.fn().mockResolvedValue([
             { id: sourceSiteId, legal_entity_id: 'entity-1' },
             { id: targetSiteId, legal_entity_id: 'entity-2' },
           ]),

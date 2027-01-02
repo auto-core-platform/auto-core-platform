@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -29,18 +30,18 @@ const monthRow = (month: string, quantity: number) => ({
 
 describe('InventoryMovementSummaryService (AUT-4904)', () => {
   const prisma = {
-    site: { findFirstOrThrow: jest.fn() },
-    catalogItemSiteHistory: { findFirst: jest.fn() },
-    catalogItemMonthlyHistory: { findMany: jest.fn() },
-    inventoryTransaction: { findMany: jest.fn() },
+    site: { findFirstOrThrow: vi.fn() },
+    catalogItemSiteHistory: { findFirst: vi.fn() },
+    catalogItemMonthlyHistory: { findMany: vi.fn() },
+    inventoryTransaction: { findMany: vi.fn() },
   };
   const service = new InventoryMovementSummaryService(
     prisma as unknown as PrismaService,
     {
-      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     } as unknown as TenantContextService,
     {
-      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      getSiteId: vi.fn().mockResolvedValue('site-1'),
     } as unknown as SiteContextService,
   );
 

@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
@@ -20,30 +29,30 @@ describe('PdfStorage immutable PDF archive', () => {
   const originalBucket = process.env.INVOICE_PDF_BUCKET;
   let service: PdfStorage;
   let file: {
-    save: jest.Mock;
-    getMetadata: jest.Mock;
-    download: jest.Mock;
+    save: Mock;
+    getMetadata: Mock;
+    download: Mock;
   };
-  let fileForKey: jest.Mock;
+  let fileForKey: Mock;
 
   beforeEach(() => {
     process.env.INVOICE_PDF_BUCKET = 'invoice-pdf-test';
     file = {
-      save: jest.fn().mockResolvedValue(undefined),
-      getMetadata: jest.fn().mockResolvedValue([
+      save: vi.fn().mockResolvedValue(undefined),
+      getMetadata: vi.fn().mockResolvedValue([
         {
           generation: '42',
           contentType: 'application/pdf',
           metadata: CUSTOM_METADATA,
         },
       ]),
-      download: jest.fn().mockResolvedValue([PDF_BYTES]),
+      download: vi.fn().mockResolvedValue([PDF_BYTES]),
     };
-    fileForKey = jest.fn().mockReturnValue(file);
+    fileForKey = vi.fn().mockReturnValue(file);
     service = new PdfStorage();
     Object.defineProperty(service, 'storage', {
       value: {
-        bucket: jest.fn().mockReturnValue({ file: fileForKey }),
+        bucket: vi.fn().mockReturnValue({ file: fileForKey }),
       },
     });
   });
@@ -266,26 +275,26 @@ describe('PdfStorage generic immutable objects', () => {
   };
   const OTHER_SALE_IDENTITY = { ...SALE_IDENTITY, vehicle_sale_id: 'sale-2' };
   let service: PdfStorage;
-  let file: { getMetadata: jest.Mock; download: jest.Mock; save: jest.Mock };
+  let file: { getMetadata: Mock; download: Mock; save: Mock };
 
   beforeEach(() => {
     process.env.INVOICE_PDF_BUCKET = 'invoice-pdf-test';
     file = {
-      save: jest.fn().mockResolvedValue(undefined),
-      getMetadata: jest.fn().mockResolvedValue([
+      save: vi.fn().mockResolvedValue(undefined),
+      getMetadata: vi.fn().mockResolvedValue([
         {
           generation: '77',
           contentType: 'application/pdf',
           metadata: { ...SALE_IDENTITY, pdf_sha256: PDF_SHA256 },
         },
       ]),
-      download: jest.fn().mockResolvedValue([PDF_BYTES]),
+      download: vi.fn().mockResolvedValue([PDF_BYTES]),
     };
     service = new PdfStorage();
     Object.defineProperty(service, 'storage', {
       value: {
-        bucket: jest.fn().mockReturnValue({
-          file: jest.fn().mockReturnValue(file),
+        bucket: vi.fn().mockReturnValue({
+          file: vi.fn().mockReturnValue(file),
         }),
       },
     });

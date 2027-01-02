@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -278,7 +279,7 @@ describe('appendEstimateDecisionDomainEvent', () => {
   it('appends only the durable domain event in the caller transaction', async () => {
     const tx = asFake<Prisma.TransactionClient>({});
     const domainEventStore = {
-      appendInTx: jest
+      appendInTx: vi
         .fn()
         .mockResolvedValue({ eventId: 'e1', sequence: BigInt(1) }),
     };

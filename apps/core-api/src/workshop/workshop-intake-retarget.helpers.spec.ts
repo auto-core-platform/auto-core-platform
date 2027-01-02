@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { PartsReservationStatus } from '@prisma/client';
 import {
   assertOrderRetargetingPrerequisites,
@@ -13,9 +14,9 @@ describe('releaseActiveOrderReservations', () => {
       workshop_task_line_item: { workshop_task_id: 'task-1' },
     }));
     return {
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       partsReservation: {
-        findMany: jest.fn().mockResolvedValue(reservations),
+        findMany: vi.fn().mockResolvedValue(reservations),
       },
     } as any;
   }
@@ -23,7 +24,7 @@ describe('releaseActiveOrderReservations', () => {
   it('releases every open, ordered or staged reservation of the order to the return location', async () => {
     const tx = buildTx(['r-2', 'r-1']);
     const partsRequisitionService = {
-      releaseReservation: jest.fn().mockResolvedValue(undefined),
+      releaseReservation: vi.fn().mockResolvedValue(undefined),
     };
 
     await releaseActiveOrderReservations({
@@ -79,7 +80,7 @@ describe('releaseActiveOrderReservations', () => {
 
   it('releases without a return location when the order has none', async () => {
     const tx = buildTx(['r-1']);
-    const partsRequisitionService = { releaseReservation: jest.fn() };
+    const partsRequisitionService = { releaseReservation: vi.fn() };
 
     await releaseActiveOrderReservations({
       tx,
@@ -98,7 +99,7 @@ describe('releaseActiveOrderReservations', () => {
 
   it('does nothing when the order holds no active reservations', async () => {
     const tx = buildTx([]);
-    const partsRequisitionService = { releaseReservation: jest.fn() };
+    const partsRequisitionService = { releaseReservation: vi.fn() };
 
     await releaseActiveOrderReservations({
       tx,
@@ -114,7 +115,7 @@ describe('releaseActiveOrderReservations', () => {
   it('returns staged reservations to their active origin bin when no override is passed (site retarget)', async () => {
     const tx = {
       partsReservation: {
-        findMany: jest.fn().mockResolvedValue([
+        findMany: vi.fn().mockResolvedValue([
           {
             id: 'r-staged',
             quantity_staged: 2,
@@ -124,14 +125,14 @@ describe('releaseActiveOrderReservations', () => {
         ]),
       },
       storageLocation: {
-        findFirst: jest.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 'bin-origin',
           code: 'A-01',
           name: 'Regal A, Fach 01',
         }),
       },
     } as any;
-    const partsRequisitionService = { releaseReservation: jest.fn() };
+    const partsRequisitionService = { releaseReservation: vi.fn() };
 
     await releaseActiveOrderReservations({
       tx,

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { loadTransferRemainders } from './bank-export-remainders.js';
 
@@ -9,7 +9,7 @@ async function remainderOf(
   activeFiling: boolean,
 ): Promise<string> {
   const payment = {
-    findMany: jest.fn(async () =>
+    findMany: vi.fn(async () =>
       settled.map((amount) => ({
         bank_transaction_id: 'tx-1',
         amount: decimal(amount),
@@ -17,7 +17,7 @@ async function remainderOf(
     ),
   };
   const bankLegacyFiling = {
-    findMany: jest.fn(async () =>
+    findMany: vi.fn(async () =>
       activeFiling ? [{ bank_transaction_id: 'tx-1' }] : [],
     ),
   };

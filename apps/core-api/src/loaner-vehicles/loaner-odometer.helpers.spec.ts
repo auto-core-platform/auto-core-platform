@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertHandOverOdometerPlausible,
   assertReturnOdometerPlausible,
@@ -6,8 +7,8 @@ import {
 
 function tx(mileage: number | null, lastReturn: unknown) {
   return {
-    vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage }) },
-    loanerBooking: { findFirst: jest.fn().mockResolvedValue(lastReturn) },
+    vehicle: { findFirst: vi.fn().mockResolvedValue({ mileage }) },
+    loanerBooking: { findFirst: vi.fn().mockResolvedValue(lastReturn) },
   };
 }
 

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { FollowUpSubjectType, WorkshopEstimateStatus } from '@prisma/client';
 import {
   assertEstimateFollowUpAllowed,
@@ -77,11 +77,11 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
 
   function build(versionExists: boolean) {
     const emitVersion =
-      jest.fn<(tenantId: string, versionId: string) => Promise<void>>();
+      vi.fn<(tenantId: string, versionId: string) => Promise<void>>();
     emitVersion.mockResolvedValue(undefined);
     const tx = {
       workshopEstimateVersion: {
-        findFirst: jest
+        findFirst: vi
           .fn<
             (args: unknown) => Promise<{ id: string; status: string } | null>
           >()
@@ -90,10 +90,10 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
           ),
       },
       followUpEntry: {
-        updateMany: jest
+        updateMany: vi
           .fn<() => Promise<{ count: number }>>()
           .mockResolvedValue({ count: 0 }),
-        create: jest
+        create: vi
           .fn<() => Promise<typeof entryRow>>()
           .mockResolvedValue(entryRow),
       },
@@ -156,7 +156,7 @@ describe('FollowUpService sale scope (AUT-3658)', () => {
   };
 
   function build(saleExists: boolean) {
-    const findSale = jest
+    const findSale = vi
       .fn<(args: unknown) => Promise<{ id: string } | null>>()
       .mockResolvedValue(saleExists ? { id: saleQuery.subject_id } : null);
     const service = new FollowUpService(

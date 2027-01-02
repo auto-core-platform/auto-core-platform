@@ -1,4 +1,13 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -17,80 +26,80 @@ describe('CustomerService', () => {
   let service: CustomerService;
 
   const registrationDocumentIntake = {
-    findMany: jest.fn().mockResolvedValue([]),
-    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    findMany: vi.fn().mockResolvedValue([]),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const customer = {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    findMany: jest.fn().mockResolvedValue([]),
-    count: jest.fn().mockResolvedValue(0),
-    create: jest.fn(),
-    update: jest.fn(),
-    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-    delete: jest.fn(),
-    deleteMany: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
   };
   const customerConsentUnsubscribeToken = {
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const customerCommunicationState = {
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const customerDunningBlock = {
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const httpIdempotencyKey = {
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const pickerlContactLog = {
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const staffTask = {
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const customerNote = {
-    count: jest.fn(),
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    count: vi.fn(),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const signatureRequest = {
-    findMany: jest.fn().mockResolvedValue([]),
-    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-    count: jest.fn().mockResolvedValue(0),
+    findMany: vi.fn().mockResolvedValue([]),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    count: vi.fn().mockResolvedValue(0),
   };
   const signatureRequestEvent = {
-    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const auditLog = {
-    findMany: jest.fn().mockResolvedValue([]),
-    create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+    findMany: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({ id: 'audit-1' }),
   };
-  const mockGetAuthenticatedUser = jest.fn().mockReturnValue({
+  const mockGetAuthenticatedUser = vi.fn().mockReturnValue({
     id: 'user-1',
     role: 'SALES',
   });
   const tenantContext = {
-    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getTenantId: vi.fn().mockResolvedValue('tenant-1'),
     getAuthenticatedUser: mockGetAuthenticatedUser,
   };
   const mockPrisma = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
-    customerMerge: { findFirst: jest.fn() },
-    partsPriceGroup: { findFirst: jest.fn() },
+    customerMerge: { findFirst: vi.fn() },
+    partsPriceGroup: { findFirst: vi.fn() },
     tenant: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ counter_collective_billing_enabled: false }),
     },
     registrationDocumentIntake,
     customer,
     auditLog,
-    externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
+    externalIdMapping: { findMany: vi.fn().mockResolvedValue([]) },
     customerConsentUnsubscribeToken,
     customerCommunicationState,
     customerDunningBlock,
@@ -100,7 +109,7 @@ describe('CustomerService', () => {
     staffTask,
     signatureRequest,
     signatureRequestEvent,
-    $transaction: jest.fn(
+    $transaction: vi.fn(
       async (
         fn: (tx: {
           registrationDocumentIntake: typeof registrationDocumentIntake;
@@ -115,7 +124,7 @@ describe('CustomerService', () => {
           staffTask: typeof staffTask;
           signatureRequest: typeof signatureRequest;
           signatureRequestEvent: typeof signatureRequestEvent;
-          $queryRaw: jest.Mock;
+          $queryRaw: Mock;
         }) => Promise<unknown>,
       ) =>
         fn({
@@ -132,34 +141,34 @@ describe('CustomerService', () => {
           signatureRequest,
           signatureRequestEvent,
           // The row lock of a customer write (AUT-4447).
-          $queryRaw: jest.fn().mockResolvedValue([]),
+          $queryRaw: vi.fn().mockResolvedValue([]),
         }),
     ),
-    salesOrder: { count: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
-    invoice: { count: jest.fn() },
-    dunningNotice: { count: jest.fn().mockResolvedValue(0) },
+    salesOrder: { count: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+    invoice: { count: vi.fn() },
+    dunningNotice: { count: vi.fn().mockResolvedValue(0) },
     workshopOrder: {
-      count: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
+      count: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
-    vehicle: { count: jest.fn() },
-    vehiclePurchase: { count: jest.fn() },
-    vehicleSale: { count: jest.fn() },
-    vehicleDeposit: { count: jest.fn() },
-    customerAdvance: { count: jest.fn() },
-    workshopTask: { count: jest.fn() },
-    vehicleOrder: { count: jest.fn().mockResolvedValue(0) },
-    vehicleSaleFinancing: { count: jest.fn().mockResolvedValue(0) },
-    vehicleTestDrive: { count: jest.fn().mockResolvedValue(0) },
-    salesDelivery: { count: jest.fn().mockResolvedValue(0) },
-    customerContactPoint: { count: jest.fn() },
-    customerConsent: { count: jest.fn() },
-    vehicleParty: { count: jest.fn() },
-    loanerBooking: { count: jest.fn() },
-    tyreSet: { count: jest.fn() },
-    legacyDocument: { count: jest.fn() },
-    costBearerPayer: { count: jest.fn().mockResolvedValue(0) },
-    customerPrivacyNoticeReceipt: { count: jest.fn().mockResolvedValue(0) },
+    vehicle: { count: vi.fn() },
+    vehiclePurchase: { count: vi.fn() },
+    vehicleSale: { count: vi.fn() },
+    vehicleDeposit: { count: vi.fn() },
+    customerAdvance: { count: vi.fn() },
+    workshopTask: { count: vi.fn() },
+    vehicleOrder: { count: vi.fn().mockResolvedValue(0) },
+    vehicleSaleFinancing: { count: vi.fn().mockResolvedValue(0) },
+    vehicleTestDrive: { count: vi.fn().mockResolvedValue(0) },
+    salesDelivery: { count: vi.fn().mockResolvedValue(0) },
+    customerContactPoint: { count: vi.fn() },
+    customerConsent: { count: vi.fn() },
+    vehicleParty: { count: vi.fn() },
+    loanerBooking: { count: vi.fn() },
+    tyreSet: { count: vi.fn() },
+    legacyDocument: { count: vi.fn() },
+    costBearerPayer: { count: vi.fn().mockResolvedValue(0) },
+    customerPrivacyNoticeReceipt: { count: vi.fn().mockResolvedValue(0) },
   };
 
   beforeEach(async () => {
@@ -174,14 +183,14 @@ describe('CustomerService', () => {
         {
           provide: SiteContextService,
           useValue: {
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+            listAuthorizedSiteIds: vi.fn().mockResolvedValue(['site-1']),
           },
         },
       ],
     }).compile();
 
     service = module.get<CustomerService>(CustomerService);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tenantContext.getTenantId.mockResolvedValue('tenant-1');
     mockGetAuthenticatedUser.mockReturnValue({
       id: 'user-1',

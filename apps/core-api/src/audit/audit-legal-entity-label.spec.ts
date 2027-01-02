@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { withLegalEntityLabels } from './audit-legal-entity-label.js';
 
 const row = (overrides: Record<string, unknown>) => ({
@@ -13,13 +13,13 @@ const row = (overrides: Record<string, unknown>) => ({
 
 const createClient = () => {
   const legalEntity = {
-    findMany: jest.fn(async () => [
+    findMany: vi.fn(async () => [
       { id: 'primary', name: 'Erste GmbH' },
       { id: 'second', name: 'Zweite GmbH' },
     ]),
   };
   const legalEntityFinanceSettings = {
-    findMany: jest.fn(async () => [
+    findMany: vi.fn(async () => [
       { id: 'entity-settings', legal_entity_id: 'second' },
     ]),
   };

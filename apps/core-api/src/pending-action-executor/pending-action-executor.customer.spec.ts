@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { enrichCustomerUpdateProposal } from '../customer/customer-propose.js';
 import { CUSTOMER_STALE_PROPOSAL_CODE } from '../customer/customer-propose.constants.js';
@@ -33,7 +34,7 @@ function customerRow(overrides: Record<string, unknown> = {}) {
 }
 
 function createDeps(rows: Record<string, unknown>[] = []) {
-  const findFirst = jest.fn(
+  const findFirst = vi.fn(
     async ({ where }: { where?: { tenant_id?: string; id?: string } }) => {
       const found = rows.find(
         (row) =>
@@ -45,12 +46,12 @@ function createDeps(rows: Record<string, unknown>[] = []) {
   );
   const prisma: PrismaService = {
     site: {
-      findFirst: jest
+      findFirst: vi
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     customer: {
-      findMany: jest
+      findMany: vi
         .fn()
         .mockImplementation(async ({ where }) =>
           rows.filter(
@@ -58,32 +59,32 @@ function createDeps(rows: Record<string, unknown>[] = []) {
           ),
         ),
       findFirst,
-      create: jest
+      create: vi
         .fn()
         .mockImplementation(async ({ data }) => customerRow(data)),
-      update: jest
+      update: vi
         .fn()
         .mockImplementation(async ({ data }) =>
           customerRow({ ...(rows[0] ?? {}), ...data }),
         ),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
-    agentProposal: { findFirst: jest.fn().mockResolvedValue(null) },
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $transaction: jest.fn((write: (tx: unknown) => unknown) => write(prisma)),
+    auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    agentProposal: { findFirst: vi.fn().mockResolvedValue(null) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn((write: (tx: unknown) => unknown) => write(prisma)),
   } as unknown as PrismaService;
 
   return {
     prisma,
     findFirst,
     tenantContext: {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      getTenantId: vi.fn().mockResolvedValue(TENANT_ID),
     },
-    siteContext: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+    siteContext: { getSiteId: vi.fn().mockResolvedValue('site-1') },
   } satisfies CustomerExecutorDeps & {
-    findFirst: jest.Mock;
-    siteContext: { getSiteId: jest.Mock };
+    findFirst: Mock;
+    siteContext: { getSiteId: Mock };
   };
 }
 

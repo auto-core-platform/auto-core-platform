@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ImportJobStatus, Prisma } from '@prisma/client';
 
 describe('Import Undo Schema (AUT-813)', () => {

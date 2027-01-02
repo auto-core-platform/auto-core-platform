@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
-import { jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { groupForPayer } from '../invoice-split-creation.helpers.js';
 import { loadPayerBook } from './third-party-payer.js';
 
@@ -27,18 +27,18 @@ function book(
 ) {
   const tx = {
     site: {
-      findFirst: jest.fn(async () => ({
+      findFirst: vi.fn(async () => ({
         legal_entity_id: opts.legalEntityId ?? 'le-a',
       })),
     },
-    costBearerPayer: { findMany: jest.fn(async () => rows) },
+    costBearerPayer: { findMany: vi.fn(async () => rows) },
     vehicleParty: {
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         (opts.providers ?? []).map((customer_id) => ({ customer_id })),
       ),
     },
     customer: {
-      findMany: jest.fn(async () =>
+      findMany: vi.fn(async () =>
         (opts.chosen ?? opts.providers ?? []).map((id) => ({
           id,
           labor_price_group: opts.ownRate

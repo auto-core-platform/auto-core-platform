@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
@@ -80,24 +81,24 @@ describe('restoreReversedCreditInvoice (AUT-2954)', () => {
     });
     const tx = {
       financeSettings: {
-        findFirst: jest
+        findFirst: vi
           .fn()
           .mockResolvedValue({ split_invoicing_enabled: splitInvoicing }),
       },
       workshopTask: {
-        findMany: jest
+        findMany: vi
           .fn()
           .mockResolvedValue([
             { cost_bearer: null, line_items: lineIds.map(line) },
           ]),
       },
       invoice: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findMany: jest.fn().mockResolvedValue(invoices),
-        count: jest.fn().mockResolvedValue(0),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findMany: vi.fn().mockResolvedValue(invoices),
+        count: vi.fn().mockResolvedValue(0),
       },
       workshopOrder: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
     };
     await restoreReversedCreditInvoice(

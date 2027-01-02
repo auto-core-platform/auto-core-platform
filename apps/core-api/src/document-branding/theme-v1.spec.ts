@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import * as themeModule from './theme-v1.js';
 
 const DEFAULT_THEME = {
