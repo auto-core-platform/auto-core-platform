@@ -6,7 +6,10 @@ import {
 describe('registration-intake-upload.validation', () => {
   it('defaults sides from file count', () => {
     expect(coerceRegistrationIntakeSides(undefined, 1)).toEqual(['FRONT']);
-    expect(coerceRegistrationIntakeSides(undefined, 2)).toEqual(['FRONT', 'BACK']);
+    expect(coerceRegistrationIntakeSides(undefined, 2)).toEqual([
+      'FRONT',
+      'BACK',
+    ]);
   });
 
   it('accepts repeated multipart side fields', () => {

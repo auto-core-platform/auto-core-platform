@@ -261,9 +261,7 @@ describe('VehicleLedgerService', () => {
         {} as never,
         {} as never,
       );
-      const append = jest
-        .spyOn(service, 'append')
-        .mockResolvedValue(booked);
+      const append = jest.spyOn(service, 'append').mockResolvedValue(booked);
       const complete = () =>
         service.completeStockPrep(tx, 'tenant-1', 'order-1', 'site-1');
       return { append, complete };

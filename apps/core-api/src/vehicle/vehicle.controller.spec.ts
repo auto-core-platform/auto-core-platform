@@ -13,7 +13,9 @@ describe('VehicleNovaController NoVA calculation', () => {
     const novaCalculationService = {
       calculate: jest.fn().mockResolvedValue(response),
     };
-    const controller = new VehicleNovaController(novaCalculationService as never);
+    const controller = new VehicleNovaController(
+      novaCalculationService as never,
+    );
 
     await expect(controller.calculateNova(request)).resolves.toBe(response);
     expect(novaCalculationService.calculate).toHaveBeenCalledWith(request);
@@ -34,20 +36,27 @@ describe('VehicleNovaController NoVA calculation', () => {
         }>;
       };
     }>;
-    const bodySchema = parameters.find((parameter) => parameter.in === 'body')
-      ?.schema;
+    const bodySchema = parameters.find(
+      (parameter) => parameter.in === 'body',
+    )?.schema;
 
     expect(bodySchema?.anyOf).toHaveLength(3);
     expect(bodySchema?.anyOf?.[0].allOf[1].required).toContain('vehicleId');
-    expect(bodySchema?.anyOf?.[0].allOf[1].properties).toHaveProperty('vehicleId');
+    expect(bodySchema?.anyOf?.[0].allOf[1].properties).toHaveProperty(
+      'vehicleId',
+    );
     expect(bodySchema?.anyOf?.[1].allOf[1].required).toEqual(['importMode']);
-    expect(bodySchema?.anyOf?.[1].allOf[1].properties).toHaveProperty('importMode');
+    expect(bodySchema?.anyOf?.[1].allOf[1].properties).toHaveProperty(
+      'importMode',
+    );
     expect(bodySchema?.anyOf?.[2].allOf[1].required).toEqual([
       'emissionCycle',
       'driveType',
       'taxableEventDate',
     ]);
-    expect(bodySchema?.anyOf?.[2].allOf[1].properties).toHaveProperty('taxableEventDate');
+    expect(bodySchema?.anyOf?.[2].allOf[1].properties).toHaveProperty(
+      'taxableEventDate',
+    );
   });
 });
 
@@ -59,7 +68,8 @@ function vehicleRoutes() {
   const controllers: Type[] = Reflect.getMetadata('controllers', VehicleModule);
   return controllers
     .filter(
-      (controller) => Reflect.getMetadata(PATH_METADATA, controller) === 'vehicles',
+      (controller) =>
+        Reflect.getMetadata(PATH_METADATA, controller) === 'vehicles',
     )
     .flatMap((controller) =>
       Object.getOwnPropertyNames(controller.prototype)
@@ -78,9 +88,9 @@ function vehicleRoutes() {
           return {
             route: `${RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler)]} /vehicles${path === '/' ? '' : `/${path}`}`,
             httpCode: Reflect.getMetadata('__httpCode__', handler) as
-              | number
-              | undefined,
-            dryRun: Reflect.getMetadata(DRY_RUN_SUPPORTED_KEY, handler) === true,
+              number | undefined,
+            dryRun:
+              Reflect.getMetadata(DRY_RUN_SUPPORTED_KEY, handler) === true,
             mechanicAccessible:
               Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, handler) === true ||
               Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, controller) === true,
@@ -94,21 +104,86 @@ describe('vehicle routes', () => {
   const routes = vehicleRoutes();
 
   it.each([
-    ['POST /vehicles/nova/calculate', 200, false, 'VehicleController_calculateNova'],
-    ['GET /vehicles/pickerl-due', undefined, false, 'VehicleController_findPickerlDue'],
-    ['GET /vehicles/pickerl-due/export', undefined, false, 'VehicleController_exportPickerlDue'],
-    ['GET /vehicles/:id/pickerl-open-order', undefined, false, 'VehicleController_findOpenPickerlWorkshopOrder'],
-    ['GET /vehicles/:id/pickerl-contacts', undefined, false, 'VehicleController_findPickerlContacts'],
-    ['POST /vehicles/:id/pickerl-contacts', undefined, false, 'VehicleController_recordPickerlContact'],
-    ['POST /vehicles/:id/pickerl-hide', undefined, false, 'VehicleController_hidePickerlVehicle'],
-    ['DELETE /vehicles/:id/pickerl-hide', 204, false, 'VehicleController_unhidePickerlVehicle'],
-    ['GET /vehicles/capped-count', undefined, false, 'VehicleController_cappedCount'],
+    [
+      'POST /vehicles/nova/calculate',
+      200,
+      false,
+      'VehicleController_calculateNova',
+    ],
+    [
+      'GET /vehicles/pickerl-due',
+      undefined,
+      false,
+      'VehicleController_findPickerlDue',
+    ],
+    [
+      'GET /vehicles/pickerl-due/export',
+      undefined,
+      false,
+      'VehicleController_exportPickerlDue',
+    ],
+    [
+      'GET /vehicles/:id/pickerl-open-order',
+      undefined,
+      false,
+      'VehicleController_findOpenPickerlWorkshopOrder',
+    ],
+    [
+      'GET /vehicles/:id/pickerl-contacts',
+      undefined,
+      false,
+      'VehicleController_findPickerlContacts',
+    ],
+    [
+      'POST /vehicles/:id/pickerl-contacts',
+      undefined,
+      false,
+      'VehicleController_recordPickerlContact',
+    ],
+    [
+      'POST /vehicles/:id/pickerl-hide',
+      undefined,
+      false,
+      'VehicleController_hidePickerlVehicle',
+    ],
+    [
+      'DELETE /vehicles/:id/pickerl-hide',
+      204,
+      false,
+      'VehicleController_unhidePickerlVehicle',
+    ],
+    [
+      'GET /vehicles/capped-count',
+      undefined,
+      false,
+      'VehicleController_cappedCount',
+    ],
     ['GET /vehicles', undefined, false, 'VehicleController_findAll'],
     ['POST /vehicles', undefined, true, 'VehicleController_create'],
-    ['GET /vehicles/identity-lookup', undefined, false, 'VehicleController_identityLookup'],
-    ['POST /vehicles/:id/resolve-identity', 200, false, 'VehicleController_resolveIdentity'],
-    ['GET /vehicles/:id/valuations', undefined, false, 'VehicleController_listValuations'],
-    ['POST /vehicles/:id/valuations', undefined, false, 'VehicleController_createValuation'],
+    [
+      'GET /vehicles/identity-lookup',
+      undefined,
+      false,
+      'VehicleController_identityLookup',
+    ],
+    [
+      'POST /vehicles/:id/resolve-identity',
+      200,
+      false,
+      'VehicleController_resolveIdentity',
+    ],
+    [
+      'GET /vehicles/:id/valuations',
+      undefined,
+      false,
+      'VehicleController_listValuations',
+    ],
+    [
+      'POST /vehicles/:id/valuations',
+      undefined,
+      false,
+      'VehicleController_createValuation',
+    ],
     ['GET /vehicles/:id', undefined, false, 'VehicleController_findOne'],
     ['PATCH /vehicles/:id', undefined, false, 'VehicleController_update'],
   ])(

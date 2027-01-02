@@ -9,9 +9,9 @@ describe('registration document extraction provider factory', () => {
       readRegistrationDocumentExtractionProviderId({ NODE_ENV: 'test' }),
     ).toBe('disabled');
     expect(
-      createRegistrationDocumentExtractionProvider({ NODE_ENV: 'test' })
-        .getMetadata()
-        .providerId,
+      createRegistrationDocumentExtractionProvider({
+        NODE_ENV: 'test',
+      }).getMetadata().providerId,
     ).toBe('disabled');
   });
 
@@ -35,9 +35,7 @@ describe('registration document extraction provider factory', () => {
       createRegistrationDocumentExtractionProvider({
         NODE_ENV: 'production',
         REGISTRATION_DOCUMENT_EXTRACTION_PROVIDER: 'fake',
-      })
-        .getMetadata()
-        .providerId,
+      }).getMetadata().providerId,
     ).toBe('disabled');
   });
 });
