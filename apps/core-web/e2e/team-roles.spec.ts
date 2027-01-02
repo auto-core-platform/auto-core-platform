@@ -17,6 +17,16 @@ test(
 
     await page.getByRole('button', { name: 'Neue Rolle' }).click()
     const editor = page.getByRole('dialog')
+    await editor.getByRole('radio', { name: 'Aus Vorlage' }).check()
+    await editor.getByRole('combobox', { name: 'Vorlage' }).click()
+    await page.getByRole('option', { name: 'Teile und Lager' }).click()
+    await expect(editor.getByLabel('Name')).toHaveValue('Teile und Lager')
+    await expect(editor.getByText('Für alle, die Teile bestellen, lagern und verkaufen.')).toBeVisible()
+    await expect(editor.getByRole('button', { name: /Lager & Teile/ })).toContainText('2 sensibel')
+    await expectNoPageScroll(page)
+    await testInfo.attach('role-from-template-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    // Back to an empty role: the template's rights and name are gone.
+    await editor.getByRole('radio', { name: 'Leer beginnen' }).check()
     await editor.getByLabel('Name').fill('Wareneingang')
     await editor.getByRole('button', { name: /Einkauf/ }).click()
     await editor.getByRole('checkbox', { name: 'Bestellungen ansehen' }).click()

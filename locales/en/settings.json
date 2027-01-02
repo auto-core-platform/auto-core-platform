@@ -2297,6 +2297,53 @@
         "atSite": "Additionally: {{site}}",
         "previewFailed": "Permissions could not be loaded.",
         "replace": "Replace role"
+      },
+      "templates": {
+        "start": "Start",
+        "empty": "Start empty",
+        "fromTemplate": "From a template",
+        "select": "Template",
+        "placeholder": "Choose a template",
+        "loadFailed": "Templates could not be loaded.",
+        "PARTS": {
+          "name": "Parts and warehouse",
+          "hint": "For people who order, store and sell parts."
+        },
+        "RECEPTION": {
+          "name": "Service reception",
+          "hint": "For the front desk: customers, appointments, orders and payments."
+        },
+        "WORKSHOP_MANAGER": {
+          "name": "Workshop management",
+          "hint": "For whoever runs the workshop: planning, orders and team."
+        },
+        "CAR_SALES": {
+          "name": "Car sales",
+          "hint": "For vehicle salespeople, from the order to the invoice."
+        },
+        "VEHICLE_DISPOSITION": {
+          "name": "Vehicle disposition",
+          "hint": "For disposition: buy, prepare and list vehicles."
+        },
+        "MANAGEMENT": {
+          "name": "Management (read only)",
+          "hint": "For management: see figures and records, change nothing."
+        }
+      },
+      "sensitive": {
+        "discount": "Discounts",
+        "purchasePrice": "Purchase prices",
+        "cancel": "Cancelling",
+        "stockCorrection": "Stock correction",
+        "monthClose": "Month-end closing",
+        "inArea_one": "{{count}} sensitive",
+        "inArea_other": "{{count}} sensitive"
+      },
+      "missing": "You do not hold these permissions:",
+      "newInTemplate": {
+        "title": "New in the template",
+        "add": "Add",
+        "notHeld": "You do not hold these permissions yourself."
       }
     }
   },

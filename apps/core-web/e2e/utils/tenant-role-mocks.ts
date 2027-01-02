@@ -20,6 +20,8 @@ export const mockRole = (
   version: 1,
   isActive: true,
   memberCount,
+  templateKey: null as string | null,
+  newTemplatePermissionIds: [] as string[],
 })
 
 const SYSTEM_ROLES = [
@@ -38,6 +40,13 @@ export async function mockTenantRoleReads(page: Page, roles = SYSTEM_ROLES) {
           }),
         )
       : route.fallback(),
+  )
+  await page.route(/\/api\/tenant-roles\/templates$/, (route) =>
+    route.fulfill(
+      json({
+        data: [{ key: 'PARTS', permissionIds: ['purchase.order.read', 'stock.adjust', 'stock.cost.read', 'stock.read'] }],
+      }),
+    ),
   )
   await page.route(/\/api\/tenant-members\/[^/]+\/roles$/, (route) =>
     route.request().method() === 'GET'

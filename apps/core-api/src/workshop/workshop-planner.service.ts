@@ -10,6 +10,7 @@ import type {
   WorkshopOpeningHour,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import {
   parsePersonFilter,
@@ -379,7 +380,11 @@ export class WorkshopPlannerService {
 
   private callerPermissions(): ReadonlySet<string> {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    return legacyAccessOfRole(role).permissions;
+    // AUT-4919: a custom role has no role name; its own permissions count too.
+    return new Set([
+      ...legacyAccessOfRole(role).permissions,
+      ...TenantContextStorage.getCustomRolePermissions(),
+    ]);
   }
 
   effectiveHours(

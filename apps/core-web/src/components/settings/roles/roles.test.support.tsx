@@ -11,6 +11,8 @@ export const role = (overrides: Partial<TenantRole> & { id: string; name: string
   version: 1,
   isActive: true,
   memberCount: 0,
+  templateKey: null,
+  newTemplatePermissionIds: [],
   ...overrides,
 })
 

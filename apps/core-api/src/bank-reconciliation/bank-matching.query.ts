@@ -1,4 +1,5 @@
 import { BANK_RECONCILIATION_ROLES } from './bank-access.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   CreditNoteStatus,
@@ -39,7 +40,10 @@ export async function loadBankAccess(
     where: {
       tenant_id: tenantId,
       is_active: true,
-      ...memberRoleWhere(BANK_RECONCILIATION_ROLES),
+      // AUT-4919: a custom role that opens the operation has no role name to match.
+      ...(TenantContextStorage.isGrantedByCustomRole()
+        ? {}
+        : memberRoleWhere(BANK_RECONCILIATION_ROLES)),
       user: { firebaseUid: auth?.userId ?? '' },
     },
     select: { user_id: true },

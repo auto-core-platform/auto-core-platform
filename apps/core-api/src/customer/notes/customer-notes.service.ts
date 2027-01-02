@@ -138,7 +138,7 @@ export class CustomerNotesService {
     const bodyHash = hashCustomerNoteBody(trimmedBody);
     const authorRole =
       (member && primaryRoleOf(member)) ??
-      (authUser && 'role' in authUser
+      (authUser && 'role' in authUser && authUser.role
         ? (authUser.role as TenantMemberRole)
         : null);
 

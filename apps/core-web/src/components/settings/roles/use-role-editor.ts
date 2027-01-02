@@ -9,16 +9,25 @@ import {
   useArchiveTenantRole,
   useCreateTenantRole,
   useUpdateTenantRole,
+  type RoleTemplate,
   type TenantRole,
   type TenantRoleMember,
 } from '@/api/tenant-roles'
 import { registerUnsavedGuard } from '@/lib/unsaved-input'
-import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { getErrorBody, getErrorCode, getErrorMessage } from '@/lib/error-utils'
 
 import { draftOf, isRoleDirty, permissionChanges, rebaseRoleDraft, type RoleDraft } from './role-draft'
 
 const CONFLICT = 'TENANT_ROLE_VERSION_CONFLICT'
 const NAME_TAKEN = 'TENANT_ROLE_NAME_TAKEN'
+const NOT_HELD = 'TENANT_ROLE_PERMISSION_NOT_HELD'
+
+/** The rights the server refused to grant, wherever the error body carries them. */
+function refusedIds(error: unknown): string[] {
+  const body = getErrorBody(error)
+  const ids = body?.missingPermissionIds ?? body?.params?.missingPermissionIds
+  return Array.isArray(ids) ? ids.map(String) : []
+}
 
 /** Draft, explicit save and archive of one role; `initial` is null for a new one. Nothing saves by itself. */
 export function useRoleEditor(initial: TenantRole | null, onDone: () => void) {
@@ -33,6 +42,8 @@ export function useRoleEditor(initial: TenantRole | null, onDone: () => void) {
   const [nameError, setNameError] = React.useState<string | null>(null)
   const [holders, setHolders] = React.useState<TenantRoleMember[] | null>(null)
   const [busy, setBusy] = React.useState(false)
+  const [template, setTemplate] = React.useState<{ key: RoleTemplate['key']; name: string } | null>(null)
+  const [refused, setRefused] = React.useState<readonly string[]>([])
   const base = React.useMemo(() => draftOf(role), [role])
   const dirty = isRoleDirty(base, draft)
 
@@ -42,6 +53,10 @@ export function useRoleEditor(initial: TenantRole | null, onDone: () => void) {
     const code = getErrorCode(error)
     if (code === CONFLICT) return setConflict(true)
     if (code === NAME_TAKEN) return setNameError(getErrorMessage(error, fallback))
+    if (code === NOT_HELD) {
+      const ids = refusedIds(error)
+      if (ids.length > 0) return setRefused(ids)
+    }
     toast.error(getErrorMessage(error, fallback))
   }
 
@@ -65,7 +80,7 @@ export function useRoleEditor(initial: TenantRole | null, onDone: () => void) {
       () =>
         role
           ? updateRole.mutateAsync({ id: role.id, body: { ...body, expectedVersion: role.version } })
-          : createRole.mutateAsync(body),
+          : createRole.mutateAsync(template ? { ...body, templateKey: template.key } : body),
       t('team.roles.toast.saved'),
       t('team.roles.toast.saveFailed'),
     )
@@ -122,6 +137,23 @@ export function useRoleEditor(initial: TenantRole | null, onDone: () => void) {
     nameError,
     holders,
     changes: permissionChanges(base, draft),
+    templateKey: template?.key ?? null,
+    refused,
+    /**
+     * Copies a template into the draft, or empties it again with null. A name the user typed stays; an empty one or
+     * the previous template's is replaced.
+     */
+    chooseTemplate: (next: { key: RoleTemplate['key']; name: string; permissionIds: readonly string[] } | null) => {
+      if (!next && !template) return
+      setNameError(null)
+      setDraft((current) => ({
+        name: !current.name.trim() || current.name === template?.name ? (next?.name ?? '') : current.name,
+        permissionIds: new Set(next?.permissionIds),
+      }))
+      setTemplate(next ? { key: next.key, name: next.name } : null)
+    },
+    addPermissions: (ids: readonly string[]) =>
+      setDraft((current) => ({ ...current, permissionIds: new Set([...current.permissionIds, ...ids]) })),
     setName: (name: string) => {
       setNameError(null)
       setDraft((current) => ({ ...current, name }))

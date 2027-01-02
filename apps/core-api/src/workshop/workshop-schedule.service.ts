@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
@@ -540,8 +541,12 @@ export class WorkshopScheduleService {
 
   private callerMayReadOnlineRequests(): boolean {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    return legacyAccessOfRole(role).permissions.has(
-      'online_booking.request.read',
+    return (
+      legacyAccessOfRole(role).permissions.has('online_booking.request.read') ||
+      // AUT-4919: a custom role has no role name.
+      TenantContextStorage.getCustomRolePermissions().has(
+        'online_booking.request.read',
+      )
     );
   }
 

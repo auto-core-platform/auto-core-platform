@@ -2,12 +2,14 @@ import * as React from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 import { ALL_PERMISSION_IDS, areaName, groupByArea, permissionLabel, type PermissionGroup } from './permission-areas'
+import { sensitiveCategoryName, sensitiveCategoryOf } from './sensitive-permissions'
 
 type PickerProps = {
   selected: ReadonlySet<string>
@@ -18,9 +20,10 @@ type PickerProps = {
 }
 
 function PermissionRow({ id, selected, held, readOnly, onToggle }: PickerProps & { id: string }) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation('settings')
   const inputId = React.useId()
   const checked = selected.has(id)
+  const category = sensitiveCategoryOf(id)
   return (
     <li className='flex min-h-11 items-center gap-3'>
       <Checkbox
@@ -28,10 +31,16 @@ function PermissionRow({ id, selected, held, readOnly, onToggle }: PickerProps &
         checked={checked}
         disabled={readOnly || (!checked && !held.has(id))}
         onCheckedChange={(next) => onToggle(id, next === true)}
+        aria-describedby={category ? `${inputId}-sensitive` : undefined}
       />
       <Label htmlFor={inputId} className='flex min-h-11 min-w-0 flex-1 items-center break-words font-normal'>
         {permissionLabel(id, i18n.language)}
       </Label>
+      {category ? (
+        <Badge id={`${inputId}-sensitive`} variant='outline' className='shrink-0 border-warning/60'>
+          {sensitiveCategoryName(t, category)}
+        </Badge>
+      ) : null}
     </li>
   )
 }
@@ -44,6 +53,7 @@ function AreaSection({
 }: PickerProps & { group: PermissionGroup; open: boolean; onToggleOpen: () => void }) {
   const { t } = useTranslation('settings')
   const count = group.ids.filter((id) => picker.selected.has(id)).length
+  const sensitive = group.ids.filter((id) => picker.selected.has(id) && sensitiveCategoryOf(id)).length
   const Icon = open ? ChevronDown : ChevronRight
   return (
     <section className='rounded-md border'>
@@ -55,6 +65,11 @@ function AreaSection({
       >
         <Icon className='size-4 shrink-0' aria-hidden />
         <span className='min-w-0 flex-1'>{areaName(t, group.area)}</span>
+        {!open && sensitive > 0 ? (
+          <Badge variant='outline' className='shrink-0 border-warning/60'>
+            {t('team.roles.sensitive.inArea', { count: sensitive })}
+          </Badge>
+        ) : null}
         <span className='tabular-nums text-muted-foreground'>{`${count}/${group.ids.length}`}</span>
       </button>
       {open ? (

@@ -89,7 +89,8 @@ const MAX_STATEMENT_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 @ApiTags('bank-reconciliation')
 @Controller('bank-reconciliation')
-@UseGuards(BankReconciliationEnabledGuard, PermissionGuard)
+// PermissionGuard first: the role check of the flag guard accepts its custom-role grant (AUT-4919).
+@UseGuards(PermissionGuard, BankReconciliationEnabledGuard)
 export class BankReconciliationController {
   constructor(
     private readonly bankReconciliation: BankReconciliationService,

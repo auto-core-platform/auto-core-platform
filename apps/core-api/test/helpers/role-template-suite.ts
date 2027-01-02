@@ -153,7 +153,7 @@ export async function expectOk(
   const response = await req;
   if (response.status >= 300) {
     throw new Error(
-      `${response.req.method} ${response.req.path} -> ${response.status} ${JSON.stringify(response.body)}`,
+      `${req.method} ${req.url} -> ${response.status} ${JSON.stringify(response.body)}`,
     );
   }
   return response;
