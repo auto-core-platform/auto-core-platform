@@ -76,7 +76,7 @@
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@~7.1.2",
-    "fallow": "4.0.1",
+    "fallow": "4.2.0",
     "js-yaml": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"

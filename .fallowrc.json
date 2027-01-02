@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "minimumVersion": "4.0.1",
+  "minimumVersion": "4.2.0",
   "workspaces": {
     "patterns": ["apps/*"]
   },
@@ -75,9 +75,13 @@
       }
     }
   ],
+  "lowSignalTests": {
+    "categories": ["empty-test-body", "discarded-test-result", "duplicate-table-case"]
+  },
   "rules": {
     "added-suppression": "error",
     "weakened-test": "error",
+    "unused-file": "error",
     "boundary-violation": "error",
     "policy-violation": "off",
     "boundary-coverage": "error",
@@ -92,6 +96,10 @@
     "unresolved-catalog-reference": "error",
     "unresolved-import": "error",
     "unused-class-member": "error",
-    "unused-enum-member": "error"
+    "unused-enum-member": "error",
+    "low-signal-test": "warn",
+    "missing-unique-constraint": "warn",
+    "write-outside-transaction": "warn",
+    "dropped-mapped-column": "warn"
   }
 }
