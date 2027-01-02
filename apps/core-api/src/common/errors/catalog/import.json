@@ -1168,5 +1168,74 @@
     "en": "The recommended retail price is missing for the price calculation. Enter it or set a markup.",
     "de": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
     "public": true
+  },
+  "IMPORT_UNKNOWN_OPTIONS": {
+    "en": "Unknown import options: {{options}}.",
+    "de": "Unbekannte Importoptionen: {{options}}.",
+    "public": true,
+    "params": ["options"],
+    "note": "AUT-4307: a dry run refuses option keys it does not know."
+  },
+  "IMPORT_INVALID_CUTOVER_DATE": {
+    "en": "The cutover date is not a valid date.",
+    "de": "Der Stichtag ist kein gültiges Datum.",
+    "public": true,
+    "note": "AUT-4307"
+  },
+  "IMPORT_CUTOVER_DATE_CONFLICT": {
+    "en": "The cutover date differs from the date in the manifest.",
+    "de": "Der Stichtag weicht vom Datum im Manifest ab.",
+    "public": true,
+    "note": "AUT-4307"
+  },
+  "IMPORT_CUTOVER_DATE_REQUIRED": {
+    "en": "The cutover date is missing.",
+    "de": "Der Stichtag fehlt.",
+    "public": false
+  },
+  "IMPORT_NEGATIVE_QUANTITY": {
+    "en": "The quantity must not be negative.",
+    "de": "Die Menge darf nicht negativ sein.",
+    "public": false
+  },
+  "IMPORT_DUPLICATE_STOCK_OPENING_KEY": {
+    "en": "Part, site and storage location appear more than once in the file.",
+    "de": "Teil, Standort und Lagerplatz kommen mehrfach in der Datei vor.",
+    "public": false
+  },
+  "IMPORT_BIN_WILL_BE_CREATED": {
+    "en": "The storage location does not exist yet and will be created.",
+    "de": "Der Lagerplatz fehlt noch und wird angelegt.",
+    "public": false
+  },
+  "IMPORT_BIN_MAPPED_TO_DEFAULT": {
+    "en": "Unknown storage location. The default location is used.",
+    "de": "Lagerplatz unbekannt. Der Ersatzlagerplatz wird verwendet.",
+    "public": false
+  },
+  "IMPORT_BIN_UNUSABLE": {
+    "en": "This storage location is deleted or cannot hold stock.",
+    "de": "Dieser Lagerplatz ist gelöscht oder kann keinen Bestand halten.",
+    "public": false
+  },
+  "IMPORT_BIN_CODE_INVALID": {
+    "en": "The storage location code may only contain A-Z, 0-9 and \"-\".",
+    "de": "Der Lagerplatz-Code darf nur A-Z, 0-9 und \"-\" enthalten.",
+    "public": false
+  },
+  "IMPORT_OPENING_COST_DIFFERS": {
+    "en": "The unit cost differs from the posted opening stock.",
+    "de": "Der Einstandspreis weicht vom gebuchten Anfangsbestand ab.",
+    "public": false
+  },
+  "IMPORT_MOVEMENT_AFTER_OPENING": {
+    "en": "Stock has moved since the opening stock. The difference cannot be posted.",
+    "de": "Seit dem Anfangsbestand gab es Lagerbewegungen. Die Differenz kann nicht gebucht werden.",
+    "public": false
+  },
+  "IMPORT_STOCK_OUT_OF_BOUNDS": {
+    "en": "The resulting stock is outside the allowed range.",
+    "de": "Der Bestand liegt außerhalb des erlaubten Bereichs.",
+    "public": false
   }
 }

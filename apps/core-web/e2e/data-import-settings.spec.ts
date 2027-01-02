@@ -14,14 +14,21 @@ import { heightOf } from './utils/height-of'
 
 type ImportJobMock = {
   id: string
-  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM' | 'VENDOR'
+  entity_type: 'CUSTOMER' | 'VEHICLE' | 'LEGACY_OPEN_ITEM' | 'VENDOR' | 'STOCK_OPENING_BALANCE'
   source_system: string
   file_name: string
   file_sha256: string
   status: 'DRY_RUN_DONE' | 'APPLYING' | 'APPLIED' | 'FAILED'
   mapping: Record<string, string>
   options: Record<string, unknown>
-  totals: { rows: number; create: number; update: number; skip: number; error: number }
+  totals: {
+    rows: number
+    create: number
+    update: number
+    skip: number
+    error: number
+    stock_value?: { total: string; control: string | null; difference: string | null }
+  }
   created_by: string | null
   created_at: string
   applied_at: string | null
@@ -614,6 +621,102 @@ test('AUT-2967: an admin imports a German open-item file through the wizard; an 
   await attachShot(page, testInfo, 'open-item-import-applied-de-375')
   expect(flowErrors.consoleErrors).toEqual([])
 })
+
+const STOCK_OPENING_COLUMNS = {
+  external_id: 'Bestandszeile-Nr',
+  part_external_id: 'Teile-Nr',
+  site_code: 'Standort-Code',
+  bin_code: 'Lagerplatz-Code',
+  quantity: 'Menge',
+  unit_cost: 'Einstandspreis',
+}
+
+for (const width of [375, 1280]) {
+  test(`AUT-4307: an owner imports opening stock with a cutover date and sees the stock value first (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    const flowErrors = trackFlowErrors(page)
+    const { source, upload, mapping, dryRun, confirm, result } = DE_SETTINGS.dataImport
+    const header = Object.values(STOCK_OPENING_COLUMNS).join(';')
+    const csv = Buffer.from(`${header}\nOP-1;T-1;MAIN;A-01;2,5;493,80\n`, 'utf8')
+    await installSettingsShellMocks(page)
+    const { getApplyCount, getUploadBody } = await installImportMocks(page, {
+      job: createMockImportJob({
+        entity_type: 'STOCK_OPENING_BALANCE',
+        file_name: 'anfangsbestand.csv',
+        file_sha256: createHash('sha256').update(csv).digest('hex'),
+        mapping: STOCK_OPENING_COLUMNS,
+        options: { cutover_date: '2026-12-31' },
+        totals: {
+          rows: 1,
+          create: 1,
+          update: 0,
+          skip: 0,
+          error: 0,
+          stock_value: { total: '1234.50', control: null, difference: null },
+        },
+      }),
+      rows: [
+        {
+          row_no: 2,
+          external_id: 'OP-1',
+          action: 'CREATE',
+          entity_id: null,
+          errors: [],
+          warnings: [{ code: 'IMPORT_BIN_WILL_BE_CREATED', field: 'bin_code', message: 'created' }],
+          normalized: { quantity: '2.500', unit_cost: '493.80', line_value: '1234.50', location_code: 'A-01' },
+        },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            { entity_type: 'STOCK_OPENING_BALANCE', wizard: true, required_fields: Object.keys(STOCK_OPENING_COLUMNS) },
+          ],
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/STOCK_OPENING_BALANCE'), (route) =>
+      route.fulfill({
+        json: {
+          entity_type: 'STOCK_OPENING_BALANCE',
+          fields: Object.entries(STOCK_OPENING_COLUMNS).map(([key, label_de]) => ({ key, label_de, required: true })),
+          csv: `${header}\n`,
+        },
+      }),
+    )
+    await page.route(/\/api\/imports\/mapping-profiles\?/, (route) => route.fulfill({ json: { data: [] } }))
+
+    await page.goto('/settings/data-import?entity=STOCK_OPENING_BALANCE')
+    await expect(page.getByRole('combobox', { name: source.entityLabel })).toHaveText(
+      deEnums.importEntityType.STOCK_OPENING_BALANCE,
+    )
+    await page.getByRole('button', { name: source.continue }).first().click()
+    await page.setInputFiles('#import-file', { name: 'anfangsbestand.csv', mimeType: 'text/csv', buffer: csv })
+    await page.getByRole('button', { name: upload.continue }).click()
+
+    const run = page.getByRole('button', { name: mapping.runDryRun })
+    await expect(page.getByText(mapping.options.cutoverDateReason)).toBeVisible()
+    await expect(run).toBeDisabled()
+    await page.getByRole('textbox', { name: `${mapping.options.cutoverDate} *` }).fill('31.12.2026')
+    await run.click()
+
+    await expect(page.getByRole('heading', { name: dryRun.title })).toBeVisible()
+    expect(getUploadBody()?.toString('utf8')).toContain('"cutover_date":"2026-12-31"')
+    const value = page.getByTestId('opening-stock-value')
+    await expect(value).toHaveText(/Bestandswert: €\s1\.234,50/)
+    await expect(value).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await attachShot(page, testInfo, `opening-stock-import-dry-run-de-${width}`)
+
+    await page.getByRole('button', { name: dryRun.applyImport }).click()
+    await page.getByRole('button', { name: confirm.confirm }).click()
+    await expect(page.getByRole('heading', { name: result.title })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
+    expect(getApplyCount()).toBe(1)
+    expect(flowErrors.consoleErrors).toEqual([])
+  })
+}
 
 test.describe('Data import settings wizard', () => {
   test('happy path: rows with errors are left out after confirming (375px)', async ({ page }, testInfo) => {

@@ -36,7 +36,7 @@ export type ImportJobOptions = {
   vendor_id?: string;
   /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */
   labor_make_prefixes?: Record<string, string>;
-  /** Migration cutover day (`YYYY-MM-DD`), taken from the canonical manifest. */
+  /** Migration cutover day (`YYYY-MM-DD`): the canonical manifest's, else the request's option. */
   cutover_date?: string;
   /** Stock opening: missing bins are created under the site (default) or mapped to `default_location_code`. */
   missing_bin_mode?: 'create' | 'default_location';

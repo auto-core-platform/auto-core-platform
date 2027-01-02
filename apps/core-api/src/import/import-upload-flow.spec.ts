@@ -280,6 +280,52 @@ describe('ImportUploadFlow', () => {
     );
   });
 
+  describe('cutover date and unknown options (AUT-4307)', () => {
+    const csv =
+      'external_id;part_external_id;site_code;bin_code;quantity;unit_cost\nS-1;P-1;W;A-1;2;12,50\n';
+    const mappingJson = Object.fromEntries(
+      [
+        'external_id',
+        'part_external_id',
+        'site_code',
+        'bin_code',
+        'quantity',
+        'unit_cost',
+      ].map((field) => [field, field]),
+    );
+    const upload = (optionsJson: Record<string, unknown>) =>
+      c.uploadFlow.createDryRunFromUpload(
+        dryRunParams(ImportEntityType.STOCK_OPENING_BALANCE, csv, {
+          mappingJson,
+          optionsJson,
+        }),
+      );
+
+    it.each([
+      [{ cutover_date: '31.12.2026' }, 'IMPORT_INVALID_CUTOVER_DATE'],
+      [{ cut_over_date: '2026-12-31' }, 'IMPORT_UNKNOWN_OPTIONS'],
+    ])('refuses %p before any job exists', async (optionsJson, code) => {
+      await expect(upload(optionsJson)).rejects.toMatchObject({
+        response: { code },
+      });
+      expect(h.prisma.importJob.create).not.toHaveBeenCalled();
+      expect(h.fileStorage.storeUpload).not.toHaveBeenCalled();
+    });
+
+    it('stores the cutover date of the option on the job', async () => {
+      const noRows = { findMany: jest.fn().mockResolvedValue([]) };
+      h.prisma.site = { ...h.prisma.site, ...noRows };
+      h.prisma.externalIdMapping = { ...h.prisma.externalIdMapping, ...noRows };
+      h.prisma.storageLocation = noRows;
+
+      await upload({ cutover_date: '2026-12-31' });
+
+      expect(h.prisma.importJob.create.mock.calls[0][0].data).toMatchObject({
+        options_json: expect.objectContaining({ cutover_date: '2026-12-31' }),
+      });
+    });
+  });
+
   it('rejects a non-admin stored upload before the entity-type check', async () => {
     h.tenantContext.getAuthenticatedUser.mockReturnValue({
       userId: ACTOR_AUTH_UID,

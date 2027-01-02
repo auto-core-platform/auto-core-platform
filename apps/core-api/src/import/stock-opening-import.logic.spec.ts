@@ -271,7 +271,29 @@ describe('planStockOpeningRow', () => {
     expect(second.errors[0].code).toBe('IMPORT_DUPLICATE_STOCK_OPENING_KEY');
   });
 
-  it('requires the manifest cutover date', () => {
+  it.each([
+    ['2,5', '12,50', '2.500', '12.50'],
+    ['1.234,5', '1.234,56', '1234.500', '1234.56'],
+    ['10.000', '2.50', '10.000', '2.50'],
+  ])(
+    'reads quantity %p and unit cost %p (AUT-4307)',
+    (quantity, unitCost, readQuantity, readCost) => {
+      const row = plan(record({ quantity, unit_cost: unitCost }));
+      expect(row.normalized).toMatchObject({
+        quantity: readQuantity,
+        unit_cost: readCost,
+      });
+    },
+  );
+
+  it.each(['1,234,5', '12.34,5', '2,', ',5'])(
+    'refuses the quantity %p',
+    (quantity) => {
+      expect(plan(record({ quantity })).action).toBe(ImportRowAction.ERROR);
+    },
+  );
+
+  it('requires a cutover date', () => {
     const row = plan(record(), context({ cutoverDate: '' }));
     expect(row.errors[0].code).toBe('IMPORT_CUTOVER_DATE_REQUIRED');
   });

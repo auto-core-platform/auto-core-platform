@@ -74,6 +74,7 @@ const UNDO_SUPPORTED: Record<ImportEntityTypeUi, boolean> = {
   PART_SITE_HISTORY: false,
   PART_SITE_MONTHLY_QUANTITY: false,
   TYRE_SET: false,
+  STOCK_OPENING_BALANCE: false,
   LEGACY_OPEN_ITEM: false,
   VEHICLE_STOCK_OPENING: false,
   VEHICLE_STOCK_OPENING_COST: false,

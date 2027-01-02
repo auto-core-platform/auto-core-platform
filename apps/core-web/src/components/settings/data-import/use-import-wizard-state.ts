@@ -233,6 +233,9 @@ export function useImportWizardState(params: {
           ? { price_jump_threshold_percent: jobOptions.price_jump_threshold_percent }
           : {}),
         ...(jobOptions.vendor_id ? { vendor_id: jobOptions.vendor_id } : {}),
+        ...(job.entity_type === 'STOCK_OPENING_BALANCE' && jobOptions.cutover_date
+          ? { cutover_date: jobOptions.cutover_date }
+          : {}),
       }
       setFile(null)
       setCsvHeaders([])

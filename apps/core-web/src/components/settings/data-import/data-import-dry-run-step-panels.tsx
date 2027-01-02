@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { formatNumber } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
 import type { ImportRowFilter, ImportWizardOptions } from './import-wizard-logic'
@@ -53,6 +53,18 @@ export function DataImportCustomFieldCounts({ job }: { job: ImportJob }) {
         </Badge>
       ))}
     </div>
+  )
+}
+
+/** Opening stock: value of the file's rows without errors, to compare before applying. */
+function OpeningStockValue({ job }: { job: ImportJob }) {
+  const { t } = useTranslation('settings')
+  const value = job.totals.stock_value
+  if (!value) return null
+  return (
+    <p className="text-sm font-medium" data-testid="opening-stock-value">
+      {t('dataImport.dryRun.totals.stockValue', { value: formatCurrency(Number(value.total)) })}
+    </p>
   )
 }
 
@@ -102,6 +114,7 @@ export function DataImportDryRunTotalsBadges({ job }: { job: ImportJob }) {
           {t('dataImport.dryRun.totals.error', { value: formatNumber(job.totals.error) })}
         </Badge>
       </div>
+      <OpeningStockValue job={job} />
       <OpeningOtherDateNotice job={job} />
       <DataImportCustomFieldCounts job={job} />
     </div>

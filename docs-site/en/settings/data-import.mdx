@@ -15,7 +15,7 @@ Only **OWNER** and **ADMIN** members see this section.
     Make sure your import source (e.g. "legacy-dms") is configured under **Import sources**. One source can be marked as the default — it will be preselected in the wizard.
   </Step>
   <Step title="Pick entity type">
-    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts**, **Stock limits per site**, **Parts: last movements before ACP**, **Parts: issues per month before ACP** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY`, `DD.MM.YY` or an ISO day; `MM/YYYY` becomes the first of the month). The **model year** also accepts `MM/YYYY`. If it is empty, the vehicle is created with an unknown year and the dry run counts these rows under **Year unknown**. An empty cell never overwrites a stored year, and no year is derived from the first registration date. A known make or its alias (e.g. “VW”) is stored under the brand name. The VIN check digit is only checked for North American VINs (first digit 1 to 5).
+    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts**, **Stock limits per site**, **Parts: last movements before ACP**, **Parts: issues per month before ACP**, **Opening stock** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY`, `DD.MM.YY` or an ISO day; `MM/YYYY` becomes the first of the month). The **model year** also accepts `MM/YYYY`. If it is empty, the vehicle is created with an unknown year and the dry run counts these rows under **Year unknown**. An empty cell never overwrites a stored year, and no year is derived from the first registration date. A known make or its alias (e.g. “VW”) is stored under the brand name. The VIN check digit is only checked for North American VINs (first digit 1 to 5).
   </Step>
   <Step title="Upload and dry run">
     Upload your CSV. Run a **dry run** first. The import leaves out rows with errors; the **error rows CSV** lists them so you can fix them.
@@ -43,7 +43,12 @@ For vehicles, the dry run warns when a license plate already belongs to another 
     The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments. Mapping includes **Fitment make**, so a code can be scoped to a make. Category names are matched on import. A **year from** after the **year to** makes the row an error; a time or hourly rate of `0` without a fixed price raises a warning. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen keeps categories, price groups and packages. The optional column **Fixed net price** takes over fixed prices (`0` = free of charge); the preview warns when one differs from time × hourly rate by more than 25 %.
   </Accordion>
   <Accordion title="Parts, vendors and tyre sets">
-    **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, opening stock, legacy documents or vehicle notices.
+    **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, legacy documents or vehicle notices.
+  </Accordion>
+  <Accordion title="Take over opening stock">
+    One row per part, site and storage location with **Stock row no.**, **Part number**, **Site code**, **Storage location code**, **Quantity** and **Unit cost** (net). Import the parts from the same import source first. Missing storage locations are created.
+
+    In the mapping step choose the **Cutover date**: the stock counts from this day. The dry run shows the **Stock value** of the file without error rows. Compare it with the old system before **Apply import**. This import cannot be undone. While stock of another cutover date is still on hand, the row is refused.
   </Accordion>
   <Accordion title="Stock limits per site">
     One row per part and site with **Part number**, **Site code**, **Minimum stock** and **Refill up to**. The part and the site must exist; otherwise the row is an error and the others are imported. The rules of the part page apply: **Refill up to** not below the minimum, whole numbers for pieces and sets, no new values for deactivated parts.

@@ -10,7 +10,7 @@ import { DataImportNumberFormat } from './data-import-number-format'
 type DataImportMappingActionsProps = Pick<
   DataImportMappingStepProps,
   'numberFormat' | 'canRunDryRun' | 'isDryRunPending' | 'onBack' | 'onRunDryRun'
->  & { brandMissing?: boolean }
+>  & { brandMissing?: boolean; dateMissing?: boolean }
 
 /** Back and dry-run buttons of the mapping step, with the number-format question that blocks the run. */
 export function DataImportMappingActions(props: DataImportMappingActionsProps) {
@@ -20,7 +20,9 @@ export function DataImportMappingActions(props: DataImportMappingActionsProps) {
     ? t('dataImport.numberFormat.reason')
     : props.brandMissing
       ? t('dataImport.mapping.options.fileBrandReason')
-      : null
+      : props.dateMissing
+        ? t('dataImport.mapping.options.cutoverDateReason')
+        : null
 
   return (
     <>
@@ -33,7 +35,7 @@ export function DataImportMappingActions(props: DataImportMappingActionsProps) {
         <div className="space-y-1">
           <Button
             type="button"
-            disabled={!props.canRunDryRun || isUnanswered || props.brandMissing}
+            disabled={!props.canRunDryRun || isUnanswered || props.brandMissing || props.dateMissing}
             aria-describedby={disabledReasonDescribedBy('import-dry-run-reason', reason)}
             onClick={props.onRunDryRun}
           >
