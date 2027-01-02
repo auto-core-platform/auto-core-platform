@@ -119,6 +119,17 @@ describe('opening stock in the import wizard (AUT-4307)', () => {
     expect(screen.getByTestId('opening-stock-value').textContent?.replace(/\u00a0/g, ' ')).toContain(text)
   })
 
+  it('WHEN the dry run is shown THEN the cutover date to be posted is named', () => {
+    const value = job()
+    render(
+      <DataImportDryRunTotalsBadges
+        job={{ ...value, totals: { ...value.totals, stock_value: { total: '1.00', control: null, difference: null } } }}
+      />,
+    )
+
+    expect(screen.getByText('Stichtag: 31.12.2026')).toBeInTheDocument()
+  })
+
   it('WHEN a job has no stock value THEN no value line shows', () => {
     render(<DataImportDryRunTotalsBadges job={job()} />)
 

@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { formatCurrency, formatNumber } from '@/lib/format'
+import { formatCurrency, formatDate, formatNumber } from '@/lib/format'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
 import type { ImportRowFilter, ImportWizardOptions } from './import-wizard-logic'
@@ -56,15 +56,19 @@ export function DataImportCustomFieldCounts({ job }: { job: ImportJob }) {
   )
 }
 
-/** Opening stock: value of the file's rows without errors, to compare before applying. */
+/** Opening stock: the day it counts from and the value of the rows without errors, to check before applying. */
 function OpeningStockValue({ job }: { job: ImportJob }) {
   const { t } = useTranslation('settings')
   const value = job.totals.stock_value
   if (!value) return null
+  const day = (job.options as ImportWizardOptions | undefined)?.cutover_date
   return (
-    <p className="text-sm font-medium" data-testid="opening-stock-value">
-      {t('dataImport.dryRun.totals.stockValue', { value: formatCurrency(Number(value.total)) })}
-    </p>
+    <div className="flex flex-wrap gap-x-4 text-sm font-medium">
+      {day ? <p>{t('dataImport.dryRun.totals.cutoverDate', { value: formatDate(day) })}</p> : null}
+      <p data-testid="opening-stock-value">
+        {t('dataImport.dryRun.totals.stockValue', { value: formatCurrency(Number(value.total)) })}
+      </p>
+    </div>
   )
 }
 

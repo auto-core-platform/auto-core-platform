@@ -3146,7 +3146,8 @@
         "partPrices": "Teilepreise ändern: {{value}}",
         "offerOnly": "Nur Lieferantenangebot: {{value}}",
         "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}",
-        "stockValue": "Bestandswert: {{value}}"
+        "stockValue": "Bestandswert: {{value}}",
+        "cutoverDate": "Stichtag: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",

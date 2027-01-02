@@ -706,6 +706,7 @@ for (const width of [375, 1280]) {
     const value = page.getByTestId('opening-stock-value')
     await expect(value).toHaveText(/Bestandswert: €\s1\.234,50/)
     await expect(value).toBeInViewport()
+    await expect(page.getByText(`${dryRun.totals.cutoverDate.replace('{{value}}', '31.12.2026')}`)).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await attachShot(page, testInfo, `opening-stock-import-dry-run-de-${width}`)
 

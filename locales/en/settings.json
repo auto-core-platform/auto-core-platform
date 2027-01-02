@@ -3146,7 +3146,8 @@
         "partPrices": "Part prices change: {{value}}",
         "offerOnly": "Supplier offer only: {{value}}",
         "openingOtherDate": "Opening stock of {{dates}} exists. Rows: {{value}}",
-        "stockValue": "Stock value: {{value}}"
+        "stockValue": "Stock value: {{value}}",
+        "cutoverDate": "Cutover date: {{value}}"
       },
       "customFields": {
         "title": "Mapped custom fields",
