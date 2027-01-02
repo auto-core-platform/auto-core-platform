@@ -32,11 +32,11 @@ import {
 } from './import-custom-fields.util.js';
 import type { ImportJobOptions } from './import.types.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
-import { toImportFirstRegistrationDate } from './vehicle-import-apply-fields.js';
 import {
-  knownVehicleYear,
-  UNKNOWN_VEHICLE_YEAR,
-} from '../vehicle/vehicle-incomplete.util.js';
+  toImportFirstRegistrationDate,
+  toImportModelYear,
+} from './vehicle-import-apply-fields.js';
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 
 export type VehicleApplyContext = {
   tenantId: string;
@@ -129,7 +129,7 @@ async function createVehicle(
         String(payload.make),
       ),
       model: String(payload.model),
-      year: (payload.year as number | null) ?? UNKNOWN_VEHICLE_YEAR,
+      year: toImportModelYear(payload.year),
       vin: payload.vin as string | null,
       plate: payload.plate as string | null,
       mileage: payload.mileage as number | null,

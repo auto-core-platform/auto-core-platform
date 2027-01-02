@@ -435,9 +435,7 @@ describe('ImportService vehicle import (characterization)', () => {
     });
 
     it('plans an update that fills a stored unknown year under fill_empty_only (AUT-4306)', async () => {
-      h.prisma.vehicle.findMany.mockResolvedValue([
-        storedVehicle({ year: 0 }),
-      ]);
+      h.prisma.vehicle.findMany.mockResolvedValue([storedVehicle({ year: 0 })]);
       const text = vehicleCsv(completeRow('V-9'));
 
       const [row] = await dryRunRows(text, {
@@ -537,8 +535,20 @@ describe('ImportService vehicle import (characterization)', () => {
     });
 
     it.each([
-      ['keeps a known year when the file has none', 2019, null, false, undefined],
-      ['keeps an unknown year when the file has none', 0, null, false, undefined],
+      [
+        'keeps a known year when the file has none',
+        2019,
+        null,
+        false,
+        undefined,
+      ],
+      [
+        'keeps an unknown year when the file has none',
+        0,
+        null,
+        false,
+        undefined,
+      ],
       ['writes a year over an unknown one', 0, 2018, false, 2018],
       ['fills an unknown year under fill_empty_only', 0, 2018, true, 2018],
       ['keeps a known year under fill_empty_only', 2019, 2018, true, undefined],

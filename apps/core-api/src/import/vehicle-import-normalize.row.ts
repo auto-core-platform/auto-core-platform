@@ -38,6 +38,23 @@ function parseYear(raw: string): number | null | undefined {
   return parsed;
 }
 
+function readMappedYear(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  issues: ImportRowIssue[],
+): number | null {
+  const year = parseYear(cellValue(record, mapping, 'year'));
+  if (year !== undefined) {
+    return year;
+  }
+  issues.push({
+    code: 'IMPORT_YEAR_INVALID',
+    message: 'year must be a valid model year',
+    field: 'year',
+  });
+  return null;
+}
+
 function readMappedMileage(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -108,7 +125,6 @@ export function normalizeVehicleRow(
 
   const make = cellValue(record, mapping, 'make');
   const model = cellValue(record, mapping, 'model');
-  const year = parseYear(cellValue(record, mapping, 'year'));
 
   if (!make) {
     issues.push({
@@ -124,13 +140,7 @@ export function normalizeVehicleRow(
       field: 'model',
     });
   }
-  if (year === undefined) {
-    issues.push({
-      code: 'IMPORT_YEAR_INVALID',
-      message: 'year must be a valid model year',
-      field: 'year',
-    });
-  }
+  const year = readMappedYear(record, mapping, issues);
 
   const ownerExternalIdRaw = cellValue(
     record,
@@ -164,7 +174,7 @@ export function normalizeVehicleRow(
       plate,
       make,
       model,
-      year: year ?? null,
+      year,
       mileage,
       color: cellValue(record, mapping, 'color') || null,
       owner_customer_external_id: ownerExternalId,
