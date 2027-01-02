@@ -7,6 +7,7 @@ import { PrintServiceAdvisorCard } from '../PrintServiceAdvisorCard'
 import { ShopSuppliesCard } from '../ShopSuppliesCard'
 import { StandardFeesCard } from '../StandardFeesCard'
 import { LoanerTermsCard } from '../LoanerTermsCard'
+import { RepairOrderSettingsCard } from '../RepairOrderSettingsCard'
 import { LegalEntityAccountingSummary } from '../LegalEntityAccountingSummary'
 import { LegalEntitySectionNav } from '../LegalEntitySectionNav'
 import type { LegalEntitySection } from '../legal-entity-sections'
@@ -40,6 +41,7 @@ export function LegalEntityDetail({
       {section === 'standard-fees' ? <StandardFeesCard entity={entity} /> : null}
       {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
       {section === 'loaner-terms' ? <LoanerTermsCard entity={entity} /> : null}
+      {section === 'repair-order' ? <RepairOrderSettingsCard entity={entity} onSaved={onSaved} /> : null}
       <div hidden={section !== 'branding'}>
         <DocumentBrandingSettings entity={entity} />
       </div>

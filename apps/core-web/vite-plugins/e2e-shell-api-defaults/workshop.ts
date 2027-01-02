@@ -40,6 +40,9 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
   // AUT-4038: the order page lists the files of the order; there are none.
   '/api/workshop/orders/:id/documents': { documents: [], photos: [] },
 
+  // AUT-4962: the line "Verlauf" of the order page names the newest change; there is none.
+  '/api/workshop/orders/:id/history': { data: [] },
+
   // AUT-4058: the order page asks for successors of its parts; no number is superseded.
   '/api/workshop/orders/:id/part-successors': { data: [] },
 
@@ -48,6 +51,12 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
 
   // AUT-4030: no pencil beside customer and vehicle; specs about changing them mock their own.
   '/api/workshop/orders/:id/party-change': { available: false, block: null, vehicleBlocked: false },
+
+  // AUT-4909: the order page asks for the repair order; none is asked for or signed.
+  '/api/workshop/orders/:id/repair-orders': {
+    requirement: 'OFF', isInternal: false, needed: false, signed: false, approvedEstimate: false, waiver: null,
+    documents: [], unsignedTaskIds: [], draft: null,
+  },
 
   // The checkout bar of a work order loads the VAT rates of the order (AUT-4343); specs about VAT mock their own.
   '/api/workshop/orders/:id/vat-rates': { PART: '20.00', LABOR: '20.00', FEE: '20.00' },

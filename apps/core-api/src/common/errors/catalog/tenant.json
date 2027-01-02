@@ -159,9 +159,57 @@
     "de": "Die Rolle Inhaber kann nur ein Inhaber vergeben oder entziehen.",
     "public": true
   },
+  "TENANT_MEMBER_ROLES_CONFLICT": {
+    "en": "The member was changed in the meantime. Reload and try again.",
+    "de": "Das Mitglied wurde inzwischen geändert. Bitte neu laden.",
+    "public": true
+  },
+  "TENANT_MEMBER_ROLES_SITE_ONLY": {
+    "en": "A role for one site also needs a system role for all sites.",
+    "de": "Eine Standortrolle braucht auch eine Systemrolle für alle Standorte.",
+    "public": true
+  },
   "TENANT_MEMBER_SELF_CHANGE_FORBIDDEN": {
     "en": "You cannot change your own role or deactivate yourself.",
     "de": "Sie können Ihre eigene Rolle nicht ändern und sich nicht selbst deaktivieren.",
+    "public": true
+  },
+  "TENANT_ROLE_ARCHIVED": {
+    "en": "The role is archived.",
+    "de": "Die Rolle ist archiviert.",
+    "public": true
+  },
+  "TENANT_ROLE_IN_USE": {
+    "en": "The role is still assigned. Remove it from all members first.",
+    "de": "Die Rolle ist noch zugewiesen. Bitte zuerst bei allen Mitgliedern entfernen.",
+    "public": true,
+    "params": [
+      "memberCount"
+    ]
+  },
+  "TENANT_ROLE_NAME_TAKEN": {
+    "en": "A role with this name already exists.",
+    "de": "Eine Rolle mit diesem Namen gibt es bereits.",
+    "public": true
+  },
+  "TENANT_ROLE_PERMISSION_NOT_HELD": {
+    "en": "You can only grant permissions that you hold yourself.",
+    "de": "Sie können nur Berechtigungen vergeben, die Sie selbst haben.",
+    "public": true
+  },
+  "TENANT_ROLE_PROTECTED": {
+    "en": "System roles cannot be changed.",
+    "de": "Systemrollen können nicht geändert werden.",
+    "public": true
+  },
+  "TENANT_ROLE_UNKNOWN_PERMISSION": {
+    "en": "The list contains an unknown permission.",
+    "de": "Die Liste enthält eine unbekannte Berechtigung.",
+    "public": true
+  },
+  "TENANT_ROLE_VERSION_CONFLICT": {
+    "en": "The role was changed in the meantime. Reload and try again.",
+    "de": "Die Rolle wurde inzwischen geändert. Bitte neu laden.",
     "public": true
   }
 }

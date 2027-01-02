@@ -1,3 +1,4 @@
+import { RepairOrderRequirement } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   MASTER_DATA_TEXT_ERROR_CODES,
@@ -214,6 +215,15 @@ export class UpdateLegalEntityDto {
   printServiceAdvisor?: boolean;
 
   @ApiPropertyOptional({
+    enum: RepairOrderRequirement,
+    description:
+      'Signed repair order at drop-off: off, remind (default) or required before work starts.',
+  })
+  @IsOptional()
+  @IsIn(Object.values(RepairOrderRequirement))
+  repairOrderRequirement?: RepairOrderRequirement;
+
+  @ApiPropertyOptional({
     description: 'Automatic shop supplies surcharge on drafts.',
   })
   @IsOptional()
@@ -350,6 +360,9 @@ export class LegalEntityResponseDto {
 
   @ApiProperty()
   print_service_advisor!: boolean;
+
+  @ApiProperty({ enum: RepairOrderRequirement })
+  repair_order_requirement!: RepairOrderRequirement;
 
   @ApiProperty()
   shop_supplies_enabled!: boolean;

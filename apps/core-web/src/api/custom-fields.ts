@@ -103,9 +103,8 @@ export function useUpdateCustomFieldDefinition() {
           body: JSON.stringify(data),
         },
       ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: customFieldKeys.all })
-    },
+    // Awaited, also after a failure: the next change must be based on the current version.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: customFieldKeys.all }),
   })
 }
 

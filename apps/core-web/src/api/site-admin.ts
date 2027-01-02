@@ -46,6 +46,8 @@ export type LegalEntityRecord = {
   freight_in_inventory_cost: boolean
   /** AUT-4906: off by default. */
   print_service_advisor: boolean
+  /** AUT-4909: signed repair order at drop-off. */
+  repair_order_requirement: 'OFF' | 'REMIND' | 'REQUIRED'
   seller_readiness: LegalEntitySellerReadiness
   rksv_mode: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
   vat_taxation?: 'AGREED' | 'RECEIVED' | null
@@ -73,6 +75,7 @@ export type UpdateLegalEntityPayload = {
   paymentTermsText?: string | null
   freightInInventoryCost?: boolean
   printServiceAdvisor?: boolean
+  repairOrderRequirement?: LegalEntityRecord['repair_order_requirement']
   shopSuppliesEnabled?: boolean
   /** AUT-644: AT only. */
   atCoreValueTaxation?: boolean
@@ -203,6 +206,10 @@ export type AccountingSerializerParams = {
   passThroughAccount?: string | null
   /** Account of NoVA, 1 to 9 digits (AUT-4555). */
   novaAccount?: string | null
+  /** Account of the loss of a bad debt, 1 to 9 digits (AUT-4237). */
+  badDebtLossAccount?: string | null
+  /** VAT correction account of a bad debt per rate (`vat20`, ...) and for margin VAT (`margin`). */
+  badDebtTaxAccounts?: Partial<Record<string, string | null>> | null
   /** 'ACP' or 'BANK_STATEMENT': where customer bank payments are booked from (AUT-4531). */
   customerPaymentSource?: string | null
   /** Bank or transit account of customer payments and refunds, 1 to 9 digits. */

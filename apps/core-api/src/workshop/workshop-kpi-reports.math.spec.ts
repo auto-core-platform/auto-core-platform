@@ -1,6 +1,5 @@
 import { Prisma } from '@prisma/client';
 import {
-  averageDailyStockValue,
   calculateAvailableHours,
   calculatePartsTurnover,
   calculateProductivity,
@@ -80,16 +79,6 @@ describe('workshop KPI report math', () => {
     ]);
   });
 
-  it('averages historical daily stock value without floating point arithmetic', () => {
-    const value = averageDailyStockValue([
-      new Prisma.Decimal('100.00'),
-      new Prisma.Decimal('200.00'),
-      new Prisma.Decimal('300.00'),
-    ]);
-
-    expect(value?.toFixed(2)).toBe('200.00');
-  });
-
   it('returns null turnover when average site stock value is zero', () => {
     expect(
       calculatePartsTurnover(new Prisma.Decimal(40), new Prisma.Decimal(0)),
@@ -97,11 +86,8 @@ describe('workshop KPI report math', () => {
   });
 
   it('calculates parts turnover from period issue cost over average historical stock', () => {
-    const averageValue = averageDailyStockValue([
-      new Prisma.Decimal('100.00'),
-      new Prisma.Decimal('300.00'),
-    ]);
+    const averageValue = new Prisma.Decimal('200.00');
 
-    expect(calculatePartsTurnover(new Prisma.Decimal('80.00'), averageValue!)?.toFixed(2)).toBe('0.40');
+    expect(calculatePartsTurnover(new Prisma.Decimal('80.00'), averageValue)?.toFixed(2)).toBe('0.40');
   });
 });

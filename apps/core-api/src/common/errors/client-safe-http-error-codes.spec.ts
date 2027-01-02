@@ -545,6 +545,16 @@ describe('client-safe HTTP error codes', () => {
     ).toEqual({ position: 'FL' });
   });
 
+  it('AUT-4281: forwards only the record IDs and text names of an unprintable field', () => {
+    expect(
+      pickClientSafeHttpErrorStructuredDetails({
+        code: 'CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS',
+        printTexts: ['label_en'],
+        printRecords: [{ id: 'v-1', value: 'geheim' }, { value: 'x' }],
+      }),
+    ).toEqual({ printTexts: ['label_en'], printRecords: [{ id: 'v-1' }] });
+  });
+
   it('forwards no detail fields for codes outside the allowlist', () => {
     expect(
       pickClientSafeHttpErrorDetails({
@@ -662,6 +672,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_APPLY_IN_PROGRESS',
       'IMPORT_ARTICLE_NOT_FOUND',
       'IMPORT_ARTICLE_NO_AMBIGUOUS',
+      'IMPORT_BRAND_CONFLICT',
       'IMPORT_CORE_PART_PENDING_TAX_REVIEW',
       'IMPORT_COST_PRICE_TOO_PRECISE',
       'IMPORT_CSV_UNCLOSED_QUOTE',
@@ -669,6 +680,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_CUSTOMER_ERASED',
       'IMPORT_CUSTOMER_GDPR_INACTIVE',
       'IMPORT_CUSTOMER_MATCH_AMBIGUOUS',
+      'IMPORT_CUTOVER_DATE_CONFLICT',
       'IMPORT_DESCRIPTION_REQUIRED',
       'IMPORT_DESCRIPTION_TOO_LONG',
       'IMPORT_DIRECT_UPLOAD_CONTENT_TYPE',
@@ -680,6 +692,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_DUPLICATE_CODE_IN_FILE',
       'IMPORT_DUPLICATE_EXTERNAL_ID_IN_FILE',
       'IMPORT_DUPLICATE_SKU_IN_FILE',
+      'IMPORT_DUPLICATE_VALUE',
       'IMPORT_EAN_EXCEL_NOTATION',
       'IMPORT_EMPTY_FILE',
       'IMPORT_FILE_BRAND_NOT_FOUND',
@@ -688,6 +701,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_GROUP_TOO_LARGE',
       'IMPORT_INVALID_BOOLEAN',
       'IMPORT_INVALID_COST_PRICE',
+      'IMPORT_INVALID_CUTOVER_DATE',
       'IMPORT_INVALID_EAN',
       'IMPORT_INVALID_ENCODING',
       'IMPORT_INVALID_ENTITY_TYPE',
@@ -736,6 +750,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE',
       'IMPORT_PRICE_LOSS_REQUIRES_ACCEPTANCE',
       'IMPORT_PRICE_NO_MARKUP',
+      'IMPORT_REFERENCE_INVALID',
       'IMPORT_ROW_BRAND_MISSING',
       'IMPORT_ROW_LIMIT_EXCEEDED',
       'IMPORT_ROW_STALE',
@@ -763,11 +778,13 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_TYRE_UNKNOWN_SITE',
       'IMPORT_UNIT_REQUIRED',
       'IMPORT_UNKNOWN_BRAND',
+      'IMPORT_UNKNOWN_OPTIONS',
       'IMPORT_UNKNOWN_REVENUE_GROUP',
       'IMPORT_UNKNOWN_SOURCE',
       'IMPORT_UNKNOWN_SUPERSESSION_TARGET',
       'IMPORT_UNKNOWN_UNIT',
       'IMPORT_UNKNOWN_VENDOR',
+      'IMPORT_VALUE_NOT_ALLOWED',
       'IMPORT_VENDOR_BANK_NOT_CHANGED',
       'IMPORT_VENDOR_NAME_REQUIRED',
       'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
@@ -803,11 +820,15 @@ describe('client-safe allowlist parity', () => {
       'CUSTOM_FIELD_LIMIT_EXCEEDED',
       'CUSTOM_FIELD_NOT_FOUND',
       'CUSTOM_FIELD_NUMBER_INVALID',
+      'CUSTOM_FIELD_PRINT_CHOICE_REQUIRED',
+      'CUSTOM_FIELD_PRINT_LIMIT_EXCEEDED',
+      'CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS',
       'CUSTOM_FIELD_PURPOSE_REQUIRED',
       'CUSTOM_FIELD_REORDER_INVALID',
       'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
       'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
       'CUSTOM_FIELD_VALUE_INVALID',
+      'CUSTOM_FIELD_VERSION_CONFLICT',
     ]);
     expect(allowlisted).toEqual(thrown);
     expect(thrown.filter((code) => !publicCodes.has(code))).toEqual([]);

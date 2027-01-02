@@ -52,6 +52,14 @@ describe('invoice totals after a credit note (AUT-4453)', () => {
   })
 
   it.each([
+    ['partly', { paid_amount: '0.00', outstanding_amount: '72.00', written_off_amount: '48.00' }, ['Brutto € 120,00', 'Ausgebucht € 48,00', 'Offen € 72,00']],
+    ['fully', { paid_amount: '0.00', outstanding_amount: '0.00', written_off_amount: '120.00' }, ['Brutto € 120,00', 'Ausgebucht € 120,00', 'Offen € 0,00']],
+    ['rest paid', { paid_amount: '72.00', outstanding_amount: '0.00', written_off_amount: '48.00' }, ['Brutto € 120,00', 'Bezahlt € 72,00', 'Ausgebucht € 48,00', 'Offen € 0,00']],
+  ])('written off %s: the lines add up to what is open', (_, amounts, rest) => {
+    expect(barOf(amounts)).toEqual([...GROSS_SPLIT, ...rest])
+  })
+
+  it.each([
     ['nothing paid', { paid_amount: '0.00', outstanding_amount: '120.00' }, ['Brutto € 120,00']],
     ['partly paid', { paid_amount: '50.00', outstanding_amount: '70.00' }, ['Brutto € 120,00', 'Bezahlt € 50,00', 'Offen € 70,00']],
     ['paid', { paid_amount: '120.00', outstanding_amount: '0.00' }, ['Bezahlt € 120,00', 'Brutto € 120,00']],

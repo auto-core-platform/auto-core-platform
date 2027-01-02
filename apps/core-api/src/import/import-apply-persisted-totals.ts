@@ -5,7 +5,11 @@ import type { ImportJobTotals } from './import.types.js';
 /** Dry-run counts that the rows' actions cannot restore. */
 type CarriedTotals = Pick<
   ImportJobTotals,
-  'flagged_jumps' | 'price_below_cost' | 'price_no_markup' | 'shared_email'
+  | 'flagged_jumps'
+  | 'price_below_cost'
+  | 'price_no_markup'
+  | 'shared_email'
+  | 'unknown_year'
 >;
 
 function totalsFromActionGroups(

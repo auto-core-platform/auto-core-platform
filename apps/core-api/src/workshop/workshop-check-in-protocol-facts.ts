@@ -74,9 +74,9 @@ type ProtocolOrder = Prisma.WorkshopOrderGetPayload<{
   select: typeof PROTOCOL_ORDER_SELECT;
 }>;
 
-function customerName(
-  customer: NonNullable<ProtocolOrder['customer']>,
-): string {
+type PartyCustomer = NonNullable<ProtocolOrder['customer']>;
+
+function customerName(customer: PartyCustomer): string {
   const person = [customer.first_name, customer.last_name]
     .filter(Boolean)
     .join(' ')
@@ -99,9 +99,10 @@ function toCompany(order: ProtocolOrder): CheckInProtocolFacts['company'] {
   };
 }
 
-function toCustomer(order: ProtocolOrder): CheckInProtocolFacts['customer'] {
-  const customer = order.customer;
-  if (!customer) return null;
+/** Name, address and contact of a customer as printed on a signed document. */
+export function toPartyFacts(
+  customer: PartyCustomer,
+): NonNullable<CheckInProtocolFacts['customer']> {
   return {
     name: customerName(customer),
     address_street: customer.address_street,
@@ -111,6 +112,10 @@ function toCustomer(order: ProtocolOrder): CheckInProtocolFacts['customer'] {
     email: customer.email,
     preferred_language: customer.preferred_language,
   };
+}
+
+function toCustomer(order: ProtocolOrder): CheckInProtocolFacts['customer'] {
+  return order.customer ? toPartyFacts(order.customer) : null;
 }
 
 function toLoaner(order: ProtocolOrder): CheckInProtocolFacts['loaner'] {

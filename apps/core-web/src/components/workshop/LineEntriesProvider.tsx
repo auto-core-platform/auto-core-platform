@@ -17,7 +17,8 @@ interface LineEntriesProviderProps {
   workshopOrderId: string
   laborContext?: LaborResolveContext
   tasks: Pick<WorkshopTask, 'id' | 'cost_bearer'>[]
-  isLocked: boolean
+  /** The task takes no lines: the order is closed or an issued invoice bills the task. */
+  isLocked: (taskId: string) => boolean
   /** Changes the lines the task has at this moment and saves them; false when they could not be saved. */
   updateLines: (taskId: string, update: (lines: TaskLineItem[]) => TaskLineItem[]) => Promise<boolean>
   /** Opens the task and leads to its first open scan. */
@@ -47,7 +48,7 @@ export function LineEntriesProvider({ children, ...page }: LineEntriesProviderPr
   /** Adds a line to the task, or its quantity to the line that already has the same item. */
   function addLine(taskId: string, draft: TaskLineDraft, amounts: LineAmounts): Promise<boolean> | null {
     const task = taskOf(taskId)
-    if (!task || latest.current.isLocked) return null
+    if (!task || latest.current.isLocked(taskId)) return null
     // AUT-4068: the key stays with the line, so a later save updates it instead of adding it again.
     const next = draftToLine(`li-${generateId()}`, draft, amounts)
     let merged: { id: string | null; qty?: number } = { id: null }

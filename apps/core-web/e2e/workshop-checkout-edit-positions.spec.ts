@@ -43,8 +43,10 @@ test.describe('Abrechnung: gestempelte Zeit (AUT-4060)', () => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     const brakes = { trackedHours: 2.5 }
-    // Started 75 minutes before the test runs, so the running time is always 1,25 h.
-    const diagnosis = { lineItems: [], runningStartedAt: [new Date(Date.now() - 75 * 60_000).toISOString()] }
+    // The page has a fixed time: with the real one the minute may change while it loads.
+    const now = new Date()
+    await page.clock.setFixedTime(now)
+    const diagnosis = { lineItems: [], runningStartedAt: [new Date(now.getTime() - 75 * 60_000).toISOString()] }
     let savedQty: number | undefined
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ids.orderId}/tasks/T1/line-items`), (route) => {
       savedQty = route.request().postDataJSON().items[0].qty

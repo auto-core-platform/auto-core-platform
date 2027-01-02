@@ -128,6 +128,7 @@ async function mockOrderWithFeeLine(page: Page, current: () => Record<string, un
     '/api/vehicles/veh-123/notices',
     '/api/workshop/orders/wo-2099/estimates',
     '/api/workshop/orders/wo-2099/communications',
+    '/api/workshop/orders/wo-2099/warranty-claims',
   ]
   for (const path of emptyPaths) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, { data: [] }))

@@ -14,6 +14,7 @@ import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { TenantMemberService } from './tenant-member.service.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
+import { roleHistoryRead } from './member-roles-read.spec.support.js';
 
 const mockSystemPrisma = {
   tenantMember: {
@@ -255,7 +256,16 @@ describe('TenantMemberService', () => {
     expect(mockSystemPrisma.tenantMember.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { tenant_id: 'tenant-a', is_active: true },
-        include: { user: true },
+      }),
+    );
+    expect(mockSystemPrisma.tenantMember.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          user: true,
+          roleAssignments: expect.objectContaining({
+            where: { tenant_id: 'tenant-a' },
+          }),
+        }),
       }),
     );
     expect(result).toEqual({
@@ -274,6 +284,7 @@ describe('TenantMemberService', () => {
           invitationStatus: 'INVITED',
           createdAt: new Date('2026-04-23T10:00:00.000Z'),
           updatedAt: new Date('2026-04-23T11:00:00.000Z'),
+          assignedRoles: expect.any(Array),
         },
       ],
       meta: {
@@ -795,7 +806,8 @@ describe('TenantMemberService', () => {
       });
     mockSystemPrisma.tenantMember.findFirst.mockImplementation(
       async (args?: { select?: { roleAssignments?: unknown } }) =>
-        args?.select?.roleAssignments
+        roleHistoryRead(args) ??
+        (args?.select?.roleAssignments
           ? {
               id: 'membership-1',
               role: TenantMemberRole.TECH,
@@ -803,7 +815,7 @@ describe('TenantMemberService', () => {
               is_demo: false,
               roleAssignments: [{ role_id: 'role-ADMIN' }],
             }
-          : member(TenantMemberRole.ADMIN),
+          : member(TenantMemberRole.ADMIN)),
     );
     mockSystemPrisma.tenantMember.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => {
@@ -896,7 +908,8 @@ describe('TenantMemberService', () => {
   it('updates a membership, revokes refresh tokens for security-sensitive changes, and emits claims refresh', async () => {
     mockSystemPrisma.tenantMember.findFirst.mockImplementation(
       async (args?: { select?: { roleAssignments?: unknown } }) =>
-        args?.select?.roleAssignments
+        roleHistoryRead(args) ??
+        (args?.select?.roleAssignments
           ? null
           : memberRow('ADMIN', {
               id: 'membership-1',
@@ -911,7 +924,7 @@ describe('TenantMemberService', () => {
                 firstName: 'Auto',
                 lastName: 'Admin',
               },
-            }),
+            })),
     );
     mockSystemPrisma.tenantMember.update.mockResolvedValue(
       memberRow('TECH', {

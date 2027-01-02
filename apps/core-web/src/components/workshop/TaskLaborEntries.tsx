@@ -10,6 +10,7 @@ import {
 import { useWorkshopSettings } from '@/api/workshop'
 import { useAccess } from '@/access/use-access'
 import { canCorrectWorkshopLaborEntries } from '@/features/actions/action-role-predicates'
+import { hoursBetween } from '@/features/workshop/clocked-time'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
@@ -36,7 +37,7 @@ const REASON_ID = 'labor-entry-block-reason'
 
 function hoursOf(entry: WorkshopLaborEntry): number | null {
   if (!entry.endedAt) return null
-  return (new Date(entry.endedAt).getTime() - new Date(entry.startedAt).getTime()) / 3_600_000
+  return hoursBetween(new Date(entry.startedAt).getTime(), new Date(entry.endedAt).getTime())
 }
 
 type CorrectDraft = { date: string; time: string; reason: string }

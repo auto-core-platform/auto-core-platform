@@ -4,13 +4,11 @@ import {
   AuditLogAction,
   BankTransactionStatus,
   InvoiceStatus,
-  InvoiceWriteOffReason,
   PaymentMethod,
   PaymentStatus,
   Prisma,
 } from '@prisma/client';
 import type { BankTransaction, Payment } from '@prisma/client';
-import { createHash } from 'node:crypto';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   lockFinanceSettings,
@@ -67,6 +65,11 @@ import {
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
+import {
+  fingerprint,
+  invoiceRevision,
+  matchesStoredRevision,
+} from './bank-invoice-revision.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 import { BANK_IGNORE_EVENT } from './bank-ignore-info.js';
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
@@ -102,6 +105,7 @@ import {
   recordedTransferWhere,
 } from './bank-recorded-transfers.js';
 import { exportedAsManual } from './bank-export-csv.js';
+import type { BankWriteOffReason } from '../finance/write-off/write-off-limits.js';
 import {
   planWriteOffs,
   balanceAfterWriteOff,
@@ -128,7 +132,7 @@ type ActionContext = {
 type Allocation = {
   invoiceId: string;
   amount: string | null;
-  writeOff?: InvoiceWriteOffReason;
+  writeOff?: BankWriteOffReason;
 };
 type ConfirmCommand = {
   version: number;
@@ -188,10 +192,6 @@ async function assertUnlinkable(
   }
 }
 
-function fingerprint(value: unknown) {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
-}
-
 function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
   if (Boolean(dto.invoiceId) === Boolean(dto.allocations))
     throw invalidBankAllocation();
@@ -222,54 +222,6 @@ function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
     allocations,
     hash: fingerprint({ allocations, source }),
   };
-}
-
-const REVISION_V2 = 'v2:';
-
-// Optimistic concurrency fingerprint. Finalized credit notes are deliberately not part of it (AUT-2659): they
-// never touch the invoice row and the undo recomputes the balance with them anyway.
-function invoiceRevision(invoice: BankInvoice, excludePayment?: string) {
-  return (
-    REVISION_V2 +
-    fingerprint({
-      updatedAt: invoice.updatedAt,
-      status: invoice.status,
-      gross: invoice.total_gross,
-      payments: invoice.payments.filter(({ id }) => id !== excludePayment),
-    })
-  );
-}
-
-// Rows stored before v2 hashed the credit notes finalized at that time; later credits must not invalidate them.
-function legacyInvoiceRevision(
-  invoice: BankInvoice,
-  payment: { id: string; createdAt: Date },
-) {
-  return fingerprint({
-    updatedAt: invoice.updatedAt,
-    status: invoice.status,
-    gross: invoice.total_gross,
-    credits: invoice.credit_notes
-      .filter(
-        ({ finalized_at }) =>
-          !finalized_at || finalized_at <= payment.createdAt,
-      )
-      .map(({ id, total_gross }) => ({ id, total_gross })),
-    payments: invoice.payments.filter(({ id }) => id !== payment.id),
-  });
-}
-
-function matchesStoredRevision(
-  invoice: BankInvoice,
-  payment: {
-    id: string;
-    createdAt: Date;
-    bank_invoice_revision: string | null;
-  },
-) {
-  return payment.bank_invoice_revision?.startsWith(REVISION_V2)
-    ? invoiceRevision(invoice, payment.id) === payment.bank_invoice_revision
-    : legacyInvoiceRevision(invoice, payment) === payment.bank_invoice_revision;
 }
 
 // AUT-2907: payments count on the booking day of the bank transfer, not on the invoice date.

@@ -1371,6 +1371,8 @@
       "Tenant": "Mandant",
       "TenantApiKey": "API-Schlüssel",
       "TenantMember": "Benutzer",
+      "TenantRole": "Rolle",
+      "TenantMemberRoleAssignment": "Rollenzuweisung",
       "TyreSet": "Reifensatz",
       "VEHICLE": "Fahrzeug",
       "VendorCreditNote": "Lieferantengutschrift",
@@ -1390,6 +1392,8 @@
       "WarrantyClaim": "Garantiefall",
       "WebhookEndpoint": "Webhook",
       "WorkshopCheckIn": "Werkstatt-Check-in",
+      "WorkshopRepairOrder": "Reparaturauftrag",
+      "RepairOrderTermsVersion": "Bedingungen Reparaturauftrag",
       "WorkshopEstimate": "Kostenvoranschlag",
       "WorkshopEstimateApproval": "Kostenvoranschlag-Freigabe",
       "WorkshopEstimateOverrun": "Kostenvoranschlag-Überschreitung",
@@ -2139,7 +2143,9 @@
       "roleChange": {
         "title": "Rolle ändern?",
         "body": "{{name}} wechselt von {{from}} zu {{to}}. Sitzungen werden beendet, die Person meldet sich neu an.",
-        "confirm": "Rolle ändern"
+        "confirm": "Rolle ändern",
+        "choose": "Rolle wählen",
+        "replaceBody": "{{name}}: {{from}} wird durch {{to}} ersetzt. Alle anderen Rollen entfallen."
       },
       "deactivateDialog": {
         "title": "{{name}} deaktivieren?",
@@ -2203,6 +2209,95 @@
       "empty": "Keine Standorte vorhanden",
       "loadFailed": "Standorte konnten nicht geladen werden",
       "loading": "Standorte werden geladen …"
+    },
+    "roles": {
+      "tab": "Rollen",
+      "membersTab": "Mitglieder",
+      "none": "Keine Rolle",
+      "create": "Neue Rolle",
+      "search": "Rollen suchen",
+      "empty": "Keine Rollen gefunden.",
+      "protected": "System",
+      "memberCount_one": "{{count}} Mitglied",
+      "memberCount_other": "{{count}} Mitglieder",
+      "loading": "Wird geladen …",
+      "loadFailed": "Rollen konnten nicht geladen werden.",
+      "conflict": "Inzwischen geändert.",
+      "reload": "Neu laden",
+      "sort": {
+        "label": "Sortierung",
+        "name": "Name",
+        "members": "Mitglieder"
+      },
+      "areas": {
+        "workshop": "Werkstatt",
+        "warehouse": "Lager & Teile",
+        "purchasing": "Einkauf",
+        "sales": "Verkauf & Kunden",
+        "vehicles": "Fahrzeuge",
+        "billing": "Rechnungen & Zahlungen",
+        "finance": "Buchhaltung & Berichte",
+        "staff": "Personal",
+        "administration": "Verwaltung",
+        "general": "Allgemein & Agenten"
+      },
+      "editor": {
+        "newTitle": "Neue Rolle",
+        "editTitle": "Rolle bearbeiten",
+        "viewTitle": "Systemrolle",
+        "name": "Name",
+        "permissions": "Rechte",
+        "permissionsInfo": "Sie können nur Rechte vergeben, die Sie selbst haben.",
+        "permissionsInfoAria": "Hinweis zu Rechten",
+        "permissionSearch": "Rechte suchen",
+        "noPermissionMatch": "Kein passendes Recht."
+      },
+      "blocked": {
+        "name": "Name fehlt",
+        "conflict": "Zuerst neu laden",
+        "notHeld": "Enthält Rechte, die Sie nicht haben",
+        "unchanged": "Keine Änderungen",
+        "assigned_one": "Noch {{count}} Mitglied zugewiesen",
+        "assigned_other": "Noch {{count}} Mitgliedern zugewiesen",
+        "roleNotHeld": "Eine Rolle hat Rechte, die Sie nicht haben",
+        "needsSystemRole": "Standortrolle braucht eine Systemrolle überall"
+      },
+      "confirm": {
+        "title_one": "Änderung für {{count}} Mitglied",
+        "title_other": "Änderung für {{count}} Mitglieder",
+        "members": "Betroffene Mitglieder",
+        "added": "Neue Rechte",
+        "removed": "Entzogene Rechte",
+        "apply": "Anwenden"
+      },
+      "archive": {
+        "button": "Archivieren",
+        "title": "Rolle „{{name}}“ archivieren?",
+        "confirm": "Archivieren"
+      },
+      "toast": {
+        "saved": "Rolle gespeichert.",
+        "saveFailed": "Rolle konnte nicht gespeichert werden.",
+        "archived": "Rolle archiviert.",
+        "archiveFailed": "Rolle konnte nicht archiviert werden.",
+        "gone": "Die Rolle wurde inzwischen archiviert.",
+        "assigned": "Rollen gespeichert.",
+        "assignFailed": "Rollen konnten nicht gespeichert werden."
+      },
+      "member": {
+        "info": "Rechte aus allen Rollen werden addiert. Eine Rolle für einen Standort wirkt nur dort und nur, wenn das Mitglied dort arbeitet.",
+        "infoAria": "Hinweis zu Rollen",
+        "save": "Rollen speichern",
+        "allSites": "Alle Standorte",
+        "sitesOf": "Standorte für {{role}}",
+        "inactiveSite": "Inaktiver Standort",
+        "rights": "Rechte: {{before}} → {{after}}",
+        "showAll": "Alle anzeigen",
+        "showChanges": "Nur Änderungen",
+        "atSite": "Zusätzlich: {{site}}",
+        "previewFailed": "Rechte konnten nicht geladen werden.",
+        "replace": "Rolle ersetzen"
+      }
     }
   },
   "legalEntities": {
@@ -2472,6 +2567,20 @@
         "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
         "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
       },
+      "badDebt": {
+        "title": "Forderungsverluste",
+        "infoAria": "Hinweis zu den Konten für Forderungsverluste",
+        "info": "Beim Ausbuchen einer uneinbringlichen Forderung schreibt der Export den Verlust (netto) und die Umsatzsteuer-Berichtigung getrennt auf diese Konten, die Berichtigung je Steuersatz. Ohne Konto bleibt der Vorgang im Export gesperrt.",
+        "lossLabel": "Konto für Forderungsverluste",
+        "taxLabels": {
+          "vat20": "Konto für die USt-Berichtigung 20 %",
+          "vat19": "Konto für die USt-Berichtigung 19 %",
+          "vat13": "Konto für die USt-Berichtigung 13 %",
+          "vat10": "Konto für die USt-Berichtigung 10 %",
+          "vat7": "Konto für die USt-Berichtigung 7 %",
+          "margin": "Konto für die USt-Berichtigung Differenzbesteuerung"
+        }
+      },
       "rounding": {
         "title": "Rundung",
         "infoAria": "Hinweis zum Rundungskonto",
@@ -2563,7 +2672,8 @@
         "accounting": "Buchhaltung",
         "branding": "Briefpapier",
         "standard-fees": "Standardgebühren",
-        "loaner-terms": "Leihbedingungen"
+        "loaner-terms": "Leihbedingungen",
+        "repair-order": "Reparaturauftrag"
       },
       "accounting": {
         "open": "Im Buchhaltungsexport bearbeiten",
@@ -2696,6 +2806,27 @@
       "amountInvalid": "Bitte einen gültigen Wert eingeben",
       "bodyRequired": "Text eingeben",
       "sample": "1. Wer fahren darf. Nur die hier genannten Personen: {drivers}. Sie brauchen einen gültigen Führerschein der nötigen Klasse und müssen fahrtüchtig sein.\n\n2. Wofür und wo. Nur normale Fahrten im Straßenverkehr. Nicht erlaubt: Rennen, Fahrschule, Weitergabe, gewerblicher Transport. Ausland nur, wenn hier genannt: {countries}.\n\n3. Sorgfalt. Bitte behandeln Sie das Fahrzeug sorgfältig, sperren Sie es ab und beachten Sie Warnanzeigen. Nicht rauchen. Tiere nur nach Absprache.\n\n4. Kraftstoff oder Strom. Rückgabe mit demselben Stand. Fehlendes verrechnen wir zum Tagespreis{fuelSurcharge}.\n\n5. Strafen und Maut. Strafen, Maut und Parkgebühren aus der Leihzeit zahlen Sie, soweit Sie oder Ihr Fahrer sie verursacht haben. Vignette vorhanden: {vignette}. Fragt eine Behörde nach dem Fahrer, nennen wir Namen und Anschrift. Sie sagen uns auf Anfrage sofort, wer gefahren ist.{processingFee}\n\n6. Unfall, Schaden, Diebstahl. Sichern Sie die Unfallstelle und rufen Sie uns sofort an: {accidentPhone}. Bei Verletzten, Diebstahl, Wildschaden oder Streit rufen Sie die Polizei. Füllen Sie den Unfallbericht aus.\n\n7. Haftung. Sie haften für Schäden, die Sie oder ein Fahrer aus Ziffer 1 verschuldet haben. Für Schäden, die niemand von Ihnen verschuldet hat, etwa Hagel, haften Sie nicht. Bei leichter Fahrlässigkeit haften Sie je Schaden höchstens bis zum Selbstbehalt. Diese Grenze gilt nicht bei Vorsatz oder grober Fahrlässigkeit oder wenn Sie eine nicht genannte Person fahren lassen. Übliche Abnutzung zahlen Sie nicht. Versicherung: Haftpflicht ja; Kasko {casco}.\n\n8. Rückgabe. Pünktlich am vereinbarten Ort. Ist Ihr Fahrzeug fertig, informieren wir Sie; bitte bringen Sie den Ersatzwagen dann bis zum nächsten Werktag zurück. Wir prüfen den Zustand möglichst gemeinsam.\n\n9. Daten. Name, Anschrift und Leihzeitraum speichern wir {retentionMonths} Monate nach der Rückgabe für Anfragen von Behörden. Führerscheindaten löschen wir 30 Tage nach der Rückgabe. Bei offenen Schäden speichern wir länger.\n\n10. Ihre gesetzlichen Rechte bleiben unberührt."
+    },
+    "repairOrder": {
+      "title": "Reparaturauftrag",
+      "infoLabel": "Hinweis zum Reparaturauftrag",
+      "info": "Die Kundschaft unterschreibt bei der Annahme. Die Bedingungen werden je Version mit dem unterschriebenen Dokument festgehalten; ein leerer Text wird nicht gedruckt.",
+      "noLegalText": "ACP liefert keinen Rechtstext mit. Die Bedingungen stellt Ihr Unternehmen.",
+      "requirement": "Unterschrift verlangen",
+      "requirements": {
+        "OFF": "Aus",
+        "REMIND": "Erinnern",
+        "REQUIRED": "Vor Arbeitsbeginn erforderlich"
+      },
+      "saved": "Einstellung gespeichert",
+      "saveFailed": "Nicht gespeichert",
+      "loadFailed": "Bedingungen nicht geladen",
+      "approved": "Version {{version}} vom {{date}}",
+      "none": "Noch keine Bedingungen freigegeben",
+      "bodyDe": "Bedingungen (Deutsch)",
+      "bodyEn": "Bedingungen (Englisch)",
+      "approve": "Als neue Version freigeben",
+      "termsSaved": "Neue Version freigegeben"
     }
   },
   "accountingExport": {
@@ -2960,7 +3091,8 @@
         "PART_SITE_MONTHLY_QUANTITY": "Zuerst den Anfangsbestand importieren. Eine Zeile je Teil, Standort und Monat, z. B. 11/2026, höchstens 36 Monate. Rücknahmen abziehen; Minus ist erlaubt. Monate, die in der Datei fehlen, bleiben; „löschen“ entfernt einen Monat.",
         "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ).",
         "VEHICLE_STOCK_OPENING": "Art: USED, NEW, DEMO. Steuer: PRIVATE_SELLER, VAT_SHOWN (Bruttopreis), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Preis 0 = noch unbekannt.",
-        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ."
+        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ.",
+        "STOCK_OPENING_BALANCE": "Zuerst die Teile aus demselben Quellsystem importieren. Menge z. B. 2 oder 1,5. Einstandspreis netto, z. B. 12,50."
       },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
@@ -3037,7 +3169,11 @@
         "rrpNet": "UVP ist netto",
         "fileBrand": "Marke der Datei",
         "fileBrandNone": "Keine Angabe",
-        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen"
+        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen",
+        "cutoverDate": "Stichtag",
+        "cutoverDateHintLabel": "Zum Stichtag",
+        "cutoverDateHint": "Der Anfangsbestand zählt ab diesem Tag.",
+        "cutoverDateReason": "Stichtag eingeben"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
@@ -3095,11 +3231,14 @@
         "create": "Neu: {{value}}",
         "update": "Aktualisiert: {{value}}",
         "sharedEmail": "Gemeinsame E-Mail: {{value}}",
+        "unknownYear": "Baujahr unbekannt: {{value}}",
         "skip": "Übersprungen: {{value}}",
         "error": "Fehler: {{value}}",
         "partPrices": "Teilepreise ändern: {{value}}",
         "offerOnly": "Nur Lieferantenangebot: {{value}}",
-        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}"
+        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}",
+        "stockValue": "Bestandswert: {{value}}",
+        "cutoverDate": "Stichtag: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",
@@ -3324,7 +3463,10 @@
       "summary": "Status: {{status}}. Neu {{created}}, aktualisiert {{updated}}, übersprungen {{skipped}}, Fehler {{errors}}.",
       "auditLink": "Audit-Log für diesen Import anzeigen",
       "written": "Angelegt: {{created}}, aktualisiert: {{updated}}.",
-      "writtenUndoHint": "Rücknahme im Verlauf."
+      "writtenUndoHint": "Rücknahme im Verlauf.",
+      "reasonsTitle": "Fehlerhafte Zeilen nach Grund",
+      "reasonRows_one": "{{value}} Zeile",
+      "reasonRows_other": "{{value}} Zeilen"
     },
     "confirm": {
       "title": "Import anwenden?",
@@ -3816,7 +3958,9 @@
         "CUSTOMER_one": "{{count}} Kunde hat „{{value}}“.",
         "CUSTOMER_other": "{{count}} Kunden haben „{{value}}“.",
         "VEHICLE_one": "{{count}} Fahrzeug hat „{{value}}“.",
-        "VEHICLE_other": "{{count}} Fahrzeuge haben „{{value}}“."
+        "VEHICLE_other": "{{count}} Fahrzeuge haben „{{value}}“.",
+        "WORKSHOP_ORDER_one": "{{count}} Auftrag hat „{{value}}“.",
+        "WORKSHOP_ORDER_other": "{{count}} Aufträge haben „{{value}}“."
       },
       "choice": "Vorhandene Werte „{{value}}“",
       "keep": "Behalten, nicht mehr anbieten",
@@ -3830,7 +3974,9 @@
         "CUSTOMER_one": "{{count}} Kunde hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
         "CUSTOMER_other": "{{count}} Kunden haben einen Wert. Er wird ausgeblendet, nicht gelöscht.",
         "VEHICLE_one": "{{count}} Fahrzeug hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
-        "VEHICLE_other": "{{count}} Fahrzeuge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
+        "VEHICLE_other": "{{count}} Fahrzeuge haben einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "WORKSHOP_ORDER_one": "{{count}} Auftrag hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "WORKSHOP_ORDER_other": "{{count}} Aufträge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
       }
     }
   },

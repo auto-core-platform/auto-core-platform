@@ -57,6 +57,9 @@ const tenantMembersResult = {
   refetch: vi.fn(),
 }
 
+// Without the right to manage member roles the sheet keeps the single-role field (roles: MemberRolesSection.test).
+vi.mock('./roles/use-role-admin', () => ({ useRoleAdmin: () => ({ canManageMemberRoles: false }) }))
+
 vi.mock('@/api/tenant-members', () => ({
   useTenantMemberSites: () => ({ data: { siteIds: siteState.memberSiteIds }, error: null, isLoading: false }),
   useSetTenantMemberSites: () => ({ mutateAsync: setSitesMutateAsync, isPending: false }),

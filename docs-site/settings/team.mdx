@@ -1,6 +1,6 @@
 ---
 title: "Team"
-description: "Personen einladen, die sich anmelden können, und Rollen ändern — getrennt von Werkstatt-Mitarbeitern."
+description: "Personen einladen, die sich anmelden können, eigene Rollen anlegen und zuweisen — getrennt von Werkstatt-Mitarbeitern."
 ---
 
 **Einstellungen → Team** verwaltet **Mandanten-Mitgliedschaften** zum Anmelden. Die Karte sehen nur **OWNER** und **ADMIN**. Andere Rollen, die die Adresse öffnen, landen wieder auf der Übersicht **Einstellungen**.
@@ -14,21 +14,45 @@ Das sind nicht die Namen unter [Mitarbeiter](/settings/employees). Hier laden Si
   <Step title="Person öffnen">
     Zeile anklicken. Rechts öffnet sich das Panel **Mitgliedsdetails**.
   </Step>
-  <Step title="Rolle oder Zugriff ändern">
-    Rolle im Blatt wählen, **Rolle speichern** und bestätigen (Abbrechen ändert nichts). Fußzeile: **Mitglied deaktivieren** (mit Rückfrage) oder **Mitglied reaktivieren**.
+  <Step title="Rollen oder Zugriff ändern">
+    Unter **Rollen** eine oder mehrere Rollen ankreuzen und **Rollen speichern**. Fußzeile: **Mitglied deaktivieren** (mit Rückfrage) oder **Mitglied reaktivieren**.
   </Step>
 </Steps>
 
+## Rollen
+
+Der Reiter **Rollen** zeigt alle Rollen mit der Zahl ihrer Mitglieder. Rollen mit **System** sind geschützt: ansehen ja, ändern nein.
+
+<Steps>
+  <Step title="Rolle anlegen">
+    **Neue Rolle** → Name eingeben, die Rechte nach Bereich ankreuzen, **Speichern**. Rechte, die Sie selbst nicht haben, können Sie nicht vergeben.
+  </Step>
+  <Step title="Rolle ändern">
+    Rolle öffnen, Rechte ändern, **Speichern**. Hat die Rolle Mitglieder, zeigt eine Rückfrage vorher die betroffenen Personen und die geänderten Rechte. Ohne **Speichern** ändert sich nichts.
+  </Step>
+  <Step title="Rolle archivieren">
+    **Archivieren** geht erst, wenn niemand mehr die Rolle hat.
+  </Step>
+</Steps>
+
+Hat inzwischen jemand anders die Rolle geändert, erscheint ein Hinweis zum Neuladen. Ihr Entwurf bleibt erhalten.
+
+## Rollen zuweisen
+
+Im Blatt **Mitgliedsdetails** zählen alle angekreuzten Rollen zusammen. Bei mehreren Standorten wählen Sie je Rolle **alle Standorte** oder einzelne. Vor dem Speichern sehen Sie, wie viele Rechte die Person vorher und nachher hat; **Alle anzeigen** listet sie auf.
+
+**Rolle ersetzen** ersetzt alle Rollen durch eine Standardrolle, zum Beispiel OWNER. Die eigenen Rollen können Sie nicht ändern.
+
 ## Darf kassieren
 
-Bei **SALES** zeigt das Blatt **Mitgliedsdetails** das Kästchen **Darf kassieren**. Es ist zuerst leer, und jede Änderung speichert sofort. Mit dem Recht erfasst die Person Bar- und Kartenzahlungen an ihren zugewiesenen Standorten. Stornos, Überweisungen und der Abgleich von Fiskalbelegen bleiben bei **OWNER** und **ADMIN**. Ein Rollenwechsel weg von **SALES** entfernt das Recht.
+Bei **SALES** zeigt das Blatt **Mitgliedsdetails** das Kästchen **Darf kassieren**. Es ist zuerst leer, und jede Änderung speichert sofort. Mit dem Recht erfasst die Person Bar- und Kartenzahlungen an ihren zugewiesenen Standorten. Stornos, Überweisungen und der Abgleich von Fiskalbelegen bleiben bei **OWNER** und **ADMIN**. Ohne die Rolle **SALES** entfällt das Recht.
 
 ## Liste
 
 | Spalte | Inhalt |
 | --- | --- |
 | **Name** | Vor- und Nachname oder die E-Mail, wenn kein Name gesetzt ist |
-| **Rolle** | OWNER, ADMIN, TECH, SALES |
+| **Rolle** | OWNER, ADMIN, TECH, SALES oder die Namen der zugewiesenen Rollen |
 | **Status** | Badge Aktiv / Inaktiv |
 
 Suche: **Teammitglieder suchen…**

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useOpenPickerlWorkshopOrder } from '@/api/vehicles'
 import { useUpdateWorkshopTask } from '@/api/workshop'
+import { askForRepairOrderWaiver } from '@/features/workshop/repair-order/ask-repair-order-waiver'
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** AUT-1808: the open §57a order of a vehicle, the task a new Pickerl record belongs to, and completing that task. */
@@ -27,6 +28,7 @@ export function useRecordPickerlOrderLink(vehicleId: string, open: boolean, work
     try {
       await updateTask.mutateAsync({ orderId: openOrder.id, taskId: openOrder.pickerl_task_id, status: 'DONE' })
     } catch (error) {
+      if (askForRepairOrderWaiver(error, openOrder.id, () => void completeTaskIfChosen())) return
       toast.error(getErrorMessage(error, t('recordPickerlDialog.taskCompleteFailed')))
     }
   }

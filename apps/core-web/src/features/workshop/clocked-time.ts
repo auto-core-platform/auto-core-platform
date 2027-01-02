@@ -7,6 +7,13 @@ export const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2
 
 type ClockedTask = Pick<WorkshopTask, 'trackedHours' | 'runningStartedAt'>
 
+const wholeMinute = (ms: number) => Math.floor(ms / 60_000) * 60_000
+
+/** Hours between two clock times, in whole minutes as they are shown: 08:00:28 to 09:00:00 is one hour. */
+export function hoursBetween(start: number, end: number): number {
+  return Math.max(0, wholeMinute(end) - wholeMinute(start)) / HOUR_MS
+}
+
 const round = (hours: number) => Math.round(hours * 100) / 100
 
 export function isClockRunning(task: ClockedTask): boolean {
@@ -15,8 +22,8 @@ export function isClockRunning(task: ClockedTask): boolean {
 
 /** AUT-4060: clocked time of a task up to `now`; running entries count and are never billed by themselves. */
 export function clockedHours(task: ClockedTask, now: number): number {
-  const running = (task.runningStartedAt ?? []).reduce((sum, start) => sum + Math.max(0, now - new Date(start).getTime()), 0)
-  return round((task.trackedHours ?? 0) + running / HOUR_MS)
+  const running = (task.runningStartedAt ?? []).reduce((sum, start) => sum + hoursBetween(new Date(start).getTime(), now), 0)
+  return round((task.trackedHours ?? 0) + running)
 }
 
 type HoursTask = ClockedTask & Pick<WorkshopTask, 'lineItems'>

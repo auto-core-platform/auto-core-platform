@@ -19,14 +19,24 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
-import { assertArt9FieldSafety } from './art9-guard.js';
 import {
   applyOptionChange,
   loadCustomFieldUsage,
   type OptionChange,
   type OptionReplacement,
 } from './custom-field-options.js';
-import { displayUpdateData, searchableFor } from './custom-field-search.js';
+import { customFieldTable } from './custom-field-table.js';
+import { optionLabelsEnData } from './custom-field-labels-en.js';
+import {
+  assertLabelsArt9,
+  claimVersion,
+  definitionUpdateData,
+  englishLabelData,
+  versionConflict,
+  withValueChanges,
+} from './custom-field-write.js';
+import { enforcePrintRules } from './custom-field-print.js';
+import { searchableFor } from './custom-field-search.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
   CUSTOM_FIELD_KEY_CONFLICT_CODE,
@@ -47,6 +57,7 @@ import {
   validateSelectOptions,
   type CustomFieldDefinitionLike,
   type CustomFieldScalar,
+  asPlainRecord,
 } from './custom-fields.validation.js';
 import type {
   CreateCustomFieldDefinitionDto,
@@ -82,6 +93,8 @@ function assertKeyNotReserved(key: string): void {
 
 // One batch of converted SELECT values can write row by row (distinct JSON per record).
 const CONVERSION_TRANSACTION = { maxWait: 5_000, timeout: 30_000 };
+// Clearing the values of a whole fleet has to finish in one step.
+const CLEARING_TRANSACTION = { maxWait: 5_000, timeout: 120_000 };
 
 @Injectable()
 export class CustomFieldsService {
@@ -130,7 +143,7 @@ export class CustomFieldsService {
       ? normalizeCustomFieldKey(dto.key)
       : await this.deriveFreeKey(tenantId, dto.entity, dto.label);
     assertKeyNotReserved(key);
-    assertArt9FieldSafety(dto.label, key, dto.confirmNoArt9);
+    assertLabelsArt9(key, dto, dto.confirmNoArt9);
     const options = validateSelectOptions(dto.type, dto.options);
 
     const activeCount = await this.prisma.customFieldDefinition.count({
@@ -152,6 +165,14 @@ export class CustomFieldsService {
       _max: { sort_order: true },
     });
 
+    const optionLabelsEn = optionLabelsEnData({
+      type: dto.type,
+      requested: dto.option_labels_en,
+      submitted: options ?? undefined,
+      previous: { options: null, retired_options: null },
+      next: { options, retired_options: null },
+    });
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.customFieldDefinition.create({
@@ -171,8 +192,19 @@ export class CustomFieldsService {
             searchable: searchableFor(dto.type, dto.searchable),
             show_as_column: dto.show_as_column ?? false,
             sort_order: (maxSort._max.sort_order ?? -1) + 1,
+            print_on_invoice: dto.print_on_invoice ?? false,
+            ...englishLabelData(dto.label_en),
+            ...(optionLabelsEn !== undefined
+              ? { option_labels_en: optionLabelsEn }
+              : {}),
           },
         });
+        await enforcePrintRules(
+          tx,
+          { tenantId, entity: dto.entity, key },
+          null,
+          created,
+        );
 
         await this.auditService.recordTenantMutation(
           {
@@ -291,10 +323,17 @@ export class CustomFieldsService {
     const actorUserId =
       this.tenantContext.getAuthenticatedUser()?.userId ?? null;
     const existing = await this.requireDefinition(id, tenantId);
+    if (existing.version !== dto.version) throw versionConflict();
 
-    if (dto.label !== undefined) {
-      assertArt9FieldSafety(dto.label, existing.key, dto.confirmNoArt9);
-    }
+    // An English label sent back unchanged was checked when it was stored.
+    assertLabelsArt9(
+      existing.key,
+      {
+        label: dto.label,
+        label_en: dto.label_en === existing.label_en ? null : dto.label_en,
+      },
+      dto.confirmNoArt9,
+    );
 
     const nextOptions =
       dto.options !== undefined
@@ -319,65 +358,79 @@ export class CustomFieldsService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const retired = await this.retireOptions(
-        tx,
-        existing,
-        nextOptions,
-        dto.option_replacements,
-      );
-      const updated = await tx.customFieldDefinition.update({
-        where: { id: existing.id },
-        data: {
-          ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
-          ...(nextOptions !== undefined
-            ? {
-                options: nextOptions === null ? Prisma.JsonNull : nextOptions,
-              }
-            : {}),
-          ...(dto.purpose !== undefined ? { purpose: dto.purpose.trim() } : {}),
-          ...(dto.personal_data !== undefined
-            ? { personal_data: dto.personal_data }
-            : {}),
-          ...(dto.retention_class !== undefined
-            ? {
-                retention_class:
-                  dto.retention_class.trim() ||
-                  DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
-              }
-            : {}),
-          ...(dto.archived !== undefined ? { archived: dto.archived } : {}),
-          ...displayUpdateData(existing.type, dto),
-          ...retired.data,
-          ...(dto.sort_order !== undefined
-            ? { sort_order: dto.sort_order }
-            : {}),
-        },
-      });
+    return this.prisma.$transaction(
+      async (tx) => {
+        await claimVersion(tx, {
+          id: existing.id,
+          tenant_id: tenantId,
+          version: dto.version,
+        });
 
-      const normalizedBefore = normalizeAuditValue(existing);
-      const normalizedAfter = normalizeAuditValue(updated);
-      const diff = computeAuditDiff(normalizedBefore, normalizedAfter);
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: 'CustomFieldDefinition',
-          entityId: updated.id,
-          action: AuditLogAction.UPDATE,
-          actorUserId,
-          before: normalizedBefore,
-          after:
-            retired.replaced.length > 0
-              ? Object.assign({}, normalizedAfter, {
-                  option_replacements: retired.replaced,
-                })
-              : normalizedAfter,
-          diff,
-        },
-        tx,
-      );
+        const retired = await this.retireOptions(
+          tx,
+          existing,
+          nextOptions,
+          dto.option_replacements,
+        );
+        const optionLabelsEn = optionLabelsEnData({
+          type: existing.type,
+          requested: dto.option_labels_en,
+          submitted: Array.isArray(nextOptions) ? nextOptions : undefined,
+          converted: dto.option_replacements?.map((r) => r.from),
+          previous: existing,
+          next: { ...existing, ...retired.data },
+        });
+        const updated = await tx.customFieldDefinition.update({
+          where: { id: existing.id },
+          data: {
+            ...definitionUpdateData(existing.type, dto),
+            ...(nextOptions !== undefined
+              ? { options: nextOptions ?? Prisma.JsonNull }
+              : {}),
+            ...retired.data,
+            ...(optionLabelsEn !== undefined
+              ? { option_labels_en: optionLabelsEn }
+              : {}),
+          },
+        });
+        const { clearedVehicles } = await enforcePrintRules(
+          tx,
+          {
+            tenantId: existing.tenant_id,
+            entity: existing.entity,
+            key: existing.key,
+          },
+          existing,
+          updated,
+          dto.print_existing_values,
+        );
 
-      return withReservedKeyMark(updated);
-    }, CONVERSION_TRANSACTION);
+        const normalizedBefore = normalizeAuditValue(existing);
+        const normalizedAfter = normalizeAuditValue(updated);
+        const diff = computeAuditDiff(normalizedBefore, normalizedAfter);
+        await this.auditService.recordTenantMutation(
+          {
+            entityType: 'CustomFieldDefinition',
+            entityId: updated.id,
+            action: AuditLogAction.UPDATE,
+            actorUserId,
+            before: normalizedBefore,
+            after: withValueChanges(
+              normalizedAfter,
+              retired.replaced,
+              clearedVehicles,
+            ),
+            diff,
+          },
+          tx,
+        );
+
+        return withReservedKeyMark(updated);
+      },
+      dto.print_existing_values === 'CLEAR'
+        ? CLEARING_TRANSACTION
+        : CONVERSION_TRANSACTION,
+    );
   }
 
   async reorderDefinitions(dto: ReorderCustomFieldDefinitionsDto) {
@@ -488,6 +541,11 @@ export class CustomFieldsService {
     entity: CustomFieldEntity,
     entityId: string,
     incomingValues: Record<string, unknown>,
+    /** Runs under the row lock, before anything is written; throwing rejects the save. */
+    inspect?: (
+      stored: Record<string, unknown>,
+      merged: Record<string, CustomFieldScalar>,
+    ) => void,
   ): Promise<Record<string, CustomFieldScalar>> {
     const tenantId = await this.tenantContext.getTenantId();
     const enabled = await this.isEnabledForTenant(tenantId);
@@ -502,34 +560,28 @@ export class CustomFieldsService {
     // FOR UPDATE, without raw SQL); the read below then sees the latest commit.
     const now = new Date();
     const where = { id: entityId, tenant_id: tenantId };
-    const locked =
-      entity === CustomFieldEntity.CUSTOMER
-        ? await tx.customer.updateMany({ where, data: { updatedAt: now } })
-        : await tx.vehicle.updateMany({ where, data: { updatedAt: now } });
+    const table = customFieldTable(tx, entity);
+    const locked = await table.updateMany({ where, data: { updatedAt: now } });
     if (locked.count === 0) {
       throw new NotFoundException(`${entity} with ID ${entityId} not found`);
     }
-    const current =
-      entity === CustomFieldEntity.CUSTOMER
-        ? await tx.customer.findFirst({
-            where,
-            select: { custom_fields: true },
-          })
-        : await tx.vehicle.findFirst({
-            where,
-            select: { custom_fields: true },
-          });
+    const current = await table.findFirst({
+      where,
+      select: { custom_fields: true },
+    });
 
     const definitions = await tx.customFieldDefinition.findMany({
       where: { tenant_id: tenantId, entity },
       select: { key: true, type: true, options: true, archived: true },
     });
 
-    return validateAndMergeCustomFieldValues(
+    const merged = validateAndMergeCustomFieldValues(
       definitions,
       current?.custom_fields ?? {},
       incomingValues,
     );
+    inspect?.(asPlainRecord(current?.custom_fields), merged);
+    return merged;
   }
 
   async loadVisibilityDefs(

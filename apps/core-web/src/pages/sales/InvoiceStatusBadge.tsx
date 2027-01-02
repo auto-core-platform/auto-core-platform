@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 
 import { isInvoicePartiallyPaid } from './invoice-balance-display'
 
-type InvoiceStatusFields = Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount' | 'credited_amount'>
+type InvoiceStatusFields = Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount' | 'credited_amount' | 'payment_state'>
 
 /** Issued invoices (FINALIZED from sales orders, ISSUED from the workshop) are the same state for the reader. */
 function isIssued(status: string): boolean {
@@ -15,9 +15,11 @@ function isIssued(status: string): boolean {
 }
 
 /** Display state of an issued invoice from its payment balance; other statuses keep their own label. */
-type DisplayState = { status: string; labelKey?: 'invoices.paymentState.open' | 'invoices.paymentState.credited' }
+type DisplayState = { status: string; labelKey?: 'invoices.paymentState.open' | 'invoices.paymentState.credited' | 'invoices.paymentState.writtenOff' }
 
 function resolveDisplayState(invoice: InvoiceStatusFields): DisplayState {
+  // AUT-4237: nothing open because it was given up, not because it was paid.
+  if (invoice.payment_state === 'WRITTEN_OFF') return { status: 'WRITTEN_OFF', labelKey: 'invoices.paymentState.writtenOff' }
   if (!isIssued(invoice.status)) return { status: invoice.status }
   const settled = invoice.outstanding_amount != null && Number(invoice.outstanding_amount) <= 0
   if (!settled) return { status: 'OPEN', labelKey: 'invoices.paymentState.open' }

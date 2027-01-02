@@ -1350,7 +1350,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "PARTIAL",
                   "PAID",
                   "OVERPAID",
-                  "CREDITED"
+                  "CREDITED",
+                  "WRITTEN_OFF"
                 ]
               },
               "paid": {
@@ -7812,7 +7813,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "PARTIAL",
                         "PAID",
                         "OVERPAID",
-                        "CREDITED"
+                        "CREDITED",
+                        "WRITTEN_OFF"
                       ]
                     },
                     "paid": {
@@ -12222,7 +12224,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "PARTIAL",
                   "PAID",
                   "OVERPAID",
-                  "CREDITED"
+                  "CREDITED",
+                  "WRITTEN_OFF"
                 ]
               },
               "paid": {
@@ -19251,7 +19254,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "PARTIAL",
                         "PAID",
                         "OVERPAID",
-                        "CREDITED"
+                        "CREDITED",
+                        "WRITTEN_OFF"
                       ]
                     },
                     "paid": {

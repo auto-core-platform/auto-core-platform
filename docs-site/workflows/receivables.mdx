@@ -39,6 +39,18 @@ In der Spalte **Kennzeichen** setzen Sie mit **Kennzeichnen** einen Posten auf *
 
 Das Kennzeichen wirkt zugleich als [Mahnsperre](/workflows/dunning) der Rechnung: Der Posten wird nicht gemahnt. Es ändert weder den offenen Betrag noch die Fälligkeit. Hat die Rechnung schon eine Mahnsperre aus anderem Grund, fragt der Dialog vor dem Ersetzen.
 
+## Uneinbringliche Forderung ausbuchen
+
+Auf der Rechnung in der Karte **Zahlungen**: **Ausbuchen** (auch über Strg+K), für offene Rechnungen. Das dürfen **OWNER**, **ADMIN** und **Buchhaltung**. Angeben: **Grund** (**Insolvenz / Zahlungsunfähigkeit**, **Vergleich oder Urteil**, **Eigener Forderungsverzicht**), **Uneinbringlich seit**, **Betrag** (Teilbeträge möglich), auf Wunsch offene Mahnspesen und einen **Nachweis** (PDF, JPEG, PNG). ACP zeigt vorab Verlust und USt-Berichtigung, bei Differenzbesteuerung nur die USt der Marge. Mahnspesen sind Verlust ohne USt.
+
+Die USt-Berichtigung gehört in den Monat, in dem die Forderung uneinbringlich wurde. Liegt das Datum in einem abgeschlossenen Monat, erscheint **Voranmeldung dieses Monats berichtigen**; ACP bucht dann heute und behält den Steuermonat.
+
+<Warning>
+Kreditversicherung: In Österreich ist die Zahlung des Versicherers Entgelt. Erfassen Sie diesen Betrag zuerst als Zahlung und buchen Sie nur den Rest aus. In Deutschland ist sie Schadenersatz: Erfassen Sie sie nicht auf der Rechnung, die USt-Berichtigung bleibt voll.
+</Warning>
+
+Die Rechnung zeigt **Ausgebucht**, wenn nichts mehr offen ist; offene Summe und Altersstruktur enthalten den Betrag nicht mehr. Unter **Ausbuchungen** laden Sie den Nachweis oder nehmen die Buchung mit **Gegenbuchung** zurück. Kommt später Geld, wählen Sie **Überweisung erfassen**: Die USt wird im Monat der Zahlung wieder gebucht.
+
 ## Eine Zahlung für mehrere Rechnungen
 
 Überweist ein Kunde einen Betrag für mehrere Rechnungen, wählen Sie **Zahlung erfassen**: im Tab **Kunden** in der Zeile des Kunden, oder über der Liste, wenn sie auf einen Kunden gefiltert ist (auch über Strg+K). Geben Sie **Betrag (EUR)**, **Datum** und **Referenz** einmal ein. ACP schlägt die Verteilung vor, älteste Fälligkeit zuerst; die Anteile können Sie ändern. **Erfassen** ist erst möglich, wenn die Anteile dem Betrag entsprechen. Es werden alle Anteile gebucht oder keiner. Zur Auswahl stehen die Rechnungen des aktiven Standorts. Stornieren Sie einen Anteil bei Bedarf einzeln auf der Rechnung.

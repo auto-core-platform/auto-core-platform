@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CreditNoteStatus, Prisma } from '@prisma/client';
+import { BAD_DEBT_LEDGER_REASONS } from '../finance/receivables/invoice-balance.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../invoices/invoice-snapshot-v2.js';
 import type { IssuedInvoiceSnapshot } from '../invoices/invoice-snapshot-v3.js';
 
@@ -106,6 +107,23 @@ export async function assertCreditLeavesWriteOff(
   },
 ): Promise<void> {
   const { tenantId, invoice } = input;
+  // AUT-4237: a bad debt corrected VAT per rate already, which the totals below cannot tell apart.
+  const badDebt = await tx.invoiceWriteOff.aggregate({
+    where: {
+      tenant_id: tenantId,
+      invoice_id: invoice.id,
+      reversed_on: null,
+      reason: { in: [...BAD_DEBT_LEDGER_REASONS] },
+    },
+    _sum: { amount: true },
+  });
+  if (badDebt._sum.amount?.gt(0)) {
+    throw new ConflictException({
+      code: 'CREDIT_BLOCKED_BY_BAD_DEBT',
+      message:
+        'Part of this invoice is written off as bad debt. Take the write-off back before crediting it.',
+    });
+  }
   const writtenOff = await tx.invoiceWriteOff.aggregate({
     where: { tenant_id: tenantId, invoice_id: invoice.id, reversed_on: null },
     _sum: { amount: true },
@@ -124,7 +142,7 @@ export async function assertCreditLeavesWriteOff(
     .plus(credited._sum.total_gross ?? 0);
   if (total.gt(invoice.total_gross)) {
     throw limitExceeded(
-      'Part of this invoice is written off (Skonto or small amount). Undo the bank allocation before crediting it.',
+      'Part of this invoice is written off. Take the write-off back before crediting it (Skonto or small amount: undo the bank allocation).',
     );
   }
 }

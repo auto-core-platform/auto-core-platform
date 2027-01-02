@@ -36,10 +36,12 @@ import { WorkshopPdfGenerationResponseDto } from '../workshop/dto/workshop-pdf-g
 import {
   CreateWarrantyClaimDto,
   ListWarrantyClaimsQueryDto,
+  RefileWarrantyClaimDto,
   UpdateWarrantyClaimDto,
   WarrantyClaimListResponseDto,
   WarrantyClaimResponseDto,
 } from './dto/warranty-claim.dto.js';
+import { WarrantyClaimDecisionService } from './warranty-claim-decision.service.js';
 import { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
 import { WarrantyClaimService } from './warranty-claim.service.js';
 
@@ -108,6 +110,7 @@ export class WarrantyClaimController {
     private readonly claims: WarrantyClaimService,
     private readonly pdf: WarrantyClaimPdfService,
     private readonly createIdempotency: CustomerCreateIdempotencyService,
+    private readonly decisions: WarrantyClaimDecisionService,
   ) {}
 
   @Get()
@@ -154,6 +157,26 @@ export class WarrantyClaimController {
     @Body() dto: UpdateWarrantyClaimDto,
   ) {
     return this.claims.update(orderId, claimId, dto);
+  }
+
+  @Post(':claimId/refile')
+  @ApiCreatedResponse({ type: WarrantyClaimResponseDto })
+  refile(
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('claimId', ResourceIdPipe) claimId: string,
+    @Body() dto: RefileWarrantyClaimDto,
+  ) {
+    return this.decisions.refile(orderId, claimId, dto.type);
+  }
+
+  @Post(':claimId/revert-decision')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WarrantyClaimResponseDto })
+  revertDecision(
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('claimId', ResourceIdPipe) claimId: string,
+  ) {
+    return this.decisions.revertDecision(orderId, claimId);
   }
 
   @Delete(':claimId')

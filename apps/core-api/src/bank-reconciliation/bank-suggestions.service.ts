@@ -141,11 +141,7 @@ export async function invoiceMatchEvidence(
       transfer,
       access: {
         tenantId: transfer.tenant_id,
-        userId: '',
         siteIds,
-        legalEntityIds: transfer.legal_entity_id
-          ? [transfer.legal_entity_id]
-          : [],
       },
     },
     [transfer],

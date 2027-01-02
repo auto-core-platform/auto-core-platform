@@ -340,4 +340,25 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'TenantMemberController.getSites': op('member.read', ADMINS, 'tenant'),
   'TenantMemberController.setSites': op('member.update', ADMINS, 'tenant'),
   'TenantMemberController.remove': op('member.update', ADMINS, 'tenant'),
+  // ADR-0034 §4: the services also require OWNER or the protected ADMIN role, never DEMO.
+  'TenantMemberRoleController.findRoles': op(
+    'member.roles.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'TenantMemberRoleController.replaceRoles': op(
+    'member.roles.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'TenantMemberRoleController.previewRoles': op(
+    'member.roles.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'TenantRoleController.findAll': op('role.manage', ADMINS, 'tenant'),
+  'TenantRoleController.findMembers': op('role.manage', ADMINS, 'tenant'),
+  'TenantRoleController.create': op('role.manage', ADMINS, 'tenant'),
+  'TenantRoleController.update': op('role.manage', ADMINS, 'tenant'),
+  'TenantRoleController.archive': op('role.manage', ADMINS, 'tenant'),
 };

@@ -126,7 +126,8 @@
     "vehicleOrders": "Fahrzeugbestellungen",
     "recapitulativeStatement": "Zusammenfassende Meldung",
     "dunning": "Mahnwesen",
-    "collectiveInvoices": "Sammelrechnungen"
+    "collectiveInvoices": "Sammelrechnungen",
+    "warrantyClaims": "Garantieanträge"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
@@ -147,7 +148,8 @@
     "timeClock": "Stempeluhr stempeln Anwesenheit Kommen Gehen Pause time clock attendance punch",
     "timeClockMonth": "Lohn Lohnverrechnung Monatsauswertung payroll monthly attendance",
     "timeClockRules": "Höchstarbeitszeit Ruhezeit Jugendliche",
-    "stagedBoxes": "Bereitgelegt Kiste Behälter Zettel drucken abholen Behälterzettel"
+    "stagedBoxes": "Bereitgelegt Kiste Behälter Zettel drucken abholen Behälterzettel",
+    "warrantyClaims": "Garantie Kulanz Gewährleistung Garantiefall Frist Einreichen Nachfassen"
   },
   "search": {
     "label": "Suche",

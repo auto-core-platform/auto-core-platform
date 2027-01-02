@@ -87,7 +87,24 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
     isEnabled: () => true,
     run: (_record, context) => context.run(),
   }
-  return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit, printWriteOffReceipt, reverseSettlement }
+  return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit, printWriteOffReceipt, reverseSettlement, ...createBadDebtActions(t) }
+}
+
+/** AUT-4237: write off an uncollectable receivable, take that back, and read its proof. */
+function createBadDebtActions(t: TFunction<'finance'>) {
+  const badDebtAction = (id: string, label: string): EntityActionDefinition<SettlementRecord, SettlementRunContext> => ({
+    id,
+    kind: 'run',
+    label,
+    isAllowed: (access) => can(access, 'invoice.bad_debt.write'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  })
+  return {
+    writeOffBadDebt: badDebtAction(ENTITY_ACTION_IDS.invoiceWriteOffBadDebt, t('badDebt.action')),
+    reverseBadDebt: badDebtAction(ENTITY_ACTION_IDS.invoiceReverseBadDebt, t('badDebt.reverseAction')),
+    badDebtEvidence: badDebtAction(ENTITY_ACTION_IDS.invoiceBadDebtEvidence, t('badDebt.evidenceDownload')),
+  }
 }
 
 /** AUT-4489: the German register. The dialogs ask for everything, so the palette only opens them. */

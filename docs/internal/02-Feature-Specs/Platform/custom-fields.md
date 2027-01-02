@@ -85,6 +85,8 @@ Regenerate OpenAPI and web types under [ADR-0010](../../01-ADR/2026-04-12-openap
 
 Send only changed keys. A missing key keeps its value, `null` clears it. Merge under the row lock as for customers and vehicles. When two people change the same field, use the existing pattern of expected values, so that the second save gets a conflict and keeps its input. Today it covers custom fields of customers only. Vehicles and workshop orders get the same check. Guards for permission, state and site come first, also when only a custom field changes. One invalid field rejects the whole save.
 
+A workshop order save with `custom_fields` cannot also change the schedule, move the order to another customer or vehicle, or change intake values. It is rejected with `WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE`.
+
 ## Print contract
 
 Follow [ADR-0023](../../01-ADR/2026-09-20-legal-invoicing-and-accounting-export.md) and the [document language rules](i18n-de-en.md).
@@ -102,7 +104,7 @@ Long texts wrap and may continue on the next page. Nothing is cut off.
 
 - The access report contains the fields of the customer's workshop orders from the first release.
 - Erasure empties all custom fields on the customer's workshop orders, as it does today for the customer and their vehicles. It does not depend on the personal data marker.
-- The audit log never stores custom field values. For customers and vehicles this already holds. For vehicles, AUT-4647 denied `custom_fields`, mapped the type `VEHICLE` of the import undo to the policy of `Vehicle`, and removed the values already stored in the log. Still open: `WorkshopOrder` is logged as a full row, so add its `custom_fields` to the denied audit fields in the same release as the column. The log may name the changed field keys.
+- The audit log never stores custom field values. For customers and vehicles this already holds. For vehicles, AUT-4647 denied `custom_fields`, mapped the type `VEHICLE` of the import undo to the policy of `Vehicle`, and removed the values already stored in the log. `WorkshopOrder` is logged as a full row, so its `custom_fields` are denied audit fields since AUT-4280 added the column. The log may name the changed field keys.
 - Issued invoices keep the frozen values for the period of [ADR-0059](../../01-ADR/2026-12-26-statutory-document-retention.md).
 - Update the [deletion policy](../../../deletion-policy.md) with the implementation.
 

@@ -518,6 +518,30 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'BadDebtController.preview': op(
+    'invoice.bad_debt.write',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'BadDebtController.record': op(
+    'invoice.bad_debt.write',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'BadDebtController.reverse': op(
+    'invoice.bad_debt.write',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'BadDebtController.evidence': op(
+    'invoice.bad_debt.write',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'SettlementController.getSettlement': op(
     'invoice.settlement.read',
     ADMINS_ACCOUNTING,

@@ -34,6 +34,7 @@ function buildTx(rows: ReturnType<typeof row>[]) {
     },
     customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-b' }) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
+    customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleParty: {
       findMany: jest.fn().mockResolvedValue(rows),
       findFirst: jest.fn().mockResolvedValue(rows[0] ?? null),

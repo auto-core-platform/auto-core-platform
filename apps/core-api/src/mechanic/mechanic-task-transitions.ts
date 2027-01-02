@@ -22,6 +22,7 @@ import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-
 import { lockWorkshopRows } from '../workshop/workshop-task.helpers.js';
 import { assertCarNotWithCustomer } from '../workshop/workshop-car-away.guard.js';
 import { assertOrderTakesWork } from './mechanic-task-access.js';
+import { assertRepairOrderAllowsWorkStart } from '../workshop/workshop-repair-order.gate.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
 
@@ -211,6 +212,7 @@ export async function lockOrderForWorkStart(
   });
   assertOrderTakesWork(order?.status);
   await assertCarNotWithCustomer(tx, ref);
+  await assertRepairOrderAllowsWorkStart(tx, { tenantId, orderId });
 }
 
 /** A cancelled or stopped order takes no work: a start, switch or completion rolls back. */
@@ -343,8 +345,8 @@ export async function completeLaborAndTask(
 
   // Completion shares the task-first lock order with reservation mutations.
   // eslint-disable-next-line no-restricted-syntax -- task gate requires a row lock.
-  await tx.$queryRaw`
-    SELECT id
+  const locked = await tx.$queryRaw<{ status: WorkshopTaskStatus }[]>`
+    SELECT status
     FROM workshop_tasks
     WHERE tenant_id = ${tenantId} AND id = ${taskId}
     FOR UPDATE
@@ -360,6 +362,10 @@ export async function completeLaborAndTask(
   );
   await assertPickerlChecklistComplete(tx, tenantId, taskId);
   const allOtherTasksDone = await lockAndCheckAllOtherTasksDone(tx, params);
+  // AUT-4909: completing a task that was never started starts work as well.
+  if (locked?.[0]?.status === WorkshopTaskStatus.NOT_STARTED) {
+    await assertRepairOrderAllowsWorkStart(tx, { tenantId, orderId });
+  }
   await assertEstimateGateForLastTask(tx, params, allOtherTasksDone);
 
   if (openEntryId) {

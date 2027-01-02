@@ -21,6 +21,7 @@ const cardDefinition = (overrides: Record<string, unknown> = {}) => ({
   searchable: false,
   show_as_column: true,
   sort_order: 0,
+  version: 1,
   createdAt: "2026-11-24T00:00:00.000Z",
   updatedAt: "2026-11-24T00:00:00.000Z",
   ...overrides,
@@ -146,7 +147,7 @@ for (const viewport of [
       await attach(page, testInfo, `custom-field-archive-count-${suffix}`);
 
       await confirm.click();
-      await expect.poll(() => patches).toEqual([{ archived: true }]);
+      await expect.poll(() => patches).toEqual([{ archived: true, version: 1 }]);
       expect(errors).toEqual([]);
     });
 

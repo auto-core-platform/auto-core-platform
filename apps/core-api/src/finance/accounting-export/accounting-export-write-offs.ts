@@ -1,4 +1,4 @@
-import { InvoiceTaxMode, InvoiceWriteOffReason } from '@prisma/client';
+import { InvoiceTaxMode, InvoiceWriteOffReason, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -6,6 +6,10 @@ import {
   type WriteOffTaxLine,
 } from '../write-off/write-off-tax.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import {
+  buildBadDebtRows,
+  isBadDebtReason,
+} from './accounting-export-bad-debt.js';
 import { buildCreditRows } from './accounting-export-booking-rows.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import { REVERSAL_SUFFIX } from './accounting-export-write-off-ids.js';
@@ -14,6 +18,10 @@ import type { AccountingExportBookingRow } from './accounting-export.types.js';
 const REASON_LABEL: Record<InvoiceWriteOffReason, string> = {
   SKONTO: 'Skonto',
   SMALL_AMOUNT: 'Kleinbetrag',
+  INSOLVENCY: 'Forderungsverlust',
+  SETTLEMENT_OR_JUDGEMENT: 'Forderungsverlust',
+  OWN_WAIVER: 'Forderungsverlust',
+  RECOVERY: 'Zahlungseingang ausgebucht',
 };
 
 type LoadedWriteOff = Awaited<ReturnType<typeof findWriteOffs>>[number];
@@ -27,6 +35,12 @@ export type WriteOffExportEntry = {
   isReversal: boolean;
   reason: InvoiceWriteOffReason;
   amount: string;
+  /** VAT split of the entry with positive amounts. */
+  lines: WriteOffTaxLine[];
+  /** AUT-4237: posting day of the entry itself; differs from `date` for a counter booking. */
+  bookedOn: string;
+  /** AUT-4237: day the receivable became uncollectable; it decides the VAT month. */
+  uncollectibleOn: string | null;
   invoiceSnapshot: unknown;
   /** The frozen VAT split in credit-note shape, so the credit rules and rows apply unchanged. */
   snapshot: CreditNoteSnapshotV2;
@@ -59,14 +73,26 @@ function findWriteOffs(
   });
 }
 
-function creditShapedSnapshot(
-  writeOff: LoadedWriteOff,
-  date: string,
-): CreditNoteSnapshotV2 {
-  const lines = fillMissingAllocations(
+const absolute = (value: string) => new Prisma.Decimal(value).abs().toFixed(2);
+
+/** Money received on a written-off receivable is stored negative; the booking side carries that. */
+function entryLines(writeOff: LoadedWriteOff): WriteOffTaxLine[] {
+  return fillMissingAllocations(
     writeOff.tax_lines as unknown as WriteOffTaxLine[],
     writeOff.invoice,
-  );
+  ).map((line) => ({
+    ...line,
+    net: absolute(line.net),
+    tax: absolute(line.tax),
+    gross: absolute(line.gross),
+  }));
+}
+
+function creditShapedSnapshot(
+  writeOff: LoadedWriteOff,
+  lines: WriteOffTaxLine[],
+  date: string,
+): CreditNoteSnapshotV2 {
   const margin = lines.find((line) => line.margin);
   // The buyer's VAT ID of an IG or reverse-charge invoice, as a credit note keeps it.
   const { tax_case } = (writeOff.invoice.snapshot ?? {}) as Pick<
@@ -97,6 +123,7 @@ function toEntry(
   isReversal: boolean,
 ): WriteOffExportEntry {
   const date = day.toISOString().slice(0, 10);
+  const lines = entryLines(writeOff);
   return {
     id: isReversal ? `${writeOff.id}${REVERSAL_SUFFIX}` : writeOff.id,
     invoiceId: writeOff.invoice_id,
@@ -106,8 +133,12 @@ function toEntry(
     isReversal,
     reason: writeOff.reason,
     amount: writeOff.amount.toFixed(2),
+    lines,
+    bookedOn: writeOff.booked_on.toISOString().slice(0, 10),
+    uncollectibleOn:
+      writeOff.uncollectible_on?.toISOString().slice(0, 10) ?? null,
     invoiceSnapshot: writeOff.invoice.snapshot,
-    snapshot: creditShapedSnapshot(writeOff, date),
+    snapshot: creditShapedSnapshot(writeOff, lines, date),
   };
 }
 
@@ -149,11 +180,17 @@ export async function loadWriteOffExportEntries(
   });
 }
 
-/** Booked like a credit against the invoice; the counter booking mirrors it on the debit side. */
+/**
+ * Skonto and small amounts are booked like a credit against the invoice; the counter booking mirrors it on the debit
+ * side. Bad debts have rows of their own (AUT-4237).
+ */
 export function buildWriteOffRows(
   entry: WriteOffExportEntry,
   rules: AccountingExportAllocationRules,
 ): AccountingExportBookingRow[] {
+  if (isBadDebtReason(entry.reason)) {
+    return buildBadDebtRows(entry, REASON_LABEL[entry.reason], rules);
+  }
   const label = `${entry.isReversal ? 'Storno ' : ''}${REASON_LABEL[entry.reason]}`;
   const rows = buildCreditRows(
     {

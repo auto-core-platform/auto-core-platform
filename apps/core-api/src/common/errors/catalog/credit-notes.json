@@ -194,6 +194,11 @@
     "de": "Gesperrt: Ware einer Lieferung kam inzwischen zurück.",
     "public": true
   },
+  "CREDIT_NOTE_REVERSAL_BAD_DEBT": {
+    "en": "Blocked: take the write-off back first.",
+    "de": "Gesperrt: Zuerst die Ausbuchung zurücknehmen.",
+    "public": true
+  },
   "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": {
     "en": "Blocked: reverse the billing-error credit note first.",
     "de": "Gesperrt: Zuerst die Gutschrift wegen Abrechnungsfehler stornieren.",
@@ -222,6 +227,11 @@
   "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
     "en": "This order has a down payment. Only an owner or admin can cancel it.",
     "de": "Dieser Auftrag hat eine Anzahlung. Stornieren dürfen ihn nur Inhaber oder Admin.",
+    "public": true
+  },
+  "CREDIT_BLOCKED_BY_BAD_DEBT": {
+    "en": "Part of this invoice is written off as bad debt. Please take the write-off back before crediting it.",
+    "de": "Ein Teil dieser Rechnung ist als uneinbringlich ausgebucht. Bitte vor der Gutschrift die Ausbuchung zurücknehmen.",
     "public": true
   }
 }

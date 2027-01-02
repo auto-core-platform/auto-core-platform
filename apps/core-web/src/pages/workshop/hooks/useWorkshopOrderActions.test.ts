@@ -121,6 +121,17 @@ describe('useWorkshopOrderActions optimistic notes and reported issue', () => {
     expect(toastSuccessWithUndo).toHaveBeenCalledTimes(1)
   })
 
+  it('offers to take back a changed note for the workshop too (AUT-4962)', async () => {
+    mutateAsync.mockResolvedValue(order)
+    const { result } = renderHook(() => useWorkshopOrderActions({ ...order, workshopNote: 'Old', workshop_note: 'Old' } as typeof order, false))
+    await act(async () => {
+      await result.current.saveWorkshopNote('New')
+    })
+    expect(toastSuccessWithUndo).toHaveBeenCalledTimes(1)
+    await act(async () => vi.mocked(toastSuccessWithUndo).mock.calls[0]![2]())
+    expect(mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ workshopNote: 'Old' }))
+  })
+
   it.each([
     { field: 'notes' as const, save: (r: ReturnType<typeof useWorkshopOrderActions>) => r.saveNotes('After'), failed: 'orderDetail.toast.notesSaveFailed', known: 'Before' },
     {

@@ -15,6 +15,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  deleteTenantRows,
   resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
@@ -100,8 +101,8 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
   });
 
   async function clearSales(db: PrismaService, tenantId: string) {
-    await db.vehicleSale.deleteMany({ where: { tenant_id: tenantId } });
-    await db.vehicle.deleteMany({ where: { tenant_id: tenantId } });
+    await deleteTenantRows(db, 'vehicle_sales', tenantId);
+    await deleteTenantRows(db, 'vehicles', tenantId);
   }
 
   /** Days from today on the Vienna day, the day the due-list window starts from. */

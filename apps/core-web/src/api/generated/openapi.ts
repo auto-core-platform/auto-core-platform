@@ -8367,6 +8367,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/repair-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopRepairOrderController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopRepairOrderController_print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopRepairOrderController_waive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderController_getScan"];
+        put?: never;
+        post: operations["WorkshopRepairOrderController_uploadScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/repair-order-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderTermsController_getCurrent"];
+        put?: never;
+        post: operations["WorkshopRepairOrderTermsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspection-catalogues/preview": {
         parameters: {
             query?: never;
@@ -10802,6 +10914,38 @@ export interface paths {
         patch: operations["WarrantyClaimController_update"];
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_refile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_revertDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/pdf": {
         parameters: {
             query?: never;
@@ -10812,6 +10956,22 @@ export interface paths {
         get: operations["WarrantyClaimController_downloadPdf"];
         put?: never;
         post: operations["WarrantyClaimController_requestPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/warranty-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyClaimOverviewController_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15237,6 +15397,102 @@ export interface paths {
         patch: operations["AdminLogLevelController_updateLogLevel"];
         trace?: never;
     };
+    "/api/tenant-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantRoleController_findAll"];
+        put?: never;
+        post: operations["TenantRoleController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-roles/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantRoleController_findMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["TenantRoleController_update"];
+        trace?: never;
+    };
+    "/api/tenant-roles/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantRoleController_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantMemberRoleController_findRoles"];
+        put: operations["TenantMemberRoleController_replaceRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/roles/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantMemberRoleController_previewRoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/current/locale": {
         parameters: {
             query?: never;
@@ -16742,6 +16998,74 @@ export interface paths {
         put?: never;
         /** Reconcile PENDING/UNKNOWN fiscal receipt (OWNER/ADMIN) */
         post: operations["SettlementController_reconcileSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/bad-debts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What can be written off and its VAT correction (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["BadDebtController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/bad-debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write off an uncollectable receivable with evidence (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["BadDebtController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/bad-debts/{writeOffId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a write-off back with a counter entry */
+        post: operations["BadDebtController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/bad-debts/{writeOffId}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The proof stored with a write-off */
+        get: operations["BadDebtController_evidence"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22072,6 +22396,8 @@ export interface components {
             at_core_value_taxation: boolean;
             freight_in_inventory_cost: boolean;
             print_service_advisor: boolean;
+            /** @enum {string} */
+            repair_order_requirement: "OFF" | "REMIND" | "REQUIRED";
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -22093,6 +22419,14 @@ export interface components {
             ENERGY?: string | null;
             EXTERNAL_SERVICE?: string | null;
             OTHER?: string | null;
+        };
+        BadDebtTaxAccountsDto: {
+            vat20?: string | null;
+            vat19?: string | null;
+            vat13?: string | null;
+            vat10?: string | null;
+            vat7?: string | null;
+            margin?: string | null;
         };
         RzlSteuercodesDto: {
             /** @description Steuercode for intra-community supply (1 to 4 digits). */
@@ -22163,6 +22497,10 @@ export interface components {
             passThroughAccount?: string | null;
             /** @description Account for NoVA on vehicle sales. */
             novaAccount?: string | null;
+            /** @description Account for the loss of a written-off bad debt. No default. */
+            badDebtLossAccount?: string | null;
+            /** @description Account for the VAT correction of a bad debt, per VAT rate and for margin VAT. A sent object replaces the stored one. No default. */
+            badDebtTaxAccounts?: components["schemas"]["BadDebtTaxAccountsDto"] | null;
             /** @description Non-VAT posting code for document rounding in RZL or BMD. */
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */
@@ -22310,6 +22648,11 @@ export interface components {
             freightInInventoryCost?: boolean;
             /** @description Print the service advisor of the order on the job card and as contact on new estimates. Default off. */
             printServiceAdvisor?: boolean;
+            /**
+             * @description Signed repair order at drop-off: off, remind (default) or required before work starts.
+             * @enum {string}
+             */
+            repairOrderRequirement?: "OFF" | "REMIND" | "REQUIRED";
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -23353,7 +23696,7 @@ export interface components {
          * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
          * @enum {string}
          */
-        InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED";
+        InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED" | "WRITTEN_OFF";
         InvoiceDiscountShareDto: {
             /** @example 20.00 */
             rate: string;
@@ -23526,6 +23869,11 @@ export interface components {
              * @example 50.00
              */
             paid_amount?: string;
+            /**
+             * @description Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount.
+             * @example 0.00
+             */
+            written_off_amount?: string;
             /**
              * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
              * @example 70.00
@@ -23783,6 +24131,11 @@ export interface components {
              */
             paid_amount?: string;
             /**
+             * @description Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount.
+             * @example 0.00
+             */
+            written_off_amount?: string;
+            /**
              * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
              * @example 70.00
              */
@@ -24002,6 +24355,11 @@ export interface components {
              * @example 50.00
              */
             paid_amount?: string;
+            /**
+             * @description Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount.
+             * @example 0.00
+             */
+            written_off_amount?: string;
             /**
              * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
              * @example 70.00
@@ -24819,7 +25177,7 @@ export interface components {
             pinned: boolean;
         };
         /** @enum {string} */
-        CustomFieldEntity: "CUSTOMER" | "VEHICLE";
+        CustomFieldEntity: "CUSTOMER" | "VEHICLE" | "WORKSHOP_ORDER";
         /** @enum {string} */
         CustomFieldType: "TEXT" | "NUMBER" | "DATE" | "SELECT" | "BOOLEAN";
         CustomFieldDefinitionResponseDto: {
@@ -24839,6 +25197,13 @@ export interface components {
             /** @description The key is reserved by the system: values are no longer saved, create a replacement field. */
             reserved_key: boolean;
             sort_order: number;
+            print_on_invoice: boolean;
+            label_en: string | null;
+            option_labels_en: {
+                [key: string]: string;
+            } | null;
+            /** @description Send it back with every change. */
+            version: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -24853,6 +25218,13 @@ export interface components {
             values: components["schemas"]["CustomFieldValueUsageDto"][];
         };
         CreateCustomFieldDefinitionDto: {
+            /** @description Print the value on invoices and credit notes. At most 5 fields per entity. */
+            print_on_invoice?: boolean;
+            label_en?: string | null;
+            /** @description English label per SELECT option, keyed by the option text. Replaces the labels of the current options. */
+            option_labels_en?: {
+                [key: string]: string;
+            } | null;
             entity: components["schemas"]["CustomFieldEntity"];
             /** @description Slug key; derived from label when omitted. */
             key?: string;
@@ -24876,6 +25248,20 @@ export interface components {
             to: string;
         };
         UpdateCustomFieldDefinitionDto: {
+            /** @description Print the value on invoices and credit notes. At most 5 fields per entity. */
+            print_on_invoice?: boolean;
+            label_en?: string | null;
+            /** @description English label per SELECT option, keyed by the option text. Replaces the labels of the current options. */
+            option_labels_en?: {
+                [key: string]: string;
+            } | null;
+            /** @description Version the change is based on. An older version gets 409 and changes nothing. */
+            version: number;
+            /**
+             * @description Required when a vehicle field with stored values is made printable: keep the values or clear them all.
+             * @enum {string}
+             */
+            print_existing_values?: "KEEP" | "CLEAR";
             label?: string;
             options?: string[];
             /** @description Removed SELECT options whose stored values are converted, in batches: while the response still lists a `from` option, send the same update again. Removed options without an entry stay visible on the records. */
@@ -26433,7 +26819,7 @@ export interface components {
             invoiceId: string | null;
             invoiceNumber: string;
             /** @enum {string} */
-            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
+            reason: "PAID" | "CREDITED" | "WRITTEN_OFF" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
             creditNoteNumbers: string[];
         };
         BankLegacyOpenItemDto: {
@@ -27607,7 +27993,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED" | "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED" | "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | "CREDIT_NOTE_REVERSAL_BAD_DEBT" | "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED" | "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED" | "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -29072,7 +29458,7 @@ export interface components {
             updatedAt: string;
         };
         /** @enum {string} */
-        BoardInvoiceState: "NONE" | "DRAFT" | "OPEN" | "PAID";
+        BoardInvoiceState: "NONE" | "DRAFT" | "OPEN" | "WRITTEN_OFF" | "PAID";
         BoardCompletedOrderDto: {
             id: string;
             orderNumber: string;
@@ -29236,6 +29622,10 @@ export interface components {
             confirmedOpenOrderIds?: string[];
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            /** @description AUT-4283: custom field values by key; only sent keys change, null clears. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
             /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
             creditLimitReason?: string;
         };
@@ -29508,6 +29898,8 @@ export interface components {
             fully_credited_at?: string | null;
             /** @description AUT-4049: finalized credit notes of this invoice. */
             creditNotes?: components["schemas"]["WorkshopInvoiceCreditNoteDto"][];
+            /** @description AUT-4962: the order lines this invoice bills. */
+            line_item_ids?: string[];
         };
         WorkshopOrderLoanerBookingSummaryDto: {
             id: string;
@@ -29570,6 +29962,10 @@ export interface components {
             /** @description Bay kind the appointment type of the order needs (AUT-4141); order detail only. */
             bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             order_number: string;
+            /** @description AUT-4283: values of the active custom fields; absent while custom fields are off and in lists. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
@@ -29840,7 +30236,7 @@ export interface components {
         };
         WorkshopOrderHistoryChangeDto: {
             /** @enum {string} */
-            field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "serviceAdvisor" | "reportedIssue" | "handover";
+            field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "serviceAdvisor" | "reportedIssue" | "handover" | "repairOrderWaiver";
             /** @description Status code, ISO time, employee name or text. Null: no value. Empty: an employee whose record no longer exists. */
             before: string | null;
             after: string | null;
@@ -29975,6 +30371,14 @@ export interface components {
             expectedPickupPromisedAt?: string | null;
             /** Format: uuid */
             expectedServiceAdvisorId?: string | null;
+            /** @description AUT-4283: custom field values by key; only sent keys change, null clears. Not together with schedule, move or intake changes. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
+            /** @description AUT-4283: the custom field values the editor saw; a value changed meanwhile answers 409 WORKSHOP_ORDER_FIELD_STALE. */
+            expectedCustomFields?: {
+                [key: string]: unknown;
+            };
             /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
             creditLimitReason?: string;
         };
@@ -32141,6 +32545,133 @@ export interface components {
             photos?: string[];
             /** Format: binary */
             signature?: string;
+        };
+        RepairOrderWaiverStateDto: {
+            reason: string | null;
+            /** Format: date-time */
+            at: string;
+            byName: string | null;
+        };
+        RepairOrderDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            status: "PRINTED" | "SIGNED";
+            /** @enum {string} */
+            channel: "CHECK_IN" | "TABLET" | "PAPER";
+            signedByName: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            priceMode: "LINES" | "UPPER_LIMIT" | "BY_EFFORT";
+            upperLimitCents: number | null;
+            termsVersion: number | null;
+            hasScan: boolean;
+        };
+        RepairOrderPartyDto: {
+            name: string;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+            phone: string | null;
+            email: string | null;
+            /** @enum {string|null} */
+            preferred_language: "de" | "en" | null;
+        };
+        RepairOrderVehicleDto: {
+            make: string;
+            model: string;
+            plate: string | null;
+            vin: string | null;
+            mileage: number | null;
+        };
+        RepairOrderTaskDto: {
+            id: string;
+            title: string;
+        };
+        RepairOrderDraftTermsDto: {
+            version: number;
+            de: string;
+            en: string;
+        };
+        RepairOrderDraftDto: {
+            contentSha256: string;
+            customer: components["schemas"]["RepairOrderPartyDto"] | null;
+            payer: components["schemas"]["RepairOrderPartyDto"] | null;
+            vehicle: components["schemas"]["RepairOrderVehicleDto"];
+            reportedIssue: string | null;
+            tasks: components["schemas"]["RepairOrderTaskDto"][];
+            /** @description Null when no lines are entered. */
+            linesTotalGrossCents: number | null;
+            approvalLimitCents: number | null;
+            /** Format: date */
+            wishedDateDefault: string | null;
+            terms: components["schemas"]["RepairOrderDraftTermsDto"] | null;
+        };
+        RepairOrderStateDto: {
+            /** @enum {string} */
+            requirement: "OFF" | "REMIND" | "REQUIRED";
+            isInternal: boolean;
+            /** @description Ask the customer to sign now. */
+            needed: boolean;
+            /** @description Work cannot start until it is signed or a reason is recorded. */
+            blocksWorkStart: boolean;
+            signed: boolean;
+            approvedEstimate: boolean;
+            waiver: components["schemas"]["RepairOrderWaiverStateDto"] | null;
+            documents: components["schemas"]["RepairOrderDocumentDto"][];
+            /** @description Tasks that no signed repair order contains. */
+            unsignedTaskIds: string[];
+            /** @description Null without the right to read customer data. */
+            draft: components["schemas"]["RepairOrderDraftDto"] | null;
+        };
+        SignRepairOrderDto: {
+            /** @enum {string} */
+            locale: "de" | "en";
+            /** @enum {string} */
+            priceMode: "LINES" | "UPPER_LIMIT" | "BY_EFFORT";
+            /** @description Required for UPPER_LIMIT; ignored otherwise. */
+            upperLimitCents?: number;
+            /** Format: date */
+            wishedDate?: string;
+            /** @description PNG data URL of the drawn signature. */
+            signature: string;
+            signedByName: string;
+            /** @description `draft.contentSha256` of what the customer was shown. */
+            contentSha256: string;
+            /** @enum {string} */
+            channel: "CHECK_IN" | "TABLET";
+        };
+        RepairOrderIdResponseDto: {
+            id: string;
+        };
+        PrintRepairOrderDto: {
+            /** @enum {string} */
+            locale: "de" | "en";
+            /** @enum {string} */
+            priceMode: "LINES" | "UPPER_LIMIT" | "BY_EFFORT";
+            /** @description Required for UPPER_LIMIT; ignored otherwise. */
+            upperLimitCents?: number;
+            /** Format: date */
+            wishedDate?: string;
+        };
+        RepairOrderWaiverDto: {
+            reason: string;
+        };
+        RepairOrderTermsVersionDto: {
+            version: number;
+            bodyDe: string;
+            bodyEn: string;
+            /** Format: date-time */
+            approvedAt: string;
+        };
+        RepairOrderTermsResponseDto: {
+            current: components["schemas"]["RepairOrderTermsVersionDto"] | null;
+        };
+        ApproveRepairOrderTermsDto: {
+            bodyDe: string;
+            bodyEn: string;
         };
         PreviewInspectionCatalogueDto: {
             /**
@@ -34631,6 +35162,10 @@ export interface components {
             /** @example 2026-10-10 */
             decisionDate: string | null;
             decisionNote: string | null;
+            /** @example 2026-10-10 */
+            submitByDate: string | null;
+            /** @example 2026-10-20 */
+            followUpDate: string | null;
             /**
              * @description The OEM decision; stays set after the claim is closed
              * @enum {string|null}
@@ -34642,6 +35177,8 @@ export interface components {
             closedAt: string | null;
             /** @description Set when archived PDF generation failed */
             pdfGenerationError: string | null;
+            /** @description AUT-4234: the rejected claim this one files again */
+            refiledFromClaimId: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -34665,6 +35202,51 @@ export interface components {
             claimedAmountNet?: number | null;
             /** @description Labor and part lines of this workshop order that the claim covers. */
             lineItemIds?: string[];
+        };
+        WarrantyClaimBaseDto: {
+            /** @enum {string} */
+            type?: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            complaint?: string | null;
+            causeCorrection?: string | null;
+            /** @description Claimed amount in EUR, net of VAT. */
+            claimedAmountNet?: number | null;
+            /** @description Labor and part lines of this workshop order that the claim covers. Replaces the current set. */
+            lineItemIds?: string[];
+            /** @description Values of the brand's claim fields. Replaces the stored values. */
+            data?: {
+                [key: string]: string;
+            };
+            /** @description The part line of this claim that caused the damage. One only. */
+            causingPartLineItemId?: string | null;
+            /** @description The main labour line of this damage case. */
+            mainLabourLineItemId?: string | null;
+            /** @description Amount the manufacturer approved, EUR net. */
+            approvedAmountNet?: number | null;
+            /**
+             * @description Who bears the difference when less than claimed is approved. Dropped without a difference.
+             * @enum {string|null}
+             */
+            differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
+            /** @description Claim reference at the OEM, typed in by the advisor. */
+            externalReference?: string | null;
+            /**
+             * @description Decision day of the OEM, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            decisionDate?: string | null;
+            decisionNote?: string | null;
+            /**
+             * @description Day the claim has to be submitted by, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            submitByDate?: string | null;
+            /**
+             * @description Day to follow up with the manufacturer, as YYYY-MM-DD.
+             * @example 2026-10-20
+             */
+            followUpDate?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
         };
         UpdateWarrantyClaimDto: {
             /** @enum {string} */
@@ -34690,8 +35272,6 @@ export interface components {
              * @enum {string|null}
              */
             differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
-            /** @enum {string} */
-            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
             externalReference?: string | null;
             /**
@@ -34700,6 +35280,57 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+            /**
+             * @description Day the claim has to be submitted by, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            submitByDate?: string | null;
+            /**
+             * @description Day to follow up with the manufacturer, as YYYY-MM-DD.
+             * @example 2026-10-20
+             */
+            followUpDate?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
+            /** @description The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite. */
+            base?: components["schemas"]["WarrantyClaimBaseDto"];
+        };
+        RefileWarrantyClaimDto: {
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+        };
+        WarrantyClaimOverviewRowDto: {
+            id: string;
+            workshopOrderId: string;
+            orderNumber: string;
+            siteId: string;
+            siteName: string;
+            /** @description False when the order belongs to another of the caller's sites, which has to be switched to before it opens. */
+            isActiveSite: boolean;
+            /** @description Make and model of the order vehicle */
+            vehicleName: string;
+            vehiclePlate: string | null;
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            /** @enum {string} */
+            status: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
+            /** @description EUR, net */
+            claimedAmountNet: string | null;
+            /** @example 2026-10-10 */
+            submitByDate: string | null;
+            /** @example 2026-10-20 */
+            followUpDate: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WarrantyClaimOverviewMetaDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        WarrantyClaimOverviewResponseDto: {
+            data: components["schemas"]["WarrantyClaimOverviewRowDto"][];
+            meta: components["schemas"]["WarrantyClaimOverviewMetaDto"];
         };
         WarrantyClaimDocumentDto: {
             id: string;
@@ -37147,6 +37778,9 @@ export interface components {
             pickerl_annual?: boolean;
             /** Format: uuid */
             customer_id?: string | null;
+            custom_fields?: {
+                [key: string]: unknown;
+            };
         };
         UpdateVehicleDto: {
             /**
@@ -39103,6 +39737,11 @@ export interface components {
             /** @description Source review freshness bound (max ~30 days) */
             review_valid_until: string;
         };
+        TenantMemberAssignedRoleDto: {
+            name: string;
+            /** @description Set for the protected system roles. */
+            systemKey: string | null;
+        };
         TenantMemberResponseDto: {
             /** Format: uuid */
             id: string;
@@ -39126,6 +39765,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The assigned roles; sent by the member list only. */
+            assignedRoles?: components["schemas"]["TenantMemberAssignedRoleDto"][];
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -39166,6 +39807,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The assigned roles; sent by the member list only. */
+            assignedRoles?: components["schemas"]["TenantMemberAssignedRoleDto"][];
             /** @description Link to set the password; null when none could be created. */
             inviteLink: string | null;
             /** @description True when the invitation e-mail was sent. */
@@ -39176,6 +39819,8 @@ export interface components {
         };
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
+            /** @description With `role`: drop every other role of the member, also when `role` is the one already shown. */
+            replaceRoles?: boolean;
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;
@@ -39319,6 +39964,8 @@ export interface components {
             tenantId: string;
             /** @description Identity of the signed-in member (user id). */
             memberId: string;
+            /** @description Active site the answer holds for; null without one. Ask again after a site change. */
+            siteId: string | null;
             /** @description Effective permission identifiers, sorted. */
             permissions: string[];
             /** @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role. */
@@ -40080,6 +40727,93 @@ export interface components {
              */
             durationMinutes?: number;
         };
+        TenantRoleResponseDto: {
+            id: string;
+            name: string;
+            permissionIds: string[];
+            /** @description Set for the protected system roles. */
+            systemKey: string | null;
+            version: number;
+            isActive: boolean;
+            /** @description Members holding the role, at any site. */
+            memberCount: number;
+        };
+        TenantRolesListMetaDto: {
+            total: number;
+            page: number;
+            limit: number;
+            totalPages: number;
+        };
+        TenantRolesListResponseDto: {
+            data: components["schemas"]["TenantRoleResponseDto"][];
+            meta: components["schemas"]["TenantRolesListMetaDto"];
+        };
+        CreateTenantRoleDto: {
+            name: string;
+            permissionIds: string[];
+        };
+        TenantRoleMemberDto: {
+            memberId: string;
+            email: string;
+            firstName: string | null;
+            lastName: string | null;
+            isActive: boolean;
+        };
+        TenantRoleMembersResponseDto: {
+            /** @description Every member holding the role, at any site. */
+            data: components["schemas"]["TenantRoleMemberDto"][];
+        };
+        UpdateTenantRoleDto: {
+            expectedVersion: number;
+            name?: string;
+            permissionIds?: string[];
+        };
+        ArchiveTenantRoleDto: {
+            expectedVersion: number;
+        };
+        MemberRoleResponseItemDto: {
+            roleId: string;
+            name: string;
+            systemKey: string | null;
+            roleVersion: number;
+            siteId: string | null;
+        };
+        MemberRolesResponseDto: {
+            memberId: string;
+            authorizationVersion: number;
+            assignments: components["schemas"]["MemberRoleResponseItemDto"][];
+        };
+        PreviewRoleAssignmentDto: {
+            roleId: string;
+            siteId?: string | null;
+        };
+        PreviewMemberRolesDto: {
+            assignments: components["schemas"]["PreviewRoleAssignmentDto"][];
+        };
+        SitePermissionsDto: {
+            siteId: string;
+            /** @description What the member may additionally do at this site. */
+            permissionIds: string[];
+        };
+        MemberPermissionSetDto: {
+            /** @description Effective permissions at every site. */
+            permissionIds: string[];
+            sites: components["schemas"]["SitePermissionsDto"][];
+        };
+        MemberRolesPreviewResponseDto: {
+            before: components["schemas"]["MemberPermissionSetDto"];
+            after: components["schemas"]["MemberPermissionSetDto"];
+        };
+        MemberRoleAssignmentDto: {
+            roleId: string;
+            expectedRoleVersion: number;
+            /** @description Limit the role to one site; omit or null for all sites. */
+            siteId?: string | null;
+        };
+        ReplaceMemberRolesDto: {
+            expectedMemberVersion: number;
+            assignments: components["schemas"]["MemberRoleAssignmentDto"][];
+        };
         TenantLocaleSettingsResponseDto: {
             default_locale: components["schemas"]["DisplayLanguage"];
             /** @example de-AT */
@@ -40544,6 +41278,8 @@ export interface components {
             flagged_jumps?: number;
             /** @description Customer dry run: rows whose e-mail another customer uses too; they keep it. */
             shared_email?: number;
+            /** @description Vehicle dry run: new vehicles imported with an unknown model year. */
+            unknown_year?: number;
             price_below_cost?: number;
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
@@ -40565,6 +41301,18 @@ export interface components {
         ImportWrittenCountsDto: {
             create: number;
             update: number;
+        };
+        ImportFailedReasonDto: {
+            /** @description Row error code. */
+            code: string;
+            /** @description Import field the reason is about. */
+            field?: string;
+            /** @description Values of the text; “…” where the rows differ. */
+            params?: {
+                [key: string]: string;
+            };
+            /** @description Failed rows with this reason. */
+            count: number;
         };
         ImportJobProgressDto: {
             /** @enum {string|null} */
@@ -40591,6 +41339,8 @@ export interface components {
             written?: components["schemas"]["ImportWrittenCountsDto"] | null;
             /** @description Only on a failed job: whether its written rows can be undone. */
             undoable?: boolean;
+            /** @description Only when reading an applied or failed job: its failed rows by reason, the most frequent first. */
+            failed_reasons?: components["schemas"]["ImportFailedReasonDto"][];
             progress?: components["schemas"]["ImportJobProgressDto"] | null;
             stalled: boolean;
             recovery_hint: Record<string, never> | null;
@@ -40737,8 +41487,7 @@ export interface components {
              *         "required_fields": [
              *           "external_id",
              *           "make",
-             *           "model",
-             *           "year"
+             *           "model"
              *         ]
              *       },
              *       {
@@ -40901,7 +41650,7 @@ export interface components {
              *       },
              *       {
              *         "entity_type": "STOCK_OPENING_BALANCE",
-             *         "wizard": false,
+             *         "wizard": true,
              *         "required_fields": [
              *           "external_id",
              *           "part_external_id",
@@ -42140,6 +42889,26 @@ export interface components {
              */
             is_active?: boolean;
         };
+        BadDebtEntryDto: {
+            id: string;
+            /** @enum {string} */
+            reason: "INSOLVENCY" | "SETTLEMENT_OR_JUDGEMENT" | "OWN_WAIVER" | "RECOVERY";
+            /** @description Gross, without sign. */
+            amount: string;
+            /** @description Loss without VAT, without sign. */
+            net: string;
+            /** @description VAT correction, without sign. */
+            tax: string;
+            feeAmount: string | null;
+            /** Format: date */
+            uncollectibleOn: string | null;
+            /** Format: date */
+            bookedOn: string;
+            /** Format: date */
+            reversedOn: string | null;
+            createdByName: string | null;
+            evidenceFileName: string | null;
+        };
         FiscalReceiptSummaryDto: {
             id: string;
             providerReceiptId: string;
@@ -42244,6 +43013,11 @@ export interface components {
             outstanding?: string;
             /** @description Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only. */
             invoiceCredit?: string;
+            /** @description AUT-4237: still written off as bad debt; a payment up to the open amount plus this is accepted. */
+            badDebtOpen?: string;
+            /** @description AUT-4237: false for down payment invoices, which cannot be written off. Set on GET only. */
+            badDebtPossible?: boolean;
+            badDebts?: components["schemas"]["BadDebtEntryDto"][];
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
             /** @description Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
@@ -42390,6 +43164,33 @@ export interface components {
         ReconcileSettlementDto: {
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        BadDebtPreviewDto: {
+            /** @description Highest amount that can be written off. */
+            maxAmount: string;
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /** Format: date */
+            invoiceDate: string;
+            /**
+             * Format: date
+             * @description Last closed day. A date up to it needs a corrected VAT return; ACP books the entry today.
+             */
+            closedThrough: string | null;
+            marginScheme: boolean;
+            /** @description Highest dunning fee that can be given up too; "0.00" when no sent fee is left. */
+            feeMaximum: string;
+            /** @description Loss without VAT of `amount`. */
+            net?: string;
+            /** @description VAT correction of `amount`. */
+            tax?: string;
+        };
+        ReverseBadDebtDto: {
+            /**
+             * Format: date
+             * @description Booking day of the counter entry, today if omitted.
+             */
+            reversalDate?: string;
         };
         CancelFiscalReceiptDto: {
             /** Format: uuid */
@@ -60312,6 +61113,224 @@ export interface operations {
             };
         };
     };
+    WorkshopRepairOrderController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignRepairOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderIdResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintRepairOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderIdResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_waive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairOrderWaiverDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_getScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_uploadScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    signedByName: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderIdResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderTermsController_getCurrent: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderTermsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderTermsController_approve: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRepairOrderTermsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderTermsResponseDto"];
+                };
+            };
+        };
+    };
     InspectionCatalogController_preview: {
         parameters: {
             query?: never;
@@ -64646,6 +65665,54 @@ export interface operations {
             };
         };
     };
+    WarrantyClaimController_refile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefileWarrantyClaimDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimController_revertDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
     WarrantyClaimController_downloadPdf: {
         parameters: {
             query?: never;
@@ -64687,6 +65754,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPdfGenerationResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimOverviewController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                /** @description Only claims in these statuses. Repeat the parameter or pass a comma-separated list. */
+                status?: ("DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimOverviewResponseDto"];
                 };
             };
         };
@@ -72727,6 +73818,196 @@ export interface operations {
             };
         };
     };
+    TenantRoleController_findAll: {
+        parameters: {
+            query?: {
+                /** @description Include archived roles when true */
+                includeArchived?: boolean;
+                limit?: number;
+                /** @description Page number (1-based) */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRolesListResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTenantRoleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_findMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleMembersResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTenantRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveTenantRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberRoleController_findRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRolesResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberRoleController_replaceRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceMemberRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRolesResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberRoleController_previewRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMemberRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRolesPreviewResponseDto"];
+                };
+            };
+        };
+    };
     TenantLocaleController_getCurrent: {
         parameters: {
             query?: never;
@@ -73174,7 +74455,7 @@ export interface operations {
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
                     mapping: string;
-                    /** @description JSON import options */
+                    /** @description JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest. */
                     options?: string;
                 };
             };
@@ -75437,6 +76718,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_preview: {
+        parameters: {
+            query?: {
+                /** @description Gross amount to split into loss and VAT correction. */
+                amount?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadDebtPreviewDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    reason: string;
+                    /** Format: date */
+                    uncollectibleOn: string;
+                    amount: string;
+                    feeAmount?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                writeOffId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseBadDebtDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_evidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                writeOffId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

@@ -149,6 +149,13 @@ export class WorkshopInvoiceSummaryDto {
     description: 'AUT-4049: finalized credit notes of this invoice.',
   })
   creditNotes?: WorkshopInvoiceCreditNoteDto[];
+
+  @ApiProperty({
+    required: false,
+    type: () => [String],
+    description: 'AUT-4962: the order lines this invoice bills.',
+  })
+  line_item_ids?: string[];
 }
 
 export class WorkshopTaskLineItemResponseDto {

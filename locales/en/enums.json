@@ -331,6 +331,7 @@
     "laborOperation": {
       "external_id": "Labor operation number",
       "code": "Labor code",
+      "make": "Make",
       "description": "Description",
       "standard_aw": "Standard time (hours)",
       "hourly_rate": "Hourly rate",
@@ -450,6 +451,14 @@
       "amount": "Net amount",
       "cost_category": "Cost type",
       "notes": "Note"
+    },
+    "stockOpening": {
+      "external_id": "Stock row no.",
+      "part_external_id": "Part number",
+      "site_code": "Site code",
+      "bin_code": "Storage location code",
+      "quantity": "Quantity",
+      "unit_cost": "Unit cost"
     }
   },
   "documentBrandAssetState": {
@@ -713,7 +722,9 @@
     "COMPANY": "Company",
     "generic": "Unknown"
   },
+  "auditCustomField": "Custom field: {{key}}",
   "auditField": {
+    "refiled_from_claim_id": "Filed again from claim",
     "credit_number": "Credit note number",
     "reason": "Reason",
     "reversal_date": "Reversal date",

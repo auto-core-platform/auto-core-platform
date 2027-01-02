@@ -309,6 +309,19 @@ function sanitizeClientSafePaymentWarnings(
   return rows.length > 0 ? rows : undefined;
 }
 
+/** Records that keep a field from being printed (AUT-4281): their IDs only. */
+function sanitizeClientSafeRecordIds(
+  value: unknown,
+): Array<{ id: string }> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows = value
+    .filter(isRecord)
+    .flatMap((row) => (typeof row.id === 'string' ? [{ id: row.id }] : []));
+  return rows.length > 0 ? rows : undefined;
+}
+
 const STRUCTURED_DETAIL_SANITIZERS: Record<
   string,
   ((value: unknown) => unknown) | undefined
@@ -321,6 +334,8 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   vehicle: sanitizeClientSafeConflictVehicle,
   tyreSets: sanitizeClientSafeTyreSetLinks,
   unbilledLines: sanitizeClientSafeUnbilledLines,
+  printRecords: sanitizeClientSafeRecordIds,
+  printTexts: sanitizeClientSafeFieldKeys,
 };
 
 export function pickClientSafeHttpErrorStructuredDetails(

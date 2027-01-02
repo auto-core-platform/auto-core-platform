@@ -44,14 +44,47 @@ describe('OrderHistory (AUT-4037)', () => {
   afterEach(async () => {
     cleanup()
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
     await act(async () => { await i18n.changeLanguage('de') })
   })
 
-  it('is closed and reads nothing until opened', () => {
+  it('is closed and reads nothing until it is on the screen or opened', () => {
     mockHistory({})
     render(<OrderHistory orderId="o1" version="v1" />)
     expect(screen.getByRole('button', { name: copy.title })).toHaveAttribute('aria-expanded', 'false')
-    expect(historyApi.useWorkshopOrderHistory).not.toHaveBeenCalled()
+    expect(historyApi.useWorkshopOrderHistory).toHaveBeenCalledWith('o1', 'v1', false)
+  })
+
+  it('reads its line once it comes on the screen, without being opened (AUT-4962)', () => {
+    let show = (_visible: boolean) => {}
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          show = (isIntersecting) => act(() => callback([{ isIntersecting } as IntersectionObserverEntry], this as never))
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    mockHistory({})
+    render(<OrderHistory orderId="o1" version="v1" />)
+    show(false)
+    expect(historyApi.useWorkshopOrderHistory).not.toHaveBeenCalledWith('o1', 'v1', true)
+    show(true)
+    expect(historyApi.useWorkshopOrderHistory).toHaveBeenLastCalledWith('o1', 'v1', true)
+    expect(screen.getByRole('button', { name: copy.title })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('names the number of entries and the newest one while it is closed', () => {
+    mockHistory({ data: [entry({ changes: [{ field: 'mechanic', before: null, after: 'Eva Berger' }] }), entry({ id: 'b', kind: 'CREATED' })] })
+    render(<OrderHistory orderId="o1" version="v1" />)
+    const button = screen.getByRole('button', { name: copy.title })
+    expect(button).toHaveTextContent('Eva Berger')
+    expect(button).toHaveTextContent(formatDateTime('2026-03-01T11:26:00.000Z'))
+    expect(button).toHaveAccessibleDescription(/^2/)
+    fireEvent.click(button)
+    expect(button).not.toHaveAccessibleDescription()
   })
 
   it('says who did what and when, with the old value of appointment and pickup time', () => {

@@ -1489,6 +1489,34 @@
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
     },
     {
+      "operationId": "tenant-role.create",
+      "owningHook": "useCreateTenantRole",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the actor's role and grants before a role exists; the list shows it only after the confirmation."
+    },
+    {
+      "operationId": "tenant-role.update",
+      "owningHook": "useUpdateTenantRole",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A role edit changes the rights of every holder and is version-checked, so the editor shows it only after the server confirms."
+    },
+    {
+      "operationId": "tenant-role.archive",
+      "owningHook": "useArchiveTenantRole",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Archiving is refused while a member holds the role; the list drops it only after the server confirms."
+    },
+    {
+      "operationId": "tenant-member.setRoles",
+      "owningHook": "useReplaceMemberRoles",
+      "sourceFile": "api/tenant-roles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Replacing a member's roles changes their rights and is version-checked, so the saved set shows only after the server confirms."
+    },
+    {
       "operationId": "tenant-member.setSites",
       "owningHook": "useSetTenantMemberSites",
       "sourceFile": "api/tenant-members.ts",
@@ -2329,6 +2357,20 @@
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks the reason and the period lock; the card marks it only after the server confirmed it."
     },
     {
+      "operationId": "invoice.bad-debt.record",
+      "owningHook": "useRecordBadDebt",
+      "sourceFile": "api/useBadDebts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A write-off corrects VAT. The server checks role, open amount, date and period lock and stores the evidence; the dialog closes only after it confirmed."
+    },
+    {
+      "operationId": "invoice.bad-debt.reverse",
+      "owningHook": "useReverseBadDebt",
+      "sourceFile": "api/useBadDebts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The counter booking reopens the invoice and writes an audit entry. The server checks payments received and the period lock; the card marks it only after the server confirmed it."
+    },
+    {
       "operationId": "invoice.credit.payout",
       "owningHook": "usePayoutCredit",
       "sourceFile": "api/useCreditMovements.ts",
@@ -2439,6 +2481,20 @@
       "sourceFile": "api/warranty-claims.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
+    },
+    {
+      "operationId": "warranty-claim.refile",
+      "owningHook": "useRefileWarrantyClaim",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Closes the rejected claim and creates its copy in one server transaction; the copy's id only exists once the server confirms."
+    },
+    {
+      "operationId": "warranty-claim.revert-decision",
+      "owningHook": "useRevertWarrantyClaimDecision",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server alone decides whether anything of the claim is billed, so the decision is only removed after it confirms."
     },
     {
       "operationId": "finance.credit-note.reverse",
@@ -2957,6 +3013,41 @@
       "sourceFile": "api/workshop/order-files.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Only the server knows whether the file is still deleted."
+    },
+    {
+      "operationId": "workshop.repair-order.sign",
+      "owningHook": "useSignRepairOrder",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the shown content is still current, renders the signed PDF and freezes it."
+    },
+    {
+      "operationId": "workshop.repair-order.print",
+      "owningHook": "usePrintRepairOrder",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server renders and stores the printed sheet; the id comes from it."
+    },
+    {
+      "operationId": "workshop.repair-order.scan",
+      "owningHook": "useUploadRepairOrderScan",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file and that the document is not signed yet."
+    },
+    {
+      "operationId": "workshop.repair-order.waiver",
+      "owningHook": "useWaiveRepairOrder",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records who continued without a signature and when; work may start only once it is stored."
+    },
+    {
+      "operationId": "workshop.repair-order.terms",
+      "owningHook": "useApproveRepairOrderTerms",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving creates an immutable numbered version of the terms that the server assigns."
     }
   ]
 }

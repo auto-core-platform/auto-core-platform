@@ -20,8 +20,11 @@ export function useDefinitionUpdate() {
   const [question, setQuestion] = React.useState<Question | null>(null)
   const [targets, setTargets] = React.useState<Record<string, string>>({})
   const [checking, setChecking] = React.useState(false)
+  /** The version this dialog last wrote; a save retried after a failed batch builds on it. */
+  const written = React.useRef<number>(0)
 
   const reset = React.useCallback(() => {
+    written.current = 0
     setQuestion(null)
     setTargets({})
   }, [])
@@ -61,24 +64,25 @@ export function useDefinitionUpdate() {
   /** Saves the definition; `false` when the question about removed options is now on screen first. */
   const save = async (
     definition: CustomFieldDefinition,
-    data: UpdateCustomFieldDefinitionPayload,
+    data: Omit<UpdateCustomFieldDefinitionPayload, 'version'>,
     options: string[],
   ) => {
     const isSelect = definition.type === 'SELECT'
     const replacements = isSelect ? await confirm(definition, options) : []
     if (replacements === null) return false
-    const payload = {
-      id: definition.id,
-      data: {
-        ...data,
-        ...(isSelect ? { options } : {}),
-        ...(replacements.length > 0 ? { option_replacements: replacements } : {}),
-      },
+    const change = {
+      ...data,
+      ...(isSelect ? { options } : {}),
+      ...(replacements.length > 0 ? { option_replacements: replacements } : {}),
     }
     // The server converts in batches and keeps an old option until all its records have moved.
     let pending = true
     while (pending) {
-      const updated = await mutation.mutateAsync(payload)
+      const updated = await mutation.mutateAsync({
+        id: definition.id,
+        data: { ...change, version: Math.max(definition.version, written.current) },
+      })
+      written.current = updated.version
       pending = replacements.some(({ from }) => updated.options?.includes(from))
     }
     return true

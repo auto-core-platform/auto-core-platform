@@ -105,7 +105,8 @@ describe('InvoicePaymentCard (AUT-2633)', () => {
 describe('the card beside the main button of the page', () => {
   it('leaves out the step of the main button and disappears when nothing else is left', () => {
     bankEnabled = false
-    const { container } = card({ ...withPayments([], '100.00'), rksvMode: 'OFF' }, 'ISSUED', ENTITY_ACTION_IDS.invoiceRecordTransfer)
+    // Without a known open amount nothing can be written off (AUT-4237), so the transfer is the only step.
+    const { container } = card({ ...withPayments([]), rksvMode: 'OFF' }, 'ISSUED', ENTITY_ACTION_IDS.invoiceRecordTransfer)
     expect(container).toBeEmptyDOMElement()
   })
 

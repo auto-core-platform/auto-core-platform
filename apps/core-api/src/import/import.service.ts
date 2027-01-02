@@ -66,6 +66,7 @@ import { ImportWorkerOrchestration } from './import-worker-orchestration.js';
 import { ImportApplyDispatcher } from './import-apply-dispatcher.js';
 import { ImportUploadFlow } from './import-upload-flow.js';
 import { deleteImportJobUpload } from './import-upload-delete.util.js';
+import { readFailedReasons } from './import-failed-reasons.js';
 
 function buildRowsWhere(
   tenantId: string,
@@ -186,7 +187,18 @@ export class ImportService {
     return this.uploadFlow.createDryRunFromUpload(params);
   }
 
+  /** One job with its failed rows grouped by reason. */
   async getJob(jobId: string) {
+    const job = await this.readJob(jobId);
+    const failedReasons = await readFailedReasons(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      job,
+    );
+    return failedReasons ? { ...job, failed_reasons: failedReasons } : job;
+  }
+
+  private async readJob(jobId: string) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const job = await this.jobStore.findJob(tenantId, jobId);
@@ -260,7 +272,7 @@ export class ImportService {
   ) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const job = await this.getJob(jobId);
+    const job = await this.readJob(jobId);
 
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(200, Math.max(1, query.limit ?? 50));

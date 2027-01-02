@@ -19,6 +19,7 @@ import type { FixtureRole } from "@/access/role-permissions";
 import { accessForRole } from "@/access/test-access";
 import * as authSessionApi from "@/api/auth-session";
 import * as estimateApi from "@/api/workshop-estimates";
+import * as repairOrderApi from "@/api/workshop-repair-order";
 import { EntityActionConfirmHost } from "@/features/actions/action-confirm-host";
 import * as vehiclesApi from "@/api/vehicles";
 import * as catalogSettingsApi from "@/api/useCatalogProviderSettings";
@@ -39,6 +40,7 @@ import { changeUiLanguage } from "@/lib/i18n";
 import { orderFindingsQuery } from "@/components/workshop/MechanicFindingAdvisorPanel";
 import { registerGermanUiForTests } from "@/test/german-ui";
 import { chooseFromMoreMenu, openMoreMenu } from "@/test/more-menu";
+import { financeKeys } from "@/api/useFinance";
 
 registerGermanUiForTests();
 
@@ -106,6 +108,11 @@ vi.mock("@/components/workshop/FitmentSearchModal", () => ({
   },
 }));
 vi.mock("@/api/sales");
+// The repair order has its own component tests; here the blanket fetch mocks would answer it with a foreign shape.
+vi.mock("@/api/workshop-repair-order", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/workshop-repair-order")>()),
+  useRepairOrder: vi.fn(() => ({ data: undefined, isFetchedAfterMount: false })),
+}));
 vi.mock("@/api/invoices");
 vi.mock("@/api/vehicle-inspection-records");
 vi.mock("@/api/auth-session");
@@ -1369,6 +1376,41 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(aside).getByTestId("order-more-details")).toBeInTheDocument();
       expect(within(aside).getByText(taskListCopy.internalNotes)).toBeInTheDocument();
       expect(within(main).queryByText(taskListCopy.internalNotes)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { name: "somebody else pays too", split: true, bearer: "WARRANTY", text: "payerSplit" },
+      { name: "the customer pays alone", split: true, bearer: "CUSTOMER", text: "payerSelf" },
+      { name: "one invoice bills everything", split: false, bearer: "WARRANTY", text: "payerSelf" },
+    ] as const)("names the payer in the side column when $name (AUT-4962)", ({ split, bearer, text }) => {
+      queryClient.setQueryData(financeKeys.entitySettings(undefined), { split_invoicing_enabled: split });
+      setupDefaultMocks({ ...baseOrder, tasks: [{ ...baseOrder.tasks[0], cost_bearer: bearer }] });
+      renderComponent();
+      expect(screen.getByTestId("order-payer-card")).toHaveTextContent(deWorkshop.orderPage.side[text]);
+    });
+
+    it("folds the notes with one arrow, without an undo in the head; a new note opens them (AUT-4962)", async () => {
+      renderComponent();
+      const card = within(screen.getByTestId("order-notes-card"));
+      const arrow = card.getByRole("button", { name: deWorkshop.orderPage.side.notes });
+      const content = document.getElementById(arrow.getAttribute("aria-controls") ?? "");
+      expect(arrow).toHaveAttribute("aria-expanded", "true");
+      expect(content).toHaveTextContent(baseOrder.notes);
+      expect(card.queryByRole("button", { name: /rückgängig/i })).not.toBeInTheDocument();
+
+      fireEvent.click(arrow);
+      expect(arrow).toHaveAttribute("aria-expanded", "false");
+      expect(content).toHaveClass("hidden");
+
+      await chooseFromMoreMenu(deWorkshop.orderPage.side.addNote, taskListCopy.workshopNote);
+      await waitFor(() => expect(arrow).toHaveAttribute("aria-expanded", "true"));
+      expect(content).not.toHaveClass("hidden");
+    });
+
+    it("shows a dash for a task without planned and worked hours (AUT-4962)", () => {
+      setupDefaultMocks({ ...baseOrder, tasks: [{ ...baseOrder.tasks[0], lineItems: [] }] });
+      renderComponent();
+      expect(screen.getByLabelText(taskListCopy.noHours)).toHaveTextContent("–");
     });
 
     it("AUT-2449: the open task repeats neither its title nor a counts and sums line", () => {
@@ -3064,7 +3106,10 @@ describe("WorkshopOrderDetails Characterization", () => {
             expectedWorkshopNote: "",
           }),
         );
-        expect(toast.success).toHaveBeenCalledWith(orderDetailToast.workshopNoteSaved);
+        expect(toast.success).toHaveBeenCalledWith(
+          orderDetailToast.workshopNoteSaved,
+          expect.objectContaining({ action: expect.anything() }),
+        );
       });
 
       it("toasts when the note was not saved", async () => {
@@ -4025,6 +4070,36 @@ describe("WorkshopOrderDetails Characterization", () => {
       const billing = within(document.getElementById("order-checkout") as HTMLElement);
       expect(await billing.findByTestId("open-findings-hint")).toHaveTextContent("Hitzeschild lose");
       expect(billing.getByRole("button", { name: deWorkshop.checkoutSummary.createDraft })).toBeEnabled();
+    });
+  });
+
+  describe("repair order (AUT-4909)", () => {
+    const state = (over: object) => ({
+      requirement: "REMIND", isInternal: false, needed: false, blocksWorkStart: false, signed: true, approvedEstimate: false, waiver: null,
+      documents: [], unsignedTaskIds: [] as string[], draft: null, ...over,
+    });
+    const answer = (over: object) =>
+      asMock(repairOrderApi.useRepairOrder).mockReturnValue({ data: state(over), isFetchedAfterMount: true });
+
+    afterEach(() => {
+      asMock(repairOrderApi.useRepairOrder).mockReturnValue({ data: undefined, isFetchedAfterMount: false });
+    });
+
+    it("GIVEN a task added after the signature THEN only that task is marked as not signed", () => {
+      answer({ unsignedTaskIds: ["task-1"] });
+      setupDefaultMocks();
+      renderComponent();
+
+      expect(screen.getByText(deWorkshop.repairOrder.taskNotSigned)).toBeInTheDocument();
+    });
+
+    it("GIVEN everything signed or an approved estimate THEN no reminder and no badge", () => {
+      answer({ signed: false, approvedEstimate: true });
+      setupDefaultMocks();
+      renderComponent();
+
+      expect(screen.queryByTestId("order-repair-order-open")).not.toBeInTheDocument();
+      expect(screen.queryByText(deWorkshop.repairOrder.taskNotSigned)).not.toBeInTheDocument();
     });
   });
 });

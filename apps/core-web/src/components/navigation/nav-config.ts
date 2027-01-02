@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Banknote,
   BadgeCheck,
+  Stamp,
   Bot,
   Building2,
   Calendar,
@@ -204,6 +205,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: FileSignature,
         isVisible: (context) => hasPermission(context, 'workshop.estimate.read'),
         isActive: prefixMatch('/workshop/estimates'),
+      },
+      {
+        id: 'warranty-claims',
+        labelKey: 'modules.warrantyClaims',
+        to: APP_ROUTE_PATHS.workshopWarrantyClaims,
+        icon: Stamp,
+        isVisible: (context) => hasPermission(context, 'warranty_claim.read'),
+        isActive: prefixMatch('/workshop/warranty-claims'),
       },
       {
         id: 'workshop-board',

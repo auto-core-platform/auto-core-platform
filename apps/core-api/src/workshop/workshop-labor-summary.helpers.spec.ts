@@ -275,6 +275,14 @@ describe('workshop labor summary helpers', () => {
       expect(hours.get('a')).toBe(0.5);
     });
 
+    it('counts 08:00:28 to 09:00:00 as the hour that is shown (AUT-4961)', () => {
+      const started = new Date(at(0).getTime() + 28_136);
+      const hours = sumTrackedHoursByTask([
+        { workshop_task_id: 'a', started_at: started, ended_at: at(60) },
+      ]);
+      expect(hours.get('a')).toBe(1);
+    });
+
     it('lists the start of every running entry per task (AUT-4060)', () => {
       const starts = runningStartsByTask([
         { workshop_task_id: 'a', started_at: at(0), ended_at: at(20) },

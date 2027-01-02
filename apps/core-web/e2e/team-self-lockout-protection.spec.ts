@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockTenantRoleReads } from './utils/tenant-role-mocks'
 
 /** AUT-1644: Team sheet protects against self-lockout and owner escalation (mock auth: testauto@auto.core.at, ADMIN). */
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -35,7 +36,13 @@ async function openTeam(page: Page, width = 375) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/tenant-members\/[^/]+\/sites$/, (route) => route.fulfill(json({ siteIds: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
+  await mockTenantRoleReads(page)
   await new AutoCorePage(page, '').navigate('/settings/team')
+}
+
+/** The single-role change sits below the role set (AUT-871). */
+async function openRoleReplace(page: Page) {
+  await page.getByRole('dialog').getByText('Rolle ersetzen').click()
 }
 
 async function openRow(page: Page, name: string) {
@@ -75,6 +82,7 @@ test.describe('Team member protection (AUT-1644)', () => {
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('button', { name: 'Mitglied deaktivieren' })).toBeEnabled()
+    await openRoleReplace(page)
     await dialog.getByLabel('Mandantenrolle des Mitglieds').click()
     await expect(page.getByRole('option', { name: 'Administrator' })).toBeVisible()
     await expect(page.getByRole('option', { name: 'Inhaber' })).toHaveCount(0)
@@ -109,6 +117,7 @@ test.describe('Team member protection (AUT-1644)', () => {
     })
     await openRow(page, 'Tim Test')
     const sheet = page.getByRole('dialog')
+    await openRoleReplace(page)
     await sheet.getByLabel('Mandantenrolle des Mitglieds').click()
     await page.getByRole('option', { name: 'Administrator' }).click()
     expect(patches).toEqual([])

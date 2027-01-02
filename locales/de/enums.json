@@ -331,6 +331,7 @@
     "laborOperation": {
       "external_id": "Arbeitswert-Nr",
       "code": "AW-Code",
+      "make": "Marke",
       "description": "Beschreibung",
       "standard_aw": "Vorgabezeit (Std.)",
       "hourly_rate": "Stundensatz",
@@ -450,6 +451,14 @@
       "amount": "Betrag netto",
       "cost_category": "Kostenart",
       "notes": "Notiz"
+    },
+    "stockOpening": {
+      "external_id": "Bestandszeile-Nr",
+      "part_external_id": "Teile-Nr",
+      "site_code": "Standort-Code",
+      "bin_code": "Lagerplatz-Code",
+      "quantity": "Menge",
+      "unit_cost": "Einstandspreis"
     }
   },
   "documentBrandAssetState": {
@@ -713,7 +722,9 @@
     "COMPANY": "Unternehmen",
     "generic": "Unbekannt"
   },
+  "auditCustomField": "Zusatzfeld: {{key}}",
   "auditField": {
+    "refiled_from_claim_id": "Neu eingereicht aus Antrag",
     "credit_number": "Gutschriftsnummer",
     "reason": "Grund",
     "reversal_date": "Stornodatum",

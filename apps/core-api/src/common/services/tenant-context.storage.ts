@@ -27,6 +27,8 @@ type TenantRequestContext = {
   user?: AuthenticatedUser;
   /** What the signed-in member of this request may do. Absent in jobs, for API keys and over MCP. */
   memberPermissions?: ReadonlySet<string>;
+  /** Set when only role assignments of these sites open the operation (AUT-4917). */
+  permittedSiteIds?: ReadonlySet<string>;
   requestMeta?: RequestMeta;
 };
 
@@ -42,6 +44,7 @@ export class TenantContextStorage {
     if (store) {
       store.user = user;
       store.memberPermissions = undefined;
+      store.permittedSiteIds = undefined;
     }
   }
 
@@ -59,6 +62,26 @@ export class TenantContextStorage {
 
   static getMemberPermissions(): ReadonlySet<string> | undefined {
     return tenantContextStorage.getStore()?.memberPermissions;
+  }
+
+  /** Only `PermissionGuard` sets them; every site lookup of the request is narrowed to them. */
+  static setPermittedSiteIds(siteIds: ReadonlySet<string>): void {
+    const store = tenantContextStorage.getStore();
+    if (store) {
+      store.permittedSiteIds = siteIds;
+    }
+  }
+
+  /** True while only site assignments open the request's operation. */
+  static isSiteRestricted(): boolean {
+    return tenantContextStorage.getStore()?.permittedSiteIds !== undefined;
+  }
+
+  /** False only for a request that site assignments opened, and a site outside them. */
+  static isSitePermitted(siteId: string): boolean {
+    return (
+      tenantContextStorage.getStore()?.permittedSiteIds?.has(siteId) ?? true
+    );
   }
 
   static setRequestMeta(meta: RequestMeta): void {

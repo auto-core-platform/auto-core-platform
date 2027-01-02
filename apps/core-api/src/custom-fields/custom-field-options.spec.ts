@@ -197,3 +197,45 @@ describe('custom field usage', () => {
     expect(customer.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('custom field options of workshop orders (AUT-4280)', () => {
+  const workshopTarget = {
+    ...target,
+    entity: CustomFieldEntity.WORKSHOP_ORDER,
+  };
+
+  /** Only the workshop order table exists, so a query on another table fails. */
+  function workshopTx(rows: Row[]) {
+    const { customer } = fakeTx(rows);
+    return { workshopOrder: customer } as never;
+  }
+
+  it('WHEN an option is replaced THEN only workshop orders are converted', async () => {
+    const rows = goldRows(3);
+
+    const change = await applyOptionChange(
+      workshopTx(rows),
+      workshopTarget,
+      previous,
+      ['Silber'],
+      replacements,
+    );
+
+    expect(change.replaced).toEqual([{ from: 'Gold', to: 'Silber', count: 3 }]);
+    expect(rows.every((row) => row.custom_fields.card === 'Silber')).toBe(true);
+  });
+
+  it('WHEN the usage is read THEN workshop orders are counted', async () => {
+    const usage = await loadCustomFieldUsage(
+      workshopTx(goldRows(2)),
+      workshopTarget,
+      {
+        type: CustomFieldType.SELECT,
+        options: ['Gold'],
+        retired_options: null,
+      },
+    );
+
+    expect(usage).toEqual({ total: 2, values: [{ value: 'Gold', count: 2 }] });
+  });
+});

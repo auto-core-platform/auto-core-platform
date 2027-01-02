@@ -289,19 +289,6 @@ export function splitLaborIntervalByPeriod(
     }));
 }
 
-export function averageDailyStockValue(
-  dailyValues: readonly Prisma.Decimal[],
-): Prisma.Decimal | null {
-  if (dailyValues.length === 0) {
-    return null;
-  }
-  const total = dailyValues.reduce(
-    (sum, value) => sum.plus(value),
-    new Prisma.Decimal(0),
-  );
-  return total.dividedBy(dailyValues.length);
-}
-
 export function calculatePartsTurnover(
   issuedCost: Prisma.Decimal,
   averageStockValue: Prisma.Decimal,

@@ -1,5 +1,13 @@
 import { Prisma, type InvoiceWriteOffReason } from '@prisma/client';
 
+/** The reasons a bank allocation may write a rest off; bad debts (AUT-4237) have no limit and their own way. */
+export const BANK_WRITE_OFF_REASONS = ['SKONTO', 'SMALL_AMOUNT'] as const;
+
+export type BankWriteOffReason = Extract<
+  InvoiceWriteOffReason,
+  (typeof BANK_WRITE_OFF_REASONS)[number]
+>;
+
 export type WriteOffLimitSettings = {
   write_off_small_amount_limit: Prisma.Decimal;
   write_off_skonto_percent_limit: Prisma.Decimal;
@@ -9,7 +17,7 @@ export type WriteOffLimitSettings = {
 export function writeOffLimits(
   settings: WriteOffLimitSettings,
   invoiceGross: Prisma.Decimal,
-): Record<InvoiceWriteOffReason, Prisma.Decimal> {
+): Record<BankWriteOffReason, Prisma.Decimal> {
   return {
     SMALL_AMOUNT: settings.write_off_small_amount_limit,
     SKONTO: invoiceGross

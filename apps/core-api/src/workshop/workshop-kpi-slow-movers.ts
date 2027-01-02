@@ -1,8 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import {
   type PartHistoryRow,
-  type PartLedgerRow,
   type PartMovementDates,
+  type PartMovementGroup,
   summarizePartMovements,
 } from '../inventory/part-last-movement.js';
 import type { WorkshopKpiSlowMoverDto } from './dto/workshop-kpi-reports.dto.js';
@@ -24,7 +24,7 @@ type SlowMoverInput = {
   /** Parts with stock at the end of the report range. */
   stockByItem: Map<string, ItemStock>;
   catalogById: Map<string, { sku: string; name: string }>;
-  ledgerRows: PartLedgerRow[];
+  movementGroups: PartMovementGroup[];
   historyRows: PartHistoryRow[];
   /** Parts with quantities per month from before ACP. */
   monthlyPartIds: string[];
@@ -73,7 +73,7 @@ export function listSlowMovers(
 ): WorkshopKpiSlowMoverDto[] {
   const { stockByItem, catalogById, to } = input;
   const movements = summarizePartMovements(
-    input.ledgerRows,
+    input.movementGroups,
     withMonthlyParts(input.historyRows, input.monthlyPartIds),
     input.timeZone,
   );

@@ -37,21 +37,45 @@ type LedgerDates = {
   hasOpeningStock: boolean;
 };
 
+/**
+ * Ledger rows of one part that the rule below treats alike, with their first and last booking. The KPI report
+ * groups a whole site in SQL (`partMovementGroups`), `groupPartMovements` does the same for loaded rows. Both must
+ * find the same twins: a TRANSFER_IN with a TRANSFER_OUT of the site is an internal move.
+ */
+export type PartMovementGroup = {
+  item_id: string;
+  type: TransactionType;
+  incoming: boolean;
+  outgoing: boolean;
+  reversal: boolean;
+  /** The site also has a TRANSFER_OUT of the item with the same reference or movement group. */
+  has_transfer_out: boolean;
+  first_at: Date;
+  last_at: Date;
+};
+
 function transferKeys(row: PartLedgerRow): string[] {
   return [row.reference_id, row.movement_group_id]
     .filter((id): id is string => typeof id === 'string')
     .map((id) => `${row.item_id}:${id}`);
 }
 
-/** TRANSFER_OUT bookings of this site: their TRANSFER_IN twin is an internal move. */
-function collectInternalTransferKeys(rows: PartLedgerRow[]): Set<string> {
-  const keys = new Set<string>();
-  for (const row of rows) {
-    if (row.type === TransactionType.TRANSFER_OUT) {
-      for (const key of transferKeys(row)) keys.add(key);
-    }
-  }
-  return keys;
+export function groupPartMovements(rows: PartLedgerRow[]): PartMovementGroup[] {
+  const transferOutKeys = new Set(
+    rows
+      .filter((row) => row.type === TransactionType.TRANSFER_OUT)
+      .flatMap(transferKeys),
+  );
+  return rows.map((row) => ({
+    item_id: row.item_id,
+    type: row.type,
+    incoming: row.quantity.gt(0),
+    outgoing: row.quantity.lt(0),
+    reversal: Boolean(row.reversal_of_transaction_id),
+    has_transfer_out: transferKeys(row).some((key) => transferOutKeys.has(key)),
+    first_at: row.createdAt,
+    last_at: row.createdAt,
+  }));
 }
 
 /**
@@ -59,24 +83,18 @@ function collectInternalTransferKeys(rows: PartLedgerRow[]): Set<string> {
  * Opening stock, bin moves, picks/releases, adjustments and reversals do not
  * make stock "new".
  */
-function isRealReceipt(
-  row: PartLedgerRow,
-  internalTransferKeys: Set<string>,
-): boolean {
-  if (!row.quantity.gt(0) || row.reversal_of_transaction_id) return false;
-  if (row.type === TransactionType.PURCHASE_RECEIPT) return true;
-  return (
-    row.type === TransactionType.TRANSFER_IN &&
-    !transferKeys(row).some((key) => internalTransferKeys.has(key))
-  );
+function isRealReceipt(group: PartMovementGroup): boolean {
+  if (!group.incoming || group.reversal) return false;
+  if (group.type === TransactionType.PURCHASE_RECEIPT) return true;
+  return group.type === TransactionType.TRANSFER_IN && !group.has_transfer_out;
 }
 
 /** Workshop use and counter sales. An undone issue keeps its date. */
-function isIssue(row: PartLedgerRow): boolean {
+function isIssue(group: PartMovementGroup): boolean {
   return (
-    row.quantity.lt(0) &&
-    (row.type === TransactionType.SALE_ISSUE ||
-      row.type === TransactionType.WORKSHOP_CONSUMPTION)
+    group.outgoing &&
+    (group.type === TransactionType.SALE_ISSUE ||
+      group.type === TransactionType.WORKSHOP_CONSUMPTION)
   );
 }
 
@@ -90,24 +108,25 @@ function earlier<T extends Date | string>(a: T | null, b: T | null): T | null {
   return a <= b ? a : b;
 }
 
-function collectLedgerDates(rows: PartLedgerRow[]): Map<string, LedgerDates> {
-  const internalTransferKeys = collectInternalTransferKeys(rows);
+function collectLedgerDates(
+  groups: PartMovementGroup[],
+): Map<string, LedgerDates> {
   const byItem = new Map<string, LedgerDates>();
-  for (const row of rows) {
-    const dates: LedgerDates = byItem.get(row.item_id) ?? {
+  for (const group of groups) {
+    const dates: LedgerDates = byItem.get(group.item_id) ?? {
       lastIssue: null,
       lastReceipt: null,
       firstReceipt: null,
       hasOpeningStock: false,
     };
-    byItem.set(row.item_id, dates);
-    if (row.type === TransactionType.INITIAL_BALANCE) {
+    byItem.set(group.item_id, dates);
+    if (group.type === TransactionType.INITIAL_BALANCE) {
       dates.hasOpeningStock = true;
-    } else if (isIssue(row)) {
-      dates.lastIssue = later(dates.lastIssue, row.createdAt);
-    } else if (isRealReceipt(row, internalTransferKeys)) {
-      dates.lastReceipt = later(dates.lastReceipt, row.createdAt);
-      dates.firstReceipt = earlier(dates.firstReceipt, row.createdAt);
+    } else if (isIssue(group)) {
+      dates.lastIssue = later(dates.lastIssue, group.last_at);
+    } else if (isRealReceipt(group)) {
+      dates.lastReceipt = later(dates.lastReceipt, group.last_at);
+      dates.firstReceipt = earlier(dates.firstReceipt, group.first_at);
     }
   }
   return byItem;
@@ -123,15 +142,14 @@ function storedDay(date: Date | null | undefined): string | null {
  * lists must belong to one site. Parts without any row are not in the result.
  */
 export function summarizePartMovements(
-  ledgerRows: PartLedgerRow[],
+  ledgerGroups: PartMovementGroup[],
   historyRows: PartHistoryRow[],
   timeZone: string,
 ): Map<string, PartMovementDates> {
-  const ledgerByItem = collectLedgerDates(ledgerRows);
+  const ledgerByItem = collectLedgerDates(ledgerGroups);
   const historyByItem = new Map(
     historyRows.map((row) => [row.catalog_item_id, row]),
   );
-  // Only the final instants are converted: siteDay creates a formatter per call.
   const ledgerDay = (instant: Date | null | undefined) =>
     instant ? siteDay(instant, timeZone) : null;
 

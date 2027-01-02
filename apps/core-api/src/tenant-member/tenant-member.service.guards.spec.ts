@@ -8,6 +8,7 @@ import { TENANT_MEMBER_ERROR_CODES } from './tenant-member.guards.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
+import { roleHistoryRead } from './member-roles-read.spec.support.js';
 
 type Role = TenantMemberRole;
 
@@ -47,7 +48,10 @@ function setup(
     },
     tenantMember: {
       findFirst: jest.fn((args?: { select?: { roleAssignments?: unknown } }) =>
-        Promise.resolve(args?.select?.roleAssignments ? null : target),
+        Promise.resolve(
+          roleHistoryRead(args) ??
+            (args?.select?.roleAssignments ? null : target),
+        ),
       ),
       findUnique: jest.fn().mockResolvedValue(null),
       findFirstOrThrow: jest.fn().mockResolvedValue(target),

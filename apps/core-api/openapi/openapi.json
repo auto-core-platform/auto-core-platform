@@ -26143,6 +26143,374 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/repair-orders": {
+      "get": {
+        "operationId": "WorkshopRepairOrderController_get",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/sign": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_sign",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignRepairOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderIdResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/print": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_print",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintRepairOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderIdResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/waiver": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_waive",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairOrderWaiverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/scan": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_uploadScan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "signedByName"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "signedByName": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderIdResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "get": {
+        "operationId": "WorkshopRepairOrderController_getScan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/pdf": {
+      "get": {
+        "operationId": "WorkshopRepairOrderController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/repair-order-terms": {
+      "get": {
+        "operationId": "WorkshopRepairOrderTermsController_getCurrent",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderTermsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopRepairOrderTermsController_approve",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRepairOrderTermsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderTermsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/inspection-catalogues/preview": {
       "post": {
         "operationId": "InspectionCatalogController_preview",
@@ -33322,6 +33690,92 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+      "post": {
+        "operationId": "WarrantyClaimController_refile",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefileWarrantyClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+      "post": {
+        "operationId": "WarrantyClaimController_revertDecision",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/pdf": {
       "post": {
         "operationId": "WarrantyClaimController_requestPdf",
@@ -33387,6 +33841,69 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/warranty-claims": {
+      "get": {
+        "operationId": "WarrantyClaimOverviewController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Only claims in these statuses. Repeat the parameter or pass a comma-separated list.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED_EXTERNALLY",
+                  "APPROVED",
+                  "REJECTED",
+                  "CLOSED"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimOverviewResponseDto"
                 }
               }
             }
@@ -46566,6 +47083,304 @@
         ]
       }
     },
+    "/api/tenant-roles": {
+      "get": {
+        "operationId": "TenantRoleController_findAll",
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "description": "Include archived roles when true",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based)",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRolesListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      },
+      "post": {
+        "operationId": "TenantRoleController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-roles/{id}/members": {
+      "get": {
+        "operationId": "TenantRoleController_findMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleMembersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-roles/{id}": {
+      "patch": {
+        "operationId": "TenantRoleController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-roles/{id}/archive": {
+      "post": {
+        "operationId": "TenantRoleController_archive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveTenantRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/roles": {
+      "get": {
+        "operationId": "TenantMemberRoleController_findRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRolesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberRoleController_replaceRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceMemberRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRolesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/roles/preview": {
+      "post": {
+        "operationId": "TenantMemberRoleController_previewRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMemberRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRolesPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
     "/api/tenants/current/locale": {
       "get": {
         "operationId": "TenantLocaleController_getCurrent",
@@ -47198,7 +48013,7 @@
                   },
                   "options": {
                     "type": "string",
-                    "description": "JSON import options"
+                    "description": "JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest."
                   }
                 }
               }
@@ -51170,6 +51985,207 @@
         "summary": "Reconcile PENDING/UNKNOWN fiscal receipt (OWNER/ADMIN)",
         "tags": [
           "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/bad-debts/preview": {
+      "get": {
+        "operationId": "BadDebtController_preview",
+        "parameters": [
+          {
+            "name": "amount",
+            "required": false,
+            "in": "query",
+            "description": "Gross amount to split into loss and VAT correction.",
+            "schema": {
+              "example": "1200.00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadDebtPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What can be written off and its VAT correction (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "BadDebt"
+        ]
+      }
+    },
+    "/api/invoices/{id}/bad-debts": {
+      "post": {
+        "operationId": "BadDebtController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "requestId",
+                  "reason",
+                  "uncollectibleOn",
+                  "amount"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "uncollectibleOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "feeAmount": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Write off an uncollectable receivable with evidence (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "BadDebt"
+        ]
+      }
+    },
+    "/api/invoices/{id}/bad-debts/{writeOffId}/reverse": {
+      "post": {
+        "operationId": "BadDebtController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "writeOffId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseBadDebtDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take a write-off back with a counter entry",
+        "tags": [
+          "BadDebt"
+        ]
+      }
+    },
+    "/api/invoices/{id}/bad-debts/{writeOffId}/evidence": {
+      "get": {
+        "operationId": "BadDebtController_evidence",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "writeOffId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The proof stored with a write-off",
+        "tags": [
+          "BadDebt"
         ]
       }
     },
@@ -67213,6 +68229,14 @@
           "print_service_advisor": {
             "type": "boolean"
           },
+          "repair_order_requirement": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "REMIND",
+              "REQUIRED"
+            ]
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -67272,6 +68296,7 @@
           "at_core_value_taxation",
           "freight_in_inventory_cost",
           "print_service_advisor",
+          "repair_order_requirement",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -67307,6 +68332,35 @@
             "nullable": true
           },
           "OTHER": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "BadDebtTaxAccountsDto": {
+        "type": "object",
+        "properties": {
+          "vat20": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat19": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat13": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat10": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat7": {
+            "type": "string",
+            "nullable": true
+          },
+          "margin": {
             "type": "string",
             "nullable": true
           }
@@ -67510,6 +68564,21 @@
             "type": "string",
             "nullable": true,
             "description": "Account for NoVA on vehicle sales."
+          },
+          "badDebtLossAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for the loss of a written-off bad debt. No default."
+          },
+          "badDebtTaxAccounts": {
+            "nullable": true,
+            "description": "Account for the VAT correction of a bad debt, per VAT rate and for margin VAT. A sent object replaces the stored one. No default.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BadDebtTaxAccountsDto"
+              }
+            ]
           },
           "roundingSteuercode": {
             "type": "string",
@@ -68032,6 +69101,15 @@
           "printServiceAdvisor": {
             "type": "boolean",
             "description": "Print the service advisor of the order on the job card and as contact on new estimates. Default off."
+          },
+          "repairOrderRequirement": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "REMIND",
+              "REQUIRED"
+            ],
+            "description": "Signed repair order at drop-off: off, remind (default) or required before work starts."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -71654,7 +72732,8 @@
           "PARTIAL",
           "PAID",
           "OVERPAID",
-          "CREDITED"
+          "CREDITED",
+          "WRITTEN_OFF"
         ],
         "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices)."
       },
@@ -72117,6 +73196,11 @@
             "type": "string",
             "example": "50.00",
             "description": "Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices)."
+          },
+          "written_off_amount": {
+            "type": "string",
+            "example": "0.00",
+            "description": "Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount."
           },
           "outstanding_amount": {
             "type": "string",
@@ -72759,6 +73843,11 @@
             "example": "50.00",
             "description": "Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices)."
           },
+          "written_off_amount": {
+            "type": "string",
+            "example": "0.00",
+            "description": "Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount."
+          },
           "outstanding_amount": {
             "type": "string",
             "example": "70.00",
@@ -73381,6 +74470,11 @@
             "type": "string",
             "example": "50.00",
             "description": "Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices)."
+          },
+          "written_off_amount": {
+            "type": "string",
+            "example": "0.00",
+            "description": "Written off (Skonto, small amount or bad debt) and not taken back; omitted like paid_amount."
           },
           "outstanding_amount": {
             "type": "string",
@@ -76320,7 +77414,8 @@
         "type": "string",
         "enum": [
           "CUSTOMER",
-          "VEHICLE"
+          "VEHICLE",
+          "WORKSHOP_ORDER"
         ]
       },
       "CustomFieldType": {
@@ -76398,6 +77493,24 @@
           "sort_order": {
             "type": "number"
           },
+          "print_on_invoice": {
+            "type": "boolean"
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "version": {
+            "type": "number",
+            "description": "Send it back with every change."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -76421,6 +77534,10 @@
           "show_as_column",
           "reserved_key",
           "sort_order",
+          "print_on_invoice",
+          "label_en",
+          "option_labels_en",
+          "version",
           "createdAt",
           "updatedAt"
         ]
@@ -76461,6 +77578,23 @@
       "CreateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
+          "print_on_invoice": {
+            "type": "boolean",
+            "description": "Print the value on invoices and credit notes. At most 5 fields per entity."
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "description": "English label per SELECT option, keyed by the option text. Replaces the labels of the current options."
+          },
           "entity": {
             "allOf": [
               {
@@ -76544,6 +77678,36 @@
       "UpdateCustomFieldDefinitionDto": {
         "type": "object",
         "properties": {
+          "print_on_invoice": {
+            "type": "boolean",
+            "description": "Print the value on invoices and credit notes. At most 5 fields per entity."
+          },
+          "label_en": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "option_labels_en": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "description": "English label per SELECT option, keyed by the option text. Replaces the labels of the current options."
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Version the change is based on. An older version gets 409 and changes nothing."
+          },
+          "print_existing_values": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "CLEAR"
+            ],
+            "description": "Required when a vehicle field with stored values is made printable: keep the values or clear them all."
+          },
           "label": {
             "type": "string",
             "maxLength": 60
@@ -76589,7 +77753,10 @@
           "confirmNoArt9": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "version"
+        ]
       },
       "ReorderCustomFieldDefinitionsDto": {
         "type": "object",
@@ -82037,6 +83204,7 @@
             "enum": [
               "PAID",
               "CREDITED",
+              "WRITTEN_OFF",
               "CANCELLED",
               "OTHER_ENTITY",
               "FOREIGN_CURRENCY",
@@ -85581,6 +86749,7 @@
               "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED",
               "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED",
               "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED",
+              "CREDIT_NOTE_REVERSAL_BAD_DEBT",
               "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED",
               "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED",
               "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS"
@@ -90287,6 +91456,7 @@
           "NONE",
           "DRAFT",
           "OPEN",
+          "WRITTEN_OFF",
           "PAID"
         ]
       },
@@ -90740,6 +91910,11 @@
           "allowPastStart": {
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: custom field values by key; only sent keys change, null clears."
           },
           "creditLimitReason": {
             "type": "string",
@@ -91588,6 +92763,13 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopInvoiceCreditNoteDto"
             }
+          },
+          "line_item_ids": {
+            "description": "AUT-4962: the order lines this invoice bills.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -91812,6 +92994,11 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: values of the active custom fields; absent while custom fields are off and in lists."
           },
           "status": {
             "type": "string",
@@ -92804,7 +93991,8 @@
               "mechanic",
               "serviceAdvisor",
               "reportedIssue",
-              "handover"
+              "handover",
+              "repairOrderWaiver"
             ]
           },
           "before": {
@@ -93117,6 +94305,16 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: custom field values by key; only sent keys change, null clears. Not together with schedule, move or intake changes."
+          },
+          "expectedCustomFields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AUT-4283: the custom field values the editor saw; a value changed meanwhile answers 409 WORKSHOP_ORDER_FIELD_STALE."
           },
           "creditLimitReason": {
             "type": "string",
@@ -100110,6 +101308,520 @@
           "id",
           "text",
           "acknowledgement_locale"
+        ]
+      },
+      "RepairOrderWaiverStateDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "reason",
+          "at",
+          "byName"
+        ]
+      },
+      "RepairOrderDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PRINTED",
+              "SIGNED"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN",
+              "TABLET",
+              "PAPER"
+            ]
+          },
+          "signedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "signedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "priceMode": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "UPPER_LIMIT",
+              "BY_EFFORT"
+            ]
+          },
+          "upperLimitCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "termsVersion": {
+            "type": "number",
+            "nullable": true
+          },
+          "hasScan": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "channel",
+          "signedByName",
+          "signedAt",
+          "createdAt",
+          "priceMode",
+          "upperLimitCents",
+          "termsVersion",
+          "hasScan"
+        ]
+      },
+      "RepairOrderPartyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "address_street",
+          "address_zip",
+          "address_city",
+          "phone",
+          "email",
+          "preferred_language"
+        ]
+      },
+      "RepairOrderVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "plate",
+          "vin",
+          "mileage"
+        ]
+      },
+      "RepairOrderTaskDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "RepairOrderDraftTermsDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "de": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "de",
+          "en"
+        ]
+      },
+      "RepairOrderDraftDto": {
+        "type": "object",
+        "properties": {
+          "contentSha256": {
+            "type": "string"
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderPartyDto"
+              }
+            ]
+          },
+          "payer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderPartyDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/RepairOrderVehicleDto"
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderTaskDto"
+            }
+          },
+          "linesTotalGrossCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when no lines are entered."
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "wishedDateDefault": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "terms": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderDraftTermsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "contentSha256",
+          "customer",
+          "payer",
+          "vehicle",
+          "reportedIssue",
+          "tasks",
+          "linesTotalGrossCents",
+          "approvalLimitCents",
+          "wishedDateDefault",
+          "terms"
+        ]
+      },
+      "RepairOrderStateDto": {
+        "type": "object",
+        "properties": {
+          "requirement": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "REMIND",
+              "REQUIRED"
+            ]
+          },
+          "isInternal": {
+            "type": "boolean"
+          },
+          "needed": {
+            "type": "boolean",
+            "description": "Ask the customer to sign now."
+          },
+          "blocksWorkStart": {
+            "type": "boolean",
+            "description": "Work cannot start until it is signed or a reason is recorded."
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "approvedEstimate": {
+            "type": "boolean"
+          },
+          "waiver": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderWaiverStateDto"
+              }
+            ]
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderDocumentDto"
+            }
+          },
+          "unsignedTaskIds": {
+            "description": "Tasks that no signed repair order contains.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draft": {
+            "nullable": true,
+            "description": "Null without the right to read customer data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderDraftDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "requirement",
+          "isInternal",
+          "needed",
+          "blocksWorkStart",
+          "signed",
+          "approvedEstimate",
+          "waiver",
+          "documents",
+          "unsignedTaskIds",
+          "draft"
+        ]
+      },
+      "SignRepairOrderDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "priceMode": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "UPPER_LIMIT",
+              "BY_EFFORT"
+            ]
+          },
+          "upperLimitCents": {
+            "type": "number",
+            "description": "Required for UPPER_LIMIT; ignored otherwise."
+          },
+          "wishedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "signature": {
+            "type": "string",
+            "description": "PNG data URL of the drawn signature."
+          },
+          "signedByName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "contentSha256": {
+            "type": "string",
+            "description": "`draft.contentSha256` of what the customer was shown."
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN",
+              "TABLET"
+            ]
+          }
+        },
+        "required": [
+          "locale",
+          "priceMode",
+          "signature",
+          "signedByName",
+          "contentSha256",
+          "channel"
+        ]
+      },
+      "RepairOrderIdResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "PrintRepairOrderDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "priceMode": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "UPPER_LIMIT",
+              "BY_EFFORT"
+            ]
+          },
+          "upperLimitCents": {
+            "type": "number",
+            "description": "Required for UPPER_LIMIT; ignored otherwise."
+          },
+          "wishedDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "locale",
+          "priceMode"
+        ]
+      },
+      "RepairOrderWaiverDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "RepairOrderTermsVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "bodyDe": {
+            "type": "string"
+          },
+          "bodyEn": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "bodyDe",
+          "bodyEn",
+          "approvedAt"
+        ]
+      },
+      "RepairOrderTermsResponseDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderTermsVersionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current"
+        ]
+      },
+      "ApproveRepairOrderTermsDto": {
+        "type": "object",
+        "properties": {
+          "bodyDe": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "bodyEn": {
+            "type": "string",
+            "maxLength": 20000
+          }
+        },
+        "required": [
+          "bodyDe",
+          "bodyEn"
         ]
       },
       "PreviewInspectionCatalogueDto": {
@@ -108749,6 +110461,16 @@
             "type": "string",
             "nullable": true
           },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-20"
+          },
           "decisionOutcome": {
             "type": "string",
             "nullable": true,
@@ -108772,6 +110494,11 @@
             "type": "string",
             "nullable": true,
             "description": "Set when archived PDF generation failed"
+          },
+          "refiledFromClaimId": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4234: the rejected claim this one files again"
           },
           "createdAt": {
             "type": "string",
@@ -108812,10 +110539,13 @@
           "externalReference",
           "decisionDate",
           "decisionNote",
+          "submitByDate",
+          "followUpDate",
           "decisionOutcome",
           "submittedAt",
           "closedAt",
           "pdfGenerationError",
+          "refiledFromClaimId",
           "createdAt",
           "updatedAt",
           "lines"
@@ -108884,6 +110614,114 @@
           "type"
         ]
       },
+      "WarrantyClaimBaseDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          },
+          "complaint": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          },
+          "causeCorrection": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          },
+          "claimedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Claimed amount in EUR, net of VAT.",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "lineItemIds": {
+            "description": "Labor and part lines of this workshop order that the claim covers. Replaces the current set.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the brand's claim fields. Replaces the stored values."
+          },
+          "causingPartLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The part line of this claim that caused the damage. One only."
+          },
+          "mainLabourLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main labour line of this damage case."
+          },
+          "approvedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Amount the manufacturer approved, EUR net."
+          },
+          "differenceBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
+          },
+          "externalReference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Claim reference at the OEM, typed in by the advisor."
+          },
+          "decisionDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decision day of the OEM, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the claim has to be submitted by, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day to follow up with the manufacturer, as YYYY-MM-DD.",
+            "example": "2026-10-20"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
+          }
+        }
+      },
       "UpdateWarrantyClaimDto": {
         "type": "object",
         "properties": {
@@ -108951,16 +110789,6 @@
             "nullable": true,
             "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "SUBMITTED_EXTERNALLY",
-              "APPROVED",
-              "REJECTED",
-              "CLOSED"
-            ]
-          },
           "externalReference": {
             "type": "string",
             "nullable": true,
@@ -108977,8 +110805,176 @@
             "type": "string",
             "nullable": true,
             "maxLength": 2000
+          },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the claim has to be submitted by, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day to follow up with the manufacturer, as YYYY-MM-DD.",
+            "example": "2026-10-20"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
+          },
+          "base": {
+            "description": "The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WarrantyClaimBaseDto"
+              }
+            ]
           }
         }
+      },
+      "RefileWarrantyClaimDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "WarrantyClaimOverviewRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "isActiveSite": {
+            "type": "boolean",
+            "description": "False when the order belongs to another of the caller's sites, which has to be switched to before it opens."
+          },
+          "vehicleName": {
+            "type": "string",
+            "description": "Make and model of the order vehicle"
+          },
+          "vehiclePlate": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
+          },
+          "claimedAmountNet": {
+            "type": "string",
+            "nullable": true,
+            "description": "EUR, net"
+          },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-20"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workshopOrderId",
+          "orderNumber",
+          "siteId",
+          "siteName",
+          "isActiveSite",
+          "vehicleName",
+          "vehiclePlate",
+          "type",
+          "status",
+          "claimedAmountNet",
+          "submitByDate",
+          "followUpDate",
+          "createdAt"
+        ]
+      },
+      "WarrantyClaimOverviewMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "WarrantyClaimOverviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyClaimOverviewRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/WarrantyClaimOverviewMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
       },
       "WarrantyClaimDocumentDto": {
         "type": "object",
@@ -117548,6 +119544,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
           }
         }
       },
@@ -123830,6 +125830,23 @@
           "review_valid_until"
         ]
       },
+      "TenantMemberAssignedRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "systemKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set for the protected system roles."
+          }
+        },
+        "required": [
+          "name",
+          "systemKey"
+        ]
+      },
       "TenantMemberResponseDto": {
         "type": "object",
         "properties": {
@@ -123888,6 +125905,13 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "assignedRoles": {
+            "description": "The assigned roles; sent by the member list only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberAssignedRoleDto"
+            }
           }
         },
         "required": [
@@ -124030,6 +126054,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "assignedRoles": {
+            "description": "The assigned roles; sent by the member list only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberAssignedRoleDto"
+            }
+          },
           "inviteLink": {
             "type": "string",
             "nullable": true,
@@ -124079,6 +126110,10 @@
                 "$ref": "#/components/schemas/TenantMemberRole"
               }
             ]
+          },
+          "replaceRoles": {
+            "type": "boolean",
+            "description": "With `role`: drop every other role of the member, also when `role` is the one already shown."
           },
           "isActive": {
             "type": "boolean"
@@ -124584,6 +126619,11 @@
             "type": "string",
             "description": "Identity of the signed-in member (user id)."
           },
+          "siteId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Active site the answer holds for; null without one. Ask again after a site change."
+          },
           "permissions": {
             "description": "Effective permission identifiers, sorted.",
             "type": "array",
@@ -124607,6 +126647,7 @@
         "required": [
           "tenantId",
           "memberId",
+          "siteId",
           "permissions",
           "uiProfile",
           "permissionsVersion"
@@ -127144,6 +129185,361 @@
           "level"
         ]
       },
+      "TenantRoleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "systemKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set for the protected system roles."
+          },
+          "version": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "memberCount": {
+            "type": "number",
+            "description": "Members holding the role, at any site."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "permissionIds",
+          "systemKey",
+          "version",
+          "isActive",
+          "memberCount"
+        ]
+      },
+      "TenantRolesListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "TenantRolesListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantRoleResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/TenantRolesListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "CreateTenantRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "permissionIds"
+        ]
+      },
+      "TenantRoleMemberDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memberId",
+          "email",
+          "firstName",
+          "lastName",
+          "isActive"
+        ]
+      },
+      "TenantRoleMembersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Every member holding the role, at any site.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantRoleMemberDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "UpdateTenantRoleDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "ArchiveTenantRoleDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "MemberRoleResponseItemDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "systemKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "roleVersion": {
+            "type": "number"
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "roleId",
+          "name",
+          "systemKey",
+          "roleVersion",
+          "siteId"
+        ]
+      },
+      "MemberRolesResponseDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "authorizationVersion": {
+            "type": "number"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberRoleResponseItemDto"
+            }
+          }
+        },
+        "required": [
+          "memberId",
+          "authorizationVersion",
+          "assignments"
+        ]
+      },
+      "PreviewRoleAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "roleId"
+        ]
+      },
+      "PreviewMemberRolesDto": {
+        "type": "object",
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewRoleAssignmentDto"
+            }
+          }
+        },
+        "required": [
+          "assignments"
+        ]
+      },
+      "SitePermissionsDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "permissionIds": {
+            "description": "What the member may additionally do at this site.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteId",
+          "permissionIds"
+        ]
+      },
+      "MemberPermissionSetDto": {
+        "type": "object",
+        "properties": {
+          "permissionIds": {
+            "description": "Effective permissions at every site.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitePermissionsDto"
+            }
+          }
+        },
+        "required": [
+          "permissionIds",
+          "sites"
+        ]
+      },
+      "MemberRolesPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/MemberPermissionSetDto"
+          },
+          "after": {
+            "$ref": "#/components/schemas/MemberPermissionSetDto"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ]
+      },
+      "MemberRoleAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "expectedRoleVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Limit the role to one site; omit or null for all sites."
+          }
+        },
+        "required": [
+          "roleId",
+          "expectedRoleVersion"
+        ]
+      },
+      "ReplaceMemberRolesDto": {
+        "type": "object",
+        "properties": {
+          "expectedMemberVersion": {
+            "type": "number",
+            "minimum": 0
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberRoleAssignmentDto"
+            }
+          }
+        },
+        "required": [
+          "expectedMemberVersion",
+          "assignments"
+        ]
+      },
       "TenantLocaleSettingsResponseDto": {
         "type": "object",
         "properties": {
@@ -128621,6 +131017,10 @@
             "type": "number",
             "description": "Customer dry run: rows whose e-mail another customer uses too; they keep it."
           },
+          "unknown_year": {
+            "type": "number",
+            "description": "Vehicle dry run: new vehicles imported with an unknown model year."
+          },
           "price_below_cost": {
             "type": "number"
           },
@@ -128694,6 +131094,34 @@
         "required": [
           "create",
           "update"
+        ]
+      },
+      "ImportFailedReasonDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Row error code."
+          },
+          "field": {
+            "type": "string",
+            "description": "Import field the reason is about."
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the text; “…” where the rows differ."
+          },
+          "count": {
+            "type": "number",
+            "description": "Failed rows with this reason."
+          }
+        },
+        "required": [
+          "code",
+          "count"
         ]
       },
       "ImportJobProgressDto": {
@@ -128781,6 +131209,13 @@
           "undoable": {
             "type": "boolean",
             "description": "Only on a failed job: whether its written rows can be undone."
+          },
+          "failed_reasons": {
+            "description": "Only when reading an applied or failed job: its failed rows by reason, the most frequent first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportFailedReasonDto"
+            }
           },
           "progress": {
             "nullable": true,
@@ -129228,8 +131663,7 @@
                 "required_fields": [
                   "external_id",
                   "make",
-                  "model",
-                  "year"
+                  "model"
                 ]
               },
               {
@@ -129392,7 +131826,7 @@
               },
               {
                 "entity_type": "STOCK_OPENING_BALANCE",
-                "wizard": false,
+                "wizard": true,
                 "required_fields": [
                   "external_id",
                   "part_external_id",
@@ -133092,6 +135526,74 @@
           }
         }
       },
+      "BadDebtEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "INSOLVENCY",
+              "SETTLEMENT_OR_JUDGEMENT",
+              "OWN_WAIVER",
+              "RECOVERY"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Gross, without sign."
+          },
+          "net": {
+            "type": "string",
+            "description": "Loss without VAT, without sign."
+          },
+          "tax": {
+            "type": "string",
+            "description": "VAT correction, without sign."
+          },
+          "feeAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "uncollectibleOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "bookedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reversedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "evidenceFileName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "amount",
+          "net",
+          "tax",
+          "feeAmount",
+          "uncollectibleOn",
+          "bookedOn",
+          "reversedOn",
+          "createdByName",
+          "evidenceFileName"
+        ]
+      },
       "FiscalReceiptSummaryDto": {
         "type": "object",
         "properties": {
@@ -133421,6 +135923,20 @@
           "invoiceCredit": {
             "type": "string",
             "description": "Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only."
+          },
+          "badDebtOpen": {
+            "type": "string",
+            "description": "AUT-4237: still written off as bad debt; a payment up to the open amount plus this is accepted."
+          },
+          "badDebtPossible": {
+            "type": "boolean",
+            "description": "AUT-4237: false for down payment invoices, which cannot be written off. Set on GET only."
+          },
+          "badDebts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BadDebtEntryDto"
+            }
           },
           "payment": {
             "nullable": true,
@@ -133775,6 +136291,65 @@
         "required": [
           "idempotencyKey"
         ]
+      },
+      "BadDebtPreviewDto": {
+        "type": "object",
+        "properties": {
+          "maxAmount": {
+            "type": "string",
+            "description": "Highest amount that can be written off."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "invoiceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "closedThrough": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last closed day. A date up to it needs a corrected VAT return; ACP books the entry today."
+          },
+          "marginScheme": {
+            "type": "boolean"
+          },
+          "feeMaximum": {
+            "type": "string",
+            "description": "Highest dunning fee that can be given up too; \"0.00\" when no sent fee is left."
+          },
+          "net": {
+            "type": "string",
+            "description": "Loss without VAT of `amount`."
+          },
+          "tax": {
+            "type": "string",
+            "description": "VAT correction of `amount`."
+          }
+        },
+        "required": [
+          "maxAmount",
+          "country",
+          "invoiceDate",
+          "closedThrough",
+          "marginScheme",
+          "feeMaximum"
+        ]
+      },
+      "ReverseBadDebtDto": {
+        "type": "object",
+        "properties": {
+          "reversalDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Booking day of the counter entry, today if omitted."
+          }
+        }
       },
       "CancelFiscalReceiptDto": {
         "type": "object",

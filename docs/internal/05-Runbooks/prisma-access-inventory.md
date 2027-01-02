@@ -36,6 +36,7 @@ The search returned 83 matching lines in 49 files after advisory lock consolidat
 | `src/parts-requisition/parts-requisition-lifecycle.locking.ts:15,31,46,81,97` | `$queryRaw` | Lock requisition dependencies in order | T, fixed table set for generic lock |
 | `src/prisma/fixtures/clean-db.ts:1195` | `$queryRaw` | Discover tables in the cleanup fixture | schema metadata |
 | `src/prisma/fixtures/legacy-migration-purge-flag.ts:7` (bound use 11) | `$executeRaw` | Enable the migration purge fixture | transaction setting |
+| `src/prisma/read-db/read-db.service.ts` | `$queryRawUnsafe` | Run the report queries built with Kysely, see below | T added to every table by the guard |
 | `src/prisma/system-prisma.types.ts:87,121,154` | `$executeRaw` | Forward the transaction method | adapter, no statement here |
 | `src/prisma/locks/advisory-lock.ts:3,14,21,25,28,39,47` | `$executeRaw`, `$queryRaw` | Exclusive, shared and non-blocking transaction locks | Bound text key, int pair or namespace and text key. No table access |
 | `src/purchase/purchase-lock.helpers.ts:49` | `$queryRaw` | Lock purchase dependencies | T, fixed table set |
@@ -67,6 +68,18 @@ rg --no-ignore -n -g '!*.spec.ts' '\.query\s*(<[^>]*>)?\(' src
 | `src/domain-event-store/domain-event-visibility.ts:144` | Read visible domain events in stream order | T. S only when the caller passes `siteIds` (member feed); service jobs read all sites of the tenant |
 | `src/scheduler/cron-job-advisory-lock.ts:22` | Try the advisory lock of a scheduled job | job key |
 | `src/scheduler/cron-job-advisory-lock.ts:34` | Release the advisory lock of a scheduled job | job key |
+
+### Report queries built with Kysely
+
+[ADR-0060](../01-ADR/2027-01-01-read-only-sql-reports-with-kysely.md). `ReadDbService.rows` runs them and adds T to every table. CI compares the files that mention the read layer or Kysely with `approvedReadDbFiles`.
+
+```sh
+rg --no-ignore -li -g '!*.spec.ts' "kysely|ReadDb|read-db" src
+```
+
+| File | Purpose | Scope |
+|---|---|---|
+| `src/workshop/workshop-kpi-parts-turnover.read-sql.ts` | Stock value, issued cost and last bookings for the parts turnover report | T + S on the ledger, T on catalog items |
 
 ### Other matches
 

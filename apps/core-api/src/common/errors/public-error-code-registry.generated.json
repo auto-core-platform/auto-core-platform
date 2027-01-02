@@ -330,6 +330,54 @@
       "public": true,
       "params": []
     },
+    "BAD_DEBT_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_FEE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_HAS_RECOVERY": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_NEWER_RECOVERY_FIRST": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_PAYMENT_BEFORE_WRITE_OFF": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_PAYMENT_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_RECOVERY_CREDITED": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_REQUEST_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "BANK_ALLOCATION_EXCEEDS_BALANCE": {
       "public": true,
       "params": []
@@ -1123,6 +1171,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_BLOCKED_BY_BAD_DEBT": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_DATE_BEFORE_INVOICE": {
       "public": true,
       "params": []
@@ -1200,6 +1252,10 @@
       "params": []
     },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_BAD_DEBT": {
       "public": true,
       "params": []
     },
@@ -1563,6 +1619,29 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_PRINT_CHOICE_REQUIRED": {
+      "public": true,
+      "params": [
+        "count"
+      ]
+    },
+    "CUSTOM_FIELD_PRINT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS": {
+      "public": true,
+      "params": [
+        "count",
+        "entity"
+      ],
+      "structuredParams": [
+        "printTexts",
+        "printRecords"
+      ]
+    },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
       "params": []
@@ -1580,6 +1659,10 @@
       "params": []
     },
     "CUSTOM_FIELD_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOM_FIELD_VERSION_CONFLICT": {
       "public": true,
       "params": []
     },
@@ -2561,6 +2644,26 @@
         "parts"
       ]
     },
+    "IMPORT_BIN_CODE_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_BIN_MAPPED_TO_DEFAULT": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_BIN_UNUSABLE": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_BIN_WILL_BE_CREATED": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_BRAND_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_COLUMN_NOT_IMPORTED": {
       "public": true,
       "params": [
@@ -2640,6 +2743,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CUTOVER_DATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUTOVER_DATE_REQUIRED": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -2699,6 +2810,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_DUPLICATE_STOCK_OPENING_KEY": {
+      "public": false,
+      "params": []
+    },
+    "IMPORT_DUPLICATE_VALUE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_DUPLICATE_VIN_IN_FILE": {
       "public": true,
       "params": []
@@ -2748,6 +2867,10 @@
       "params": []
     },
     "IMPORT_INVALID_COST_PRICE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_CUTOVER_DATE": {
       "public": true,
       "params": []
     },
@@ -2893,12 +3016,24 @@
       "public": true,
       "params": []
     },
+    "IMPORT_MOVEMENT_AFTER_OPENING": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_NATURAL_KEY_CONFLICT": {
       "public": true,
       "params": []
     },
+    "IMPORT_NEGATIVE_QUANTITY": {
+      "public": false,
+      "params": []
+    },
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
       "public": true,
+      "params": []
+    },
+    "IMPORT_OPENING_COST_DIFFERS": {
+      "public": false,
       "params": []
     },
     "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
@@ -3267,6 +3402,10 @@
         "quantity"
       ]
     },
+    "IMPORT_REFERENCE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_ROW_BRAND_MISSING": {
       "public": true,
       "params": []
@@ -3317,6 +3456,10 @@
     },
     "IMPORT_SOURCE_NOT_FOUND": {
       "public": true,
+      "params": []
+    },
+    "IMPORT_STOCK_OUT_OF_BOUNDS": {
+      "public": false,
       "params": []
     },
     "IMPORT_STORAGE_UNAVAILABLE": {
@@ -3399,6 +3542,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_OPTIONS": {
+      "public": true,
+      "params": [
+        "options"
+      ]
+    },
     "IMPORT_UNKNOWN_OWNER": {
       "public": true,
       "params": []
@@ -3444,6 +3593,10 @@
       "params": []
     },
     "IMPORT_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VALUE_NOT_ALLOWED": {
       "public": true,
       "params": []
     },
@@ -3574,6 +3727,10 @@
       "params": []
     },
     "IMPORT_YEAR_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_YEAR_UNKNOWN": {
       "public": true,
       "params": []
     },
@@ -7263,7 +7420,45 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_ROLES_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_MEMBER_ROLES_SITE_ONLY": {
+      "public": true,
+      "params": []
+    },
     "TENANT_MEMBER_SELF_CHANGE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_ARCHIVED": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_IN_USE": {
+      "public": true,
+      "params": [
+        "memberCount"
+      ]
+    },
+    "TENANT_ROLE_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_PERMISSION_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_PROTECTED": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_UNKNOWN_PERMISSION": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_ROLE_VERSION_CONFLICT": {
       "public": true,
       "params": []
     },
@@ -9100,6 +9295,10 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_BILLED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []
@@ -9153,6 +9352,10 @@
       "params": []
     },
     "WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_STALE": {
       "public": true,
       "params": []
     },
@@ -9597,6 +9800,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_FIELD_STALE": {
       "public": true,
       "params": []
@@ -9868,6 +10075,50 @@
       "params": []
     },
     "WORKSHOP_REGISTER_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_ALREADY_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_CONTENT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_INTERNAL": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_LIMIT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_NO_LINES": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_SCAN_TYPE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_SIGNATURE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REPAIR_ORDER_TERMS_CONFLICT": {
       "public": true,
       "params": []
     },

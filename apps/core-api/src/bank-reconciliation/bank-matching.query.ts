@@ -95,9 +95,15 @@ export async function loadBankTransaction(
   return transfer;
 }
 
+/** What decides which invoices are read; callers with a whole transfer pass that. */
+type InvoiceScope = {
+  access: Pick<Access, 'tenantId' | 'siteIds'>;
+  transfer: Pick<BankTransaction, 'legal_entity_id'>;
+};
+
 export function loadBankInvoices(
   db: Database,
-  scope: { access: Access; transfer: BankTransaction },
+  scope: InvoiceScope,
   lookup:
     | { ids: string[] }
     | {

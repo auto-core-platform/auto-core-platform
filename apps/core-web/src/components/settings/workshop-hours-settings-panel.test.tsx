@@ -4,6 +4,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { WorkshopHoliday } from '@/api/workshop'
+import { viennaToday } from '@/lib/remaining-days'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/components/settings/workshop-hours-settings-panel')
@@ -422,9 +423,10 @@ describe('WorkshopHoursSettingsPanel', () => {
   })
 
   it('shows translated sources and the covered-until hint (AUT-2157)', () => {
+    const nextYear = Number(viennaToday().slice(0, 4)) + 1
     mocks.holidays = [
       sampleHoliday,
-      { ...sampleHoliday, id: 'h2', name: 'Neujahr', observedOn: '2027-01-01', source: 'IMPORTED' },
+      { ...sampleHoliday, id: 'h2', name: 'Neujahr', observedOn: `${nextYear}-01-01`, source: 'IMPORTED' },
     ]
     renderTab()
 
@@ -432,7 +434,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.getByText(deSettings.workshopHours.holidays.sourceManual)).toBeInTheDocument()
     expect(screen.queryByText('IMPORTED')).not.toBeInTheDocument()
     expect(screen.queryByText('MANUAL')).not.toBeInTheDocument()
-    expect(screen.getByTestId('holidays-covered-until')).toHaveTextContent('31.12.2027')
+    expect(screen.getByTestId('holidays-covered-until')).toHaveTextContent(`31.12.${nextYear}`)
   })
 
   it.each([

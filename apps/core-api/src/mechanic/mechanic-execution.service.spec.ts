@@ -598,7 +598,7 @@ describe('MechanicExecutionService', () => {
         });
         (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([
           {
-            started_at: new Date('2026-04-30T10:00:00.000Z'),
+            started_at: new Date('2026-04-30T10:00:28.000Z'),
             ended_at: new Date('2026-04-30T10:10:00.000Z'),
           },
           {

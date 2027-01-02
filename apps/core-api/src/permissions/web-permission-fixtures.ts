@@ -31,3 +31,11 @@ export function renderWebRolePermissions(): string {
   );
   return `${JSON.stringify(byRole, null, 2)}\n`;
 }
+
+/** German and English name per permission, for the role editor (AUT-871). */
+export function renderWebPermissionLabels(): string {
+  const labels = [...PERMISSION_CATALOGUE]
+    .sort((a, b) => a.id.localeCompare(b.id, 'en'))
+    .map(({ id, label }) => [id, [label.de, label.en]]);
+  return `${JSON.stringify(Object.fromEntries(labels), null, 2)}\n`;
+}

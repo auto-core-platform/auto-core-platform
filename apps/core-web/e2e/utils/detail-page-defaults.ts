@@ -14,7 +14,7 @@ const DETAIL_PAGES: Defaults[] = [
   {
     page: /^\/workshop\/orders\/[^/?]+/,
     answers: [
-      [/\/api\/workshop\/orders\/[^/?]+\/(estimates|communications|mechanic-findings|warranty-approvals)(\?.*)?$/, empty],
+      [/\/api\/workshop\/orders\/[^/?]+\/(estimates|communications|mechanic-findings|warranty-approvals|warranty-claims)(\?.*)?$/, empty],
       [/\/api\/workshop-orders\/inspection-device-sources(\?.*)?$/, empty],
       [/\/api\/workshop-orders\/[^/?]+\/(measurements|tyre-measurements|tyre-measurements\/media)(\?.*)?$/, empty],
       [/\/api\/vehicles\/[^/?]+\/(notices|inspection-records)(\?.*)?$/, empty],

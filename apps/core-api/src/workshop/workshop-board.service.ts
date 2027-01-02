@@ -72,6 +72,7 @@ import {
   boardInvoiceState,
   boardPickupWhere,
 } from './workshop-board-pickup.helpers.js';
+import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 import { loadInformedAtByOrder } from './workshop-board-informed.helpers.js';
 import {
   assertBoardStateUnchanged,
@@ -570,7 +571,11 @@ export class WorkshopBoardService {
         status: true,
         invoices: {
           where: { tenant_id: tenantId },
-          select: { status: true, fully_credited_at: true },
+          select: {
+            ...invoiceBalanceSelect(tenantId),
+            status: true,
+            fully_credited_at: true,
+          },
         },
         updatedAt: true,
         pickup_promised_at: true,

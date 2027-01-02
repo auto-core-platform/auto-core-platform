@@ -1,3 +1,4 @@
+import { orderPathAfterCheckIn } from '@/features/workshop/repair-order/repair-order-param'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -795,7 +796,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       if (!(await sendCompletion(revision))) return
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
-      navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
+      navigate(orderPathAfterCheckIn(orderId, absence.absent))
     } catch (error: unknown) {
       if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') await loadChangedCheckIn(error)
       else toast.error(describeWorkshopCheckInError(error))

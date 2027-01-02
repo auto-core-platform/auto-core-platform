@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { RrpBasisSelect } from './data-import-rrp-basis-select'
 import { Loader2, Save } from 'lucide-react'
@@ -23,6 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+import { DataImportCutoverDate } from './data-import-cutover-date'
 import { DataImportFileBrand } from './data-import-file-brand'
 import { DataImportCustomFieldsSection } from './data-import-custom-fields-section'
 import { DataImportMappingActions } from './data-import-mapping-actions'
@@ -35,7 +37,11 @@ import {
   type ImportEntityTypeUi,
   type ImportFieldDefinition,
 } from './import-field-labels'
-import { fileBrandState, type ImportWizardOptions } from './import-wizard-logic'
+import {
+  fileBrandState,
+  isCutoverDateMissing,
+  type ImportWizardOptions,
+} from './import-wizard-logic'
 
 type ImportOptionCheckboxProps = {
   id: string
@@ -62,6 +68,7 @@ const TYPES_WITHOUT_RECORD_OPTIONS: ReadonlySet<ImportEntityTypeUi> = new Set<Im
   'PART_SITE_SETTING',
   'PART_SITE_HISTORY',
   'PART_SITE_MONTHLY_QUANTITY',
+  'STOCK_OPENING_BALANCE',
 ])
 
 /** How rows treat existing records. */
@@ -135,6 +142,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
   }
 
   const fileBrand = fileBrandState(props)
+  const [dateInvalid, setDateInvalid] = React.useState(false)
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-mapping">
@@ -268,6 +276,13 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
         ) : null}
       </div>
 
+      <DataImportCutoverDate
+        entityType={props.entityType}
+        options={props.options}
+        onOptionsChange={props.onOptionsChange}
+        onInvalidChange={setDateInvalid}
+      />
+
       <DataImportFileBrand
         {...fileBrand}
         value={props.options.brand_id}
@@ -320,7 +335,11 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
 
       <DataImportSkippedColumns columns={props.skippedColumns} />
 
-      <DataImportMappingActions {...props} brandMissing={fileBrand.missing} />
+      <DataImportMappingActions
+        {...props}
+        brandMissing={fileBrand.missing}
+        dateMissing={isCutoverDateMissing(props.entityType, props.options, dateInvalid)}
+      />
     </section>
   )
 }

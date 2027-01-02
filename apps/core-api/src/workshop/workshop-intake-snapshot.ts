@@ -38,6 +38,7 @@ const RESTORED_COLUMNS = {
   bring_at_manual: true,
   customer_waits: true,
   key_drop: true,
+  custom_fields: true,
 } satisfies Prisma.WorkshopOrderSelect;
 
 type RestoredColumns = Prisma.WorkshopOrderGetPayload<{
@@ -48,10 +49,13 @@ export type IntakeSnapshot = {
   takenAt: string;
   /** Dates are stored as ISO strings; Prisma takes them back as they are. */
   order: {
-    [K in keyof RestoredColumns]: RestoredColumns[K] extends Date | null
+    [
+      K in Exclude<keyof RestoredColumns, 'custom_fields'>
+    ]: RestoredColumns[K] extends Date | null
       ? string | null
       : RestoredColumns[K];
-  };
+    // Snapshots taken before AUT-4283 hold none; then the order keeps its own.
+  } & { custom_fields?: Prisma.InputJsonObject };
   vehicleMileage: number | null;
   /** Part lines that were still waiting for the car, as planned; intake reserves them. */
   deferredLines: {

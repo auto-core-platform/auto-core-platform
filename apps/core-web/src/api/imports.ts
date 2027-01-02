@@ -49,6 +49,8 @@ export type ImportWizardOptions = {
   accepted_row_numbers?: number[]
   price_jump_threshold_percent?: number
   vendor_id?: string
+  /** Opening stock: the day the stock counts from (`YYYY-MM-DD`). */
+  cutover_date?: string
   ambiguous_number_reading?: 'thousands' | 'decimal'
 }
 
@@ -77,6 +79,7 @@ export const importKeys = {
   template: (entityType: ImportEntityType) =>
     [...importKeys.all, 'template', entityType] as const,
   job: (id: string) => [...importKeys.all, 'job', id] as const,
+  jobRead: (id: string, version: string) => [...importKeys.job(id), 'read', version] as const,
   rows: (id: string, params?: Record<string, string | undefined>) =>
     [...importKeys.all, 'rows', id, params] as const,
   profiles: (entityType: ImportEntityType, sourceSystem: string) =>
@@ -350,6 +353,21 @@ export function useImportDryRun() {
         return throwImportResponseError(response, i18n.t('common:apiErrors.dataImport.dryRunFailed'))
       }
       return response.json() as Promise<ImportJob>
+    },
+  })
+}
+
+/** One job as read from the server; only this read groups its failed rows by reason. */
+export function useImportJob(jobId: string, options: { enabled: boolean; version: string }) {
+  return useQuery({
+    queryKey: importKeys.jobRead(jobId, options.version),
+    enabled: options.enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/imports/${jobId}`)
+      if (!response.ok) {
+        return throwImportResponseError(response, i18n.t('common:apiErrors.dataImport.rowsLoadFailed'))
+      }
+      return (await response.json()) as ImportJob
     },
   })
 }

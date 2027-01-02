@@ -29,6 +29,7 @@ export const WARRANTY_CLAIM_ERROR_CODES = {
   LINE_CANCELLED: 'WARRANTY_CLAIM_LINE_CANCELLED',
   LINE_ALREADY_CLAIMED: 'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   STATE_CHANGED: 'WARRANTY_CLAIM_STATE_CHANGED',
+  STALE: 'WARRANTY_CLAIM_STALE',
   NOT_DELETABLE: 'WARRANTY_CLAIM_NOT_DELETABLE',
   IN_USE: 'WARRANTY_CLAIM_IN_USE',
   DOCUMENT_NOT_FOUND: 'WARRANTY_CLAIM_DOCUMENT_NOT_FOUND',
@@ -37,9 +38,13 @@ export const WARRANTY_CLAIM_ERROR_CODES = {
   APPROVED_AMOUNT_INVALID: 'WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID',
   BEARER_INVALID: 'WARRANTY_CLAIM_BEARER_INVALID',
   BEARER_REQUIRED: 'WARRANTY_CLAIM_BEARER_REQUIRED',
+  BILLED: 'WARRANTY_CLAIM_BILLED',
 } as const;
 
-/** Claim lifecycle. CLOSED is terminal. A rejected claim is closed and re-filed as a new claim. */
+/**
+ * Claim lifecycle. CLOSED is terminal. A rejected claim is closed and re-filed as a new claim. Taking a
+ * decision back is no move a save may make: only the revert route does it (AUT-4234).
+ */
 const ALLOWED_TRANSITIONS: Readonly<
   Record<WarrantyClaimStatus, readonly WarrantyClaimStatus[]>
 > = {
@@ -212,4 +217,41 @@ export function diffWarrantyClaimSnapshots(
     }
   }
   return diff;
+}
+
+/**
+ * AUT-4231: the next day a claim waits for, which the overview sorts by. "Submit by" counts only while the claim
+ * is a draft; a closed claim waits for nothing.
+ */
+export function warrantyClaimDeadline(claim: {
+  status: WarrantyClaimStatus;
+  submit_by_date: Date | null;
+  follow_up_date: Date | null;
+}): Date | null {
+  if (claim.status === WarrantyClaimStatus.CLOSED) return null;
+  const days = [
+    claim.status === WarrantyClaimStatus.DRAFT ? claim.submit_by_date : null,
+    claim.follow_up_date,
+  ].filter((day): day is Date => day !== null);
+  return days.sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+}
+
+/** Earliest deadline first, claims without one last; then the older claim first. */
+export function compareByWarrantyDeadline(
+  a: Parameters<typeof warrantyClaimDeadline>[0] & {
+    createdAt: Date;
+    id: string;
+  },
+  b: Parameters<typeof warrantyClaimDeadline>[0] & {
+    createdAt: Date;
+    id: string;
+  },
+): number {
+  const first = warrantyClaimDeadline(a)?.getTime() ?? Number.POSITIVE_INFINITY;
+  const second =
+    warrantyClaimDeadline(b)?.getTime() ?? Number.POSITIVE_INFINITY;
+  if (first !== second) return first < second ? -1 : 1;
+  return (
+    a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)
+  );
 }

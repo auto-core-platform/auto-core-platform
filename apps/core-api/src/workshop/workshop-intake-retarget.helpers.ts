@@ -1,4 +1,7 @@
-import { payerUpdateData } from './workshop-order-payer.helpers.js';
+import {
+  dropPrintedRepairOrders,
+  payerUpdateData,
+} from './workshop-order-payer.helpers.js';
 import {
   assertResolvedWindowPlausible,
   parseScheduleInstant,
@@ -392,6 +395,9 @@ export async function executeUpdateOrderRetargeting(
       throw new ConflictException(
         'Workshop order state or site changed concurrently. Please refresh.',
       );
+    }
+    if (dto.billToCustomerId !== undefined) {
+      await dropPrintedRepairOrders(tx, tenantId, id);
     }
 
     await appendWorkshopOrderRescheduledIfMoved(tx, domainEventStore, {

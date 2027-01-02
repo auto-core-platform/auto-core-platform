@@ -64,3 +64,52 @@ describe('buildMePermissions', () => {
     ).not.toBe(before);
   });
 });
+
+describe('permission answer for a site (AUT-4917)', () => {
+  const empty = accessOfMember(memberRow(null));
+  const managerAtA = {
+    ...empty,
+    permissions: new Set(['invoice.issue', 'finance.settings.update'] as const),
+  };
+  const siteAccess = new Map([['site-a', managerAtA]]);
+
+  it('adds what the site assignments give on site-aware operations and names the site', () => {
+    const answer = buildMePermissions(empty, principal, {
+      siteId: 'site-a',
+      siteAccess,
+    });
+
+    expect(answer).toMatchObject({
+      siteId: 'site-a',
+      permissions: ['invoice.issue'],
+      uiProfile: 'STANDARD',
+    });
+  });
+
+  it('adds nothing at another site, keeps the shell and changes the version', () => {
+    const atA = buildMePermissions(empty, principal, {
+      siteId: 'site-a',
+      siteAccess,
+    });
+    const atB = buildMePermissions(empty, principal, {
+      siteId: 'site-b',
+      siteAccess,
+    });
+
+    expect(atB).toMatchObject({ permissions: [], uiProfile: 'STANDARD' });
+    expect(atB.permissionsVersion).not.toBe(atA.permissionsVersion);
+  });
+
+  it('keeps one version across sites for a member without site assignments', () => {
+    const access = accessOfMember(memberRow('ADMIN'));
+    const versions = ['site-a', 'site-b', null].map(
+      (siteId) =>
+        buildMePermissions(access, principal, {
+          siteId,
+          siteAccess: new Map(),
+        }).permissionsVersion,
+    );
+
+    expect(new Set(versions).size).toBe(1);
+  });
+});

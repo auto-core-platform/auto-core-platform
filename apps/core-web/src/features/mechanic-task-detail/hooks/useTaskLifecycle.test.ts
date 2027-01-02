@@ -290,6 +290,18 @@ describe('useTaskLifecycle', () => {
       expect(toast.error).toHaveBeenCalledWith(errorsDe.codes.MECHANIC_ORDER_CLOSED)
     })
 
+    it('says that the repair order is missing instead of retrying the switch as a start (AUT-4909)', async () => {
+      const required = Object.assign(new Error('x'), {
+        response: { status: 409, data: { code: 'WORKSHOP_REPAIR_ORDER_REQUIRED' } },
+      })
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(required)
+
+      await switchFromSheet()
+
+      expect(mockStartMutateAsync).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(errorsDe.codes.WORKSHOP_REPAIR_ORDER_REQUIRED)
+    })
+
     it('does not report "already in progress" when the retry-as-start is refused', async () => {
       mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(conflict)
       mockStartMutateAsync.mockRejectedValueOnce(onLeave)

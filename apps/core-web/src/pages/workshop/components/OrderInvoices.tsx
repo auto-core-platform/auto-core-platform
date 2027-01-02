@@ -18,7 +18,7 @@ export function InvoiceLinks({ invoices, showBearer }: { invoices: WorkshopInvoi
         <li key={invoice.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button asChild variant="link" size="sm" className="min-h-11 px-0 sm:pointer-fine:min-h-8">
             <Link to={`/sales/invoices/${invoice.id}`} data-testid={`order-invoice-${invoice.id}`}>
-              {t('workshop:costBearers.invoice', { number: formatInvoiceNumber(invoice) })}
+              {showBearer ? formatInvoiceNumber(invoice) : t('workshop:costBearers.invoice', { number: formatInvoiceNumber(invoice) })}
             </Link>
           </Button>
           {showBearer && (

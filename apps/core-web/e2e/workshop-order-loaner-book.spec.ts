@@ -113,7 +113,7 @@ async function openOrder(page: Page, options: Options = {}) {
       }),
     )
   })
-  for (const sub of ['estimates', 'mechanic-findings', 'communications']) {
+  for (const sub of ['estimates', 'mechanic-findings', 'communications', 'warranty-claims']) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/${sub}`), (route) => route.fulfill(json([])))
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill(json(null)))

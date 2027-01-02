@@ -14,7 +14,7 @@ import {
   selectableMembers,
   sortAccountOptions,
 } from '@/components/hr/employee-account'
-import { formatTenantMemberRole } from '@/lib/i18n/enum-labels'
+import { memberRoleLabel } from '@/components/settings/member-role-label'
 
 type EmployeeAccountFieldProps = {
   employee: Employee
@@ -58,6 +58,7 @@ type AccountPickerProps = {
 
 function AccountPicker({ employee, linked, userId, options, currentText, disabled, onChange }: AccountPickerProps) {
   const { t } = useTranslation('hr')
+  const { t: tSettings } = useTranslation('settings')
   return (
     <Select
       value={userId ?? NO_ACCOUNT_VALUE}
@@ -82,7 +83,7 @@ function AccountPicker({ employee, linked, userId, options, currentText, disable
             >
               <span className='block'>{memberLabel(member)}</span>
               <span className='block text-xs text-muted-foreground'>
-                {formatTenantMemberRole(member.role)}
+                {memberRoleLabel(member, tSettings)}
                 {holder ? ` · ${t('employees.account.linkedTo', { name: holder.name })}` : ''}
               </span>
             </SelectItem>

@@ -20,6 +20,8 @@ import {
   hasStartedWork,
   loadActiveSiteOrderForCancel,
 } from './workshop-order-cancel.helpers.js';
+import { dropPrintedRepairOrders } from './workshop-order-payer.helpers.js';
+import { hasSignedRepairOrder } from './workshop-repair-order.gate.js';
 import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { parseAppointmentSlot } from './workshop-schedule.service.js';
@@ -62,6 +64,7 @@ async function isSigned(
     select: { id: true },
   });
   if (checkIn) return true;
+  if (await hasSignedRepairOrder(tx, { tenantId, orderId })) return true;
   const signature = await tx.signatureRequest.findFirst({
     where: {
       tenant_id: tenantId,
@@ -115,6 +118,7 @@ async function loadAcceptedOrder(services: WorkshopIntakeServices, id: string) {
       vehicle_id: true,
       odometer: true,
       bay_id: true,
+      bill_to_customer_id: true,
       scheduled_start_at: true,
       scheduled_end_at: true,
       intake_snapshot: true,
@@ -308,6 +312,14 @@ export async function executeUndoIntake(
       },
     });
     if (updated.count === 0) throw unavailable();
+    // A sheet printed since the intake names the payer that is now taken back (AUT-4909).
+    // Older snapshots hold no payer; then the order keeps its own.
+    if (
+      restored.bill_to_customer_id !== undefined &&
+      restored.bill_to_customer_id !== order.bill_to_customer_id
+    ) {
+      await dropPrintedRepairOrders(tx, tenantId, id);
+    }
     const block = await findBlock(tx, tenantId, order, snapshot);
     if (block) throw new ConflictException(BLOCK_ERRORS[block]);
     await clearFilledAdvisor(tx, { tenantId, siteId, orderId: id }, snapshot);

@@ -13,6 +13,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  deleteTenantRows,
   resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
@@ -62,15 +63,13 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
   });
 
   beforeEach(async () => {
-    await prisma.workshopEstimateVersion.deleteMany({
-      where: { tenant_id: tenant.tenantId },
-    });
-    await prisma.workshopEstimate.deleteMany({
-      where: { tenant_id: tenant.tenantId },
-    });
-    await prisma.workshopOrder.deleteMany({
-      where: { tenant_id: tenant.tenantId },
-    });
+    await deleteTenantRows(
+      prisma,
+      'workshop_estimate_versions',
+      tenant.tenantId,
+    );
+    await deleteTenantRows(prisma, 'workshop_estimates', tenant.tenantId);
+    await deleteTenantRows(prisma, 'workshop_orders', tenant.tenantId);
   });
 
   afterAll(async () => {

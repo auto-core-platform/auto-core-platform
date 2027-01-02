@@ -26,7 +26,7 @@ import {
 import type { WarrantyClaimRow } from './warranty-claim.mapper.js';
 import { loadBrandConfig } from './warranty-context.loader.js';
 
-function sorted(data: unknown): string {
+export function sortedClaimData(data: unknown): string {
   return JSON.stringify(
     Object.entries((data ?? {}) as Record<string, unknown>)
       .filter(([, value]) => String(value).trim() !== '')
@@ -145,7 +145,8 @@ export async function nextClaimFields(
 ): Promise<NextClaimFields> {
   const data: Prisma.WarrantyClaimUpdateManyMutationInput = {};
   const dataChanged =
-    dto.data !== undefined && sorted(dto.data) !== sorted(current.claim_data);
+    dto.data !== undefined &&
+    sortedClaimData(dto.data) !== sortedClaimData(current.claim_data);
   // A submitted claim is locked anyway, so its values are not checked against today's setting.
   if (dataChanged && isWarrantyClaimContentEditable(current.status)) {
     const order = await tx.workshopOrder.findFirst({

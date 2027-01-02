@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Calculator, CheckCircle2, Download, Lock, Printer, Receipt, Send, Trash2, Upload, XCircle } from 'lucide-react'
+import { Calculator, CheckCircle2, Download, Lock, Printer, Receipt, RotateCcw, Send, Trash2, Undo2, Upload, XCircle } from 'lucide-react'
 
 import type { CostBearer, WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
 import { payerOptions } from '@/features/workshop/warranty-claims/claim-billing'
@@ -39,6 +39,10 @@ export type WarrantyClaimPageHandlers = {
   close?: () => void
   /** Opens the delete confirmation of a draft. */
   delete?: () => void
+  /** AUT-4234: opens the "file again" dialog of a rejected claim. */
+  refile?: () => void
+  /** AUT-4234: opens the confirmation that takes the decision back. */
+  revertDecision?: () => void
   /** Sets the claimed amount to the net total of the selected lines (autosaved like a typed amount). */
   useLinesTotal?: () => void
   /** AUT-4204: set who pays the claimed tasks after the decision. */
@@ -175,6 +179,22 @@ export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyCl
       icon: XCircle,
       handler: 'reject',
       isAvailable: canChangeTo('REJECTED'),
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimRefile,
+      kind: 'dialog',
+      label: t('registryActions.warrantyRefile'),
+      icon: RotateCcw,
+      handler: 'refile',
+      isAvailable: (claim) => claim.status === 'REJECTED',
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimRevertDecision,
+      kind: 'dialog',
+      label: t('registryActions.warrantyRevertDecision'),
+      icon: Undo2,
+      handler: 'revertDecision',
+      isAvailable: (claim) => claim.status === 'APPROVED' || claim.status === 'REJECTED',
     }),
     // Opens the close confirmation of the editor, from the page and from the palette.
     claimAction(t, {

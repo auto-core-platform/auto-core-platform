@@ -9,6 +9,7 @@ export const WORKSHOP_ORDER_HISTORY_FIELDS = [
   'serviceAdvisor',
   'reportedIssue',
   'handover',
+  'repairOrderWaiver',
 ] as const;
 
 export type WorkshopOrderHistoryField =

@@ -65,7 +65,7 @@ async function openDialog(page: Page, orders: unknown[], create: { status: numbe
   const detail = createMockWorkshopOrder({ id: 'order-0001', order_number: 'WO-2026-0001', status: 'INTAKE' })
   await mockJson(page, '/api/workshop/orders/order-0001', detail)
   await mockJson(page, '/api/workshop/orders/order-0001/**', [])
-  for (const sub of ['check-in', 'communications', 'estimates', 'mechanic-findings']) {
+  for (const sub of ['check-in', 'communications', 'estimates', 'mechanic-findings', 'warranty-claims']) {
     await mockJson(page, `/api/workshop/orders/order-0001/${sub}`, sub === 'check-in' ? null : [])
   }
   await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: [] })

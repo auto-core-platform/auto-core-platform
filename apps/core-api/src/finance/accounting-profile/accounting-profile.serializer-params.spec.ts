@@ -220,3 +220,39 @@ describe('AUT-2904: booking rows per line switch', () => {
     ).toThrow('serializerParams.bookingRowsPerLine must be a boolean');
   });
 });
+
+describe('accounting-profile serializer params (bad debt accounts, AUT-4237)', () => {
+  it('keeps one VAT correction account per rate and margin, without empty keys', () => {
+    const parsed = parseAccountingProfileSerializerParams({
+      badDebtTaxAccounts: { vat20: '3520', vat10: null, margin: '3530', x: '1' },
+    });
+
+    expect(serializeAccountingProfileSerializerParams(parsed)).toEqual({
+      badDebtTaxAccounts: { vat20: '3520', margin: '3530' },
+    });
+  });
+
+  it('replaces the stored accounts with a sent object and keeps them otherwise', () => {
+    const stored = { badDebtTaxAccounts: { vat19: '1776', vat7: '1771' } };
+
+    expect(mergeAccountingProfileSerializerParams(stored, {})).toEqual(stored);
+    expect(
+      mergeAccountingProfileSerializerParams(stored, {
+        badDebtTaxAccounts: { vat19: '1777', vat7: null },
+      }),
+    ).toEqual({ badDebtTaxAccounts: { vat19: '1777' } });
+    expect(
+      mergeAccountingProfileSerializerParams(stored, {
+        badDebtTaxAccounts: null,
+      }),
+    ).toEqual({});
+  });
+
+  it('refuses an account that is not a number', () => {
+    expect(() =>
+      parseAccountingProfileSerializerParams({
+        badDebtTaxAccounts: { vat13: 'abc' },
+      }),
+    ).toThrow('serializerParams.badDebtTaxAccounts.vat13');
+  });
+});

@@ -1,4 +1,9 @@
-import { CreditNoteStatus, PaymentStatus, Prisma } from '@prisma/client';
+import {
+  CreditNoteStatus,
+  InvoiceWriteOffReason,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 
 export type DecimalInput =
   Prisma.Decimal | string | number | { toFixed: (digits?: number) => string };
@@ -16,10 +21,26 @@ export type InvoiceBalancePayment = {
 
 /** AUT-2915: a rest written off (Skonto/Kleinbetrag) together with a payment; reversed ones do not count. */
 export type InvoiceBalanceWriteOff = {
-  payment_id?: string;
+  payment_id?: string | null;
+  reason?: InvoiceWriteOffReason;
   reversed_on?: Date | null;
   amount: DecimalInput;
 };
+
+/** AUT-4237: reasons of a bad-debt write-off, recorded by hand with evidence. */
+export const BAD_DEBT_REASONS = [
+  InvoiceWriteOffReason.INSOLVENCY,
+  InvoiceWriteOffReason.SETTLEMENT_OR_JUDGEMENT,
+  InvoiceWriteOffReason.OWN_WAIVER,
+] as const;
+
+export type BadDebtReason = (typeof BAD_DEBT_REASONS)[number];
+
+/** The bad debts and what later came in on them (negative rows); together the part still written off. */
+export const BAD_DEBT_LEDGER_REASONS: readonly InvoiceWriteOffReason[] = [
+  ...BAD_DEBT_REASONS,
+  InvoiceWriteOffReason.RECOVERY,
+];
 
 export type InvoiceBalanceInput = {
   total_gross: DecimalInput;
@@ -33,6 +54,8 @@ export type InvoiceBalance = {
   credited: Prisma.Decimal;
   paid: Prisma.Decimal;
   writtenOff: Prisma.Decimal;
+  /** AUT-4237: part of `writtenOff` that is still a bad debt; money for it may still come in. */
+  badDebt: Prisma.Decimal;
   pending: Prisma.Decimal;
   outstanding: Prisma.Decimal;
   signedBalance: Prisma.Decimal;
@@ -44,6 +67,7 @@ export type InvoiceBalanceSqlRow = {
   credited: DecimalInput;
   paid: DecimalInput;
   written_off?: DecimalInput;
+  bad_debt?: DecimalInput;
   pending: DecimalInput;
   outstanding: DecimalInput;
   signed_balance: DecimalInput;
@@ -73,12 +97,14 @@ function toMoneyDecimal(value: DecimalInput): Prisma.Decimal {
 function sumWriteOffs(
   invoice: InvoiceBalanceInput,
   excludePaymentId: string | undefined,
+  reasons?: readonly InvoiceWriteOffReason[],
 ): Prisma.Decimal {
   return (invoice.write_offs ?? [])
     .filter(
       (writeOff) =>
         !writeOff.reversed_on &&
-        !(excludePaymentId && writeOff.payment_id === excludePaymentId),
+        !(excludePaymentId && writeOff.payment_id === excludePaymentId) &&
+        (!reasons || (!!writeOff.reason && reasons.includes(writeOff.reason))),
     )
     .reduce(
       (sum, writeOff) => sum.plus(toMoneyDecimal(writeOff.amount)),
@@ -116,6 +142,11 @@ export function computeInvoiceBalance(
   pending = pending.toDecimalPlaces(2);
 
   const writtenOff = sumWriteOffs(invoice, options?.excludePaymentId);
+  const badDebt = sumWriteOffs(
+    invoice,
+    options?.excludePaymentId,
+    BAD_DEBT_LEDGER_REASONS,
+  );
 
   const signedBalance = gross
     .minus(credited)
@@ -129,6 +160,7 @@ export function computeInvoiceBalance(
     credited,
     paid,
     writtenOff,
+    badDebt,
     pending,
     outstanding,
     signedBalance,
@@ -171,7 +203,12 @@ export function invoiceBalanceSelect(tenantId: string) {
     },
     write_offs: {
       where: { tenant_id: tenantId, reversed_on: null },
-      select: { payment_id: true, amount: true, reversed_on: true },
+      select: {
+        payment_id: true,
+        reason: true,
+        amount: true,
+        reversed_on: true,
+      },
     },
   } satisfies Prisma.InvoiceSelect;
 }
@@ -188,6 +225,7 @@ export function invoiceBalanceSql(tenantId: string): Prisma.Sql {
       ROUND(COALESCE(cn.credited, 0), 2) AS credited,
       ROUND(COALESCE(p.paid, 0), 2) AS paid,
       ROUND(COALESCE(w.written_off, 0), 2) AS written_off,
+      ROUND(COALESCE(w.bad_debt, 0), 2) AS bad_debt,
       ROUND(COALESCE(p.pending, 0), 2) AS pending,
       GREATEST(
         0::numeric,
@@ -224,7 +262,12 @@ export function invoiceBalanceSql(tenantId: string): Prisma.Sql {
       GROUP BY invoice_id
     ) p ON p.invoice_id = i.id
     LEFT JOIN (
-      SELECT invoice_id, SUM(amount) AS written_off
+      SELECT
+        invoice_id,
+        SUM(amount) AS written_off,
+        SUM(amount) FILTER (
+          WHERE reason::text NOT IN ('SKONTO', 'SMALL_AMOUNT')
+        ) AS bad_debt
       FROM invoice_write_offs
       WHERE tenant_id = ${tenantId}
         AND reversed_on IS NULL
@@ -242,6 +285,7 @@ export function mapInvoiceBalanceSqlRow(
     credited: toMoneyDecimal(row.credited),
     paid: toMoneyDecimal(row.paid),
     writtenOff: toMoneyDecimal(row.written_off ?? 0),
+    badDebt: toMoneyDecimal(row.bad_debt ?? 0),
     pending: toMoneyDecimal(row.pending),
     outstanding: toMoneyDecimal(row.outstanding),
     signedBalance: toMoneyDecimal(row.signed_balance),
@@ -265,12 +309,14 @@ export const INVOICE_PAYMENT_STATES = [
   'PAID',
   'OVERPAID',
   'CREDITED',
+  'WRITTEN_OFF',
 ] as const;
 
 export type InvoicePaymentState = (typeof INVOICE_PAYMENT_STATES)[number];
 
 /**
- * Payment state derived from the balance, never stored (AUT-2660): OVERPAID when paid beyond gross minus
+ * Payment state derived from the balance, never stored (AUT-2660): WRITTEN_OFF when nothing is open because a bad
+ * debt was written off (AUT-4237), OVERPAID when paid beyond gross minus
  * credit notes, CREDITED when credit notes alone settle it, PAID when payments (with or without credit
  * notes) settle it, PARTIAL when something was paid or credited but a rest is open, else OPEN.
  */
@@ -279,6 +325,7 @@ export function derivePaymentState(
 ): InvoicePaymentState {
   if (balance.signedBalance.lt(0)) return 'OVERPAID';
   if (balance.signedBalance.isZero()) {
+    if (balance.badDebt.gt(0)) return 'WRITTEN_OFF';
     return balance.paid.isZero() && balance.credited.gt(0)
       ? 'CREDITED'
       : 'PAID';

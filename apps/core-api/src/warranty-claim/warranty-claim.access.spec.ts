@@ -28,6 +28,9 @@ jest.unstable_mockModule('../invoices/invoice-pdf-branding.helpers.js', () => ({
 const { WarrantyClaimPdfService } =
   await import('./warranty-claim-pdf.service.js');
 const { WarrantyClaimService } = await import('./warranty-claim.service.js');
+const { WarrantyClaimStore } = await import('./warranty-claim.store.js');
+const { WarrantyClaimDecisionService } =
+  await import('./warranty-claim-decision.service.js');
 const { WarrantyClaimDocumentService } =
   await import('./warranty-claim-document.service.js');
 
@@ -53,11 +56,15 @@ const technician = {
 } as unknown as TenantContextService;
 
 describe('warranty claim access for technicians', () => {
-  const service = new WarrantyClaimService(
+  const store = new WarrantyClaimStore(
     untouched<PrismaService>(),
     technician,
     untouched<SiteContextService>(),
     untouched<AuditService>(),
+  );
+  const service = new WarrantyClaimService(
+    untouched<PrismaService>(),
+    store,
     untouched<WarrantyClaimFieldsService>(),
     untouched<VehicleDocumentStorage>(),
   );
@@ -66,6 +73,11 @@ describe('warranty claim access for technicians', () => {
     technician,
     untouched<SiteContextService>(),
     untouched<AuditService>(),
+    untouched<VehicleDocumentStorage>(),
+  );
+  const decisions = new WarrantyClaimDecisionService(
+    untouched<PrismaService>(),
+    store,
     untouched<VehicleDocumentStorage>(),
   );
   const pdf = new WarrantyClaimPdfService(
@@ -84,6 +96,11 @@ describe('warranty claim access for technicians', () => {
     ['create', () => service.create('order-1', { type: 'GARANTIE' })],
     ['update', () => service.update('order-1', 'claim-1', {})],
     ['delete', () => service.delete('order-1', 'claim-1')],
+    ['file again', () => decisions.refile('order-1', 'claim-1', 'KULANZ')],
+    [
+      'take a decision back',
+      () => decisions.revertDecision('order-1', 'claim-1'),
+    ],
     ['document list', () => documents.list('order-1', 'claim-1')],
     [
       'document upload',

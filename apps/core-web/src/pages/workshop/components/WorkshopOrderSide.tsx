@@ -1,8 +1,9 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useId, useState, type ReactNode } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { WorkshopOrder } from '@/api/types'
+import { useFinanceSettings } from '@/api/useFinance'
 import { DocumentMoreMenu } from '@/components/document/DocumentMoreMenu'
 import { SideCardContent, SideCardHeader, SideDetails, SidePanel } from '@/components/document/SideCardHeader'
 import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
@@ -16,14 +17,17 @@ import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { supplyHeadline } from '@/features/part-supply/supply-headline'
 import { joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
+import { OrderWarrantyLink } from '@/features/workshop/warranty-claims/OrderWarrantyLink'
 import { nextStepText } from '@/features/workshop/next-step-text'
 import { countTaskParts } from '@/features/workshop/task-part-count'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import type { useWorkshopOrderActions } from '../hooks/useWorkshopOrderActions'
 import type { useWorkshopOrderSchedule } from '../hooks/useWorkshopOrderSchedule'
+import { hasOtherCostBearers } from './cost-bearer-view'
 import { OrderAdvisorSidePanels, OrderCommunicationPanel, OrderEstimatePanel } from './OrderAdvisorPanels'
 import { OrderInternalNotes } from './OrderInternalNotes'
 import { OrderIntakeHistory } from './OrderIntakeHistory'
@@ -36,7 +40,7 @@ import { OrderAppointmentField } from './OrderAppointmentField'
 import { OrderPayerApproval, useOrderPayerApproval } from './OrderPayerApproval'
 import { OrderStockTransfers } from './OrderStockTransfers'
 import { WorkshopNote } from './WorkshopNote'
-import { WorkshopOrderUndoNotesAction } from './WorkshopOrderUndoNotesAction'
+import { useNotesUndoRunner } from '../hooks/useNotesUndoRunner'
 
 /** How many parts are still open and when the last one comes; nothing once all of them are there. */
 export function PartsCard({ order }: { order: WorkshopOrder }) {
@@ -68,11 +72,12 @@ function PayerCard({ order }: { order: WorkshopOrder }) {
   const billTo = getOrderBillTo(order)
   const billToEntries = useOrderBillToEntry(order, startEditing)
   const approval = useOrderPayerApproval(order)
+  const split = useFinanceSettings().data?.split_invoicing_enabled === true && hasOtherCostBearers(order)
   if (!billTo && (isWorkshopOrderLockedStatus(order.status) || !order.customer_id)) return null
   return (
     <Card data-testid="order-payer-card">
       <SideCardHeader title={t('orderPage.side.payer')} compact>
-        {billTo ? null : <span className="min-w-0 flex-1 truncate text-sm">{t('orderPage.side.payerSelf')}</span>}
+        {billTo ? null : <span className="min-w-0 flex-1 truncate text-sm">{t(split ? 'orderPage.side.payerSplit' : 'orderPage.side.payerSelf')}</span>}
         <DocumentMoreMenu
           entries={[...billToEntries, ...approval.entries]}
           label={t('orderPage.side.payerChange')}
@@ -103,6 +108,9 @@ const NOTE_LABEL = { workshop: 'taskList.workshopNote', internal: 'taskList.inte
 function NotesCard({ order, isLocked, orderActions }: NotesProps) {
   const { t } = useTranslation('workshop')
   const [added, setAdded] = useState<NoteKind | null>(null)
+  const [open, setOpen] = useState(true)
+  const contentId = useId()
+  useNotesUndoRunner(orderActions.runNotesUndo)
   const written = { workshop: Boolean(order.workshop_note), internal: Boolean(order.notes) }
   const shows = (kind: NoteKind) => written[kind] || added === kind
   const missing = (['workshop', 'internal'] as const).filter((kind) => !isLocked && !shows(kind))
@@ -112,7 +120,6 @@ function NotesCard({ order, isLocked, orderActions }: NotesProps) {
     <Card data-testid="order-notes-card">
       <SideCardHeader title={t('orderPage.side.notes')} compact>
         <div className="flex items-center gap-1">
-          <WorkshopOrderUndoNotesAction order={order} runNotesUndo={orderActions.runNotesUndo} />
           <DocumentMoreMenu
             entries={missing.map((kind) => ({
               id: `note-${kind}`,
@@ -120,15 +127,33 @@ function NotesCard({ order, isLocked, orderActions }: NotesProps) {
               icon: undefined,
               disabled: false,
               danger: false,
-              run: () => setAdded(kind),
+              run: () => {
+                setAdded(kind)
+                setOpen(true)
+              },
             }))}
             label={t('orderPage.side.addNote')}
             triggerClassName="size-8 shrink-0 pointer-coarse:size-11"
             trigger={<Plus aria-hidden="true" />}
           />
+          {empty ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0 pointer-coarse:size-11"
+              aria-label={t('orderPage.side.notes')}
+              aria-expanded={open}
+              aria-controls={contentId}
+              data-action-exempt="ui-state"
+              onClick={() => setOpen((value) => !value)}
+            >
+              <ChevronRight className={cn('size-4 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </SideCardHeader>
-      <SideCardContent compact empty={empty} className="space-y-3 text-sm">
+      <SideCardContent id={contentId} compact empty={empty || !open} className="space-y-3 text-sm">
         {shows('workshop') ? (
           <WorkshopNote order={order} isLocked={isLocked} startEditing={added === 'workshop'} onSave={(value, known) => void orderActions.saveWorkshopNote(value, known)} />
         ) : null}
@@ -229,7 +254,6 @@ export function WorkshopOrderSide({
   /** Issued invoices with "Nachberechnen". */
   billing: ReactNode
 }) {
-  const { t } = useTranslation('workshop')
   return (
     <>
       <VehicleIncompleteNotice vehicle={order.vehicle} />
@@ -261,13 +285,7 @@ export function WorkshopOrderSide({
         {discount}
         <OrderCommunicationPanel order={order} />
         <MoreDetails order={order} schedule={schedule} />
-        <Link
-          to={`/workshop/orders/${order.id}/garantie-kulanz`}
-          className="flex min-h-11 items-center justify-between rounded-xl border bg-card px-4 text-sm font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          {t('orderPage.warranty')}
-          <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-        </Link>
+        <OrderWarrantyLink orderId={order.id} />
       </SidePanel>
     </>
   )

@@ -282,6 +282,13 @@ function parseJestOrVitestResults(suiteName, testResults) {
   return { failedTests, failedSuites, passedCount }
 }
 
+/** First line of the error when Playwright could not start the browser: then the test never ran and proves nothing. */
+function browserLaunchError(testEntry) {
+  const last = testEntry.results?.at(-1)
+  const launchError = (last?.errors ?? []).find((error) => /^(?:Error: )?browserType\.launch\w*: /.test(error.message ?? ''))
+  return launchError?.message.split('\n')[0] ?? null
+}
+
 function isPlaywrightTestFailed(testEntry) {
   if (testEntry.status === 'unexpected') {
     return true
@@ -303,7 +310,10 @@ function collectPlaywrightSuite(suiteName, suite, parents, out) {
     const specTitle = [...nextParents, spec.title].filter(Boolean).join(' > ') || 'unnamed spec'
     const file = spec.file ?? suite.file ?? 'unknown'
     for (const testEntry of spec.tests ?? []) {
-      if (isPlaywrightTestFailed(testEntry)) {
+      const launchError = browserLaunchError(testEntry)
+      if (launchError) {
+        out.launchErrors.push(launchError)
+      } else if (isPlaywrightTestFailed(testEntry)) {
         out.failedTests.push({ suite: suiteName, file, name: specTitle })
       } else if (isPlaywrightTestPassed(testEntry)) {
         out.passedCount += 1
@@ -327,7 +337,7 @@ export function parseRunnerJsonReport(suiteName, rawJson) {
     return parseJestOrVitestResults(suiteName, data.testResults)
   }
   if (Array.isArray(data.suites)) {
-    const out = { failedTests: [], failedSuites: [], passedCount: 0 }
+    const out = { failedTests: [], failedSuites: [], passedCount: 0, launchErrors: [] }
     for (const rootSuite of data.suites) {
       collectPlaywrightSuite(suiteName, rootSuite, [], out)
     }
@@ -342,6 +352,13 @@ function readSingleSuiteRun(run) {
   }
   try {
     const parsed = parseRunnerJsonReport(run.suite, readFileSync(run.reportPath, 'utf8'))
+    const launchErrors = parsed.launchErrors ?? []
+    if (launchErrors.length > 0) {
+      return {
+        parsed,
+        error: `${run.suite}: the browser did not start for ${launchErrors.length} test(s): ${launchErrors[0]}`,
+      }
+    }
     const emptyFailure =
       run.exitCode !== 0 && parsed.failedTests.length === 0 && parsed.failedSuites.length === 0
     return {

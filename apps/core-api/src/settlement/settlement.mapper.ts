@@ -285,6 +285,9 @@ export function mapPaymentHistoryItem(
     reversalReason:
       manual || row.bank_transaction_id === null ? row.reversal_reason : null,
     ...(reversedByName ? { reversedByName } : {}),
-    ...(row.write_off ? { writeOff: mapWriteOff(row.write_off, invoice) } : {}),
+    // AUT-4237: money on a written-off receivable is listed with the bad debts, it is no write-off.
+    ...(row.write_off && row.write_off.reason !== 'RECOVERY'
+      ? { writeOff: mapWriteOff(row.write_off, invoice) }
+      : {}),
   };
 }

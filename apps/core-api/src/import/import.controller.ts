@@ -113,7 +113,8 @@ export class ImportController {
         },
         options: {
           type: 'string',
-          description: 'JSON import options',
+          description:
+            'JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest.',
         },
       },
     },

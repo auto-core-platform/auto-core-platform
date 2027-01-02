@@ -34,6 +34,8 @@ npm run dev                # Start dev server
 npm run build              # Production build
 ```
 
+Since Vite 8.4 a second `npm run dev` in the same checkout is refused ("Found another Vite dev process for this project").
+
 ## Local UI test mode (one command)
 `npm run ui-audit:up` starts Postgres, a seeded database, core-api and Vite with a signed test login (no Firebase). `npm run ui-audit:down` stops it. Switch the user with `--role admin|tech|<email>`. Details: [ui-audit runbook](internal/05-Runbooks/ui-audit-local-mode.md).
 

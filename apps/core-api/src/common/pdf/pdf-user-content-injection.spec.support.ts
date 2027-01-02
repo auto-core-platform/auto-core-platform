@@ -205,12 +205,15 @@ export function buildWarrantyClaimInjectionDocument(): TypstDocument {
       externalReference: PDF_XML_INJECTION_PAYLOAD,
       decisionDate: null,
       decisionNote: PDF_SCRIPT_INJECTION_PAYLOAD,
+      submitByDate: null,
+      followUpDate: null,
       decisionOutcome: null,
       submittedAt: null,
       closedAt: null,
       createdAt: '2026-11-11T12:00:00.000Z',
       updatedAt: '2026-11-11T12:00:00.000Z',
       pdfGenerationError: null,
+      refiledFromClaimId: null,
       lines: [
         {
           id: 'line-1',

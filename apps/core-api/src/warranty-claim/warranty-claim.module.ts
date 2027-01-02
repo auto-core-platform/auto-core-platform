@@ -14,15 +14,20 @@ import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.sto
 import { WarrantyClaimDocumentController } from './warranty-claim-document.controller.js';
 import { WarrantyClaimDocumentService } from './warranty-claim-document.service.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
+import { WarrantyClaimOverviewController } from './warranty-claim-overview.controller.js';
+import { WarrantyClaimOverviewService } from './warranty-claim-overview.service.js';
 import { WarrantyClaimPdfRenderer } from './warranty-claim-pdf.renderer.js';
 import { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
 import { WarrantyClaimService } from './warranty-claim.service.js';
 import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service.js';
+import { WarrantyClaimStore } from './warranty-claim.store.js';
+import { WarrantyClaimDecisionService } from './warranty-claim-decision.service.js';
 
 @Module({
   imports: [PrismaModule, AuditModule, CommonModule, DocumentBrandingModule],
   controllers: [
     WarrantyClaimController,
+    WarrantyClaimOverviewController,
     WarrantyClaimDocumentController,
     WarrantyApprovalController,
     WarrantyFieldsController,
@@ -30,10 +35,13 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
   providers: [
     CustomerCreateIdempotencyService,
     WarrantyApprovalService,
+    WarrantyClaimStore,
     WarrantyClaimService,
+    WarrantyClaimDecisionService,
     WarrantyClaimDocumentService,
     VehicleDocumentStorage,
     WarrantyClaimSiteListService,
+    WarrantyClaimOverviewService,
     WarrantyClaimPdfService,
     WarrantyClaimPdfRenderer,
     WarrantyClaimFieldsService,

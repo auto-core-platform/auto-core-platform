@@ -145,6 +145,23 @@ describe('Production image version pins (AUT-167)', () => {
     expect(tags[0]).toBe(readPlaywrightVersionFromLockfile());
   });
 
+  it.each(['ui-visual.yaml', 'bug-regression-at-base.yaml'])(
+    'pins the Playwright container of %s to the lockfile version (AUT-4957)',
+    (file) => {
+      const workflow = fs.readFileSync(
+        path.join(REPO_ROOT, '.github', 'workflows', file),
+        'utf8',
+      );
+      const tags = [
+        ...workflow.matchAll(
+          /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-resolute\s*$/gm,
+        ),
+      ].map((match) => match[1]);
+
+      expect(tags).toEqual([readPlaywrightVersionFromLockfile()]);
+    },
+  );
+
   it('copies repo-root locales into the builder stage after npm ci', () => {
     const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');
     const { builder: builderStage } = splitDockerStages(dockerfile);

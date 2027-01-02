@@ -886,6 +886,23 @@ test.describe('Legal entities seller settings', () => {
       }
     }
 
+    test('WHEN the repair order section is opened on a phone THEN requirement and terms are shown', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await mockEntities(page);
+      await page.route(/\/api\/workshop\/repair-order-terms/, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ current: null }) }),
+      );
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/repair-order');
+
+      const section = page.getByRole('region', { name: DE_SETTINGS.legalEntities.repairOrder.title });
+      await expect(section.getByLabel(DE_SETTINGS.legalEntities.repairOrder.bodyDe)).toBeVisible();
+      await section.scrollIntoViewIfNeeded();
+      await testInfo.attach('legal-entity-repair-order-settings-de-375', {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      });
+    });
+
     test('WHEN the page opens without an id THEN the first entity and Rechnungsdaten are in the URL and survive a reload', async ({
       page,
     }, testInfo) => {

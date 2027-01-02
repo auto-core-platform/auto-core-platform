@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import type { WorkshopTask } from '@/api/types'
+import { useFinanceSettings } from '@/api/useFinance'
 import { useUpdateWorkshopTask } from '@/api/workshop'
 import { Checkbox } from '@/components/ui/checkbox'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
@@ -20,6 +21,7 @@ export function TaskMandatoryControl({ workshopOrderId, task, readOnly }: TaskMa
   const { t } = useTranslation('workshop')
   const updateTask = useUpdateWorkshopTask()
   const access = useActionAccess()
+  const split = useFinanceSettings().data?.split_invoicing_enabled === true
 
   if (task.customer_declined_at) {
     return (
@@ -28,7 +30,9 @@ export function TaskMandatoryControl({ workshopOrderId, task, readOnly }: TaskMa
       </p>
     )
   }
-  if (!canManageWorkshopTasks(access)) return null
+  // Nothing left to decline: the work is done, or somebody else than the customer pays it.
+  const othersPay = split && (task.cost_bearer ?? 'CUSTOMER') !== 'CUSTOMER'
+  if (!canManageWorkshopTasks(access) || task.status === 'DONE' || othersPay) return null
 
   const change = async (isMandatory: boolean) => {
     try {

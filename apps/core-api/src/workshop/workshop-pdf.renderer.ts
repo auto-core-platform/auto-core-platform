@@ -13,6 +13,10 @@ import {
   type WorkshopDocumentOptions,
 } from './workshop-pdf.document.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
+import {
+  buildRepairOrderDocument,
+  type RepairOrderDocumentInput,
+} from './workshop-repair-order.document.js';
 
 @Injectable()
 export class WorkshopPdfRenderer {
@@ -37,6 +41,12 @@ export class WorkshopPdfRenderer {
     assertFrozenLogo(input);
     const document = await buildWorkshopCheckInProtocolDocument(input);
     return this.print(input.tenantId, document);
+  }
+
+  /** The repair order, signed or as the sheet to sign (AUT-4909). */
+  async renderRepairOrder(input: RepairOrderDocumentInput): Promise<Buffer> {
+    assertFrozenLogo(input);
+    return this.print(input.tenantId, buildRepairOrderDocument(input));
   }
 
   private print(tenantId: string, document: TypstDocument): Promise<Buffer> {

@@ -26,6 +26,7 @@ import {
 import { dateToDay, dayToDate } from './vehicle-party-date.util.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { isDealerStock } from '../vehicle-stock/vehicle-in-stock.js';
+import { applyOwnerChange } from './vehicle-owner-change.js';
 
 /**
  * Every write here runs inside the caller's transaction and starts with a row lock on the
@@ -39,6 +40,8 @@ export type PartyWriteContext = {
   leavingStock?: boolean;
   /** Migration cutover day. Only the importer sets it. */
   cutover?: string;
+  /** AUT-4283: custom field keys written in the same save; a change of owner keeps them. */
+  keepCustomFieldKeys?: readonly string[];
 };
 
 export function partyWriteContext(tenantId: string): PartyWriteContext {
@@ -154,6 +157,41 @@ async function createPartyRow(
   }
 }
 
+/** The main contact as stored; read under the vehicle lock and before the first write. */
+async function loadMainContact(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  vehicleId: string,
+): Promise<string | null> {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: vehicleId, tenant_id: tenantId },
+    select: { customer_id: true },
+  });
+  return vehicle?.customer_id ?? null;
+}
+
+/** An OWNER row that is active today became the main contact; that can replace an older one. */
+async function applyOwnerRowChange(
+  tx: Prisma.TransactionClient,
+  ctx: PartyWriteContext,
+  party: VehicleParty,
+  previousCustomerId: string | null,
+): Promise<void> {
+  if (
+    party.role !== VehiclePartyRole.OWNER ||
+    !isActiveOn(toPartyInterval(party), ctx.today)
+  ) {
+    return;
+  }
+  await applyOwnerChange(tx, {
+    tenantId: ctx.tenantId,
+    vehicleId: party.vehicle_id,
+    previousCustomerId,
+    nextCustomerId: party.customer_id,
+    keepKeys: ctx.keepCustomFieldKeys,
+  });
+}
+
 /** Overlap check, insert and main-contact sync. The vehicle row is already locked. */
 async function insertLockedParty(
   tx: Prisma.TransactionClient,
@@ -192,7 +230,13 @@ export async function addPartyInTx(
   }
   await lockVehicleForPartyWrite(tx, ctx.tenantId, vehicleId);
   await assertCustomerInTenant(tx, ctx.tenantId, input.customer_id);
-  return insertLockedParty(tx, ctx, vehicleId, input);
+  const previous =
+    input.role === VehiclePartyRole.OWNER
+      ? await loadMainContact(tx, ctx.tenantId, vehicleId)
+      : null;
+  const created = await insertLockedParty(tx, ctx, vehicleId, input);
+  await applyOwnerRowChange(tx, ctx, created, previous);
+  return created;
 }
 
 /**
@@ -499,6 +543,8 @@ export async function setOwnerInTx(
   if (customerId !== null) {
     await assertCustomerInTenant(tx, ctx.tenantId, customerId);
   }
+  // Decided once, here: the hand-over below writes the contact more than once.
+  const previousCustomerId = await loadMainContact(tx, ctx.tenantId, vehicleId);
   const timeline = await loadTimeline(tx, ctx.tenantId, vehicleId);
   const activeInterval = selectActiveOwner(
     timeline.map(toPartyInterval),
@@ -553,6 +599,13 @@ export async function setOwnerInTx(
     where: { id: vehicleId, tenant_id: ctx.tenantId },
     data: { customer_id: customerId },
   });
+  await applyOwnerChange(tx, {
+    tenantId: ctx.tenantId,
+    vehicleId,
+    previousCustomerId,
+    nextCustomerId: customerId,
+    keepKeys: ctx.keepCustomFieldKeys,
+  });
 }
 
 export type PartyBoundsUpdate = {
@@ -590,6 +643,10 @@ export async function updatePartyBoundsInTx(
   if (findPartyConflict(timeline.map(toPartyInterval), next)) {
     throw overlapException(next);
   }
+  const previous =
+    party.role === VehiclePartyRole.OWNER
+      ? await loadMainContact(tx, ctx.tenantId, vehicleId)
+      : null;
   const updated = await tx.vehicleParty.update({
     where: { tenant_id_id: { tenant_id: ctx.tenantId, id: party.id } },
     data: {
@@ -604,5 +661,6 @@ export async function updatePartyBoundsInTx(
       data: { customer_id: party.customer_id },
     });
   }
+  await applyOwnerRowChange(tx, ctx, updated, previous);
   return updated;
 }

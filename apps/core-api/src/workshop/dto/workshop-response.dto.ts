@@ -137,6 +137,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   order_number!: string;
 
+  @ApiProperty({
+    type: Object,
+    additionalProperties: true,
+    required: false,
+    description:
+      'AUT-4283: values of the active custom fields; absent while custom fields are off and in lists.',
+  })
+  custom_fields?: Record<string, string | number | boolean>;
+
   @ApiProperty({ enum: WorkshopOrderStatus })
   status!: WorkshopOrderStatus;
 

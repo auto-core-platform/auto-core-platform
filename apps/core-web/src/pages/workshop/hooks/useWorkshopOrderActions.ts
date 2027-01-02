@@ -47,7 +47,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     save: async (field, { text: value, known }) => {
       try {
         const updated = await updateOrder.mutateAsync({ id: order.id, [field]: value, [EXPECTED_KEYS[field]]: known })
-        return { updated, previousNotes: known || null }
+        return { updated, previousNotes: known || null, text: value }
       } catch (error) {
         if (await capture(error, { field, base: known, mine: value })) return null
         throw error
@@ -58,7 +58,11 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     // Undo needs the committed version, so its toast follows the confirmed save, never the optimistic display.
     onSaved: (result, field) => {
       if (!result) return
-      const { updated, previousNotes } = result as { updated: WorkshopOrder; previousNotes: string | null }
+      const { updated, previousNotes, text } = result as { updated: WorkshopOrder; previousNotes: string | null; text: string }
+      if (field === 'workshopNote') {
+        const undo = () => void saveField('workshopNote', { text: previousNotes ?? '', known: text })
+        return void toastSuccessWithUndo(t(SAVED_TOAST_KEYS[field]), t('orderDetail.undoNotes.action'), undo)
+      }
       if (field !== 'notes') return void toast.success(t(SAVED_TOAST_KEYS[field]))
       if (!canUndoWorkshopOrderNotes(access) || !updated.updatedAt) {
         return void toast.success(t('orderDetail.toast.notesSaved'))

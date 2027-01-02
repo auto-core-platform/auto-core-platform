@@ -98,6 +98,10 @@ async function mockShell(page: Page) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill(json(createMockListResponse([]))))
+  // Cmd+K also asks the server, a moment after the last key; no hits.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+  )
 }
 
 /** `GET /api/vendors` as the server answers it: `requiredBrandIds` (all of them), name search and one page (AUT-2782). */
@@ -580,7 +584,10 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.goto(MAKE_VIEW)
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+k')
+    // The action shows before the palette asks the server; wait for both, so that every run covers the finished search.
+    const searched = page.waitForResponse('**/api/search/stream')
     await page.getByPlaceholder(PALETTE_PLACEHOLDER).fill('reservieren')
+    await searched
     await expect(page.getByRole('option', { name: /Reservieren/ }).first()).toBeVisible()
     await testInfo.attach('shortages-cmdk-reserve-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

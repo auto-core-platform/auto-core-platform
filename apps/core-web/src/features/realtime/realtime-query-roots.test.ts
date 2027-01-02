@@ -10,12 +10,14 @@ import { loanerKeys } from '@/api/loaner-vehicles'
 import { locationKeys } from '@/api/locations'
 import { bankReconciliationKeys } from '@/api/useBankReconciliation'
 import { receivablesKeys } from '@/api/receivables'
+import { dunningKeys } from '@/api/dunning'
 import { financeKeys } from '@/api/useFinance'
 import { legacyOpenItemKeys } from '@/api/useLegacyOpenItems'
 import {
   BANK_RECONCILIATION_ROOT,
   BAY_ROOT,
   CREDIT_NOTES_ROOT,
+  DUNNING_ROOT,
   INVOICES_ROOT,
   SITE_ROOT,
   EMPLOYEE_ROOT,
@@ -44,6 +46,7 @@ describe('realtime query roots', () => {
       CREDIT_NOTES_ROOT,
       INVOICES_ROOT,
       SALES_ORDERS_ROOT,
+      DUNNING_ROOT,
     ]).toEqual([
       employeeKeys.all,
       loanerKeys.all,
@@ -58,6 +61,7 @@ describe('realtime query roots', () => {
       creditNoteKeys.all,
       invoiceKeys.all,
       salesOrderKeys.all,
+      dunningKeys.all,
     ])
   })
 })

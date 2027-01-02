@@ -67,6 +67,13 @@ describe('global search navigation targets', () => {
     await changeUiLanguage('de')
   })
 
+  it.each(['Garantie', 'Kulanz'])('finds the warranty claim list under %s, but not for mechanics (AUT-4231)', (word) => {
+    const found = (role: Role) => filterQuickActionSections([getNavigationSection(context(role))], word).flatMap(hrefs)
+
+    expect(found('SALES')).toContain('/workshop/warranty-claims')
+    expect(found('TECH')).not.toContain('/workshop/warranty-claims')
+  })
+
   it.each(['Stichtag', 'Bestandswert', 'Jahresabschluss'])('finds the stock value report by the word %s (AUT-3146)', (word) => {
     const found = filterQuickActionSections([getNavigationSection(context('ACCOUNTING'))], word).flatMap(hrefs)
 

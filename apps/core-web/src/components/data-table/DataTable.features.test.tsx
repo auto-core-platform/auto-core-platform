@@ -26,6 +26,7 @@ import {
   scrollTo,
   seedLoadedPages,
   settleVirtualizerTimers,
+  trackScrollEndTimers,
   type PageRequest,
 } from './data-table-infinite-test-utils'
 import deCommon from '../../../../../locales/de/common.json'
@@ -487,6 +488,22 @@ describe('DataTable infinite mode (AUT-889)', () => {
     scrollTo(4300)
     await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1))
     expect(fetchPage).toHaveBeenCalledWith({ page: 1, filter: '' })
+  })
+
+  // The table scrolls in its own box, the phone list with the window: both must drop the library's scroll-end timer.
+  it('WHEN the table unmounts right after a scroll THEN no scroll-end timer is left', () => {
+    const timers = trackScrollEndTimers()
+    try {
+      const client = createListClient()
+      seedLoadedPages(client, 1)
+      const { unmount } = render(<InfiniteListHarness client={client} fetchPage={neverResolves()} />)
+      scrollTo(3000)
+      expect(timers.pending.size).toBeGreaterThan(0)
+      unmount()
+      expect(timers.pending.size).toBe(0)
+    } finally {
+      timers.restore()
+    }
   })
 
   // Pilot check "Requests": a short first page leaves a viewport without a scrollbar, so no scroll event would ever load more.

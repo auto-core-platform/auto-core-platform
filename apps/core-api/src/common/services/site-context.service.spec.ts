@@ -189,4 +189,15 @@ describe('SiteContextService', () => {
       ).rejects.toMatchObject({ status: 422 });
     });
   });
+
+  it('refuses with 403 an active site outside the permitted ones (AUT-4917)', async () => {
+    const { service, findFirst, tenantContext } = createContext();
+    findFirst.mockResolvedValue({ active_site_id: SITE_ID });
+
+    await runWithAuthenticatedUser(tenantContext, SITE_ID, async () => {
+      TenantContextStorage.setPermittedSiteIds(new Set(['site-2']));
+      await expect(service.findSiteId()).resolves.toBeNull();
+      await expect(service.getSiteId()).rejects.toMatchObject({ status: 403 });
+    });
+  });
 });

@@ -52,6 +52,10 @@ export function buildLegalEntityProfileUpdateData(
     data.print_service_advisor = dto.printServiceAdvisor;
   }
 
+  if (dto.repairOrderRequirement !== undefined) {
+    data.repair_order_requirement = dto.repairOrderRequirement;
+  }
+
   if (dto.loanerDriverRetentionMonths !== undefined) {
     data.loaner_driver_retention_months = dto.loanerDriverRetentionMonths;
   }

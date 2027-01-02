@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BankTransactionStatus, InvoiceWriteOffReason } from '@prisma/client';
+import { BankTransactionStatus } from '@prisma/client';
 import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -8,7 +8,6 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
-  IsEnum,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -27,6 +26,10 @@ import {
   type ValidationArguments,
   type ValidatorConstraintInterface,
 } from 'class-validator';
+import {
+  BANK_WRITE_OFF_REASONS,
+  type BankWriteOffReason,
+} from '../finance/write-off/write-off-limits.js';
 import { BANK_MATCH_QUALITIES } from './bank-match-overview.js';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
 import { VENDOR_CREDIT_NOTE_MAX_AMOUNT } from '../purchase/vendor-credit-note.helpers.js';
@@ -47,13 +50,13 @@ class ConfirmBankAllocationDto {
   amount!: string;
 
   @ApiPropertyOptional({
-    enum: InvoiceWriteOffReason,
+    enum: BANK_WRITE_OFF_REASONS,
     description:
       'Write off the rest of this invoice (AUT-2915). Omitted: the rest stays open.',
   })
   @IsOptional()
-  @IsEnum(InvoiceWriteOffReason)
-  writeOff?: InvoiceWriteOffReason;
+  @IsIn(BANK_WRITE_OFF_REASONS)
+  writeOff?: BankWriteOffReason;
 }
 
 const BANK_VERSION_MISMATCH = 'BANK_VERSION_MISMATCH';
@@ -129,13 +132,13 @@ export class ConfirmBankTransactionDto extends BankTransactionVersionDto {
   invoiceId?: string;
 
   @ApiPropertyOptional({
-    enum: InvoiceWriteOffReason,
+    enum: BANK_WRITE_OFF_REASONS,
     description:
       'With invoiceId: write off the rest after this allocation (AUT-2915). Omitted: the rest stays open.',
   })
   @IsOptional()
-  @IsEnum(InvoiceWriteOffReason)
-  writeOff?: InvoiceWriteOffReason;
+  @IsIn(BANK_WRITE_OFF_REASONS)
+  writeOff?: BankWriteOffReason;
 
   @ApiPropertyOptional({
     type: [ConfirmBankAllocationDto],
@@ -484,6 +487,7 @@ class BankSuggestionDto extends BankInvoiceHitDto {
 export const REFERENCED_INVOICE_REASONS = [
   'PAID',
   'CREDITED',
+  'WRITTEN_OFF',
   'CANCELLED',
   'OTHER_ENTITY',
   'FOREIGN_CURRENCY',

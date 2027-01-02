@@ -68,6 +68,8 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'LaborPackageVersion',
   'LaborPriceGroup',
   'PartsGroup',
+  'TenantRole',
+  'TenantMemberRoleAssignment',
   'PartsPriceList',
   'PartsPriceGroup',
   'PartsPriceRule',

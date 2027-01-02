@@ -37,7 +37,7 @@ import {
   replaceMemberSites,
 } from './tenant-member.sites.js';
 import { assertSiteRemovalAllowed } from '../site/site-removal.guard.js';
-import { mapTenantMember } from './tenant-member.mapper.js';
+import { assignedRolesOf, mapTenantMember } from './tenant-member.mapper.js';
 import {
   invitationRoleLabel,
   TenantInvitationService,
@@ -73,11 +73,16 @@ import {
 import type { Prisma } from '@prisma/client';
 import type { AuditActorContext } from '../prisma/prisma-audit.extension.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
+import {
+  readMemberRoles,
+  recordMemberRolesAudit,
+} from '../tenant-role/member-roles.read.js';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
 import { syncMemberShadowFromLegacy } from '../permissions/shadow-roles.js';
 import {
   MEMBER_ROLE_SELECT,
   memberRoleWhere,
+  heldRolesOf,
   primaryRoleOf,
   type MemberRoleState,
 } from '../permissions/member-roles.js';
@@ -130,6 +135,27 @@ async function readMembershipOrThrow(
   return membership;
 }
 
+function replacesRoles(dto: UpdateTenantMemberDto): boolean {
+  return dto.role !== undefined && dto.replaceRoles === true;
+}
+
+/** A grant also counts for a system role held for single sites only, as in the role-set save (AUT-871). */
+async function grantingRoles(
+  tx: SystemPrismaTransactionClient,
+  tenantId: string,
+  membership: MemberRoleState & { id: string },
+  dto: UpdateTenantMemberDto,
+): Promise<LegacyRole[]> {
+  const held = heldRolesOf(membership);
+  const grants = dto.canCollectPayment ?? dto.canApproveDunning;
+  if (grants === undefined) return held;
+  const { assignments } = await readMemberRoles(tx, tenantId, membership.id);
+  return [
+    ...held,
+    ...assignments.flatMap((a) => (a.systemKey ? [a.systemKey] : [])),
+  ] as LegacyRole[];
+}
+
 interface MembershipChange {
   securitySensitive: boolean;
   deactivated: boolean;
@@ -157,7 +183,16 @@ export class TenantMemberService {
     const [memberships, total] = await Promise.all([
       this.systemPrisma.tenantMember.findMany({
         where,
-        include: { user: true },
+        include: {
+          user: true,
+          roleAssignments: {
+            where: { tenant_id: tenantId },
+            orderBy: [{ role: { name: 'asc' } }, { role_id: 'asc' }],
+            select: {
+              role: { select: { id: true, name: true, system_key: true } },
+            },
+          },
+        },
         orderBy: withIdTieBreak([{ createdAt: 'asc' }]),
         skip,
         take: limit,
@@ -171,12 +206,13 @@ export class TenantMemberService {
     );
 
     return {
-      data: memberships.map((membership) =>
-        mapTenantMember(
+      data: memberships.map((membership) => ({
+        ...mapTenantMember(
           membership,
           statuses.get(membership.user.firebaseUid ?? '') ?? null,
         ),
-      ),
+        assignedRoles: assignedRolesOf(membership.roleAssignments),
+      })),
       meta: buildTenantMemberListMeta(total, page, limit),
     };
   }
@@ -545,14 +581,31 @@ export class TenantMemberService {
       tx,
       tenantId,
       existingMembership,
-      { role: dto.role, isActive: dto.isActive },
+      {
+        role: dto.role,
+        isActive: dto.isActive,
+        replacesRoles: replacesRoles(dto),
+      },
       caller,
     );
     // The role the member holds by flags and assignments, not the stored column (AUT-869).
     const currentRole = primaryRoleOf(existingMembership);
+    // Without a new role the assignments stay: they may hold custom and further system roles (AUT-870).
+    // A member without a system role is shown with the stored role: sending that back is no change either.
+    const keepRoles =
+      dto.role === undefined ||
+      (!replacesRoles(dto) &&
+        dto.role === (currentRole ?? existingMembership.role));
+    const rolesBefore = keepRoles
+      ? undefined
+      : await readMemberRoles(tx, tenantId, id);
     const row = await tx.tenantMember.update({
       where: { id, tenant_id: tenantId },
-      data: buildMembershipUpdateData(dto, currentRole ?? 'TECH'),
+      data: buildMembershipUpdateData(
+        dto,
+        currentRole ?? 'TECH',
+        await grantingRoles(tx, tenantId, existingMembership, dto),
+      ),
       include: { user: true },
     });
     await advanceScopeEpoch(tx, {
@@ -564,7 +617,16 @@ export class TenantMemberService {
       tenantId,
       userId: row.user_id,
       activationChanged: row.is_active !== existingMembership.is_active,
+      keepRoles,
     });
+    if (rolesBefore) {
+      await recordMemberRolesAudit(
+        tx,
+        actor.user,
+        rolesBefore,
+        await readMemberRoles(tx, tenantId, id),
+      );
+    }
     const updatedMembership = await tx.tenantMember.findFirstOrThrow({
       where: { id: row.id, tenant_id: tenantId },
       include: { user: true },
@@ -579,7 +641,8 @@ export class TenantMemberService {
     return {
       existingMembership,
       updatedMembership,
-      securitySensitive: isSecuritySensitiveChange(currentRole, dto),
+      securitySensitive:
+        replacesRoles(dto) || isSecuritySensitiveChange(currentRole, dto),
       deactivated: dto.isActive === false,
     };
   }
@@ -772,7 +835,8 @@ export class TenantMemberService {
     return getFirebaseAdminAuth();
   }
 
-  private async syncUserClaims(userId: string): Promise<void> {
+  /** Also called after a role-set change (`tenant-role`). */
+  async syncUserClaims(userId: string): Promise<void> {
     const user = await this.systemPrisma.user.findFirst({
       where: { id: userId },
       include: {

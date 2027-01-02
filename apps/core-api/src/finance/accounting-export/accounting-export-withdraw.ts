@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { AuditActorType, AuditLogAction, type Prisma } from '@prisma/client';
+import { BAD_DEBT_REASONS } from '../receivables/invoice-balance.js';
 import type { TenantContextService } from '../../common/services/tenant-context.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { lockFinanceSettings } from '../fiscal-lock.helpers.js';
@@ -75,6 +76,24 @@ function correctionLookups(
         select: { original_invoice_id: true },
       })
       .then((rows) => rows.map((row) => row.original_invoice_id)),
+    // AUT-4237: money received on a written-off receivable corrects the write-offs of its invoice.
+    tx.invoiceWriteOff
+      .findMany({
+        where: {
+          tenant_id: tenantId,
+          reason: { in: [...BAD_DEBT_REASONS] },
+          invoice: {
+            write_offs: {
+              some: {
+                id: { in: idsOf(later, 'WRITE_OFF') },
+                reason: 'RECOVERY',
+              },
+            },
+          },
+        },
+        select: { id: true },
+      })
+      .then((rows) => rows.map((row) => row.id)),
     tx.vendorCreditNote
       .findMany({
         where: where(idsOf(later, 'VENDOR_CREDIT_NOTE')),

@@ -191,6 +191,34 @@ const TEST_DRIVE_PROTOCOL = {
 
 export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
   {
+    name: 'warranty claim list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['warranty claim list'],
+    mock: async (page) => {
+      await mockApi(page, /\/api\/workshop\/warranty-claims\?/, {
+        data: [
+          {
+            id: 'claim-a11y-1',
+            workshopOrderId: WORKSHOP_ORDER_ID,
+            orderNumber: 'WO-2026-0901',
+            siteId: 'site-a11y-1',
+            siteName: 'Wien',
+            isActiveSite: true,
+            vehicleName: 'VW Golf',
+            vehiclePlate: 'W-123AB',
+            type: 'GARANTIE',
+            status: 'DRAFT',
+            claimedAmountNet: '360.00',
+            submitByDate: '2020-01-01',
+            followUpDate: null,
+            createdAt: '2020-01-01T08:00:00.000Z',
+          },
+        ],
+        meta: { total: 1, page: 1, pageSize: 50 },
+      });
+    },
+    ready: titleReady('Garantieanträge'),
+  },
+  {
     name: 'sales order detail',
     path: A11Y_SMOKE_PATHS_BY_NAME['sales order detail'],
     keyPage: true,

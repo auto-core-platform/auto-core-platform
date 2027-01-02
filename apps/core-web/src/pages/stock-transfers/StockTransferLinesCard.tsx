@@ -59,8 +59,11 @@ interface LineProps {
  */
 const LinesLiveContext = createContext<LinesContext | null>(null)
 
-function LiveCell({ line, as: Cell }: { line: TransferLine; as: ComponentType<LineProps> }) {
-  return <Cell line={line} ctx={useContext(LinesLiveContext)!} />
+/** Call it outside of `buildLineColumns`: that runs again whenever a language file is loaded, which changes `t`. */
+function liveCell(Cell: ComponentType<LineProps>) {
+  return function LiveCell({ row }: { row: { original: TransferLine } }) {
+    return <Cell line={row.original} ctx={useContext(LinesLiveContext)!} />
+  }
 }
 
 function AvailableContent({ line, ctx }: LineProps) {
@@ -482,6 +485,15 @@ function lineSearchText(line: TransferLine): string {
     .toLowerCase()
 }
 
+const LIVE_CELLS = {
+  part: liveCell(PartCell),
+  approved: liveCell(ApprovedQtyCell),
+  available: liveCell(AvailableContent),
+  sourceBin: liveCell(SourceBinContent),
+  destBin: liveCell(DestBinContent),
+  phoneDetails: liveCell(LinePhoneDetails),
+}
+
 function buildLineColumns(
   t: InventoryT,
   showAvailability: boolean,
@@ -492,10 +504,7 @@ function buildLineColumns(
   const quantityColumns: ColumnDef<TransferLine>[] = usedQtyColumns(showMissing, showLost).map((column) => ({
     id: column.key,
     header: t(`stockTransfers.detail.columns.${column.key}`),
-    cell: ({ row }) =>
-      column.key === 'approved'
-        ? <LiveCell line={row.original} as={ApprovedQtyCell} />
-        : formatQty(row.original[column.field]),
+    cell: column.key === 'approved' ? LIVE_CELLS.approved : ({ row }) => formatQty(row.original[column.field]),
     meta:
       column.key === 'requested'
         ? { numeric: true, mobile: 'trailing' as const }
@@ -506,7 +515,7 @@ function buildLineColumns(
     {
       id: 'part',
       header: t('stockTransfers.detail.columns.part'),
-      cell: ({ row }) => <LiveCell line={row.original} as={PartCell} />,
+      cell: LIVE_CELLS.part,
       meta: { mobile: 'title' as const },
     },
     ...quantityColumns,
@@ -515,9 +524,7 @@ function buildLineColumns(
           {
             id: 'available',
             header: t('stockTransfers.detail.columns.available'),
-            cell: ({ row }: { row: { original: TransferLine } }) => (
-              <LiveCell line={row.original} as={AvailableContent} />
-            ),
+            cell: LIVE_CELLS.available,
             meta: { mobile: 'hidden' as const },
           } satisfies ColumnDef<TransferLine>,
         ]
@@ -531,13 +538,13 @@ function buildLineColumns(
     {
       id: 'sourceBin',
       header: t('stockTransfers.detail.columns.sourceBin'),
-      cell: ({ row }) => <LiveCell line={row.original} as={SourceBinContent} />,
+      cell: LIVE_CELLS.sourceBin,
       meta: { mobile: 'hidden' as const },
     },
     {
       id: 'destBin',
       header: t('stockTransfers.detail.columns.destBin'),
-      cell: ({ row }) => <LiveCell line={row.original} as={DestBinContent} />,
+      cell: LIVE_CELLS.destBin,
       meta: { mobile: 'hidden' as const },
     },
   ]
@@ -547,7 +554,7 @@ function buildLineColumns(
     columns.push({
       id: 'lineDetails',
       header: '',
-      cell: ({ row }) => <LiveCell line={row.original} as={LinePhoneDetails} />,
+      cell: LIVE_CELLS.phoneDetails,
       meta: { mobile: 'details' as const },
     })
   }

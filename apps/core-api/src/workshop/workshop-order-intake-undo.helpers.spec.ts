@@ -19,6 +19,7 @@ const SNAPSHOT = {
     bay_id: 'bay-1',
     mechanic_id: 'mech-1',
     key_tag: null,
+    bill_to_customer_id: null,
     scheduled_start_at: START,
     scheduled_end_at: END,
     reschedule_notice_from_start_at: null,
@@ -46,6 +47,7 @@ function build(overrides: Record<string, unknown> = {}) {
     staging_location_id: null,
     vehicle_id: 'v-1',
     odometer: 5000,
+    bill_to_customer_id: null,
     bay_id: 'bay-2',
     scheduled_start_at: new Date(START),
     scheduled_end_at: new Date(END),
@@ -67,6 +69,10 @@ function build(overrides: Record<string, unknown> = {}) {
     workshopCheckIn: {
       findFirst: found(null),
       updateMany: found({ count: 1 }),
+    },
+    workshopRepairOrder: {
+      findFirst: found(null),
+      deleteMany: found({ count: 1 }),
     },
     signatureRequest: { findFirst: found(null) },
     invoice: { findFirst: found(null) },
@@ -141,6 +147,26 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
       where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'DRAFT' },
       data: { key_tag: '', revision: { increment: 1 } },
     });
+  });
+
+  it('drops printed repair orders when the payer is taken back (AUT-4909)', async () => {
+    const { db, services } = build({ bill_to_customer_id: 'intake-payer' });
+
+    await executeUndoIntake(services, 'wo-1', {});
+
+    expect(db.workshopRepairOrder.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'PRINTED' },
+    });
+  });
+
+  it('keeps printed repair orders when the payer stays (AUT-4909)', async () => {
+    const { db, services } = build({
+      bill_to_customer_id: SNAPSHOT.order.bill_to_customer_id,
+    });
+
+    await executeUndoIntake(services, 'wo-1', {});
+
+    expect(db.workshopRepairOrder.deleteMany).not.toHaveBeenCalled();
   });
 
   it('removes only the service adviser the intake filled in (AUT-4906)', async () => {
@@ -223,6 +249,11 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
   it.each([
     ['a started task', 'workshopTask', 'WORKSHOP_INTAKE_UNDO_WORK_STARTED'],
     ['a signed check-in', 'workshopCheckIn', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
+    [
+      'a signed repair order',
+      'workshopRepairOrder',
+      'WORKSHOP_INTAKE_UNDO_SIGNED',
+    ],
     ['a signature', 'signatureRequest', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
     ['an invoice', 'invoice', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
   ] as const)('is locked by %s', async (_name, model, code) => {

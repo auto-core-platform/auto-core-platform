@@ -1,27 +1,26 @@
-import {
-  CreditNoteStatus,
-  InvoiceWriteOffReason,
-  Prisma,
-  type Payment,
-} from '@prisma/client';
+import { CreditNoteStatus, Prisma, type Payment } from '@prisma/client';
 import {
   computeWriteOffTax,
+  standingTaxLines,
   type WriteOffTax,
 } from '../finance/write-off/write-off-tax.js';
-import { writeOffLimits } from '../finance/write-off/write-off-limits.js';
+import {
+  writeOffLimits,
+  type BankWriteOffReason,
+} from '../finance/write-off/write-off-limits.js';
 import {
   bankWriteOffLimitExceeded,
   bankWriteOffNotPossible,
 } from './bank-matching.errors.js';
 
 export type PlannedWriteOff = WriteOffTax & {
-  reason: InvoiceWriteOffReason;
+  reason: BankWriteOffReason;
   amount: Prisma.Decimal;
 };
 
 type WriteOffRequest = {
   invoiceId: string;
-  reason: InvoiceWriteOffReason;
+  reason: BankWriteOffReason;
   gross: Prisma.Decimal;
   /** Open balance of the invoice after this allocation. */
   rest: Prisma.Decimal;
@@ -32,7 +31,7 @@ async function loadTaxFacts(
   tenantId: string,
   invoiceId: string,
 ) {
-  return tx.invoice.findFirstOrThrow({
+  const invoice = await tx.invoice.findFirstOrThrow({
     where: { id: invoiceId, tenant_id: tenantId },
     select: {
       snapshot: true,
@@ -44,8 +43,14 @@ async function loadTaxFacts(
         where: { tenant_id: tenantId, status: CreditNoteStatus.FINALIZED },
         select: { snapshot: true },
       },
+      // AUT-4237: a margin already given up as bad debt cannot be taken back a second time.
+      write_offs: {
+        where: { tenant_id: tenantId, reversed_on: null },
+        select: { tax_lines: true },
+      },
     },
   });
+  return { ...invoice, standing: standingTaxLines(invoice.write_offs) };
 }
 
 /**
@@ -89,7 +94,7 @@ type AllocationLine = {
   invoice: { id: string; total_gross: Prisma.Decimal };
   amount: Prisma.Decimal;
   balance: Prisma.Decimal;
-  writeOff?: InvoiceWriteOffReason | null;
+  writeOff?: BankWriteOffReason | null;
 };
 
 /** The write-offs asked for by the lines of one allocation plan. */

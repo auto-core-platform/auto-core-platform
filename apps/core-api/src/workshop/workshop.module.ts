@@ -51,6 +51,12 @@ import { WorkshopCheckInProtocolController } from './workshop-check-in-protocol.
 import { WorkshopCheckInProtocolService } from './workshop-check-in-protocol.service.js';
 import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
 import { WorkshopCheckInService } from './workshop-check-in.service.js';
+import {
+  WorkshopRepairOrderController,
+  WorkshopRepairOrderTermsController,
+} from './workshop-repair-order.controller.js';
+import { WorkshopRepairOrderService } from './workshop-repair-order.service.js';
+import { WorkshopRepairOrderTermsService } from './workshop-repair-order-terms.service.js';
 import { WorkshopCheckInMediaService } from './workshop-check-in-media.service.js';
 import { WorkshopCheckInOrphanUploadCleanupService } from './workshop-check-in-orphan-upload-cleanup.service.js';
 import { SignatureModule } from '../signature/signature.module.js';
@@ -136,9 +142,11 @@ import { McpWorkshopOrderDetailReadService } from '../mcp/mcp-workshop-order-det
 import { InspectionCatalogModule } from '../inspection-catalog/inspection-catalog.module.js';
 import { InspectionMeasurementModule } from '../inspection-measurement/inspection-measurement.module.js';
 import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-capabilities.module.js';
+import { CustomFieldsModule } from '../custom-fields/custom-fields.module.js';
 @Module({
   imports: [
     PrismaModule,
+    CustomFieldsModule,
     ScopeContextModule,
     InspectionCatalogModule,
     InspectionMeasurementModule,
@@ -192,6 +200,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCheckInController,
     WorkshopCheckInProtocolController,
     WorkshopCheckInAddendumController,
+    WorkshopRepairOrderController,
+    WorkshopRepairOrderTermsController,
     WorkshopEstimateDecidedConsumerWorkerController,
   ],
   providers: [
@@ -212,6 +222,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCheckInService,
     WorkshopCheckInProtocolService,
     WorkshopCheckInAddendumService,
+    WorkshopRepairOrderService,
+    WorkshopRepairOrderTermsService,
     WorkshopCheckInMediaService,
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,

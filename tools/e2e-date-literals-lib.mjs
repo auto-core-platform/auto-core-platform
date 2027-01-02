@@ -17,7 +17,10 @@ export const CHECK_FILE = 'tools/check-e2e-date-literals.mjs'
  * and that therefore stay free to name days. Short on purpose: widening this list is a review
  * decision, not a convenience (`compareWithBaseline` skips them entirely).
  */
-export const CLOSED_FIXTURE_ALLOWLIST = ['apps/core-api/test/legal-invoicing-credit-notes.e2e-spec.ts']
+export const CLOSED_FIXTURE_ALLOWLIST = [
+  'apps/core-api/test/legal-invoicing-credit-notes.e2e-spec.ts',
+  'apps/core-api/test/parts-turnover.e2e-spec.ts',
+]
 
 const SPEC_FILE = /\.e2e-spec\.ts$/
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.git'])

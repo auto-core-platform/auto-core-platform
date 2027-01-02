@@ -9,6 +9,7 @@ import type {
   InventoryMovementSummaryDto,
 } from './dto/inventory-movement-summary.dto.js';
 import {
+  groupPartMovements,
   type PartLedgerRow,
   summarizePartMovements,
 } from './part-last-movement.js';
@@ -68,9 +69,11 @@ export class InventoryMovementSummaryService {
         },
       }),
     ]);
-    const acp = summarizePartMovements(ledgerRows, [], site.timezone).get(
-      itemId,
-    );
+    const acp = summarizePartMovements(
+      groupPartMovements(ledgerRows),
+      [],
+      site.timezone,
+    ).get(itemId);
     return {
       last_issue: {
         acp: acp?.lastIssue ?? null,

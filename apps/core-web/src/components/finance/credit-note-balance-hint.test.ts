@@ -28,4 +28,8 @@ describe('creditBalanceHintKind (AUT-2660)', () => {
     expect(creditBalanceHintKind(invoice('0.00', '161.40'), 161.4)).toBeNull()
     expect(creditBalanceHintKind({}, 10)).toBeNull()
   })
+
+  it('AUT-4237: asks to take the write-off back first on a written-off invoice', () => {
+    expect(creditBalanceHintKind({ ...invoice('20.00', '0.00'), payment_state: 'WRITTEN_OFF' }, 10)).toBe('writtenOff')
+  })
 })

@@ -46,6 +46,11 @@ export type ShadowSyncInput = {
   userId: string;
   /** True when membership was created, activated or deactivated: the member fence advances then. */
   activationChanged: boolean;
+  /**
+   * The write did not set a legacy role, so the member's assignments and flags stay as they are: since AUT-870
+   * they can hold custom roles and several system roles, which the legacy column cannot express.
+   */
+  keepRoles?: boolean;
 };
 
 /**
@@ -68,17 +73,32 @@ export async function syncMemberShadowFromLegacy(
       role: true,
       is_owner: true,
       is_demo: true,
-      roleAssignments: { select: { role_id: true } },
+      roleAssignments: { select: { role_id: true, site_id: true } },
     },
   });
   if (!member) return;
+  if (input.keepRoles) {
+    if (input.activationChanged) {
+      await tx.tenantMember.update({
+        where: { id: member.id },
+        data: { authorization_version: { increment: 1 } },
+      });
+    }
+    return;
+  }
   const roleIds = await ensureSystemRoles(tx, input.tenantId);
 
   const want = shadowStateOfLegacyRole(member.role);
   const wantRoleIds = new Set(want.roleKeys.map((key) => roleIds.get(key)!));
   const haveRoleIds = new Set(member.roleAssignments.map((a) => a.role_id));
+  // A stale role goes at every site; only an assignment without a site satisfies a wanted one (AUT-4917).
+  const everySiteRoleIds = new Set(
+    member.roleAssignments.filter((a) => !a.site_id).map((a) => a.role_id),
+  );
   const staleRoleIds = [...haveRoleIds].filter((id) => !wantRoleIds.has(id));
-  const missingRoleIds = [...wantRoleIds].filter((id) => !haveRoleIds.has(id));
+  const missingRoleIds = [...wantRoleIds].filter(
+    (id) => !everySiteRoleIds.has(id),
+  );
   const flagsChanged =
     member.is_owner !== want.isOwner || member.is_demo !== want.isDemo;
 

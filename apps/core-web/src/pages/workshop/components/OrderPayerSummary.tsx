@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { cn } from '@/lib/utils'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { PayerSettingsHint } from '@/components/workshop/PayerSettingsHint'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -134,14 +135,16 @@ export function OrderPayerSummary({
   const payers = usePayers(order)
   if (!payers) return null
   const { summary, payer } = payers
+  const split = summary?.split_invoicing === true
   return (
     <section
       aria-label={t('orderPayers.label')}
       data-testid="order-payer-summary"
       className="space-y-2 rounded-lg border bg-card p-4 text-sm break-words"
     >
-      <p className="flex flex-wrap gap-x-4 gap-y-1">
-        <span className="font-semibold">{t('orderPayers.label')}</span>
+      <p className={cn('flex gap-x-4 gap-y-1', split ? 'flex-col' : 'flex-wrap')}>
+        {/* With several payers the payer card above says "split"; its title is not repeated. */}
+        {split ? null : <span className="font-semibold">{t('orderPayers.label')}</span>}
         <PayerList summary={summary} payer={payer} />
       </p>
       {summary ? <OpenPoints summary={summary} /> : null}

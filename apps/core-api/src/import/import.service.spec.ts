@@ -672,8 +672,8 @@ describe('ImportService - Supplier Price List', () => {
             action: ImportRowAction.ERROR,
             errors_json: [
               {
-                code: IMPORT_ERROR_CODES.APPLY_FAILED,
-                message: 'Row failed during apply',
+                code: IMPORT_ERROR_CODES.DUPLICATE_VALUE,
+                message: 'Value already used by another record',
               },
             ],
           },

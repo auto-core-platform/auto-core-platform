@@ -207,7 +207,7 @@ async function handleSyncRowAloneAttemptFailure(
       input.tenantId,
       supplierCtx.jobId,
       row.row_no,
-      toRowApplyError(error),
+      toRowApplyError(error, input.job.mapping_json),
     );
     totals.error += 1;
     await advanceWorkerCursor(ctx.prisma, input, row, batchOptions);
@@ -251,7 +251,7 @@ async function applyRowAloneOnce(
       input.tenantId,
       supplierCtx.jobId,
       row.row_no,
-      toRowApplyError(rowError),
+      toRowApplyError(rowError, input.job.mapping_json),
     );
     totals.error += 1;
     await advanceWorkerCursor(ctx.prisma, input, row, batchOptions);

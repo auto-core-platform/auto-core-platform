@@ -68,9 +68,12 @@ describe('resolveMarginCredit', () => {
   ) {
     return {
       invoiceWriteOff: {
-        aggregate: jest
-          .fn<() => Promise<unknown>>()
-          .mockResolvedValue({ _sum: writtenOff ?? {} }),
+        // The bad-debt query (with a reason filter) finds none: these are Skonto write-offs.
+        aggregate: jest.fn((query: { where: { reason?: unknown } }) =>
+          Promise.resolve({
+            _sum: query.where.reason ? {} : (writtenOff ?? {}),
+          }),
+        ),
       },
       creditNote: {
         findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(prior),

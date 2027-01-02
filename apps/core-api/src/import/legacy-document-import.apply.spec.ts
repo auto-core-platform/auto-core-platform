@@ -1,7 +1,11 @@
 import { ImportEntityType, ImportRowAction, type Prisma } from '@prisma/client';
+import { ApplyRowStaleError } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import type { ImportApplyRow } from './import-type-handler.js';
-import { applyLegacyDocumentImportRow } from './legacy-document-import.apply.js';
+import {
+  applyLegacyDocumentImportRow,
+  createLegacyDocumentImportRows,
+} from './legacy-document-import.apply.js';
 import {
   LEGACY_DOC_MAPPING,
   LEGACY_LINE_MAPPING,
@@ -156,6 +160,61 @@ describe('applyLegacyDocumentImportRow', () => {
       }),
     );
     expect(tx.legacyDocument.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('createLegacyDocumentImportRows (AUT-4308)', () => {
+  const lineRow = (rowNo: number, lineNo: string) => ({
+    ...toApplyRow(
+      planLegacyLineRow(
+        rowNo,
+        legacyLineRecord({ external_id: `HL00${rowNo}`, line_no: lineNo }),
+        LEGACY_LINE_MAPPING,
+        { ...ctxPlan, seenExternalIds: new Map(), seenLineKeys: new Map() },
+      ),
+    ),
+    row_no: rowNo,
+  });
+  const create = (parents: Array<{ id: string }>) => {
+    const tx = {
+      legacyDocument: { findMany: jest.fn().mockResolvedValue(parents) },
+      legacyDocumentLine: { createMany: jest.fn() },
+    };
+    const result = createLegacyDocumentImportRows(
+      tx as unknown as Prisma.TransactionClient,
+      {
+        tenantId: 't1',
+        job: { id: 'job-1', source_system: 'src', options_json: {} },
+        actorUserId: 'u1',
+        audit: writer,
+        entityType: ImportEntityType.LEGACY_INVOICE,
+      },
+      [lineRow(1, '1'), lineRow(2, '2')],
+    );
+    return { tx, result };
+  };
+
+  it('writes the lines of a set with one statement and names the parent of each row', async () => {
+    const { tx, result } = create([{ id: 'doc-1' }]);
+
+    await expect(result).resolves.toEqual(
+      new Map([
+        [1, 'doc-1'],
+        [2, 'doc-1'],
+      ]),
+    );
+    expect(tx.legacyDocumentLine.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.legacyDocumentLine.createMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({ legacy_document_id: 'doc-1', line_no: 1 }),
+      expect.objectContaining({ legacy_document_id: 'doc-1', line_no: 2 }),
+    ]);
+  });
+
+  it('refuses the set and writes no line when a parent document is gone', async () => {
+    const { tx, result } = create([]);
+
+    await expect(result).rejects.toThrow(ApplyRowStaleError);
+    expect(tx.legacyDocumentLine.createMany).not.toHaveBeenCalled();
   });
 });
 

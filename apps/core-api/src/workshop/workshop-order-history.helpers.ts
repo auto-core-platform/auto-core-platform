@@ -25,6 +25,9 @@ const HISTORY_COLUMNS: Record<string, WorkshopOrderHistoryField> = {
   service_advisor_id: 'serviceAdvisor',
   reported_issue: 'reportedIssue',
   vehicle_handed_over_at: 'handover',
+  // AUT-4909: "work continues without a signed repair order". The audit row holds only when; the reason is read from
+  // the order.
+  repair_order_waived_at: 'repairOrderWaiver',
 };
 
 /** Fields that hold an employee id; the history shows the name. */
@@ -133,6 +136,22 @@ async function employeeNames(
   return new Map(employees.map((employee) => [employee.id, employee.name]));
 }
 
+/** The reason is on the order alone: gone after an erasure, and gone for a waiver that a later one replaced. */
+function waiverChange(
+  change: RawChange,
+  order: {
+    repair_order_waived_at: Date | null;
+    repair_order_waiver_reason: string | null;
+  },
+): RawChange {
+  const current = change.after === order.repair_order_waived_at?.toISOString();
+  return {
+    field: change.field,
+    before: null,
+    after: current ? order.repair_order_waiver_reason : null,
+  };
+}
+
 /** Who created the order and who changed what, when; newest first. Scoped to the tenant and the active site. */
 export async function loadOrderHistory(
   services: Pick<
@@ -146,7 +165,11 @@ export async function loadOrderHistory(
   const siteId = await services.siteContext.getSiteId();
   const order = await prisma.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    select: { id: true },
+    select: {
+      id: true,
+      repair_order_waived_at: true,
+      repair_order_waiver_reason: true,
+    },
   });
   if (!order) {
     throw new NotFoundException(`Workshop order ${orderId} not found`);
@@ -183,11 +206,16 @@ export async function loadOrderHistory(
       kind: row.action === AuditLogAction.CREATE ? 'CREATED' : 'CHANGED',
       actorName: actorLabel(actors.get(row.actor_user_id ?? '')),
       bySystem: row.actor_type !== AuditActorType.USER,
-      changes: changes.map((change) => ({
-        field: change.field,
-        before: shown(change, change.before),
-        after: shown(change, change.after),
-      })),
+      changes: changes.map((change) => {
+        if (change.field === 'repairOrderWaiver') {
+          return waiverChange(change, order);
+        }
+        return {
+          field: change.field,
+          before: shown(change, change.before),
+          after: shown(change, change.after),
+        };
+      }),
     })),
   };
 }

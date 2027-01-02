@@ -49,6 +49,12 @@ describe('TaskLaborEntries (AUT-3001)', () => {
     expect(screen.getByText('Prüfen')).toBeInTheDocument()
   })
 
+  it('counts the hour that is shown, whatever the seconds of the start (AUT-4961)', () => {
+    state.entries = [{ ...forgotten, startedAt: '2026-12-04T07:00:28.000Z', endedAt: '2026-12-04T08:00:00.000Z' }]
+    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
+    expect(screen.getByTestId('task-labor-entries-t1')).toHaveTextContent('1,00 h')
+  })
+
   it('shows no mark for time inside the attendance', () => {
     state.entries = [{ ...forgotten, needsReview: false }]
     render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)

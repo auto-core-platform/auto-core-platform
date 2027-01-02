@@ -1,4 +1,4 @@
-import { InvoiceStatus } from '@prisma/client';
+import { InvoiceStatus, InvoiceWriteOffReason } from '@prisma/client';
 import {
   boardInvoiceState,
   boardPickupWhere,
@@ -22,9 +22,42 @@ describe('boardInvoiceState (AUT-3738)', () => {
     // A fully credited invoice keeps the status ISSUED (AUT-4049).
     const invoices = statuses.map((status: InvoiceStatus | 'CREDITED') =>
       status === 'CREDITED'
-        ? { status: InvoiceStatus.ISSUED, fully_credited_at: new Date() }
-        : { status, fully_credited_at: null },
+        ? {
+            status: InvoiceStatus.ISSUED,
+            fully_credited_at: new Date(),
+            total_gross: '120.00',
+          }
+        : { status, fully_credited_at: null, total_gross: '120.00' },
     );
+    expect(boardInvoiceState(invoices)).toBe(expected);
+  });
+});
+
+describe('boardInvoiceState with a write-off (AUT-4237)', () => {
+  const invoice = (
+    amount: string,
+    status: InvoiceStatus = InvoiceStatus.ISSUED,
+    reason: InvoiceWriteOffReason = InvoiceWriteOffReason.INSOLVENCY,
+  ) => ({
+    status,
+    fully_credited_at: null,
+    total_gross: '120.00',
+    write_offs: [{ amount, reason, reversed_on: null }],
+  });
+  const paid = { status: InvoiceStatus.PAID, total_gross: '120.00' };
+  const open = { status: InvoiceStatus.ISSUED, total_gross: '120.00' };
+
+  it.each([
+    ['fully written off', [invoice('120.00')], 'WRITTEN_OFF'],
+    ['partly written off', [invoice('50.00')], 'OPEN'],
+    ['written off beside a paid one', [paid, invoice('120.00')], 'WRITTEN_OFF'],
+    ['written off beside an open one', [invoice('120.00'), open], 'OPEN'],
+    [
+      'cash discount only',
+      [invoice('120.00', InvoiceStatus.PAID, InvoiceWriteOffReason.SKONTO)],
+      'PAID',
+    ],
+  ])('reads %s', (_name, invoices, expected) => {
     expect(boardInvoiceState(invoices)).toBe(expected);
   });
 });

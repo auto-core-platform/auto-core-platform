@@ -57,8 +57,8 @@ model Tenant {
   default_locale            DisplayLanguage              @default(de)
   /// AUT-576 fixed Austrian formatting region (read-only in v1).
   format_locale             String                       @default("de-AT") @db.VarChar(8)
-  /// AUT-1043 per-tenant opt-in for customer/vehicle custom fields (default OFF).
-  custom_fields_enabled     Boolean                      @default(false)
+  /// AUT-1043 platform operator switch for custom fields. On for new tenants (AUT-4280).
+  custom_fields_enabled     Boolean                      @default(true)
   /// AUT-1147 ADR-0041 feature flag `online_booking` (default OFF).
   online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
@@ -424,6 +424,9 @@ model Tenant {
   invoice_delivery_lines        InvoiceDeliveryLine[]
   sales_delivery_sequences      SalesDeliverySequence[]
 
+  repairOrderTermsVersions RepairOrderTermsVersion[]
+  workshopRepairOrders     WorkshopRepairOrder[]
+
   @@map("tenants")
 }
 
@@ -690,6 +693,8 @@ model TenantRole {
 }
 
 /// ADR-0034 §3: member-to-role assignment. Composite FKs include `tenant_id`, so a cross-tenant assignment cannot exist.
+/// `site_id` (ADR-0034 amendment, AUT-4917) binds it to one site; null means every site of the member. It never
+/// creates a site membership. A reader that does not name a site must select `site_id: null` only.
 model TenantMemberRoleAssignment {
   id         String       @id @default(uuid())
   tenant_id  String
@@ -698,10 +703,15 @@ model TenantMemberRoleAssignment {
   member     TenantMember @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: Cascade)
   role_id    String
   role       TenantRole   @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: Restrict)
+  site_id    String?
+  /// Cascade, never SetNull: a site role must not become a role for all sites.
+  site       Site?        @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Cascade)
   created_at DateTime     @default(now())
 
-  @@unique([tenant_id, member_id, role_id])
+  // NULLS NOT DISTINCT in the migration: one assignment without a site per member and role.
+  @@unique([tenant_id, member_id, role_id, site_id])
   @@index([tenant_id, role_id])
+  @@index([tenant_id, site_id])
   @@map("tenant_member_role_assignments")
 }
 
@@ -1010,6 +1020,9 @@ model LegalEntity {
   freight_in_inventory_cost        Boolean                               @default(true)
   /// AUT-4906: print the service advisor of the order on the job card and on new estimates.
   print_service_advisor            Boolean                               @default(false)
+  /// AUT-4909: off, remind at drop-off (default), or required before work starts.
+  repair_order_requirement         RepairOrderRequirement                @default(REMIND)
+  repairOrderTermsVersions         RepairOrderTermsVersion[]
   cash_limits                      CashLimits?
   cash_registers                   CashRegister[]
   sites                            Site[]
@@ -1236,6 +1249,12 @@ model VehicleDeposit {
 enum InvoiceWriteOffReason {
   SKONTO
   SMALL_AMOUNT
+  /// AUT-4237: bad debts, written off by hand with evidence.
+  INSOLVENCY
+  SETTLEMENT_OR_JUDGEMENT
+  OWN_WAIVER
+  /// AUT-4237: later incoming money on a written-off receivable; `amount`, `net` and `tax` are negative.
+  RECOVERY
 }
 
 /// AUT-2915: a small rest written off as price reduction (Skonto or Kleinbetrag) in the same step as a bank
@@ -1248,8 +1267,9 @@ model InvoiceWriteOff {
   tenant             Tenant                @relation(fields: [tenant_id], references: [id])
   invoice_id         String
   invoice            Invoice               @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
-  payment_id         String
-  payment            Payment               @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
+  /// NULL for a bad-debt write-off (AUT-4237), which has no payment.
+  payment_id         String?
+  payment            Payment?              @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
   site_id            String
   site               Site                  @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
   legal_entity_id    String
@@ -1265,6 +1285,16 @@ model InvoiceWriteOff {
   reversed_on        DateTime?             @db.Date
   exported_at        DateTime?
   createdAt          DateTime              @default(now())
+  /// AUT-4237: day the receivable became uncollectable; its month takes the VAT correction.
+  uncollectible_on    DateTime? @db.Date
+  /// Open dunning fees given up with the receivable: a loss without VAT, never booked in the ledger.
+  fee_amount          Decimal?  @db.Decimal(10, 2)
+  /// Proof of the bad debt (booking voucher, kept for the statutory period).
+  evidence_file_name  String?
+  evidence_mime_type  String?
+  evidence_size_bytes Int?
+  evidence_bucket     String?
+  evidence_key        String?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, payment_id])
@@ -2291,6 +2321,7 @@ model Site {
   customer_advances CustomerAdvance[]
   testDrives VehicleTestDrive[]
   sales_deliveries SalesDelivery[]
+  roleAssignments                TenantMemberRoleAssignment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -4705,6 +4736,8 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-4280: how often the owner of the vehicle changed.
+  owner_change_count              Int                             @default(0)
   /// AUT-3664: inspected every year (taxi, ambulance, class N, bus, trailer over 3.5 t).
   pickerl_annual                  Boolean                         @default(false) @map("pickerl_annual")
   /// AUT-3642: set while the vehicle is retired; lists, search and due dates leave it out.
@@ -8336,6 +8369,10 @@ model WorkshopOrder {
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
   /// AUT-4049: raised when a full credit note or a supplementary billing reopens the order.
   billing_round Int                 @default(0)
+  /// AUT-4280 (ADR-0053): tenant-defined field values of the order.
+  custom_fields Json                @default("{}")
+  /// AUT-4280: `Vehicle.owner_change_count` when the vehicle of the order was set.
+  vehicle_owner_change_count Int    @default(0)
   /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
   recall_billing_confirmed_at DateTime?
   /// AUT-3911: "Wer zahlt?" at intake; new tasks of the order start with it.
@@ -8418,6 +8455,11 @@ model WorkshopOrder {
   callback_phone                  String?
   /// AUT-1962: extra work up to this amount (cents) may proceed without a callback.
   approval_limit_cents            Int?
+  /// AUT-4909: why work may start without a signed repair order; `repair_order_waived_at` marks the waiver.
+  repair_order_waiver_reason      String?              @db.VarChar(500)
+  repair_order_waived_at          DateTime?
+  repair_order_waived_by_user_id  String?
+  repair_orders                   WorkshopRepairOrder[]
   /// AUT-2650: the vehicle was handed to the customer (date field, not a status; independent of invoice and payment).
   vehicle_handed_over_at          DateTime?
   /// AUT-2650: user id of the advisor who recorded the handover.
@@ -10331,6 +10373,88 @@ model WorkshopInspectionItem {
   @@map("workshop_inspection_items")
 }
 
+/// AUT-4909: whether a signed repair order is asked for at drop-off.
+enum RepairOrderRequirement {
+  OFF
+  REMIND
+  REQUIRED
+}
+
+enum WorkshopRepairOrderStatus {
+  PRINTED
+  SIGNED
+}
+
+enum WorkshopRepairOrderChannel {
+  CHECK_IN
+  TABLET
+  PAPER
+}
+
+enum WorkshopRepairOrderPriceMode {
+  LINES
+  UPPER_LIMIT
+  BY_EFFORT
+}
+
+/// AUT-4909: terms of the repair order of one legal entity; insert-only, every save is a new version.
+model RepairOrderTermsVersion {
+  id                  String      @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
+  version             Int
+  /// Both may be '': no terms are printed then.
+  body_de             String      @db.VarChar(20000)
+  body_en             String      @db.VarChar(20000)
+  approved_by_user_id String?
+  approved_at         DateTime    @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, version])
+  @@index([tenant_id])
+  @@map("repair_order_terms_versions")
+}
+
+/// AUT-4909: a repair order (Reparaturauftrag). The signed content and PDF never change (DB trigger).
+model WorkshopRepairOrder {
+  id                  String                       @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                       @relation(fields: [tenant_id], references: [id])
+  workshop_order_id   String
+  workshop_order      WorkshopOrder                @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
+  status              WorkshopRepairOrderStatus
+  channel             WorkshopRepairOrderChannel
+  /// 'de' or 'en'.
+  locale              String                       @db.VarChar(2)
+  price_mode          WorkshopRepairOrderPriceMode
+  upper_limit_cents   Int?
+  /// Copy of the terms version number; the text itself is frozen in the snapshot.
+  terms_version       Int?
+  snapshot_json       Json
+  content_sha256      String                       @db.Char(64)
+  /// The signed PDF (tablet), or the sheet that was printed to be signed on paper.
+  pdf                 Bytes
+  pdf_sha256          String                       @db.Char(64)
+  signed_by_name      String?                      @db.VarChar(200)
+  signed_at           DateTime?
+  scan_storage_bucket String?
+  scan_storage_key    String?
+  scan_sha256         String?                      @db.Char(64)
+  scan_content_type   String?
+  scan_filename       String?
+  /// ADR-0059: earliest end of the statutory retention; nothing is deleted automatically.
+  retain_until        DateTime?                    @db.Date
+  created_by_user_id  String?
+  created_at          DateTime                     @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, workshop_order_id], map: "idx_workshop_repair_orders_order")
+  @@map("workshop_repair_orders")
+}
+
 model WorkshopCheckIn {
   id                      String                @id @default(uuid())
   tenant_id               String
@@ -11313,8 +11437,15 @@ model WarrantyClaim {
   decision_note      String?
   /// APPROVED or REJECTED once the OEM decided. Stays set after the claim is closed.
   decision_outcome   WarrantyClaimStatus?
+  /// AUT-4231: optional days the business sets itself; ACP prescribes no deadline.
+  submit_by_date     DateTime?           @db.Date
+  follow_up_date     DateTime?           @db.Date
   submitted_at       DateTime?
   closed_at          DateTime?
+  /// AUT-4234: the rejected claim this one files again.
+  refiled_from_claim_id String?
+  refiled_from       WarrantyClaim?      @relation("WarrantyClaimRefile", fields: [tenant_id, refiled_from_claim_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: Cascade)
+  refiled_as         WarrantyClaim?      @relation("WarrantyClaimRefile")
   /// AUT-4582: the approval request this claim was copied from.
   approval_request_id String?
   approval_request    WarrantyApprovalRequest? @relation(fields: [tenant_id, approval_request_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
@@ -11349,6 +11480,7 @@ model WarrantyClaim {
   @@index([tenant_id])
   @@index([tenant_id, workshop_order_id, status])
   @@index([tenant_id, approval_request_id])
+  @@unique([tenant_id, refiled_from_claim_id])
   @@map("warranty_claims")
 }
 
@@ -11635,6 +11767,7 @@ model DashboardHiddenCards {
 enum CustomFieldEntity {
   CUSTOMER
   VEHICLE
+  WORKSHOP_ORDER
 }
 
 enum CustomFieldType {
@@ -11645,7 +11778,7 @@ enum CustomFieldType {
   BOOLEAN
 }
 
-/// Tenant-defined custom field metadata for customers and vehicles (AUT-1043).
+/// Tenant-defined custom field metadata for customers, vehicles and workshop orders (AUT-1043).
 model CustomFieldDefinition {
   id              String            @id @default(uuid())
   tenant_id       String
@@ -11666,6 +11799,13 @@ model CustomFieldDefinition {
   /// AUT-2191: show the field as a list column (and in the CSV export) by default.
   show_as_column  Boolean           @default(false)
   sort_order      Int               @default(0)
+  /// AUT-4280 (ADR-0053): print the value on invoices and credit notes.
+  print_on_invoice Boolean          @default(false)
+  label_en         String?          @db.VarChar(60)
+  /// AUT-4280: English label per SELECT option, keyed by the stored option text.
+  option_labels_en Json?
+  /// AUT-4280: raised by every change of the definition, against concurrent edits.
+  version          Int              @default(1)
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 

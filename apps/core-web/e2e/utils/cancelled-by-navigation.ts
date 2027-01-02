@@ -8,14 +8,25 @@ import type { Page, Request } from '@playwright/test'
  */
 export function cancelledByNavigation(page: Page) {
   let navigated = false
+  // The old document runs on and sends requests until the new one arrives (`framenavigated`).
+  let leaving: Request | undefined
   let ofThisDocument = new WeakSet<Request>()
   page.on('request', (request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
       navigated = true
+      leaving = request
       ofThisDocument = new WeakSet([request])
-    } else {
+    } else if (!leaving) {
       ofThisDocument.add(request)
     }
+  })
+  page.on('framenavigated', (frame) => {
+    // Also emitted when the old document only changes its own address (`history.replaceState`).
+    if (frame === page.mainFrame() && frame.url().split('#')[0] === leaving?.url().split('#')[0]) leaving = undefined
+  })
+  // The navigation itself failed (a download, for example), so the page stays.
+  page.on('requestfailed', (request) => {
+    if (request === leaving) leaving = undefined
   })
   return (request: Request) => navigated && !ofThisDocument.has(request) && request.failure()?.errorText === 'net::ERR_ABORTED'
 }

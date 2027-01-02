@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import type { Invoice } from '@/api/types'
 
-export type CreditBalanceHintKind = 'paid' | 'exceedsRest'
+export type CreditBalanceHintKind = 'paid' | 'exceedsRest' | 'writtenOff'
 
-type BalanceFields = Pick<Invoice, 'paid_amount' | 'outstanding_amount' | 'customer_credit_amount'>
+type BalanceFields = Pick<Invoice, 'paid_amount' | 'outstanding_amount' | 'customer_credit_amount' | 'payment_state'>
 
 const num = (value: string | undefined): number => {
   const parsed = Number(value)
@@ -15,6 +15,8 @@ const num = (value: string | undefined): number => {
  * exceeds the open rest of a part-paid invoice. Both mean the credit adds customer credit (Guthaben).
  */
 export function creditBalanceHintKind(invoice: BalanceFields, previewGross: number): CreditBalanceHintKind | null {
+  // AUT-4237: the API refuses to credit what is written off.
+  if (invoice.payment_state === 'WRITTEN_OFF') return 'writtenOff'
   const paid = num(invoice.paid_amount)
   if (paid <= 0) return null
   if (num(invoice.outstanding_amount) <= 0 || num(invoice.customer_credit_amount) > 0) return 'paid'

@@ -18,6 +18,9 @@ export function TaskClockedLine({ task }: { task: WorkshopTask }) {
   return (
     <p className='pl-5 text-xs tabular-nums text-muted-foreground' data-testid={`task-clocked-${task.id}`}>
       {t('taskList.clocked.line', { planned: planned > 0 ? hours(planned) : '–', clocked: hours(clocked), billed: hours(billedHours(task)) })}
+      {planned > 0 && clocked > planned ? (
+        <span className='font-medium text-warning'> · {t('taskList.clocked.over', { hours: hours(clocked - planned) })}</span>
+      ) : null}
       {running ? <span className='font-medium text-warning'> · {t('taskList.clocked.running')}</span> : null}
     </p>
   )

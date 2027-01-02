@@ -93,6 +93,9 @@ export type AccountingProfileSerializerParams = {
   passThroughAccount?: string;
   /** AUT-4555: account for NoVA. No default. */
   novaAccount?: string;
+  /** AUT-4237: account of the loss of a bad debt, and of its VAT correction per rate. No default. */
+  badDebtLossAccount?: string;
+  badDebtTaxAccounts?: BadDebtTaxAccounts;
   stockAdjustmentAccount?: string;
   stockAdjustmentStockAccount?: string;
   purchaseExpenseAccount?: string;
@@ -113,6 +116,20 @@ export type AccountingProfileSerializerParams = {
   bookingRowsPerLine?: boolean;
 };
 
+/** AUT-4237: one VAT correction account per rate of AT and DE, and one for the VAT of a margin. */
+export const BAD_DEBT_TAX_ACCOUNT_KEYS = [
+  'vat20',
+  'vat19',
+  'vat13',
+  'vat10',
+  'vat7',
+  'margin',
+] as const;
+export type BadDebtTaxAccountKey = (typeof BAD_DEBT_TAX_ACCOUNT_KEYS)[number];
+export type BadDebtTaxAccounts = Partial<
+  Record<BadDebtTaxAccountKey, string | null>
+>;
+
 export type PurchaseCostTypeAccounts = Partial<
   Record<PurchaseCostType, string | null>
 >;
@@ -127,6 +144,8 @@ export type AccountingProfileSerializerParamsInput = {
   roundingSteuercode?: string | null;
   passThroughAccount?: string | null;
   novaAccount?: string | null;
+  badDebtLossAccount?: string | null;
+  badDebtTaxAccounts?: BadDebtTaxAccounts | null;
   stockAdjustmentAccount?: string | null;
   stockAdjustmentStockAccount?: string | null;
   purchaseExpenseAccount?: string | null;
@@ -166,6 +185,8 @@ export function parseRoundingSerializerParams(
   | 'roundingSteuercode'
   | 'passThroughAccount'
   | 'novaAccount'
+  | 'badDebtLossAccount'
+  | 'badDebtTaxAccounts'
   | 'stockAdjustmentAccount'
   | 'stockAdjustmentStockAccount'
   | 'purchaseExpenseAccount'
@@ -234,6 +255,7 @@ export function parseRoundingSerializerParams(
     ...(steuercode === null ? {} : { roundingSteuercode: steuercode }),
     ...(passThroughAccount ? { passThroughAccount } : {}),
     ...(novaAccount ? { novaAccount } : {}),
+    ...parseBadDebtAccounts(value),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
     ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
@@ -245,6 +267,27 @@ export function parseRoundingSerializerParams(
     ...(vehicleCostOfSaleAccount ? { vehicleCostOfSaleAccount } : {}),
     ...parseCustomerPaymentParams(value),
     ...parseBookingRowsPerLineSwitch(value.bookingRowsPerLine),
+  };
+}
+
+function parseBadDebtAccounts(
+  value: Record<string, unknown>,
+): Pick<
+  AccountingProfileSerializerParams,
+  'badDebtLossAccount' | 'badDebtTaxAccounts'
+> {
+  const loss = parseOptionalAccountDigitParam(
+    value.badDebtLossAccount,
+    'serializerParams.badDebtLossAccount',
+  );
+  const tax = parseAccountMap(
+    value.badDebtTaxAccounts,
+    BAD_DEBT_TAX_ACCOUNT_KEYS,
+    'serializerParams.badDebtTaxAccounts',
+  );
+  return {
+    ...(loss ? { badDebtLossAccount: loss } : {}),
+    ...(tax ? { badDebtTaxAccounts: tax } : {}),
   };
 }
 
@@ -348,27 +391,36 @@ function parseMarginTradeInAccount(
   return tradeInAccount ? { tradeInAccount } : {};
 }
 
-/** Unset types are left out, so an empty map is not stored at all. */
+/** Unset keys are left out, so an empty map is not stored at all. */
+function parseAccountMap<Key extends string>(
+  value: unknown,
+  keys: readonly Key[],
+  path: string,
+): Partial<Record<Key, string>> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isPlainObject(value)) {
+    throw new BadRequestException(`${path} must be an object`);
+  }
+  const accounts: Partial<Record<Key, string>> = {};
+  for (const key of keys) {
+    const account = parseOptionalAccountDigitParam(
+      value[key],
+      `${path}.${key}`,
+    );
+    if (account) accounts[key] = account;
+  }
+  return Object.keys(accounts).length === 0 ? undefined : accounts;
+}
+
 function parsePurchaseCostTypeAccounts(
   value: unknown,
 ): Pick<AccountingProfileSerializerParams, 'purchaseCostTypeAccounts'> {
-  if (value === undefined || value === null) return {};
-  if (!isPlainObject(value)) {
-    throw new BadRequestException(
-      'serializerParams.purchaseCostTypeAccounts must be an object',
-    );
-  }
-  const accounts: PurchaseCostTypeAccounts = {};
-  for (const type of PURCHASE_COST_TYPES) {
-    const account = parseOptionalAccountDigitParam(
-      value[type],
-      `serializerParams.purchaseCostTypeAccounts.${type}`,
-    );
-    if (account) accounts[type] = account;
-  }
-  return Object.keys(accounts).length === 0
-    ? {}
-    : { purchaseCostTypeAccounts: accounts };
+  const accounts = parseAccountMap(
+    value,
+    PURCHASE_COST_TYPES,
+    'serializerParams.purchaseCostTypeAccounts',
+  );
+  return accounts ? { purchaseCostTypeAccounts: accounts } : {};
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -744,6 +796,8 @@ function mergeAccountAndRoundingFields(
     'roundingSteuercode',
     'passThroughAccount',
     'novaAccount',
+    'badDebtLossAccount',
+    'badDebtTaxAccounts',
     'stockAdjustmentAccount',
     'stockAdjustmentStockAccount',
     'purchaseExpenseAccount',

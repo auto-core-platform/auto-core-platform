@@ -134,7 +134,8 @@ function createServices(overrides?: {
       findMany: jest.fn().mockResolvedValue([
         {
           workshop_task_id: 'task-1',
-          started_at: new Date(0),
+          // AUT-4961: whole minutes, so the seconds of the start do not count.
+          started_at: new Date(45_000),
           ended_at: new Date(90 * 60_000),
         },
       ]),

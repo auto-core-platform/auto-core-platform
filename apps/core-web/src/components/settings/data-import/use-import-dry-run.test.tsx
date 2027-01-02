@@ -58,6 +58,27 @@ describe('useImportDryRunAction', () => {
     mutateAsync.mockReset()
   })
 
+  it.each([
+    ['STOCK_OPENING_BALANCE', '2026-12-31'],
+    ['CUSTOMER', undefined],
+  ] as const)('sends the chosen cutover date for %s as %s', async (entityType, sent) => {
+    mutateAsync.mockResolvedValue(dryRunJob)
+    const params = actionParams(fileWithSize('stock.csv', 10), vi.fn())
+
+    const { result } = renderHook(() =>
+      useImportDryRunAction({
+        ...params,
+        entityType,
+        options: { ...params.options, cutover_date: '2026-12-31' },
+      }),
+    )
+    await act(async () => {
+      await result.current.runDryRun()
+    })
+
+    expect(mutateAsync.mock.calls[0][0].options.cutover_date).toBe(sent)
+  })
+
   it('uploads files above 30 MiB directly to GCS and skips the HTTP upload', async () => {
     vi.mocked(uploadImportFileDirectly).mockResolvedValue(dryRunJob)
     const onDryRunJob = vi.fn()

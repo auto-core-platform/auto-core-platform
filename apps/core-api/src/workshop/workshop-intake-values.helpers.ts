@@ -14,6 +14,7 @@ import {
   assertOrderFieldsNotStale,
   expectedFieldsWhere,
 } from './workshop-order-field-conflict.helpers.js';
+import { dropPrintedRepairOrders } from './workshop-order-payer.helpers.js';
 
 /** Audit rows that make up the order's history of the values taken at intake (AUT-3909). */
 export const INTAKE_VALUES_AUDIT_ENTITY = 'WorkshopOrder';
@@ -195,6 +196,9 @@ export async function executeIntakeValuesUpdate(
     // Locked and found above, so only an outdated known value matches no row (AUT-4018).
     if (written.count === 0) {
       await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
+    }
+    if (dto.billToCustomerId !== undefined) {
+      await dropPrintedRepairOrders(tx, tenantId, id);
     }
     if (columns.includes('odometer') && dto.odometer !== undefined) {
       await correctVehicleMileage(tx, scope, current.odometer, dto.odometer);

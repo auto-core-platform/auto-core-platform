@@ -512,5 +512,24 @@ describe('role assignments and flags as the only source (AUT-869)', () => {
         }) as object,
       }),
     );
+
+    findFirst.mockClear();
+    findFirst.mockResolvedValueOnce(null);
+    await expect(
+      resolver.resolveSiteAccess({
+        ...PRINCIPAL,
+        email: '',
+        role: 'SALES',
+      }),
+    ).resolves.toEqual(new Map());
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          is_active: true,
+          tenant: { is_active: true },
+        }) as object,
+      }),
+    );
   });
 });

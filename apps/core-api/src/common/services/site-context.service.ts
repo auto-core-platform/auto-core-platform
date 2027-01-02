@@ -1,7 +1,9 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
 import { getExplicitSiteId } from './explicit-site.storage.js';
+import { assertSiteUnrestricted } from './site-restriction.js';
 import { TenantContextService } from './tenant-context.service.js';
+import { TenantContextStorage } from './tenant-context.storage.js';
 
 const ACTIVE_SITE_REQUIRED_CODE = 'ACTIVE_SITE_REQUIRED';
 
@@ -18,6 +20,7 @@ export class SiteContextService {
   async getSiteId(): Promise<string> {
     const siteId = await this.findSiteId();
     if (!siteId) {
+      assertSiteUnrestricted();
       throw this.createActiveSiteRequiredException();
     }
     return siteId;
@@ -62,7 +65,9 @@ export class SiteContextService {
       select: { active_site_id: true },
     });
 
-    return activeSite ? activeSiteId : null;
+    return activeSite && TenantContextStorage.isSitePermitted(activeSiteId)
+      ? activeSiteId
+      : null;
   }
 
   private createActiveSiteRequiredException(): UnprocessableEntityException {

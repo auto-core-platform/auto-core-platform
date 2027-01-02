@@ -3,6 +3,7 @@ import {
   countPriceCheck,
   countSharedEmail,
   countSupplierRow,
+  countUnknownYear,
 } from './import-totals.util.js';
 import type { DryRunRowResult, ImportJobTotals } from './import.types.js';
 import type {
@@ -32,6 +33,7 @@ export function mergeDryRunBatchTotals(
     countPriceCheck(mergedTotals, row.normalized?.price_check);
     countSupplierRow(mergedTotals, row);
     countSharedEmail(mergedTotals, row);
+    countUnknownYear(mergedTotals, row);
   }
   mergedTotals.rows = Math.max(totals.rows, processed);
   return mergedTotals;

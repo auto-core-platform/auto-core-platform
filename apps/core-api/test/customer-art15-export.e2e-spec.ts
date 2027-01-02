@@ -130,6 +130,25 @@ async function seedCustomer(prisma: PrismaService, tenant: TestTenantResult) {
       request_hash: '4414',
     },
   });
+  await db.invoiceWriteOff.create({
+    data: {
+      tenant_id,
+      site_id: site.id,
+      legal_entity_id: site.legal_entity_id,
+      invoice_id: invoice.id,
+      reason: 'INSOLVENCY',
+      amount: 60,
+      net: 50,
+      tax: 10,
+      tax_lines: [],
+      fee_amount: 5,
+      booked_on: new Date(),
+      uncollectible_on: new Date(),
+      evidence_file_name: 'edikt.pdf',
+      evidence_bucket: 'INTERNAL-BUCKET',
+      evidence_key: 'INTERNAL-EVIDENCE-KEY',
+    },
+  });
   await db.tyreSet.create({
     data: {
       tenant_id,
@@ -383,6 +402,26 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     ]);
   });
 
+  it('WHEN a receivable of the customer was written off THEN the export names it without storage data (AUT-4237)', async () => {
+    const { body, text } = await art15(customerId).expect(200);
+
+    expect(body.invoice_write_offs).toEqual([
+      expect.objectContaining({
+        reason: 'INSOLVENCY',
+        amount: '60',
+        net: '50',
+        tax: '10',
+        fee_amount: '5',
+        booked_on: expect.any(String),
+        uncollectible_on: expect.any(String),
+        reversed_on: null,
+        evidence_file_name: 'edikt.pdf',
+      }),
+    ]);
+    expect(text).not.toContain('INTERNAL-EVIDENCE-KEY');
+    expect(text).not.toContain('INTERNAL-BUCKET');
+  });
+
   it('WHEN an invoice was sent to a typed address THEN the export names the delivery and the address', async () => {
     const invoice = await db.invoice.findFirstOrThrow({
       where: { tenant_id: tenants[0].tenantId, customer_id: customerId },
@@ -434,6 +473,7 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
       'legacy_documents',
       'credit_notes',
       'payments',
+      'invoice_write_offs',
       'tyre_sets',
       'vehicle_purchases',
       'vehicle_sales',

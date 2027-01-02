@@ -552,7 +552,10 @@ type BulkSeededTable =
   | 'purchase_invoices'
   | 'purchase_orders'
   | 'workshop_orders'
+  | 'workshop_estimates'
+  | 'workshop_estimate_versions'
   | 'vehicles'
+  | 'vehicle_sales'
   | 'customers'
   | 'catalog_items'
   | 'vendors'
@@ -565,7 +568,7 @@ type BulkSeededTable =
  * audit log per row inside a 5 s transaction. With 2,000 rows on a busy runner
  * that expires, and the cleanup drops those audit logs again anyway.
  */
-async function deleteTenantRows(
+export async function deleteTenantRows(
   prisma: PrismaService,
   table: BulkSeededTable,
   tenantId: string,
@@ -710,6 +713,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.purchaseOrderItem.deleteMany({});
   await deleteTenantRows(prisma, 'purchase_orders', tenantId);
   await tenantPrisma.workshopMedia.deleteMany({});
+  await tenantPrisma.workshopRepairOrder.deleteMany({});
   await tenantPrisma.workshopCheckInAddendum.deleteMany({});
   await tenantPrisma.workshopCheckIn.deleteMany({});
   await tenantPrisma.workshopInspectionItem.deleteMany({});
@@ -726,6 +730,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.warrantyApprovalRequest.deleteMany({});
   await tenantPrisma.loanerProtocolSignature.deleteMany({});
   await tenantPrisma.loanerTermsVersion.deleteMany({});
+  await tenantPrisma.repairOrderTermsVersion.deleteMany({});
   await tenantPrisma.loanerBooking.deleteMany({});
   await tenantPrisma.loanerVehicle.deleteMany({});
   await tenantPrisma.workshopEstimateApproval.deleteMany({});

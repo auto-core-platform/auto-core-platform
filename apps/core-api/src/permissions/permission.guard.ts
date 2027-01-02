@@ -19,6 +19,7 @@ import {
   type OperationRequest,
 } from './permission-resolver.js';
 import { forbiddenPermission } from './forbidden-permission.js';
+import { SITE_BOUND_OPERATIONS } from './site-bound-operations.js';
 
 type MemberRequest = Request & { user?: AuthenticatedUser };
 
@@ -48,20 +49,19 @@ export class PermissionGuard implements CanActivate {
   constructor(private readonly resolver: PermissionResolver) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const operation =
-      OPERATION_TABLE[
-        `${context.getClass().name}.${context.getHandler().name}`
-      ];
+    const id = `${context.getClass().name}.${context.getHandler().name}`;
+    const operation = OPERATION_TABLE[id];
     if (!operation) {
       throw new ForbiddenException('This operation is not classified.');
     }
     const request = context.switchToHttp().getRequest<MemberRequest>();
     return this.isLeftToOwnGuard(operation, request.user)
       ? true
-      : this.authorizeTenantPrincipal(operation, request);
+      : this.authorizeTenantPrincipal(id, operation, request);
   }
 
   private async authorizeTenantPrincipal(
+    id: string,
     operation: OperationEntry,
     request: MemberRequest,
   ): Promise<boolean> {
@@ -74,10 +74,34 @@ export class PermissionGuard implements CanActivate {
     }
     const access = await this.resolveMember(user);
     if (!isMemberAllowed(operation, access, requestOf(request))) {
-      throw forbiddenPermission();
+      await this.admitAtSites(id, operation, request, user);
     }
     TenantContextStorage.setMemberPermissions(access.permissions);
     return true;
+  }
+
+  /**
+   * AUT-4917: a role assignment bound to a site opens a site-aware operation for the documents of that site
+   * only, whatever site the page head shows: the request's site lookups are narrowed to the sites that allow
+   * it. Additional checks inside the operation still see the assignments without a site.
+   */
+  private async admitAtSites(
+    id: string,
+    operation: OperationEntry,
+    request: MemberRequest,
+    user: AuthenticatedUser,
+  ): Promise<void> {
+    const sites = SITE_BOUND_OPERATIONS.has(id)
+      ? [...(await this.resolver.resolveSiteAccess(user))]
+          .filter(([, access]) =>
+            isMemberAllowed(operation, access, requestOf(request)),
+          )
+          .map(([siteId]) => siteId)
+      : [];
+    if (sites.length === 0) {
+      throw forbiddenPermission();
+    }
+    TenantContextStorage.setPermittedSiteIds(new Set(sites));
   }
 
   /** The key's scope was checked by the API key guard; on every other route the key is not a member. */

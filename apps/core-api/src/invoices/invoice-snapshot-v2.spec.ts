@@ -97,6 +97,7 @@ describe('buildInvoiceSnapshotV2', () => {
     at_core_value_taxation: false,
     freight_in_inventory_cost: true,
     print_service_advisor: false,
+    repair_order_requirement: 'REMIND' as const,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

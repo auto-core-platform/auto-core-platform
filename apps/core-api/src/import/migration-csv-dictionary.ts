@@ -118,7 +118,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('plate', false),
       col('make', true),
       col('model', true),
-      col('year', true),
+      col('year', false),
       col('engine_code', false),
       col('first_registration_date', false),
       col('mileage', false),

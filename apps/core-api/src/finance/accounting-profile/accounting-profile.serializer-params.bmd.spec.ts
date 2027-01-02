@@ -55,9 +55,7 @@ describe('accounting profile serializer params (BMD block)', () => {
   });
 
   it('rejects a bmd block that is not an object', () => {
-    expect(() =>
-      parseAccountingProfileSerializerParams({ bmd: 'x' }),
-    ).toThrow(
+    expect(() => parseAccountingProfileSerializerParams({ bmd: 'x' })).toThrow(
       new BadRequestException('serializerParams.bmd must be an object'),
     );
   });

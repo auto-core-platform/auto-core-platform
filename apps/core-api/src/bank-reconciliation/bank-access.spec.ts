@@ -50,6 +50,7 @@ describe('bank reconciliation role access (AUT-1328)', () => {
                 {
                   roleAssignments: {
                     some: {
+                      site_id: null,
                       role: {
                         system_key: { in: ['ADMIN', 'ACCOUNTING'] },
                         is_active: true,

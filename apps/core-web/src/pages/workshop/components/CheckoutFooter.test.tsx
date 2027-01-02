@@ -60,19 +60,19 @@ describe('CheckoutFooter', () => {
 
   it.each([
     ['nothing is invoiced', 'none', null],
-    ['all of the invoice is open', 120, 'Offen'],
+    ['all of the invoice is open', 120, 'Unbezahlt'],
     ['the invoice is paid', 0, 'Bezahlt'],
   ] as const)('WHEN %s THEN the gross amount stands alone, with its state beside it', (_name, outstanding, state) => {
     const footer = renderFooter({ outstanding })
     expect(footer.getByTestId('checkout-gross')).toHaveTextContent('€ 120,00')
     expect(footer.queryByTestId('order-total-due')).not.toBeInTheDocument()
-    expect(footer.queryByText(/^(Offen|Bezahlt)$/)?.textContent ?? null).toBe(state)
+    expect(footer.queryByText(/^(Unbezahlt|Bezahlt)$/)?.textContent ?? null).toBe(state)
   })
 
   it('WHEN the invoice is partly paid THEN the rest is a sum of its own', () => {
     const footer = renderFooter({ outstanding: 45 })
     expect(footer.getByTestId('order-total-due')).toHaveTextContent(`${deSales.orders.totals.due}€ 45,00`)
-    expect(footer.queryByText('Offen')).not.toBeInTheDocument()
+    expect(footer.queryByText('Unbezahlt')).not.toBeInTheDocument()
   })
 
   it('WHEN a down payment came in THEN it is taken off', () => {

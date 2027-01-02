@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import {
   renderWebPermissionIds,
+  renderWebPermissionLabels,
   renderWebRolePermissions,
 } from './web-permission-fixtures.js';
 
@@ -14,5 +15,7 @@ export function WEB_PERMISSION_FIXTURE_FILES(): Record<string, string> {
     [`${ACCESS_DIR}permission-ids.generated.ts`]: renderWebPermissionIds(),
     [`${ACCESS_DIR}role-permissions.generated.json`]:
       renderWebRolePermissions(),
+    [`${ACCESS_DIR}permission-labels.generated.json`]:
+      renderWebPermissionLabels(),
   };
 }

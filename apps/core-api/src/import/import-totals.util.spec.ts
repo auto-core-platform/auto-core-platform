@@ -1,6 +1,10 @@
 import { jest } from '@jest/globals';
 import { ImportRowAction } from '@prisma/client';
-import { importTotalsAfterApplyRowTally } from './import-totals.util.js';
+import {
+  importTotalsAfterApplyRowTally,
+  priceLossTotals,
+} from './import-totals.util.js';
+import { mergeDryRunBatchTotals } from './import-background-dry-run.batch.js';
 import { tallyImportDryRunTotalsFromRows } from './import-dry-run-reconcile.totals.js';
 
 describe('importTotalsAfterApplyRowTally', () => {
@@ -62,5 +66,28 @@ describe('tallyImportDryRunTotalsFromRows', () => {
       flagged_jumps: 0,
       custom_field_counts: { tier: 1 },
     });
+  });
+});
+
+describe('unknown model year count (AUT-4306)', () => {
+  const row = (action: ImportRowAction) => ({
+    row_no: 1,
+    external_id: 'V-1',
+    action,
+    entity_id: null,
+    errors: [],
+    warnings: [{ code: 'IMPORT_YEAR_UNKNOWN', message: '' }],
+    normalized: null,
+  });
+
+  it('counts new vehicles of a background batch and survives the apply', () => {
+    const totals = mergeDryRunBatchTotals(
+      { rows: 0, create: 0, update: 0, skip: 0, error: 0, unknown_year: 1 },
+      [row(ImportRowAction.CREATE), row(ImportRowAction.ERROR)],
+      3,
+    );
+
+    expect(totals.unknown_year).toBe(2);
+    expect(priceLossTotals(totals)).toEqual({ unknown_year: 2 });
   });
 });

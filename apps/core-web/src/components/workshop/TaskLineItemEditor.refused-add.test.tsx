@@ -20,7 +20,7 @@ vi.mock('@/api/standard-fees')
 async function addFreeTextLine(saved: boolean | Promise<boolean>) {
   const updateLines = vi.fn(() => Promise.resolve(saved))
   renderWithQueryClient(
-    <LineEntriesProvider workshopOrderId="wo-1" tasks={[{ id: 'task-1' }]} isLocked={false} updateLines={updateLines} showScans={() => undefined}>
+    <LineEntriesProvider workshopOrderId="wo-1" tasks={[{ id: 'task-1' }]} isLocked={() => false} updateLines={updateLines} showScans={() => undefined}>
       <MemoryRouter>
         <TaskLineItemEditor workshopOrderId="wo-1" taskId="task-1" lineItems={[]} readOnly={false} onLineItemsChange={vi.fn()} />
       </MemoryRouter>

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { openBankAmountHref } from '@/lib/bank-transaction-links'
 import { formatCurrency } from '@/lib/format'
+import { BadDebtHistory } from './bad-debt/BadDebtHistory'
 import { FinanceLocaleGate } from './FinanceLocaleGate'
 import { InvoiceAdvanceOffset, useInvoiceAdvances } from './invoice-advance-offset'
 import { InvoicePaymentRows } from './InvoicePaymentRows'
@@ -81,7 +82,8 @@ function hasManualPart(payments: InvoicePayments) {
 }
 
 function hasHistory({ settlement }: InvoicePayments) {
-  return Boolean(settlement?.payment || settlement?.bankPayments?.length || Number(settlement?.invoiceCredit) > 0)
+  const rows = [settlement?.bankPayments, settlement?.badDebts].some((list) => Boolean(list?.length))
+  return Boolean(settlement?.payment || rows || Number(settlement?.invoiceCredit) > 0)
 }
 
 /** False when the card would show nothing but its title. */
@@ -106,6 +108,7 @@ function LoadedPaymentCard({ payments, customerName, mainId }: Props) {
       <InvoiceCredit amount={Number(settlement?.invoiceCredit)} steps={steps.filter(({ id }) => CREDIT_STEPS.includes(id))} />
       <InvoiceAdvanceOffset invoiceId={invoice.id} invoiceStatus={invoice.status} />
       <InvoicePaymentRows settlement={settlement} invoice={invoice} customerName={customerName} />
+      <BadDebtHistory invoiceId={invoice.id} entries={settlement?.badDebts ?? []} />
       {registerSite ? <RegisterPaymentRows siteId={registerSite} invoiceId={invoice.id} timeZone={register.siteTimezone} /> : null}
     </PageCard>
   )

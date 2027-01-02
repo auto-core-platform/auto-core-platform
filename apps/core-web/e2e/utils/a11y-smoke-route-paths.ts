@@ -41,6 +41,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'old payers list': '/vehicles/old-payers',
   'bank reconciliation': '/finance/bank-reconciliation',
   'booking requests': '/workshop/booking-requests',
+  'warranty claim list': '/workshop/warranty-claims',
   'legacy open items': '/finance/legacy-open-items',
   'receivables': '/finance/receivables',
   'revenue': '/finance/revenue',

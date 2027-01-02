@@ -211,6 +211,10 @@ The import never writes stock movements, invoices, approvals or notifications.
 
 ## Options
 
+A dry run refuses unknown option keys with 400 `IMPORT_UNKNOWN_OPTIONS` (AUT-4307); a new key belongs in `DRY_RUN_OPTION_KEYS`.
+
+- `cutover_date` (`YYYY-MM-DD`): migration cutover day. A manifest date wins; a different option is rejected.
+- `missing_bin_mode`, `default_location_code` (opening stock)
 - `update_existing` (default `false`)
 - `fill_empty_only` (default `false`)
 - `allow_missing_vin` (vehicles)

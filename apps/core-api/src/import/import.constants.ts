@@ -1,5 +1,6 @@
 import {
   readImportApplyBatchSize,
+  readImportSetApplyBatchSize,
   readImportMaxFileBytes,
   readImportUploadMaxFileBytes,
   readImportWorkerBatchSize,
@@ -12,6 +13,8 @@ export const IMPORT_UPLOAD_TOO_LARGE_MESSAGE =
   'Datei zu groß (max. 30 MB), bitte aufteilen';
 export const IMPORT_WORKER_BATCH_SIZE = readImportWorkerBatchSize();
 export const IMPORT_APPLY_BATCH_SIZE = readImportApplyBatchSize();
+/** Replaces `IMPORT_APPLY_BATCH_SIZE` for types that write a batch with one statement per table. */
+export const IMPORT_SET_APPLY_BATCH_SIZE = readImportSetApplyBatchSize();
 
 export const IMPORT_SERIALIZABLE_TX = {
   isolationLevel: 'Serializable' as const,
@@ -62,8 +65,15 @@ export const IMPORT_ERROR_CODES = {
   INVALID_ENTITY_TYPE: 'IMPORT_INVALID_ENTITY_TYPE',
   INVALID_MAPPING: 'IMPORT_INVALID_MAPPING',
   AMBIGUOUS_NUMBER_FORMAT: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
+  UNKNOWN_OPTIONS: 'IMPORT_UNKNOWN_OPTIONS',
+  INVALID_CUTOVER_DATE: 'IMPORT_INVALID_CUTOVER_DATE',
+  CUTOVER_DATE_CONFLICT: 'IMPORT_CUTOVER_DATE_CONFLICT',
   ROW_STALE: 'IMPORT_ROW_STALE',
   APPLY_FAILED: 'IMPORT_APPLY_FAILED',
+  DUPLICATE_VALUE: 'IMPORT_DUPLICATE_VALUE',
+  BRAND_CONFLICT: 'IMPORT_BRAND_CONFLICT',
+  REFERENCE_INVALID: 'IMPORT_REFERENCE_INVALID',
+  VALUE_NOT_ALLOWED: 'IMPORT_VALUE_NOT_ALLOWED',
   APPLY_INTERRUPTED: 'IMPORT_APPLY_INTERRUPTED',
   DUPLICATE_EXTERNAL_ID_IN_FILE: 'IMPORT_DUPLICATE_EXTERNAL_ID_IN_FILE',
   CUSTOMER_MATCH_AMBIGUOUS: 'IMPORT_CUSTOMER_MATCH_AMBIGUOUS',
@@ -177,3 +187,6 @@ export const CONSENT_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'werbung',
   'einwilligung',
 ]);
+
+/** Row warning: a new vehicle is imported without a model year (AUT-4306). */
+export const IMPORT_YEAR_UNKNOWN = 'IMPORT_YEAR_UNKNOWN';

@@ -191,3 +191,32 @@ describe('legacy_documents.csv corrected_doc_no column (AUT-4371)', () => {
     expect(names(without)).toEqual(without);
   });
 });
+
+describe('vehicles.csv model year (AUT-4306)', () => {
+  const codes = (year: string) => {
+    const headers = expectedHeadersForFile('vehicles.csv');
+    const cells: Record<string, string> = {
+      external_id: 'V-1',
+      make: 'Make',
+      model: 'Model',
+      year,
+    };
+    const buffer = Buffer.from(
+      `${headers.join(',')}\r\n${headers.map((h) => cells[h] ?? '').join(',')}\r\n`,
+    );
+    const issues: MigrationValidationIssue[] = [];
+    validateMigrationCsvFile(
+      'vehicles.csv',
+      buffer,
+      { name: 'vehicles.csv', row_count: 1, sha256: sha256Buffer(buffer) },
+      issues,
+    );
+    return issues.map((issue) => issue.code);
+  };
+
+  it('accepts an empty year and still rejects an invalid one', () => {
+    expect(codes('')).toEqual([]);
+    expect(codes('18')).not.toEqual([]);
+    expect(codes('2150')).not.toEqual([]);
+  });
+});

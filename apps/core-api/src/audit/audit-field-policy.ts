@@ -245,10 +245,15 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'SalesOrderItem',
   'Invoice',
   'InvoiceItem',
+  // ADR-0034 §4: before and after permission and assignment sets; ids and role names only.
+  'TenantRole',
+  'TenantMemberRoleAssignment',
   // Written by the credit note service with business columns only (no document snapshot).
   'CreditNote',
   'WorkshopOrder',
   'WorkshopCheckIn',
+  'WorkshopRepairOrder',
+  'RepairOrderTermsVersion',
   'WorkshopEstimate',
   'WorkshopEstimateVersion',
   'WorkshopEstimateOverrun',
@@ -370,13 +375,23 @@ const POLICY_ALIASES: Readonly<Record<string, string>> = {
  *   personal data, so no value of them is logged (AUT-4647).
  * - WorkshopCheckIn: the signed snapshot holds the customer's contact data and request (AUT-3907), and the signer
  *   name is usually the customer's; `content_sha256` still proves the content.
+ * - WorkshopRepairOrder and RepairOrderTermsVersion (AUT-4909): the signed content, PDF and signer name; the terms.
  * - VehicleOrder: the deposit note and the cancel reason are free text about the customer, which an erasure removes.
+ * - WorkshopOrder: custom fields, as for Vehicle (AUT-4280).
  */
 export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
   {
     Vehicle: ['reservation_note', 'custom_fields'],
     VehicleOrder: ['deposit_note', 'cancel_reason'],
     WorkshopCheckIn: ['snapshot_json', 'signed_by_name'],
+    WorkshopRepairOrder: [
+      'snapshot_json',
+      'pdf',
+      'signed_by_name',
+      'scan_filename',
+    ],
+    RepairOrderTermsVersion: ['body_de', 'body_en'],
+    WorkshopOrder: ['custom_fields'],
   };
 
 const DEFAULT_TABLES: AuditFieldPolicyTables = {
@@ -394,7 +409,14 @@ export const AUTOMATIC_AUDIT_TABLES: AuditFieldPolicyTables = {
   ...DEFAULT_TABLES,
   denied: {
     ...AUDIT_DENIED_FIELDS,
-    WorkshopOrder: ['callback_phone', 'intake_snapshot'],
+    // AUT-4909: the waiver reason is free text about the customer; the history reads it from the order, so that an
+    // erasure leaves no copy behind in the append-only log.
+    WorkshopOrder: [
+      'callback_phone',
+      'intake_snapshot',
+      'repair_order_waiver_reason',
+      'custom_fields',
+    ],
   },
 };
 

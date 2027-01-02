@@ -2,13 +2,14 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import { DE_SHELL } from './helpers/de-shell'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { RecordPagePOM } from './pom/RecordPagePOM'
 import { bankSuggestion, bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
-import { createMockCreditNote, createMockCustomerDetailResponse } from './utils/mock-factories'
+import { createMockCreditNote, createMockCustomerDetailResponse, createMockInvoiceCreditContext } from './utils/mock-factories'
 import {
   E2E_SCOPE_CONTEXT,
   e2eActiveScopeContextDigest,
@@ -802,6 +803,109 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect.poll(() => requests.summary.length).toBeGreaterThan(0)
     await expect(page.getByTestId('receivables-badge')).toHaveCount(0)
     await attach(page, testInfo, 'aut-2825-no-open-items-de-1280')
+  })
+
+  test('AUT-4237 WHEN an open item is written off THEN list, sum and aging buckets drop it at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    const rows: Row[] = [
+      row('inv-w', 'RE-3001', CUSTOMER_A, 'Muster GmbH', 'DAYS_91_PLUS', '1200.00', 120),
+      row('inv-x', 'RE-3002', CUSTOMER_B, 'Beta GmbH', 'DAYS_1_30', '300.00', 10),
+    ]
+    await mockReceivables(page, { rows })
+    let writtenOff = false
+    const entry = {
+      id: 'w-1', reason: 'INSOLVENCY', amount: '1200.00', net: '1000.00', tax: '200.00', feeAmount: null,
+      uncollectibleOn: '2026-12-01', bookedOn: '2026-12-01', reversedOn: null, createdByName: 'Anna Huber', evidenceFileName: 'beschluss.pdf',
+    }
+    const invoice = () => ({
+      id: 'inv-w', status: 'ISSUED', invoice_number: 'RE-3001', date: '2026-08-01T00:00:00.000Z', due_date: '2026-08-15T00:00:00.000Z',
+      total_net: '1000.00', total_tax: '200.00', total_gross: '1200.00', paid_amount: '0.00', tax_mode: 'STANDARD',
+      outstanding_amount: writtenOff ? '0.00' : '1200.00', payment_state: writtenOff ? 'WRITTEN_OFF' : 'OPEN',
+      workshop_order_id: null, sales_order_id: null, items: [], customer_id: CUSTOMER_A,
+      customer: { id: CUSTOMER_A, type: 'COMPANY', first_name: '', last_name: '', company_name: 'Muster GmbH', email: null, phone: null },
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-w'), (route) => route.fulfill({ json: invoice() }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-w/credit-notes'), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-w/settlement'), (route) =>
+      route.fulfill({
+        json: {
+          invoiceId: 'inv-w', invoiceStatus: 'ISSUED', payment: null, rksvMode: 'OFF', bankPayments: [],
+          outstanding: writtenOff ? '0.00' : '1200.00', badDebtPossible: true, badDebtOpen: writtenOff ? '1200.00' : '0.00', badDebts: writtenOff ? [entry] : [],
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-w/bad-debts/preview'), (route) => {
+      const amount = new URL(route.request().url()).searchParams.get('amount')
+      return route.fulfill({
+        json: {
+          maxAmount: '1200.00', feeMaximum: '0.00', country: 'AT', invoiceDate: '2026-08-01', closedThrough: '2026-09-30', marginScheme: false,
+          ...(amount ? { net: '1000.00', tax: '200.00' } : {}),
+        },
+      })
+    })
+    let sent = 0
+    await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-w/bad-debts'), (route) => {
+      sent += 1
+      writtenOff = true
+      // The stand-in books it; like the API, the open items then no longer hold the invoice.
+      rows.splice(0, 1)
+      return route.fulfill({ json: { invoiceId: 'inv-w', invoiceStatus: 'ISSUED', payment: null } })
+    })
+
+    await page.goto('/finance/receivables')
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('1.500,00')
+    await page.getByRole('link', { name: 'RE-3001' }).first().click()
+
+    const card = page.getByTestId('invoice-payment-card')
+    await card.getByRole('button', { name: deFinance.badDebt.action, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: deFinance.badDebt.reason }).selectOption('INSOLVENCY')
+    await dialog.getByRole('textbox', { name: deFinance.badDebt.date }).fill('01.09.2026')
+    await expect(dialog.getByText(deFinance.badDebt.closedMonth)).toBeVisible()
+    await expect(dialog.getByTestId('bad-debt-preview')).toContainText('200,00')
+    const submit = dialog.getByRole('button', { name: deFinance.badDebt.submit, exact: true })
+    await expect(submit).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(deFinance.badDebt.disabled.file)
+    await dialog.getByLabel(deFinance.badDebt.evidence).setInputFiles({ name: 'beschluss.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') })
+    await expect(submit).toBeEnabled()
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    const scroll = await dialog.evaluate((element) => ({ width: element.scrollWidth, client: element.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await dialog.getByTestId('bad-debt-preview').scrollIntoViewIfNeeded()
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await attach(page, testInfo, 'receivables-write-off-dialog-de-375')
+
+    await submit.click()
+    // A toast that opens under the resting pointer never closes.
+    await page.mouse.move(0, 0)
+    await expect(dialog).toBeHidden()
+    expect(sent).toBe(1)
+    await expect(page.getByText(deSales.invoices.paymentState.writtenOff, { exact: true }).first()).toBeVisible()
+    const history = card.getByTestId('bad-debt-entry')
+    await expect(history).toContainText('1.000,00')
+    await history.scrollIntoViewIfNeeded()
+    await expect(page.getByText(deFinance.badDebt.recorded)).toBeHidden({ timeout: 10_000 })
+    await attach(page, testInfo, 'receivables-write-off-history-de-375')
+
+    await history.getByRole('button', { name: deFinance.badDebt.reverseAction, exact: true }).click()
+    await expect(dialog.getByRole('heading', { name: deFinance.badDebt.reverseTitle })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await attach(page, testInfo, 'receivables-write-off-reverse-dialog-de-375')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    await page.goBack()
+    await expect(page.getByText('RE-3002').first()).toBeVisible()
+    await expect(page.getByText('RE-3001')).toHaveCount(0)
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('300,00')
+    await expect(page.getByTestId('receivables-bucket-DAYS_91_PLUS')).toContainText('0,00')
+    await expect(page.getByTestId('receivables-bucket-DAYS_1_30')).toContainText('300,00')
+    await page.getByTestId('receivables-total-outstanding').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-write-off-list-de-375')
+    expect(errors).toEqual([])
   })
 })
 

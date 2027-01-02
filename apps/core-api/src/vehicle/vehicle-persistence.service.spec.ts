@@ -586,6 +586,7 @@ describe('VehiclePersistenceService', () => {
           }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-2' }) },
+        customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
       };
       (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest
         .fn()

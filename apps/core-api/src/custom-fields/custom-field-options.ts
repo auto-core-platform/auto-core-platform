@@ -1,9 +1,14 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { CustomFieldEntity, CustomFieldType, Prisma } from '@prisma/client';
+import {
+  type CustomFieldEntity,
+  CustomFieldType,
+  Prisma,
+} from '@prisma/client';
 import {
   CUSTOM_FIELD_CONVERSION_BATCH_SIZE,
   CUSTOM_FIELD_VALUE_INVALID_CODE,
 } from './custom-fields.constants.js';
+import { customFieldTable } from './custom-field-table.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export type OptionReplacement = { from: string; to: string };
@@ -35,76 +40,77 @@ function whereValue(target: CustomFieldTarget, value: string) {
   };
 }
 
+/** Records of the tenant that hold any value for the field. */
+export function whereHolds(target: CustomFieldTarget) {
+  return {
+    tenant_id: target.tenantId,
+    custom_fields: { path: [target.key], not: Prisma.AnyNull },
+  };
+}
+
 function countValue(
   tx: Prisma.TransactionClient,
   target: CustomFieldTarget,
   value: string,
 ): Promise<number> {
-  const where = whereValue(target, value);
-  return target.entity === CustomFieldEntity.CUSTOMER
-    ? tx.customer.count({ where })
-    : tx.vehicle.count({ where });
+  return customFieldTable(tx, target.entity).count({
+    where: whereValue(target, value),
+  });
 }
 
-/** Records with the same JSON get the same result, so each such group is one write. */
-function groupByValues(
+/** Records that end up with the same JSON are written together. */
+function groupByResult(
   rows: { id: string; custom_fields: Prisma.JsonValue }[],
+  rewrite: (values: Record<string, unknown>) => Record<string, unknown>,
 ) {
-  const groups = new Map<string, { values: unknown; ids: string[] }>();
+  const groups = new Map<
+    string,
+    { values: Record<string, unknown>; ids: string[] }
+  >();
   for (const row of rows) {
-    const signature = JSON.stringify(row.custom_fields);
+    const values = rewrite(asPlainRecord(row.custom_fields));
+    const signature = JSON.stringify(values);
     const group = groups.get(signature);
     if (group) group.ids.push(row.id);
-    else groups.set(signature, { values: row.custom_fields, ids: [row.id] });
+    else groups.set(signature, { values, ids: [row.id] });
   }
   return [...groups.values()];
 }
 
 /**
- * Rewrites one key of at most `limit` records holding `from`. The first write locks those
+ * Rewrites the values of at most `limit` records matching `where`. The first write locks those
  * rows (as in the single-record update path), so the values read afterwards are the latest.
  */
-async function replaceValue(
+export async function rewriteValues(
   tx: Prisma.TransactionClient,
   target: CustomFieldTarget,
-  { from, to }: OptionReplacement,
+  matching: ReturnType<typeof whereValue | typeof whereHolds>,
   limit: number,
+  rewrite: (values: Record<string, unknown>) => Record<string, unknown>,
 ): Promise<number> {
-  const isCustomer = target.entity === CustomFieldEntity.CUSTOMER;
-  const batch = {
-    where: whereValue(target, from),
-    select: { id: true },
-    orderBy: { id: 'asc' as const },
-    take: limit,
-  };
+  const table = customFieldTable(tx, target.entity);
   const ids = (
-    isCustomer
-      ? await tx.customer.findMany(batch)
-      : await tx.vehicle.findMany(batch)
+    await table.findMany({
+      where: matching,
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: limit,
+    })
   ).map((row) => row.id);
   if (ids.length === 0) return 0;
 
-  const where = { ...whereValue(target, from), id: { in: ids } };
-  const lock = { where, data: { updatedAt: new Date() } };
-  const read = { where, select: { id: true, custom_fields: true } };
-  if (isCustomer) await tx.customer.updateMany(lock);
-  else await tx.vehicle.updateMany(lock);
-  const rows = isCustomer
-    ? await tx.customer.findMany(read)
-    : await tx.vehicle.findMany(read);
+  const where = { ...matching, id: { in: ids } };
+  await table.updateMany({ where, data: { updatedAt: new Date() } });
+  const rows = await table.findMany({
+    where,
+    select: { id: true, custom_fields: true },
+  });
 
-  for (const group of groupByValues(rows)) {
-    const update = {
+  for (const group of groupByResult(rows, rewrite)) {
+    await table.updateMany({
       where: { id: { in: group.ids }, tenant_id: target.tenantId },
-      data: {
-        custom_fields: {
-          ...asPlainRecord(group.values),
-          [target.key]: to,
-        } as Prisma.InputJsonObject,
-      },
-    };
-    if (isCustomer) await tx.customer.updateMany(update);
-    else await tx.vehicle.updateMany(update);
+      data: { custom_fields: group.values as Prisma.InputJsonObject },
+    });
   }
   return rows.length;
 }
@@ -152,7 +158,14 @@ export async function applyOptionChange(
   let budget = CUSTOM_FIELD_CONVERSION_BATCH_SIZE;
   for (const replacement of open) {
     if (budget === 0) break;
-    const count = await replaceValue(tx, target, replacement, budget);
+    const { from, to } = replacement;
+    const count = await rewriteValues(
+      tx,
+      target,
+      whereValue(target, from),
+      budget,
+      (values) => ({ ...values, [target.key]: to }),
+    );
     budget -= count;
     replaced.push({ ...replacement, count });
   }
@@ -187,14 +200,9 @@ export async function loadCustomFieldUsage(
     retired_options: unknown;
   },
 ): Promise<{ total: number; values: { value: string; count: number }[] }> {
-  const where = {
-    tenant_id: target.tenantId,
-    custom_fields: { path: [target.key], not: Prisma.AnyNull },
-  };
-  const total =
-    target.entity === CustomFieldEntity.CUSTOMER
-      ? await tx.customer.count({ where })
-      : await tx.vehicle.count({ where });
+  const total = await customFieldTable(tx, target.entity).count({
+    where: whereHolds(target),
+  });
 
   const options =
     definition.type === CustomFieldType.SELECT

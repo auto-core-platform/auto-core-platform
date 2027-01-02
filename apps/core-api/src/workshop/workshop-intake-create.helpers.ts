@@ -5,10 +5,15 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  mergeOrderCustomFields,
+  requireOrderCustomFields,
+} from './workshop-order-custom-fields.js';
+import {
   AuditLogAction,
   Prisma,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
+  CustomFieldEntity,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -268,6 +273,32 @@ async function recordBlockedOrderOverride(
   });
 }
 
+/** The appointment may already hold values, so the sent keys are merged into them. */
+async function writeTakenOverCustomFields(
+  services: Pick<WorkshopIntakeServices, 'auditService' | 'customFields'>,
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    siteId: string;
+    id: string;
+    incoming: Record<string, unknown>;
+  },
+): Promise<void> {
+  const { tenantId, siteId, id, incoming } = params;
+  const merged = await mergeOrderCustomFields({
+    tx,
+    customFields: requireOrderCustomFields(services.customFields),
+    auditService: services.auditService,
+    scope: { tenantId, siteId, id },
+    incoming,
+    expected: undefined,
+  });
+  await tx.workshopOrder.updateMany({
+    where: { id, tenant_id: tenantId, site_id: siteId },
+    data: { custom_fields: merged },
+  });
+}
+
 export async function executeCreateWorkshopOrder(
   services: Pick<
     WorkshopIntakeServices,
@@ -279,6 +310,7 @@ export async function executeCreateWorkshopOrder(
     | 'requestContext'
     | 'positionPlan'
     | 'auditService'
+    | 'customFields'
   >,
   dto: CreateWorkshopOrderDto,
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>,
@@ -354,6 +386,18 @@ export async function executeCreateWorkshopOrder(
   await assertNoPickerlOrderAtOtherSite(services, tenantId, siteId, dto);
   const advisors = await resolveCreateAdvisors(services, tenantId, isScheduled);
 
+  // AUT-4283: one invalid value refuses the whole create, before anything is written.
+  const customFields =
+    dto.custom_fields === undefined
+      ? undefined
+      : await requireOrderCustomFields(
+          services.customFields,
+        ).prepareEntityCustomFieldsWrite(
+          CustomFieldEntity.WORKSHOP_ORDER,
+          {},
+          dto.custom_fields,
+        );
+
   // A take-over keeps the payer of the appointment unless the request names one.
   let tookOver = false;
   try {
@@ -374,6 +418,17 @@ export async function executeCreateWorkshopOrder(
         traceId,
         billToCustomerId: payer.billToCustomerId,
         ...advisors,
+        customFields,
+        mergeCustomFields:
+          dto.custom_fields === undefined
+            ? undefined
+            : (client, orderId) =>
+                writeTakenOverCustomFields(services, client, {
+                  tenantId,
+                  siteId,
+                  id: orderId,
+                  incoming: dto.custom_fields ?? {},
+                }),
         afterPromoteScheduledOrder: async (client, orderId) => {
           tookOver = true;
           await positionPlan?.fulfillDeferredReservationsOnIntake(

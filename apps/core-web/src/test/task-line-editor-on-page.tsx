@@ -10,7 +10,7 @@ export function TaskLineItemEditorOnPage(props: TaskLineItemEditorProps) {
       workshopOrderId={workshopOrderId}
       laborContext={laborContext}
       tasks={[{ id: taskId, cost_bearer: taskCostBearer }]}
-      isLocked={readOnly}
+      isLocked={() => readOnly}
       updateLines={(_taskId, update) => {
         onLineItemsChange(update(lineItems))
         return Promise.resolve(true)

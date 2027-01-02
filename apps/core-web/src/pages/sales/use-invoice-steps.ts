@@ -93,7 +93,8 @@ function mainStepId(invoice: Invoice, actions: readonly PageAction[], { payments
       switchSite: has('switchSite'),
       register: has('register'),
       send: has('send'),
-      transfer: has('transfer'),
+      // A written-off invoice only waits for money that may never come: no main button for it (AUT-4237).
+      transfer: has('transfer') && invoice.payment_state !== 'WRITTEN_OFF',
       handover: handover.offered,
     },
     dueNow: asksForPayment(invoice),

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { WorkshopOrder } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { changeUiLanguage } from '@/lib/i18n'
@@ -110,7 +110,10 @@ describe('FinishOrderDialog (AUT-2026)', () => {
   })
 
   it('counts a running time up to now, marks it and names the billed hours (AUT-4060)', async () => {
-    const runningStartedAt = [new Date(Date.now() - 75 * 60_000).toISOString()]
+    // A fixed time: with the real one the minute may change while the test runs.
+    vi.useFakeTimers({ now: new Date('2026-12-04T10:00:00.000Z'), toFake: ['Date'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const runningStartedAt = ['2026-12-04T08:45:00.000Z']
     renderDialog({ ...ORDER, tasks: [{ id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', runningStartedAt, lineItems: [{ id: 'l', type: 'LABOR', qty: 1, unitPrice: 50 }] }] } as unknown as WorkshopOrder)
     const summary = await screen.findByTestId('finish-order-summary')
     expect(within(summary).getByText('Batterie erneuern').closest('li')).toHaveTextContent('1,25 h · läuftVerrechnet 1,00 h')

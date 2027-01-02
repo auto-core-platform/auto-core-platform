@@ -87,6 +87,8 @@ import {
   loadOrderApprovalLimitCheck,
   type ApprovalLimitCheck,
 } from './workshop-approval-limit.js';
+import { CustomFieldsService } from '../custom-fields/custom-fields.service.js';
+import { loadOrderCustomFields } from './workshop-order-custom-fields.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -107,6 +109,7 @@ export class WorkshopIntakeService {
   private readonly valuation: InventoryValuationService;
   private readonly vehicleDocuments?: VehicleDocumentService;
   private readonly outbox?: NotificationOutboxService;
+  private readonly customFields?: CustomFieldsService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -126,7 +129,9 @@ export class WorkshopIntakeService {
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
     @Optional() vehicleDocuments?: VehicleDocumentService,
     @Optional() outbox?: NotificationOutboxService,
+    @Optional() customFields?: CustomFieldsService,
   ) {
+    this.customFields = customFields;
     this.prisma = prisma;
     this.tenantContext = tenantContext;
     this.siteContext = siteContext;
@@ -164,6 +169,7 @@ export class WorkshopIntakeService {
       bookingNotifications: this.bookingNotifications,
       vehicleDocuments: this.vehicleDocuments,
       outbox: this.outbox,
+      customFields: this.customFields,
     };
   }
 
@@ -194,7 +200,19 @@ export class WorkshopIntakeService {
       dto,
       (tx) => this.generateOrderNumber(tx),
     );
-    return normalizeWorkshopOrder(order);
+    return {
+      ...normalizeWorkshopOrder(order),
+      ...(await this.loadCustomFields(order.id)),
+    };
+  }
+
+  private async loadCustomFields(orderId: string) {
+    return loadOrderCustomFields(
+      this.prisma,
+      this.customFields,
+      await this.tenantContext.getTenantId(),
+      orderId,
+    );
   }
 
   /** AUT-1918: INTAKE order for an estimate; odometer and fuel level stay unset. */
@@ -312,6 +330,7 @@ export class WorkshopIntakeService {
       block_exception_customer_ids,
       pick_approval,
       bayRequirement,
+      custom_fields,
     } = await this.withDetailExtras(order);
     return {
       ...order,
@@ -320,6 +339,7 @@ export class WorkshopIntakeService {
       approvalLimitCheck,
       pick_approval,
       ...(bayRequirement && { bayRequirement }),
+      ...(custom_fields && { custom_fields }),
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
       block_exception_customer_ids,
@@ -353,6 +373,7 @@ export class WorkshopIntakeService {
       block_exception_customer_ids: string[];
       bayRequirement?: BayRequirement;
       cancelledByName: string | null;
+      custom_fields?: Record<string, string | number | boolean>;
       tasks: Array<
         NonNullable<T['tasks']>[number] & {
           trackedHours: number;
@@ -404,6 +425,7 @@ export class WorkshopIntakeService {
     );
     return {
       ...order,
+      ...(await this.loadCustomFields(order.id)),
       ...(bayRequirement && { bayRequirement }),
       approvalLimitCheck,
       cancelledByName: await loadCancelledByName(

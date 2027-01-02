@@ -4,6 +4,9 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { SiteModule } from '../site/site.module.js';
 import { CommonModule } from '../common/index.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
+import { BadDebtController } from './bad-debt.controller.js';
+import { BadDebtService } from './bad-debt.service.js';
+import { InvoiceEvidenceStorage } from './invoice-evidence.storage.js';
 import { SettlementService } from './settlement.service.js';
 import { CashRegisterModule } from '../cash-register/cash-register.module.js';
 import { CreditPayoutWayService } from './credit-payout-way.service.js';
@@ -41,11 +44,14 @@ export function selectFiskalySignAtProvider(
   ],
   controllers: [
     SettlementController,
+    BadDebtController,
     FiscalReceiptsController,
     CustomerTransferPaymentsController,
   ],
   providers: [
     SettlementService,
+    BadDebtService,
+    InvoiceEvidenceStorage,
     TransferPaymentService,
     CustomerTransferPaymentService,
     CustomerCreditMovementService,

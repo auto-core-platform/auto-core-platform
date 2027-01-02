@@ -28,6 +28,7 @@ export const APP_ROUTE_PATHS = {
   vehicleOrderDetail: '/vehicle-stock/orders/:id',
   workshopKpiReports: '/workshop/reports/kpis',
   workshopEstimates: '/workshop/estimates',
+  workshopWarrantyClaims: '/workshop/warranty-claims',
   vehicleStockPurchaseNew: '/vehicle-stock/purchases/new',
   vehicleStockPurchaseDetail: '/vehicle-stock/purchases/:id',
   vehicleStockSaleNew: '/vehicle-stock/sales/new',

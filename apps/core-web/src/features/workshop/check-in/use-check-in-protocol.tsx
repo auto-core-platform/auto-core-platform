@@ -51,8 +51,8 @@ function describeProtocolError(error: unknown, fallback: string): string {
   return code ? translateApiError({ response: { data: { code } } }) : fallback
 }
 
-/** One entry of the document menu that is a registry action, also in Cmd+K. */
-function useProtocolEntry(
+/** One entry of an order menu that is a registry action, also in Cmd+K. */
+export function useOrderDocumentEntry(
   createAction: typeof createPrintCheckInProtocolAction,
   orderId: string,
   { offered, enabled, note, onRun }: { offered: boolean; enabled: boolean; note?: string | null; onRun: () => void },
@@ -101,12 +101,12 @@ export function useCheckInProtocol(order: ProtocolOrder): { entries: MenuEntry[]
       onError: (error) => toast.error(describeProtocolError(error, t('checkIn.protocol.failed'))),
     })
 
-  const printEntry = useProtocolEntry(createPrintCheckInProtocolAction, order.id, {
+  const printEntry = useOrderDocumentEntry(createPrintCheckInProtocolAction, order.id, {
     offered,
     enabled: !printing,
     onRun: () => void print(),
   })
-  const mailEntry = useProtocolEntry(createEmailCheckInProtocolAction, order.id, {
+  const mailEntry = useOrderDocumentEntry(createEmailCheckInProtocolAction, order.id, {
     offered,
     enabled: !blocker && !send.isPending,
     note: blocker ? t(`checkIn.protocol.${blocker}`) : null,

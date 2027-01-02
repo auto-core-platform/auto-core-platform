@@ -11,7 +11,7 @@ export function plannedLaborHours(lineItems: MechanicTaskDetail['lineItems']): n
     .reduce((sum, lineItem) => sum + (lineItem.plannedHours ?? lineItem.qty), 0)
 }
 
-/** Booked minutes at response time plus the time that passed since. */
+/** Booked minutes at response time plus the minutes the clock moved on since, like the server counts them (AUT-4961). */
 export function liveLaborMinutes(
   totalAtFetch: number,
   running: boolean,
@@ -19,7 +19,7 @@ export function liveLaborMinutes(
   nowMs: number,
 ): number {
   if (!running) return totalAtFetch
-  return totalAtFetch + Math.max(0, Math.floor((nowMs - fetchedAtMs) / MS_PER_MINUTE))
+  return totalAtFetch + Math.max(0, Math.floor(nowMs / MS_PER_MINUTE) - Math.floor(fetchedAtMs / MS_PER_MINUTE))
 }
 
 export function isLaborOverrun(actualMinutes: number, plannedHours: number): boolean {

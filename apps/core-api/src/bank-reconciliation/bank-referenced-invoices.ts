@@ -1,6 +1,7 @@
 import {
   CreditNoteStatus,
   InvoiceStatus,
+  InvoiceWriteOffReason,
   PaymentStatus,
   Prisma,
 } from '@prisma/client';
@@ -40,7 +41,7 @@ type Referenced = {
     amount: Prisma.Decimal;
     bank_transaction_id: string | null;
   }[];
-  write_offs: { amount: Prisma.Decimal }[];
+  write_offs: { amount: Prisma.Decimal; reason: InvoiceWriteOffReason }[];
 };
 
 type Reason = BankReferencedInvoiceDto['reason'];
@@ -52,8 +53,8 @@ function hasPendingPayment({ payments }: Referenced): boolean {
   );
 }
 
-function isStillOpen(invoice: Referenced): boolean {
-  const { outstanding } = computeInvoiceBalance({
+function balanceOf(invoice: Referenced) {
+  return computeInvoiceBalance({
     total_gross: invoice.total_gross,
     payments: invoice.payments,
     write_offs: invoice.write_offs,
@@ -62,6 +63,10 @@ function isStillOpen(invoice: Referenced): boolean {
       total_gross,
     })),
   });
+}
+
+function isStillOpen(invoice: Referenced): boolean {
+  const { outstanding } = balanceOf(invoice);
   return (
     !invoice.total_gross.gt(0) ||
     (BANK_OPEN_INVOICE_STATUSES.includes(invoice.status) && outstanding.gt(0))
@@ -90,6 +95,8 @@ function referenceReason(
     ({ bank_transaction_id }) => bank_transaction_id === transfer.id,
   );
   if (paidByTransfer) return null;
+  // AUT-4237: money for a bad debt is a recovery, not an overpayment.
+  if (balanceOf(invoice).badDebt.gt(0)) return 'WRITTEN_OFF';
   return invoice.credit_notes.length > 0 ? 'CREDITED' : 'PAID';
 }
 
@@ -158,7 +165,7 @@ export async function loadReferencedInvoices(
       },
       write_offs: {
         where: { tenant_id: transfer.tenant_id, reversed_on: null },
-        select: { amount: true },
+        select: { amount: true, reason: true },
       },
       payments: {
         where: {

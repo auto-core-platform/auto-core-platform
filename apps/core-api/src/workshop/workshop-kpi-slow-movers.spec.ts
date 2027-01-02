@@ -1,7 +1,8 @@
 import { Prisma, type TransactionType } from '@prisma/client';
-import type {
-  PartHistoryRow,
-  PartLedgerRow,
+import {
+  groupPartMovements,
+  type PartHistoryRow,
+  type PartLedgerRow,
 } from '../inventory/part-last-movement.js';
 import { listSlowMovers } from './workshop-kpi-slow-movers.js';
 
@@ -57,7 +58,7 @@ function list(
     catalogById: new Map(
       itemIds.map((id) => [id, { sku: id.toUpperCase(), name: id }]),
     ),
-    ledgerRows,
+    movementGroups: groupPartMovements(ledgerRows),
     historyRows,
     monthlyPartIds,
     to: TO,

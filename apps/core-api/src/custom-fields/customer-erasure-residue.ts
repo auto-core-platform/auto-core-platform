@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, WorkshopRepairOrderStatus } from '@prisma/client';
 import {
   findOtherEmailHolders,
   isHolderName,
@@ -133,6 +133,37 @@ export async function clearOrderCallbackPhones(
       ],
     },
     data: { callback_phone: null, intake_snapshot: Prisma.DbNull },
+  });
+}
+
+/**
+ * AUT-4909: a signed repair order is a business record and stays. A printed sheet that nobody signed goes, and so
+ * does the free text of why work went ahead without a signature.
+ */
+export async function clearUnsignedRepairOrders(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.workshopRepairOrder.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      status: WorkshopRepairOrderStatus.PRINTED,
+      // The sheet names the payer too.
+      workshop_order: {
+        OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
+      },
+    },
+  });
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.workshopOrder.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      repair_order_waiver_reason: { not: null },
+    },
+    data: { repair_order_waiver_reason: null },
   });
 }
 
@@ -283,4 +314,24 @@ export async function anonymizeImportRows(
     },
   });
   return result.count;
+}
+
+/**
+ * AUT-4283: all custom field values of the customer's workshop orders, whatever their personal data marker,
+ * the order's state or whether the field is still active.
+ */
+export async function clearOrderCustomFields(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.workshopOrder.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      NOT: { custom_fields: { equals: {} } },
+    },
+    data: { custom_fields: {} },
+  });
 }

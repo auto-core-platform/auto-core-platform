@@ -60,6 +60,10 @@ import {
   type LegacyRowApplyContext,
 } from './import-row-apply.legacy-row.js';
 import {
+  applyCreateRowsTogether,
+  type ImportRowsCreator,
+} from './import-row-apply.create-span.js';
+import {
   applyOneWithSequence,
   type SequenceApplyRowContext,
 } from './import-row-apply.sequence-row.js';
@@ -83,6 +87,18 @@ function collectNoOpSpan(
   return rows.slice(startIndex, end);
 }
 
+/** The CREATE rows from `startIndex` on, without a row of another action in between. */
+function collectCreateSpan(
+  rows: ImportApplyRow[],
+  startIndex: number,
+): ImportApplyRow[] {
+  let end = startIndex;
+  while (end < rows.length && rows[end].action === ImportRowAction.CREATE) {
+    end += 1;
+  }
+  return rows.slice(startIndex, end);
+}
+
 /** Rows refused together with another one are done: the runner passes them like rows the preview refused. */
 function markRefused(rows: ImportApplyRow[], rowNos: readonly number[]): void {
   const refused = new Set(rowNos);
@@ -95,7 +111,7 @@ function markRefused(rows: ImportApplyRow[], rowNos: readonly number[]): void {
  * Applies a job one row at a time, each row in its own transaction. Row-level data problems
  * become ERROR rows; transaction contention and timeouts are retried or rethrown. A failure
  * outside the rows marks the job FAILED and is rethrown. Customer and vehicle imports use
- * this runner.
+ * this runner. A handler with a set-based writer has its CREATE rows written together first.
  */
 export class RowByRowApplyRunner {
   private readonly logger = new Logger(IMPORT_LOGGER_CONTEXT);
@@ -111,6 +127,7 @@ export class RowByRowApplyRunner {
     entityType: ImportEntityType,
     writeRow: ImportRowWriter,
     options?: ImportApplyBatchOptions,
+    createRows?: ImportRowsCreator,
   ): Promise<SerializedImportJob> {
     const { job, rows } = input;
     const storedTotals = job.totals_json as ImportJobTotals | null;
@@ -136,6 +153,7 @@ export class RowByRowApplyRunner {
         totals,
         plan.resumeAfter,
         options,
+        createRows,
       );
       return await this.finishApplyRun(
         input,
@@ -266,6 +284,7 @@ export class RowByRowApplyRunner {
     totals: ImportJobTotals,
     resumeAfter: number,
     options?: ImportApplyInput['batchOptions'],
+    createRows?: ImportRowsCreator,
   ): Promise<boolean> {
     return Sentry.startSpan(
       {
@@ -289,6 +308,8 @@ export class RowByRowApplyRunner {
         let appliedInBatch = 0;
         let stoppedEarly = false;
         let index = 0;
+        // Rows up to here were refused as a set and are applied one by one.
+        let singleRowsUntil = 0;
         while (index < batchRows.length) {
           if (isPastApplyUnitDeadline(options?.chunkDeadlineMs)) {
             stoppedEarly = true;
@@ -301,6 +322,24 @@ export class RowByRowApplyRunner {
             appliedInBatch += span.length;
             index += span.length;
             continue;
+          }
+          if (createRows && index >= singleRowsUntil) {
+            const span = collectCreateSpan(batchRows, index);
+            if (
+              await this.applyCreateSpan(
+                input,
+                entityType,
+                createRows,
+                span,
+                totals,
+                options,
+              )
+            ) {
+              appliedInBatch += span.length;
+              index += span.length;
+              continue;
+            }
+            singleRowsUntil = index + span.length;
           }
           await this.applyOne(
             input,
@@ -329,6 +368,29 @@ export class RowByRowApplyRunner {
         }
         return stoppedEarly;
       },
+    );
+  }
+
+  /** False when the rows are left for the row-by-row path: one row alone, no sequence, or a refused set. */
+  private async applyCreateSpan(
+    input: ImportApplyInput,
+    entityType: ImportEntityType,
+    createRows: ImportRowsCreator,
+    span: ImportApplyRow[],
+    totals: ImportJobTotals,
+    options: ImportApplyBatchOptions | undefined,
+  ): Promise<boolean> {
+    if (!options?.useApplySequence || span.length < 2) {
+      return false;
+    }
+    return applyCreateRowsTogether(
+      { logger: this.logger, prisma: this.prisma },
+      input,
+      entityType,
+      createRows,
+      span,
+      totals,
+      options,
     );
   }
 

@@ -44,6 +44,10 @@ import {
   toVehicleListResponse,
 } from './vehicle-response.mapper.js';
 import { VehicleWriteService } from './vehicle-write.service.js';
+import {
+  assertNoVehicleCustomFieldConflict,
+  keptCustomFieldKeys,
+} from './vehicle-field-conflict.js';
 import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { clearRegistrationEvidenceForVehicle } from '../registration-intake/registration-intake-evidence-cleanup.js';
@@ -352,6 +356,10 @@ export class VehicleService {
               CustomFieldEntity.VEHICLE,
               id,
               incomingCustomFields,
+              assertNoVehicleCustomFieldConflict(
+                incomingCustomFields,
+                updateVehicleDto.expected_values?.custom_fields,
+              ),
             )
         : undefined;
     const data = await this.writes.prepareUpdate(
@@ -372,6 +380,7 @@ export class VehicleService {
         updateVehicleDto.owner_valid_from,
         updateVehicleDto.expected_values,
         updateVehicleDto.keep_party_ids,
+        keptCustomFieldKeys(incomingCustomFields),
       );
 
       return withRegistrationWarnings(
