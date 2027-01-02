@@ -1,4 +1,8 @@
-import { ImportRowAction, VehicleNoticeStatus } from '@prisma/client';
+import {
+  ImportRowAction,
+  VehicleNoticeStatus,
+  VehicleNoticeType,
+} from '@prisma/client';
 import {
   CANONICAL_ROW_ISSUE_CODES,
   cell,
@@ -26,6 +30,8 @@ import type {
 export const DUE_DATE_KIND = {
   INSPECTION_57A: 'INSPECTION_57A',
   SERVICE: 'SERVICE',
+  /** German main and emissions inspection due date (AUT-4309). */
+  HU_AU: 'HU_AU',
 } as const;
 
 export type DueDateKind = (typeof DUE_DATE_KIND)[keyof typeof DUE_DATE_KIND];
@@ -45,6 +51,8 @@ export type StoredServiceNotice = {
   vehicle_id: string;
   external_ref: string | null;
   status: VehicleNoticeStatus;
+  /** SERVICE_DUE, or HU_AU_DUE for an imported or converted HU/AU date. */
+  type: VehicleNoticeType;
   body: string | null;
   due_date: string | null;
   due_mileage: number | null;
@@ -56,10 +64,12 @@ export type DueDatePlanContext = {
   dueIdByExternalId: Map<string, string>;
   /** PICKERL_57A records of the vehicles the file mentions. */
   inspections: StoredInspection[];
-  /** SERVICE_DUE notices of the vehicles the file mentions. */
+  /** SERVICE_DUE and HU_AU_DUE notices of the vehicles the file mentions. */
   serviceNotices: StoredServiceNotice[];
   options: ImportJobOptions;
   today: string;
+  /** Vehicles that may get a HU/AU date: German ones only. */
+  huAuVehicleIds: ReadonlySet<string>;
 };
 
 /** The plan context with lookups by id and by vehicle, built once per file. */
@@ -107,8 +117,9 @@ type NormalizedInspection = CommonFields & {
   station_name: string | null;
 };
 
+/** A scheduled date kept as a vehicle notice: a service or a German HU/AU. */
 type NormalizedService = CommonFields & {
-  kind: typeof DUE_DATE_KIND.SERVICE;
+  kind: typeof DUE_DATE_KIND.SERVICE | typeof DUE_DATE_KIND.HU_AU;
   due_date: string | null;
   due_mileage: number | null;
 };
@@ -218,11 +229,23 @@ function normalizeInspection(
   };
 }
 
+/** HU/AU is a date only: no mileage, and the date is taken as entered (AUT-4309). */
+function huAuIssues(texts: Texts, issues: ImportRowIssue[]): void {
+  issues.push(...blankIssues(texts, ['due_mileage'], DUE_DATE_KIND.HU_AU));
+  if (texts('due_date') === '') {
+    issues.push(requiredIssue('due_date'));
+  }
+}
+
 function normalizeService(
   common: CommonFields,
   texts: Texts,
   issues: ImportRowIssue[],
 ): NormalizedService | null {
+  const kind =
+    texts('kind') === DUE_DATE_KIND.HU_AU
+      ? DUE_DATE_KIND.HU_AU
+      : DUE_DATE_KIND.SERVICE;
   issues.push(
     ...blankIssues(
       texts,
@@ -232,9 +255,12 @@ function normalizeService(
         'plaketten_valid_until_month',
         'station_name',
       ],
-      DUE_DATE_KIND.SERVICE,
+      kind,
     ),
   );
+  if (kind === DUE_DATE_KIND.HU_AU) {
+    huAuIssues(texts, issues);
+  }
   if (common.external_ref === null) {
     issues.push(requiredIssue('external_ref'));
   }
@@ -245,9 +271,7 @@ function normalizeService(
       invalidIssue('due_date', 'SERVICE requires due_date and/or due_mileage'),
     );
   }
-  return issues.length > 0
-    ? null
-    : { ...common, kind: DUE_DATE_KIND.SERVICE, due_date, due_mileage };
+  return issues.length > 0 ? null : { ...common, kind, due_date, due_mileage };
 }
 
 function headerIssues(texts: Texts): ImportRowIssue[] {
@@ -278,9 +302,9 @@ function normalizeDueRow(
     notes: texts('notes') || null,
   };
   const row =
-    texts('kind') === DUE_DATE_KIND.SERVICE
-      ? normalizeService(common, texts, issues)
-      : normalizeInspection(common, texts, cutoff, issues);
+    texts('kind') === DUE_DATE_KIND.INSPECTION_57A
+      ? normalizeInspection(common, texts, cutoff, issues)
+      : normalizeService(common, texts, issues);
   return { row, issues };
 }
 
@@ -390,7 +414,13 @@ function resolveMapped(
     );
   } else if (row.kind === DUE_DATE_KIND.INSPECTION_57A && inspection) {
     resolveStoredInspection(prepared, row, inspection);
-  } else if (row.kind === DUE_DATE_KIND.SERVICE && notice) {
+  } else if (
+    notice &&
+    // A SERVICE row still finds its date after it was converted to HU/AU (AUT-4309).
+    (row.kind === DUE_DATE_KIND.SERVICE ||
+      (row.kind === DUE_DATE_KIND.HU_AU &&
+        notice.type === VehicleNoticeType.HU_AU_DUE))
+  ) {
     resolveStoredService(prepared, row, notice, ctx.options);
   } else {
     prepared.issues.push(
@@ -435,6 +465,15 @@ function resolveRow(prepared: PreparedDue, ctx: IndexedDueCtx): void {
   ) {
     return;
   }
+  if (
+    row.kind === DUE_DATE_KIND.HU_AU &&
+    !ctx.huAuVehicleIds.has(prepared.vehicleId as string)
+  ) {
+    prepared.issues.push(
+      invalidIssue('kind', 'HU_AU is only available for German vehicles'),
+    );
+    return;
+  }
   const mappedId = ctx.dueIdByExternalId.get(row.external_id);
   if (mappedId) {
     resolveMapped(prepared, row, mappedId, ctx);
@@ -463,7 +502,7 @@ function prepareRow(
 function naturalKeys(item: PreparedDue): string[] {
   const row = item.row as NormalizedDueRow;
   const vehicle = item.vehicleId as string;
-  if (row.kind === DUE_DATE_KIND.SERVICE) {
+  if (row.kind !== DUE_DATE_KIND.INSPECTION_57A) {
     return [`${vehicle}|service|${row.external_ref}`];
   }
   return [

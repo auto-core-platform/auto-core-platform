@@ -110,7 +110,7 @@ export function validateMigrationDomainCounts(
 
     const declaredMap = declared as Record<string, number>;
     for (const key of spec.enumKeys) {
-      if (!(key in declaredMap)) {
+      if (!(key in declaredMap) && !spec.optionalKeys?.includes(key)) {
         pushMigrationIssue(issues, {
           code: MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_CONTROL_TOTAL_MISMATCH,
           message: `domain_counts.${spec.domainKey} is missing key "${key}"`,
@@ -134,7 +134,8 @@ export function validateMigrationDomainCounts(
     let sum = 0;
     for (const key of spec.enumKeys) {
       const expected = recomputed[key] ?? 0;
-      const got = declaredMap[key];
+      const got =
+        declaredMap[key] ?? (spec.optionalKeys?.includes(key) ? 0 : undefined);
       if (got !== expected) {
         pushMigrationIssue(issues, {
           code: MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_CONTROL_TOTAL_MISMATCH,

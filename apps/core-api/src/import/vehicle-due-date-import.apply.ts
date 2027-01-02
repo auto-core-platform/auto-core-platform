@@ -9,6 +9,7 @@ import {
   VehicleNoticeType,
   VehicleRecordSource,
 } from '@prisma/client';
+import { loadHuAuEligibility } from '../common/country-pack/hu-au-eligibility.js';
 import { dateToDay, dayToDate } from '../vehicle/vehicle-party-date.util.js';
 import {
   ApplyRowStaleError,
@@ -36,6 +37,12 @@ export type DueDateApplyContext = {
 };
 
 const SERVICE_TITLE = 'Service';
+const HU_AU_TITLE = 'HU/AU';
+/** Due date notices this import writes: a SERVICE row may meet its converted HU/AU date. */
+const DUE_NOTICE_TYPES = [
+  VehicleNoticeType.SERVICE_DUE,
+  VehicleNoticeType.HU_AU_DUE,
+];
 
 type DuePayload = {
   kind: DueDateKind;
@@ -54,12 +61,17 @@ async function assertVehicleInTenant(
   tx: Prisma.TransactionClient,
   tenantId: string,
   vehicleId: string,
+  huAu = false,
 ): Promise<void> {
   const vehicle = await tx.vehicle.findFirst({
     where: { id: vehicleId, tenant_id: tenantId },
-    select: { id: true },
+    select: { id: true, site_id: true },
   });
-  if (!vehicle) {
+  // The vehicle may have moved to a non-German site since the dry run (AUT-4309).
+  if (
+    !vehicle ||
+    (huAu && !(await loadHuAuEligibility(tx, tenantId))(vehicle.site_id))
+  ) {
     throw new ApplyRowStaleError();
   }
 }
@@ -149,14 +161,15 @@ async function createServiceNotice(
   externalId: string,
   payload: DuePayload,
 ): Promise<void> {
-  await assertVehicleInTenant(tx, ctx.tenantId, payload.vehicle_id);
+  const huAu = payload.kind === DUE_DATE_KIND.HU_AU;
+  await assertVehicleInTenant(tx, ctx.tenantId, payload.vehicle_id, huAu);
   const created = await tx.vehicleNotice.create({
     data: {
       tenant_id: ctx.tenantId,
       vehicle_id: payload.vehicle_id,
-      type: VehicleNoticeType.SERVICE_DUE,
+      type: huAu ? VehicleNoticeType.HU_AU_DUE : VehicleNoticeType.SERVICE_DUE,
       status: VehicleNoticeStatus.OPEN,
-      title: SERVICE_TITLE,
+      title: huAu ? HU_AU_TITLE : SERVICE_TITLE,
       body: payload.notes,
       due_date: dayToDate(payload.due_date ?? null),
       due_mileage: payload.due_mileage ?? null,
@@ -187,7 +200,7 @@ async function updateServiceNotice(
     where: {
       id: noticeId,
       tenant_id: ctx.tenantId,
-      type: VehicleNoticeType.SERVICE_DUE,
+      type: { in: DUE_NOTICE_TYPES },
       status: VehicleNoticeStatus.OPEN,
     },
   });
@@ -259,15 +272,15 @@ export async function applyVehicleDueDateImportRow(
   const due = payload as unknown as DuePayload;
 
   if (row.action === ImportRowAction.CREATE) {
-    await (due.kind === DUE_DATE_KIND.SERVICE
-      ? createServiceNotice(tx, ctx, row.row_no, externalId, due)
-      : createInspection(tx, ctx, row.row_no, externalId, due));
+    await (due.kind === DUE_DATE_KIND.INSPECTION_57A
+      ? createInspection(tx, ctx, row.row_no, externalId, due)
+      : createServiceNotice(tx, ctx, row.row_no, externalId, due));
     return;
   }
   if (
     row.action === ImportRowAction.UPDATE &&
     row.entity_id &&
-    due.kind === DUE_DATE_KIND.SERVICE
+    due.kind !== DUE_DATE_KIND.INSPECTION_57A
   ) {
     const options = (ctx.job.options_json as ImportJobOptions | null) ?? {};
     await updateServiceNotice(tx, ctx, row.row_no, row.entity_id, due, options);

@@ -5,6 +5,8 @@ export type MigrationDomainCountSpec = {
   fileName: MigrationCsvFileName;
   enumField: string;
   enumKeys: readonly string[];
+  /** Keys added after 1.1 shipped: a manifest may leave them out, which declares 0. */
+  optionalKeys?: readonly string[];
 };
 
 export const MIGRATION_V11_DOMAIN_COUNT_SPECS: readonly MigrationDomainCountSpec[] =
@@ -29,7 +31,8 @@ export const MIGRATION_V11_DOMAIN_COUNT_SPECS: readonly MigrationDomainCountSpec
       domainKey: 'vehicle_due_dates',
       fileName: 'vehicle_due_dates.csv',
       enumField: 'kind',
-      enumKeys: ['INSPECTION_57A', 'SERVICE'],
+      enumKeys: ['INSPECTION_57A', 'SERVICE', 'HU_AU'],
+      optionalKeys: ['HU_AU'],
     },
     {
       domainKey: 'vehicle_notices',

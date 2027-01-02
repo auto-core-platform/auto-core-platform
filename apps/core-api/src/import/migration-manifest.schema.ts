@@ -282,7 +282,10 @@ export const MIGRATION_MANIFEST_SCHEMA_V11 = {
       'SERVICE_CONTRACT',
       'PREVIOUS_OWNER',
     ]),
-    vehicleDueDatesCounts: domainEnumCountSchema(['INSPECTION_57A', 'SERVICE']),
+    vehicleDueDatesCounts: domainEnumCountSchema(
+      ['INSPECTION_57A', 'SERVICE'],
+      ['HU_AU'],
+    ),
     vehicleNoticesCounts: domainEnumCountSchema([
       'CAMPAIGN',
       'RECALL',
@@ -323,9 +326,9 @@ export const MIGRATION_MANIFEST_SCHEMA_V11 = {
   },
 } as const;
 
-function domainEnumCountSchema(keys: string[]) {
+function domainEnumCountSchema(keys: string[], optionalKeys: string[] = []) {
   const properties = Object.fromEntries(
-    keys.map((key) => [
+    [...keys, ...optionalKeys].map((key) => [
       key,
       {
         type: 'integer',

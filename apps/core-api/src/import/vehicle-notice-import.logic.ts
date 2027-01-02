@@ -29,6 +29,9 @@ const MAX_TITLE_LENGTH = 255;
 const TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
+/** HU/AU dates come in through vehicle_due_dates.csv, which checks the country (AUT-4309). */
+const { HU_AU_DUE: huAuType, ...IMPORTABLE_TYPES } = VehicleNoticeType;
+
 /** Types whose `external_ref` is a campaign code or schedule reference and a natural key. */
 const REFERENCE_REQUIRED_TYPES: readonly VehicleNoticeType[] = [
   VehicleNoticeType.CAMPAIGN,
@@ -203,7 +206,7 @@ function normalizeRow(
   const issues: ImportRowIssue[] = ['external_id', 'vehicle_external_id']
     .filter((field) => texts(field) === '')
     .map(requiredIssue);
-  const type = enumValue(texts('type'), 'type', VehicleNoticeType, issues);
+  const type = enumValue(texts('type'), 'type', IMPORTABLE_TYPES, issues);
   const status = enumValue(
     texts('status'),
     'status',
@@ -279,7 +282,8 @@ function textChanges(
   const changes = assignImportUpdateFields(
     existing,
     [
-      ['title', row.title],
+      // A converted HU/AU date keeps its name.
+      ['title', stored.type === huAuType ? stored.title : row.title],
       ['body', row.body],
       ['due_date', row.due_date],
       ['due_mileage', row.due_mileage],
@@ -342,7 +346,10 @@ function resolveMapped(
     return;
   }
   prepared.entityId = stored.id;
-  if (stored.type !== row.type) {
+  // A SERVICE_DUE notice converted to HU/AU still replays as the date it was (AUT-4309).
+  const converted =
+    stored.type === huAuType && row.type === VehicleNoticeType.SERVICE_DUE;
+  if (stored.type !== row.type && !converted) {
     prepared.issues.push(
       identityIssue('The type of a mapped notice cannot change'),
     );

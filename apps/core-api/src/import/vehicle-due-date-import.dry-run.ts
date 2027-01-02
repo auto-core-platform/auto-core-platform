@@ -3,10 +3,11 @@ import {
   VehicleInspectionType,
   VehicleNoticeType,
 } from '@prisma/client';
+import { loadHuAuEligibility } from '../common/country-pack/hu-au-eligibility.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { dateToDay } from '../vehicle/vehicle-party-date.util.js';
-import { loadVehicleBoundMappings } from './canonical-csv-cell.util.js';
+import { cell, loadVehicleBoundMappings } from './canonical-csv-cell.util.js';
 import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
 import {
   dryRunRowNoForSlice,
@@ -19,10 +20,38 @@ import {
   oversizedRowNosFromParsedCsv,
 } from './import-dry-run-group-limit.js';
 import {
+  DUE_DATE_KIND,
   planVehicleDueDateRows,
   type DueDateCsvRow,
   type DueDatePlanContext,
 } from './vehicle-due-date-import.logic.js';
+
+/** The vehicles of the file that may get a HU/AU date; only asked for when a row wants one. */
+async function loadHuAuVehicleIds(
+  prisma: PrismaService,
+  input: ImportDryRunInput,
+  rows: DueDateCsvRow[],
+  vehicleIds: string[],
+): Promise<Set<string>> {
+  const wanted = rows.some(
+    (row) => cell(row.record, input.mapping, 'kind') === DUE_DATE_KIND.HU_AU,
+  );
+  if (!wanted) {
+    return new Set();
+  }
+  const [vehicles, eligible] = await Promise.all([
+    prisma.vehicle.findMany({
+      where: { tenant_id: input.tenantId, id: { in: vehicleIds } },
+      select: { id: true, site_id: true },
+    }),
+    loadHuAuEligibility(prisma, input.tenantId),
+  ]);
+  return new Set(
+    vehicles
+      .filter((vehicle) => eligible(vehicle.site_id))
+      .map((vehicle) => vehicle.id),
+  );
+}
 
 async function loadDueDatePlanContext(
   prisma: PrismaService,
@@ -46,7 +75,9 @@ async function loadDueDatePlanContext(
       where: {
         tenant_id: tenantId,
         vehicle_id: { in: vehicleIds },
-        type: VehicleNoticeType.SERVICE_DUE,
+        type: {
+          in: [VehicleNoticeType.SERVICE_DUE, VehicleNoticeType.HU_AU_DUE],
+        },
       },
     }),
   ]);
@@ -67,12 +98,14 @@ async function loadDueDatePlanContext(
       vehicle_id: notice.vehicle_id,
       external_ref: notice.external_ref,
       status: notice.status,
+      type: notice.type,
       body: notice.body,
       due_date: dateToDay(notice.due_date),
       due_mileage: notice.due_mileage,
     })),
     options: input.options,
     today: viennaIsoDay(new Date()),
+    huAuVehicleIds: await loadHuAuVehicleIds(prisma, input, rows, vehicleIds),
   };
 }
 
