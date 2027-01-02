@@ -82,15 +82,21 @@ import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
 import { BankMatchOverviewService } from './bank-match-overview.service.js';
 import { BankImportHistoryService } from './bank-import-history.service.js';
-import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
+import {
+  BankReconciliationEnabledGuard,
+  BankReconciliationRoleGuard,
+} from './bank-reconciliation.guard.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
 
 const MAX_STATEMENT_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 @ApiTags('bank-reconciliation')
 @Controller('bank-reconciliation')
-// PermissionGuard first: the role check of the flag guard accepts its custom-role grant (AUT-4919).
-@UseGuards(PermissionGuard, BankReconciliationEnabledGuard)
+@UseGuards(
+  BankReconciliationEnabledGuard,
+  PermissionGuard,
+  BankReconciliationRoleGuard,
+)
 export class BankReconciliationController {
   constructor(
     private readonly bankReconciliation: BankReconciliationService,

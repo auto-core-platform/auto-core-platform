@@ -25,6 +25,11 @@ A custom role has no role name. Where a service checks a role name after the per
 | `VEHICLE_DISPOSITION` Disposition Fahrzeuge | Orders, buys and prepares vehicles and keeps the vehicle stock. | Manufacturer order, vehicle purchase and receipt, stock data, equipment, photos, listings, costs, site move, preparation order. |
 | `MANAGEMENT` Geschäftsführung (nur lesen) | Sees every area and all reports and changes nothing. | All lists and reports. The only non-GET routes are the global search and the PDF of an existing warranty claim. |
 
+## Needed besides the rights
+
+- An active site membership, as for every member.
+- Check-in photos and signatures: the member must be linked to an active employee (an existing rule, not a right).
+
 ## Left out on purpose
 
 - **Staff tasks** (`task.*`): tasks are assigned by system role, so a member with only a custom role cannot be assigned one yet.
