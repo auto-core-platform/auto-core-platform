@@ -15,6 +15,7 @@ import {
 } from './invoice-snapshot-v3.js';
 import type { InvoiceSnapshotV2Item } from './invoice-snapshot-v2.js';
 import { warrantyClaimsSnapshot } from './invoice-warranty-claims.js';
+import { customFieldBlocksSnapshot } from './invoice-snapshot-custom-fields.js';
 
 /** With the discount hidden the unit price is line net ÷ quantity, up to four decimals; the line total stays. */
 function printedPrice(
@@ -110,6 +111,7 @@ export function toRenderableInvoiceSnapshot(
       ? { payer_reference: snapshot.payer_reference }
       : {}),
     ...warrantyClaimsSnapshot(snapshot.warranty_claims),
+    ...customFieldBlocksSnapshot(snapshot.custom_field_blocks),
     ...pickDocumentReferences(snapshot),
     vehicle: snapshot.vehicle,
     items: items.map((item) => {

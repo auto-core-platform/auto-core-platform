@@ -2,6 +2,10 @@
   "legal": {
     "authoritativeGermanNotice": "The German version of the legal texts is authoritative. The English translation is provided for information. If this translation contains an error, that will not be to your disadvantage as a consumer. Mandatory statutory rights remain unaffected."
   },
+  "customField": {
+    "yes": "Yes",
+    "no": "No"
+  },
   "workshop": {
     "jobCardTitle": "Job card",
     "pickupLabel": "Ready by",

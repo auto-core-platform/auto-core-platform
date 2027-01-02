@@ -10,6 +10,8 @@ const DEFAULT_DOCUMENT_CURRENCY = 'EUR';
 const AUSTRIAN_GROUP_SEPARATOR = '.';
 
 export type DocumentNumberValue = string | number | null | undefined;
+/** The most digits `Intl.NumberFormat` is asked to keep, so that nothing is rounded away. */
+const ALL_FRACTION_DIGITS = 20;
 
 export type DocumentNumberFormatter = {
   formatAmount(value: DocumentNumberValue): string;
@@ -56,6 +58,20 @@ export function createDocumentNumberFormatter(
       formatStoredValue(quantity, value, groupSeparator),
     formatRate: (value) => formatStoredValue(rate, value, groupSeparator),
   };
+}
+
+/** A plain number with every decimal it has, such as a custom field value. */
+export function formatDocumentDecimal(
+  value: number,
+  formatLocale: string,
+): string {
+  return formatStoredValue(
+    new Intl.NumberFormat(formatLocale, {
+      maximumFractionDigits: ALL_FRACTION_DIGITS,
+    }),
+    value,
+    formatLocale === DEFAULT_FORMAT_LOCALE ? AUSTRIAN_GROUP_SEPARATOR : null,
+  );
 }
 
 function formatStoredValue(
