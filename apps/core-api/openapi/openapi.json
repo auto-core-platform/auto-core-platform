@@ -92124,6 +92124,13 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopInvoiceCreditNoteDto"
             }
+          },
+          "line_item_ids": {
+            "description": "AUT-4962: the order lines this invoice bills.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

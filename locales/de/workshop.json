@@ -3696,7 +3696,7 @@
     "mandatoryRelease": "{{title}}: wählbar machen",
     "mandatorySaveFailed": "Pflicht konnte nicht gespeichert werden.",
     "customerDeclined": "Vom Kunden abgelehnt am {{date}}",
-    "hoursOver": "Soll-Zeit erreicht: {{actual}} von {{standard}} Std.",
+    "hoursOver": "Soll-Zeit überschritten: {{actual}} von {{standard}} Std.",
     "deleteTaskInvoiced": "Auftrag hat eine Rechnung",
     "partsState": {
       "untracked_one": "{{count}} Teil",
@@ -3718,7 +3718,9 @@
     "titleAria": "Titel von {{title}} ändern",
     "moveTaskAction": "Aufgabe verschieben",
     "titleEdit": "Titel ändern",
+    "billedBy": "Über {{number}} abgerechnet",
     "clocked": {
+      "over": "{{hours}} über Soll",
       "line": "Soll {{planned}} · Gestempelt {{clocked}} · Verrechnet {{billed}}",
       "running": "läuft"
     }
@@ -3733,6 +3735,7 @@
     "paletteHeading": "Nachfolger"
   },
   "taskLineEditor": {
+    "addLine": "Position hinzufügen",
     "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
     "conflict": {
       "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Ihre Eingabe: {{mine}}",
@@ -3870,7 +3873,7 @@
       "dismiss": "{{text}} verwerfen",
       "list": "Noch zuzuordnen",
       "unsaved": "{{text}}: nicht gespeichert",
-      "locked": "{{text}}: nicht hinzugefügt, Auftrag gesperrt",
+      "locked": "{{text}}: nicht hinzugefügt, Auftrag oder Aufgabe gesperrt",
       "taskGone": "{{text}}: nicht hinzugefügt, Aufgabe gelöscht",
       "open_one": "{{count}} Scan offen",
       "open_other": "{{count}} Scans offen"
@@ -4113,6 +4116,7 @@
     "totals": {
       "vatRatesError": "USt.-Satz nicht geladen",
       "vatRatesRetry": "Neu laden",
+      "netCustomer": "Kundenanteil netto",
       "label": "Summen des Auftrags",
       "net": "Netto",
       "rounding": "Rundung",
@@ -6115,6 +6119,7 @@
       "loaner": "Ersatzwagen",
       "email": "E-Mail",
       "payerSelf": "Kunde selbst",
+      "payerSplit": "Aufgeteilt",
       "payerChange": "Zahler ändern",
       "addNote": "Notiz hinzufügen"
     },

@@ -135,7 +135,7 @@ describe('bottom bar of the sales order (AUT-4741)', () => {
   })
 
   it.each([
-    ['open', 120, 'Offen'],
+    ['open', 120, 'Unbezahlt'],
     ['paid', 0, 'Bezahlt'],
   ] as const)('WHEN the invoice is %s as a whole THEN its state stands beside gross instead of a second sum', (_name, outstanding, state) => {
     show({ outstanding }, order({ status: 'INVOICED', invoice: { id: 'inv-1', status: 'ISSUED' } }))
