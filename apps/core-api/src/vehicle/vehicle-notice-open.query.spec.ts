@@ -11,11 +11,7 @@ describe('openNoticeScope external_ref (AUT-1800)', () => {
     ['%', '\\%'],
     ['UIA_RC', 'UIA\\_RC'],
   ])('matches %s literally and keeps the tenant scope', (input, escaped) => {
-    const where = openNoticeScope(
-      tenantId,
-      { external_ref: input },
-      {},
-    );
+    const where = openNoticeScope(tenantId, { external_ref: input }, {});
 
     expect(where.tenant_id).toBe(tenantId);
     expect(where.external_ref).toEqual({
@@ -35,18 +31,18 @@ describe('openNoticeContactFilter (AUT-3676)', () => {
   });
 
   it('compares the resubmission day with the Vienna day, not the UTC day', () => {
-    expect(
-      openNoticeContactFilter('RESUBMISSION_DUE', 't-1', lateUtc),
-    ).toEqual({
-      follow_up_entries: {
-        some: {
-          tenant_id: 't-1',
-          is_current: true,
-          status: 'IN_PROGRESS',
-          follow_up_on: { lte: new Date('2026-12-10T00:00:00.000Z') },
+    expect(openNoticeContactFilter('RESUBMISSION_DUE', 't-1', lateUtc)).toEqual(
+      {
+        follow_up_entries: {
+          some: {
+            tenant_id: 't-1',
+            is_current: true,
+            status: 'IN_PROGRESS',
+            follow_up_on: { lte: new Date('2026-12-10T00:00:00.000Z') },
+          },
         },
       },
-    });
+    );
   });
 
   it('adds nothing without a filter', () => {

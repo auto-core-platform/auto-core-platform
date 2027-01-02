@@ -812,7 +812,15 @@
       "to": "Bis"
     },
     "retiredOption": "{{value}} (nicht mehr wählbar)",
-    "kept": "Nicht überschrieben."
+    "kept": "Nicht überschrieben.",
+    "cleared": "Geleerte Felder: {{fields}}",
+    "conflict": {
+      "changed": "Inzwischen geändert.",
+      "yourInput": "Ihre Eingabe: {{value}}",
+      "reload": "Neu laden",
+      "stored": "Gespeichert ist: {{value}}. Erneut speichern überschreibt.",
+      "reloadFailed": "Neu laden fehlgeschlagen."
+    }
   },
   "legacyHistory": {
     "banner": "Altbeleg aus Vorsystem, nicht in ACP erstellt",

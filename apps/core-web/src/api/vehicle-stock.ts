@@ -433,6 +433,8 @@ export type VehicleStockDetail = VehicleStockRow & {
 export type VehiclePurchaseTaxBasis = NonNullable<components['schemas']['ConfirmVehiclePurchaseTaxDto']['tax_basis']>
 
 export type VehiclePurchase = {
+  /** Only on the receive answer: custom fields cleared because the car lost its owner (AUT-4284). */
+  cleared_custom_fields?: components['schemas']['ClearedCustomFieldDto'][]
   id: string
   purchase_number: string
   status: string

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { CustomFieldsSettingsTab } from './CustomFieldsSettingsTab'
@@ -20,7 +21,9 @@ function renderTab() {
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      <CustomFieldsSettingsTab />
+      <MemoryRouter>
+        <CustomFieldsSettingsTab />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -542,8 +545,8 @@ describe('CustomFieldsSettingsTab', () => {
   })
 
   it.each([
-    { language: 'de' as DialogLanguage, edit: 'Bearbeiten', expected: 'Das Feld wurde inzwischen geändert. Bitte erneut öffnen.' },
-    { language: 'en' as DialogLanguage, edit: 'Edit', expected: 'The field was changed in the meantime. Open it again.' },
+    { language: 'de' as DialogLanguage, edit: 'Bearbeiten', expected: 'Das Feld wurde inzwischen geändert.' },
+    { language: 'en' as DialogLanguage, edit: 'Edit', expected: 'The field was changed in the meantime.' },
   ])('AUT-4281: a save based on an old version keeps the input and says why ($language)', async ({ language, edit, expected }) => {
     if (language === 'en') await changeUiLanguage('en')
     mockFetchJsonWithAuth.mockImplementation(async (_url: string, _fallback: unknown, init?: { method?: string }) => {

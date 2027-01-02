@@ -588,6 +588,16 @@ describe('VehicleDetail', () => {
       )
     })
 
+    it('names the fields the change of holder cleared (AUT-4284)', async () => {
+      mutateAsync.mockResolvedValue({ cleared_custom_fields: [{ key: 'flotte', label: 'Flottennummer', label_en: null }] })
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.customerUpdated, { description: 'Geleerte Felder: Flottennummer', duration: 10_000 }))
+    })
+
     it.each([
       ['ends the listed payer by default', false, {}],
       ['keeps the payer when chosen', true, { keep_party_ids: ['party-bill'] }],

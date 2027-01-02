@@ -48,3 +48,14 @@ describe('receiving without the signed contract (AUT-4509)', () => {
     expect(mocks.error).toHaveBeenCalled()
   })
 })
+
+describe('receiving a purchase that changes the owner (AUT-4284)', () => {
+  it('names the cleared fields', async () => {
+    vi.clearAllMocks()
+    mocks.receive.mockResolvedValue({ vehicle_id: 'v1', cleared_custom_fields: [{ key: 'flotte', label: 'Flottennummer', label_en: null }] })
+
+    await receive(false)
+
+    expect(mocks.success).toHaveBeenCalledWith(expect.any(String), { description: 'Geleerte Felder: Flottennummer', duration: 10_000 })
+  })
+})

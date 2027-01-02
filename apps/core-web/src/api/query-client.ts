@@ -3,6 +3,7 @@ import { authSessionKeys } from './auth-session'
 import { normalizeApiError } from './api-error'
 import { isRequestTimeoutError } from './request-timeout'
 import { mePermissionKeys, refetchMePermissions } from './me-permissions'
+import { refreshArchivedCustomFields } from '@/components/custom-fields/archived-fields'
 
 function isForbidden(error: unknown): boolean {
   return (error as { status?: number } | null)?.status === 403
@@ -39,7 +40,10 @@ export function createAppQueryClient(): QueryClient {
       onError: (error, query) => refetchPermissionsOnForbidden(client, error, query.queryKey),
     }),
     mutationCache: new MutationCache({
-      onError: (error) => refetchPermissionsOnForbidden(client, error),
+      onError: (error) => {
+        refetchPermissionsOnForbidden(client, error)
+        refreshArchivedCustomFields(client, error)
+      },
     }),
     defaultOptions: {
       queries: {

@@ -145,6 +145,9 @@ export const useUpdateWorkshopOrder = () => {
       approverCustomerId?: string
       payerOrderNumber?: string | null
       /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
+      /** AUT-4284: only the changed custom field keys, with the values the editor started from. */
+      custom_fields?: Record<string, unknown>
+      expectedCustomFields?: Record<string, unknown>
       callbackPhone?: string | null
       approvalLimitCents?: number | null
       odometer?: number
