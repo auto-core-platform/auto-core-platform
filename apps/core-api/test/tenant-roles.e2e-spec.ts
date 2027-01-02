@@ -186,6 +186,10 @@ describe('tenant roles (AUT-870 e2e)', () => {
       .send({ locationId: bin.id, newQuantity: 1, reason: 'count' })
       .expect(403);
     await as(clerk.bearer, api().get('/api/sales/invoices')).expect(403);
+    await as(
+      clerk.bearer,
+      api().patch(`/api/invoices/${randomUUID()}/issue`),
+    ).expect(403);
   });
 
   it('WHEN an ADMIN grants a permission they do not hold THEN 403 and nothing is written', async () => {
@@ -690,7 +694,9 @@ describe('tenant roles (AUT-870 e2e)', () => {
     );
     // The demo mask only blocks changes: the reads need the service's own DEMO refusal.
     if (kind === 'DEMO+ADMIN') {
-      await assign(person, [{ roleId: adminRoleId }]);
+      expect((await assign(person, [{ roleId: adminRoleId }])).status).toBe(
+        200,
+      );
     }
     if (kind === 'empty') expect((await assign(person, [])).status).toBe(200);
     if (kind.startsWith('DEMO')) {
@@ -700,7 +706,7 @@ describe('tenant roles (AUT-870 e2e)', () => {
     if (kind === 'custom') {
       // The permissions without OWNER or the protected ADMIN role are not enough.
       const role = await createRole(['role.manage', 'member.roles.manage']);
-      await assign(person, [{ roleId: role.id }]);
+      expect((await assign(person, [{ roleId: role.id }])).status).toBe(200);
     }
     const id = randomUUID();
     const requests = [
