@@ -44,6 +44,10 @@ import {
   toVehicleListResponse,
 } from './vehicle-response.mapper.js';
 import { VehicleWriteService } from './vehicle-write.service.js';
+import {
+  assertNoVehicleCustomFieldConflict,
+  keptCustomFieldKeys,
+} from './vehicle-field-conflict.js';
 import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { clearRegistrationEvidenceForVehicle } from '../registration-intake/registration-intake-evidence-cleanup.js';
@@ -55,11 +59,6 @@ export { clearRegistrationEvidenceForVehicle };
  * persistence lives in VehiclePersistenceService, create/update validation in
  * VehicleWriteService, and the Pickerl due pipeline in VehiclePickerlDueService.
  */
-import {
-  assertNoVehicleCustomFieldConflict,
-  keptCustomFieldKeys,
-} from './vehicle-field-conflict.js';
-
 @Injectable()
 export class VehicleService {
   constructor(

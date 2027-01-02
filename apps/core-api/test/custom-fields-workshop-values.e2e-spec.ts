@@ -299,6 +299,54 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
     expect(JSON.stringify(list.body)).not.toContain('Flotte 7');
   });
 
+  it('CF06: WHEN the intake of an appointment overwrites a value and is taken back THEN the values of the appointment return', async () => {
+    const customer = await createCustomer('Termin');
+    const vehicleId = await createOwnedVehicle(customer.id);
+    const start = new Date(Date.now() + 2 * 86_400_000);
+    const appointment = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        customer_id: customer.id,
+        vehicle_id: vehicleId,
+        order_number: `AUT4283-${unique()}`,
+        status: WorkshopOrderStatus.SCHEDULED,
+        scheduled_start_at: start,
+        scheduled_end_at: new Date(start.getTime() + 3_600_000),
+        custom_fields: { auftrag_text: 'A', auftrag_zahl: 7 },
+      },
+    });
+
+    await api()
+      .post('/api/workshop/orders')
+      .set(auth())
+      .send({
+        customerId: customer.id,
+        vehicleId,
+        scheduledOrderId: appointment.id,
+        odometer: 12000,
+        fuelLevel: 50,
+        reportedIssue: 'Bremsen quietschen',
+        custom_fields: { auftrag_text: 'B' },
+      })
+      .expect(201);
+    expect((await storedOrder(appointment.id)).custom_fields).toEqual({
+      auftrag_text: 'B',
+      auftrag_zahl: 7,
+    });
+
+    await api()
+      .post(`/api/workshop/orders/${appointment.id}/intake-undo`)
+      .set(auth())
+      .send({})
+      .expect(200);
+
+    expect((await storedOrder(appointment.id)).custom_fields).toEqual({
+      auftrag_text: 'A',
+      auftrag_zahl: 7,
+    });
+  });
+
   it('CF07: WHEN two users change different fields of one order at the same time and one clears a third THEN both changes stay and only the cleared field is empty', async () => {
     const order = await createOrder({
       custom_fields: { auftrag_text: 'A', auftrag_zahl: 1, auftrag_ja: true },
@@ -733,6 +781,9 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
     expect((await storedOrder(order.id)).custom_fields).toEqual({});
     const log = JSON.stringify(await prisma.auditLog.findMany());
     expect(log).not.toContain('Ausweis-77');
+    expect(log).not.toContain('Gold');
+    // The rows of the order saves name the keys, so the log still says what was changed.
+    expect(log).toContain('custom_fields.auftrag_wahl');
     expect(
       await prisma.invoice.findFirstOrThrow({ where: { id: issued.id } }),
     ).toEqual(issued);
