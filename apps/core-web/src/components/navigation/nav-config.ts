@@ -68,6 +68,8 @@ type NavGroupLabelKey = `groups.${keyof typeof nav.groups}`
 
 export type NavAccessContext = {
   platformRole: string | null
+  /** Only for the few decisions the API still takes from the legacy role (`access/legacy-roles`). */
+  tenantRole?: string | null
   access: Access
   capabilities?: EffectiveCapabilities | null
   bankReconciliationEnabled?: boolean

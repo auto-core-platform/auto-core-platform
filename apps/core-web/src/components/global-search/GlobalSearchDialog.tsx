@@ -74,6 +74,7 @@ function useSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']
     recentKey,
     roleInfo: {
       platformRole: session.platformRole ?? null,
+      tenantRole: session.activeRole,
       access,
       capabilities: selectEffectiveCapabilities(session),
       bankReconciliationEnabled: Boolean(session.bankReconciliationEnabled),

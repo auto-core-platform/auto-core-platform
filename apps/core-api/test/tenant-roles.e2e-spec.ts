@@ -815,6 +815,7 @@ describe('tenant roles (AUT-870 e2e)', () => {
     }
     const id = randomUUID();
     const requests = [
+      () => api().get('/api/tenant-roles/templates'),
       () => api().get('/api/tenant-roles'),
       () =>
         api().post('/api/tenant-roles').send({ name: 'No', permissionIds: [] }),

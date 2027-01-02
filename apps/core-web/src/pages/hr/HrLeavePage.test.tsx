@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { accessForRole } from '@/access/test-access'
+import { accessForRole, accessWith } from '@/access/test-access'
 import { toast } from 'sonner'
 
 import { formatLocalDateInZone } from '@/lib/format'
@@ -179,6 +179,25 @@ describe('HrLeavePage', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-08-24T12:00:00.000Z'))
   })
+  it('AUT-4919: a reader without own-leave rights (management template) sees the team calendar without booking', () => {
+    setupPage()
+    apiMocks.useAccess.mockReturnValue(accessWith(['employee.read', 'hr.leave.read']))
+    apiMocks.useHrMe.mockReturnValue({ data: undefined, isLoading: false, error: { status: 403 } })
+
+    render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('team-leave-grid')).toHaveAttribute('data-can-book', 'false')
+    expect(screen.getByRole('button', { name: deHr.leave.nextMonth })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.leave.bookLeave })).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.leave.missingEmployee.title)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('leave-table')).not.toBeInTheDocument()
+    expect(areHrLeavePageActionsHidden()).toBe(false)
+  })
+
   it('sorts own leave bookings by note', () => {
     const bookingWithLaterNote = { ...booking, id: 'leave-zulu', startOn: '2026-08-26', note: 'Zulu' }
     const bookingWithEarlierNote = { ...booking, id: 'leave-alpha', startOn: '2026-08-27', note: 'Alpha' }

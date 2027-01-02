@@ -473,9 +473,12 @@ export function canManageHr(access: Access | null | undefined): boolean {
   return can(access, 'hr.leave.update')
 }
 
-/** Team leave calendar and month navigation are visible to OWNER, ADMIN, and SALES. */
+/**
+ * Team leave calendar and month navigation: readers who book their own leave (OWNER, ADMIN, SALES; not DEMO), and
+ * readers without any own-leave right (the management template).
+ */
 export function canViewTeamLeave(access: Access | null | undefined): boolean {
-  return can(access, 'hr.leave.read') && can(access, 'hr.self.leave.create')
+  return can(access, 'hr.leave.read') && (can(access, 'hr.self.leave.create') || !can(access, 'hr.self.leave.read'))
 }
 
 /** The employee list endpoint (GET /employees) needs `employee.read`; other roles must not call it. */
@@ -483,9 +486,9 @@ export function canReadEmployees(access: Access | null | undefined): boolean {
   return can(access, 'employee.read')
 }
 
-/** Any signed-in member with an employee record can book leave. */
+/** Any signed-in member with an employee record and the own-leave rights can book leave. */
 export function canBookLeave(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return isSignedInMember(access) && can(access, 'hr.self.leave.read')
 }
 
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
