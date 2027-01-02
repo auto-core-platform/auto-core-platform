@@ -1,3 +1,4 @@
+import { useUnsignedTaskIds } from '@/features/workshop/repair-order/use-order-repair-order'
 import { ArrowDown, ArrowUp, ChevronRight, Pencil, Plus, Search, StickyNote } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
 import { useRef, useState } from 'react'
@@ -247,6 +248,8 @@ function RepairTasksCard({
 
   const unsafeTasks = new Set((order.openSafetyDefects ?? []).map((defect) => defect.workshop_task_id))
 
+  const unsignedTasks = useUnsignedTaskIds(order.id)
+
   // Compact below 54rem so that the name keeps 15rem. The sum of the fixed widths sets the switch point in LineGroupTable.
   const columns: LineGroupColumn<WorkshopTask>[] = [
     {
@@ -260,6 +263,7 @@ function RepairTasksCard({
             readOnly={isLocked}
             task={task}
             unsafe={unsafeTasks.has(task.id)}
+            unsigned={unsignedTasks.has(task.id)}
             expanded={state.expanded}
             detailId={state.detailId}
             onToggleExpanded={state.toggle}
@@ -370,6 +374,7 @@ function TaskTitleCell({
   readOnly,
   task,
   unsafe,
+  unsigned,
   expanded,
   detailId,
   onToggleExpanded,
@@ -379,6 +384,8 @@ function TaskTitleCell({
   task: WorkshopTask
   /** An open safety defect belongs to this task. */
   unsafe: boolean
+  /** Added after the customer signed the repair order (AUT-4909). */
+  unsigned: boolean
   expanded: boolean
   detailId: string
   onToggleExpanded: () => void
@@ -404,6 +411,7 @@ function TaskTitleCell({
           {task.title}{' '}
           {expanded ? null : <OpenScansMark taskId={task.id} />}{' '}
           {unsafe ? <Badge variant='destructive' className='whitespace-nowrap align-middle'>{t('taskList.safetyDefect')}</Badge> : null}{' '}
+          {unsigned ? <Badge variant='outline' className='whitespace-nowrap align-middle'>{t('repairOrder.taskNotSigned')}</Badge> : null}{' '}
           <TaskNoteMark notes={task.mechanicNotes} />
         </span>
       </button>

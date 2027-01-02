@@ -18,6 +18,7 @@
       "mechanic": "Mechaniker: {{value}}",
       "serviceAdvisor": "Serviceberater: {{value}}",
       "reportedIssue": "Problem: „{{value}}“",
+      "repairOrderWaiver": "Weiter ohne unterschriebenen Reparaturauftrag: „{{value}}“",
       "handover": "Fahrzeug übergeben"
     },
     "removed": {
@@ -28,6 +29,7 @@
       "mechanic": "Mechaniker entfernt",
       "serviceAdvisor": "Serviceberater entfernt",
       "reportedIssue": "Problem entfernt",
+      "repairOrderWaiver": "Weiter ohne unterschriebenen Reparaturauftrag",
       "handover": "Übergabe zurückgenommen"
     }
   },
@@ -1710,8 +1712,22 @@
       "closeNeedsBearer": "Zuerst wählen, wer die Differenz trägt.",
       "closeClaim": "Antrag schließen",
       "deleteDraft": "Entwurf löschen",
+      "refile": "Neu einreichen",
+      "revertDecision": "Entscheidung zurücknehmen",
+      "refileTitle": "Neu einreichen",
+      "refileDescription": "Dieser Antrag wird geschlossen. Ein Entwurf mit Inhalt, Positionen und Dateien entsteht.",
+      "refileConfirm": "Entwurf anlegen",
+      "refiled": "Neuer Entwurf angelegt",
+      "refileFailed": "Neu einreichen fehlgeschlagen",
+      "revertTitle": "Entscheidung zurücknehmen?",
+      "revertDescription": "Der Antrag ist wieder eingereicht. Datum, Notiz und Zusage werden entfernt, Zahler der Aufgaben bleiben.",
+      "reverted": "Entscheidung zurückgenommen",
+      "revertFailed": "Zurücknehmen fehlgeschlagen",
+      "refiledFrom": "Neu eingereicht aus: {{claim}}",
+      "refiledAs": "Neu eingereicht als: {{claim}}",
       "deleteTitle": "Diesen Entwurf löschen?",
       "deleteDescription": "Der Entwurf wird endgültig gelöscht.",
+      "deleteRefiledDescription": "Der Entwurf wird gelöscht. Sind die Positionen noch frei, öffnet der alte Antrag wieder.",
       "draftDeleted": "Entwurf gelöscht",
       "deleteFailed": "Entwurf nicht gelöscht",
       "claimType": "Antragstyp",
@@ -4914,6 +4930,8 @@
     "warrantyReject": "Ablehnung des Garantieantrags erfassen",
     "warrantyClose": "Garantieantrag schließen",
     "warrantyDelete": "Garantieantrag-Entwurf löschen",
+    "warrantyRefile": "Garantieantrag neu einreichen",
+    "warrantyRevertDecision": "Garantie-Entscheidung zurücknehmen",
     "warrantyUseLinesTotal": "Summe der Positionen als Antragsbetrag übernehmen",
     "warrantyNoLinesSelected": "Zuerst die beantragten Positionen auswählen.",
     "loanerAddVehicle": "Neues Ersatzfahrzeug",
@@ -6376,5 +6394,90 @@
       "mineHint": "Ihr Benutzer muss dafür mit einem Mitarbeiter verknüpft sein.",
       "reset": "Filter zurücksetzen"
     }
+  },
+  "repairOrder": {
+    "title": "Reparaturauftrag",
+    "cardTitle": "Reparaturaufträge",
+    "loadFailed": "Reparaturauftrag nicht geladen",
+    "signFailed": "Unterschrift nicht gespeichert",
+    "printFailed": "Ausdruck nicht erstellt",
+    "scanFailed": "Scan nicht hochgeladen",
+    "fileFailed": "Dokument nicht geladen",
+    "customer": "Kunde",
+    "payer": "Rechnung an",
+    "vehicle": "Fahrzeug",
+    "vin": "FIN {{value}}",
+    "mileage": "{{value}} km",
+    "tasks": "Arbeiten",
+    "price": {
+      "title": "Preisangabe",
+      "lines": "Laut Positionen: {{amount}} inkl. USt.",
+      "noLines": "Laut Positionen (Preise fehlen ganz oder teilweise)",
+      "upperLimit": "Obergrenze inkl. USt.",
+      "limit": "Obergrenze in EUR",
+      "byEffort": "Nach Aufwand"
+    },
+    "wishedDate": "Wunschtermin",
+    "language": "Sprache des Dokuments",
+    "languages": {
+      "de": "Deutsch",
+      "en": "Englisch"
+    },
+    "terms": "Bedingungen (Version {{version}})",
+    "signatureTitle": "Unterschrift des Auftraggebers",
+    "sign": "Auftrag unterschreiben",
+    "print": "Für Papier drucken",
+    "later": "Später",
+    "cancel": "Abbrechen",
+    "signed": "Reparaturauftrag gespeichert",
+    "signNew": "Neu unterschreiben",
+    "fileName": "reparaturauftrag",
+    "missing": {
+      "price": "Preisangabe wählen",
+      "limit": "Obergrenze eingeben",
+      "name": "Name fehlt",
+      "signature": "Unterschrift fehlt"
+    },
+    "openPdf": "PDF öffnen",
+    "openScan": "Scan öffnen",
+    "status": {
+      "PRINTED": "Gedruckt",
+      "SIGNED": "Unterschrieben"
+    },
+    "mode": {
+      "LINES": "Laut Positionen",
+      "UPPER_LIMIT": "Obergrenze",
+      "BY_EFFORT": "Nach Aufwand",
+      "limit": "Obergrenze {{amount}}"
+    },
+    "scan": {
+      "open": "Scan hochladen",
+      "title": "Unterschriebenes Blatt hochladen",
+      "file": "Scan oder Foto (PDF, JPG, PNG)",
+      "signedByName": "Unterschrieben von",
+      "save": "Hochladen",
+      "missing": {
+        "file": "Datei wählen",
+        "size": "Datei ist größer als 10 MB",
+        "name": "Name fehlt"
+      }
+    },
+    "notice": {
+      "open": "Reparaturauftrag noch nicht unterschrieben",
+      "required": "Arbeitsbeginn erst mit Reparaturauftrag",
+      "sign": "Unterschreiben"
+    },
+    "waiver": {
+      "open": "Ohne Unterschrift fortfahren",
+      "title": "Ohne Unterschrift fortfahren",
+      "reason": "Grund",
+      "placeholder": "z. B. telefonisch bestellt, Schlüsselbox",
+      "missing": "Grund eingeben",
+      "confirm": "Grund speichern",
+      "saved": "Grund gespeichert",
+      "failed": "Grund nicht gespeichert",
+      "office": "Die Arbeit beginnt erst mit unterschriebenem Reparaturauftrag. Das Büro kann den Grund festhalten."
+    },
+    "taskNotSigned": "Nicht unterschrieben"
   }
 }

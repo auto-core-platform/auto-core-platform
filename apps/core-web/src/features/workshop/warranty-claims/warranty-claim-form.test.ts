@@ -55,6 +55,7 @@ function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyClaim {
     createdAt: "2026-10-09T10:00:00.000Z",
     updatedAt: "2026-10-10T08:00:00.000Z",
     pdfGenerationError: null,
+    refiledFromClaimId: null,
     lines: [laborLine],
     ...overrides,
   };

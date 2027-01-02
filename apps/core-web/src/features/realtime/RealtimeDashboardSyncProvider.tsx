@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
+import { invalidateMePermissions } from '@/api/me-permissions'
 import { consumeLocalSiteSwitch } from '@/api/local-site-switch'
 import { reportTenantMoved } from '@/api/tenant-write-context'
 import { siteKeys } from '@/api/sites'
@@ -246,6 +247,8 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
         queryKey: siteKeys.all,
         refetchType: 'active',
       })
+      // A role bound to a site counts only with a membership there (AUT-4917).
+      void invalidateMePermissions(queryClient)
     }
 
     socket.on(ENTITY_UPDATED_EVENT, onEntityUpdated)

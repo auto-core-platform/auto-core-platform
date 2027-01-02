@@ -42,7 +42,7 @@ BEGIN
     SELECT gen_random_uuid()::text, member.tenant_id, member.id, r.id
       FROM tenant_roles r
      WHERE r.tenant_id = member.tenant_id AND r.system_key = wanted
-    ON CONFLICT (tenant_id, member_id, role_id) DO NOTHING;
+    ON CONFLICT (tenant_id, member_id, role_id, site_id) DO NOTHING;
   END IF;
   RETURN NULL;
 END $$;

@@ -2455,6 +2455,20 @@
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
     },
     {
+      "operationId": "warranty-claim.refile",
+      "owningHook": "useRefileWarrantyClaim",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Closes the rejected claim and creates its copy in one server transaction; the copy's id only exists once the server confirms."
+    },
+    {
+      "operationId": "warranty-claim.revert-decision",
+      "owningHook": "useRevertWarrantyClaimDecision",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server alone decides whether anything of the claim is billed, so the decision is only removed after it confirms."
+    },
+    {
       "operationId": "finance.credit-note.reverse",
       "owningHook": "useReverseCreditNote",
       "sourceFile": "api/useCreditNotes.ts",
@@ -2971,6 +2985,41 @@
       "sourceFile": "api/workshop/order-files.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Only the server knows whether the file is still deleted."
+    },
+    {
+      "operationId": "workshop.repair-order.sign",
+      "owningHook": "useSignRepairOrder",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the shown content is still current, renders the signed PDF and freezes it."
+    },
+    {
+      "operationId": "workshop.repair-order.print",
+      "owningHook": "usePrintRepairOrder",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server renders and stores the printed sheet; the id comes from it."
+    },
+    {
+      "operationId": "workshop.repair-order.scan",
+      "owningHook": "useUploadRepairOrderScan",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file and that the document is not signed yet."
+    },
+    {
+      "operationId": "workshop.repair-order.waiver",
+      "owningHook": "useWaiveRepairOrder",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records who continued without a signature and when; work may start only once it is stored."
+    },
+    {
+      "operationId": "workshop.repair-order.terms",
+      "owningHook": "useApproveRepairOrderTerms",
+      "sourceFile": "api/workshop-repair-order.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving creates an immutable numbered version of the terms that the server assigns."
     }
   ]
 }

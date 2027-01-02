@@ -26143,6 +26143,374 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/repair-orders": {
+      "get": {
+        "operationId": "WorkshopRepairOrderController_get",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/sign": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_sign",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignRepairOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderIdResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/print": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_print",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintRepairOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderIdResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/waiver": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_waive",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairOrderWaiverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/scan": {
+      "post": {
+        "operationId": "WorkshopRepairOrderController_uploadScan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "signedByName"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "signedByName": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderIdResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "get": {
+        "operationId": "WorkshopRepairOrderController_getScan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/pdf": {
+      "get": {
+        "operationId": "WorkshopRepairOrderController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/repair-order-terms": {
+      "get": {
+        "operationId": "WorkshopRepairOrderTermsController_getCurrent",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderTermsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopRepairOrderTermsController_approve",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRepairOrderTermsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderTermsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/inspection-catalogues/preview": {
       "post": {
         "operationId": "InspectionCatalogController_preview",
@@ -33315,6 +33683,92 @@
         "responses": {
           "204": {
             "description": ""
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+      "post": {
+        "operationId": "WarrantyClaimController_refile",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefileWarrantyClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+      "post": {
+        "operationId": "WarrantyClaimController_revertDecision",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -67414,6 +67868,14 @@
           "print_service_advisor": {
             "type": "boolean"
           },
+          "repair_order_requirement": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "REMIND",
+              "REQUIRED"
+            ]
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -67473,6 +67935,7 @@
           "at_core_value_taxation",
           "freight_in_inventory_cost",
           "print_service_advisor",
+          "repair_order_requirement",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -68277,6 +68740,15 @@
           "printServiceAdvisor": {
             "type": "boolean",
             "description": "Print the service advisor of the order on the job card and as contact on new estimates. Default off."
+          },
+          "repairOrderRequirement": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "REMIND",
+              "REQUIRED"
+            ],
+            "description": "Signed repair order at drop-off: off, remind (default) or required before work starts."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -93067,7 +93539,8 @@
               "mechanic",
               "serviceAdvisor",
               "reportedIssue",
-              "handover"
+              "handover",
+              "repairOrderWaiver"
             ]
           },
           "before": {
@@ -100373,6 +100846,520 @@
           "id",
           "text",
           "acknowledgement_locale"
+        ]
+      },
+      "RepairOrderWaiverStateDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "reason",
+          "at",
+          "byName"
+        ]
+      },
+      "RepairOrderDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PRINTED",
+              "SIGNED"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN",
+              "TABLET",
+              "PAPER"
+            ]
+          },
+          "signedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "signedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "priceMode": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "UPPER_LIMIT",
+              "BY_EFFORT"
+            ]
+          },
+          "upperLimitCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "termsVersion": {
+            "type": "number",
+            "nullable": true
+          },
+          "hasScan": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "channel",
+          "signedByName",
+          "signedAt",
+          "createdAt",
+          "priceMode",
+          "upperLimitCents",
+          "termsVersion",
+          "hasScan"
+        ]
+      },
+      "RepairOrderPartyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "address_street",
+          "address_zip",
+          "address_city",
+          "phone",
+          "email",
+          "preferred_language"
+        ]
+      },
+      "RepairOrderVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "plate",
+          "vin",
+          "mileage"
+        ]
+      },
+      "RepairOrderTaskDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "RepairOrderDraftTermsDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "de": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "de",
+          "en"
+        ]
+      },
+      "RepairOrderDraftDto": {
+        "type": "object",
+        "properties": {
+          "contentSha256": {
+            "type": "string"
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderPartyDto"
+              }
+            ]
+          },
+          "payer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderPartyDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/RepairOrderVehicleDto"
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderTaskDto"
+            }
+          },
+          "linesTotalGrossCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when no lines are entered."
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "wishedDateDefault": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "terms": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderDraftTermsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "contentSha256",
+          "customer",
+          "payer",
+          "vehicle",
+          "reportedIssue",
+          "tasks",
+          "linesTotalGrossCents",
+          "approvalLimitCents",
+          "wishedDateDefault",
+          "terms"
+        ]
+      },
+      "RepairOrderStateDto": {
+        "type": "object",
+        "properties": {
+          "requirement": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "REMIND",
+              "REQUIRED"
+            ]
+          },
+          "isInternal": {
+            "type": "boolean"
+          },
+          "needed": {
+            "type": "boolean",
+            "description": "Ask the customer to sign now."
+          },
+          "blocksWorkStart": {
+            "type": "boolean",
+            "description": "Work cannot start until it is signed or a reason is recorded."
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "approvedEstimate": {
+            "type": "boolean"
+          },
+          "waiver": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderWaiverStateDto"
+              }
+            ]
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderDocumentDto"
+            }
+          },
+          "unsignedTaskIds": {
+            "description": "Tasks that no signed repair order contains.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draft": {
+            "nullable": true,
+            "description": "Null without the right to read customer data.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderDraftDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "requirement",
+          "isInternal",
+          "needed",
+          "blocksWorkStart",
+          "signed",
+          "approvedEstimate",
+          "waiver",
+          "documents",
+          "unsignedTaskIds",
+          "draft"
+        ]
+      },
+      "SignRepairOrderDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "priceMode": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "UPPER_LIMIT",
+              "BY_EFFORT"
+            ]
+          },
+          "upperLimitCents": {
+            "type": "number",
+            "description": "Required for UPPER_LIMIT; ignored otherwise."
+          },
+          "wishedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "signature": {
+            "type": "string",
+            "description": "PNG data URL of the drawn signature."
+          },
+          "signedByName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "contentSha256": {
+            "type": "string",
+            "description": "`draft.contentSha256` of what the customer was shown."
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN",
+              "TABLET"
+            ]
+          }
+        },
+        "required": [
+          "locale",
+          "priceMode",
+          "signature",
+          "signedByName",
+          "contentSha256",
+          "channel"
+        ]
+      },
+      "RepairOrderIdResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "PrintRepairOrderDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "priceMode": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "UPPER_LIMIT",
+              "BY_EFFORT"
+            ]
+          },
+          "upperLimitCents": {
+            "type": "number",
+            "description": "Required for UPPER_LIMIT; ignored otherwise."
+          },
+          "wishedDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "locale",
+          "priceMode"
+        ]
+      },
+      "RepairOrderWaiverDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "RepairOrderTermsVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "bodyDe": {
+            "type": "string"
+          },
+          "bodyEn": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "bodyDe",
+          "bodyEn",
+          "approvedAt"
+        ]
+      },
+      "RepairOrderTermsResponseDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderTermsVersionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current"
+        ]
+      },
+      "ApproveRepairOrderTermsDto": {
+        "type": "object",
+        "properties": {
+          "bodyDe": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "bodyEn": {
+            "type": "string",
+            "maxLength": 20000
+          }
+        },
+        "required": [
+          "bodyDe",
+          "bodyEn"
         ]
       },
       "PreviewInspectionCatalogueDto": {
@@ -109036,6 +110023,11 @@
             "nullable": true,
             "description": "Set when archived PDF generation failed"
           },
+          "refiledFromClaimId": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4234: the rejected claim this one files again"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -109079,6 +110071,7 @@
           "submittedAt",
           "closedAt",
           "pdfGenerationError",
+          "refiledFromClaimId",
           "createdAt",
           "updatedAt",
           "lines"
@@ -109242,6 +110235,22 @@
             "maxLength": 2000
           }
         }
+      },
+      "RefileWarrantyClaimDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
       },
       "WarrantyClaimDocumentDto": {
         "type": "object",
@@ -124847,6 +125856,11 @@
             "type": "string",
             "description": "Identity of the signed-in member (user id)."
           },
+          "siteId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Active site the answer holds for; null without one. Ask again after a site change."
+          },
           "permissions": {
             "description": "Effective permission identifiers, sorted.",
             "type": "array",
@@ -124870,6 +125884,7 @@
         "required": [
           "tenantId",
           "memberId",
+          "siteId",
           "permissions",
           "uiProfile",
           "permissionsVersion"

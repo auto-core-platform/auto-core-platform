@@ -8367,6 +8367,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/repair-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopRepairOrderController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopRepairOrderController_print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopRepairOrderController_waive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderController_getScan"];
+        put?: never;
+        post: operations["WorkshopRepairOrderController_uploadScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/repair-orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/repair-order-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopRepairOrderTermsController_getCurrent"];
+        put?: never;
+        post: operations["WorkshopRepairOrderTermsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspection-catalogues/preview": {
         parameters: {
             query?: never;
@@ -10800,6 +10912,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["WarrantyClaimController_update"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_refile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_revertDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/pdf": {
@@ -22140,6 +22284,8 @@ export interface components {
             at_core_value_taxation: boolean;
             freight_in_inventory_cost: boolean;
             print_service_advisor: boolean;
+            /** @enum {string} */
+            repair_order_requirement: "OFF" | "REMIND" | "REQUIRED";
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -22390,6 +22536,11 @@ export interface components {
             freightInInventoryCost?: boolean;
             /** @description Print the service advisor of the order on the job card and as contact on new estimates. Default off. */
             printServiceAdvisor?: boolean;
+            /**
+             * @description Signed repair order at drop-off: off, remind (default) or required before work starts.
+             * @enum {string}
+             */
+            repairOrderRequirement?: "OFF" | "REMIND" | "REQUIRED";
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -29935,7 +30086,7 @@ export interface components {
         };
         WorkshopOrderHistoryChangeDto: {
             /** @enum {string} */
-            field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "serviceAdvisor" | "reportedIssue" | "handover";
+            field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "serviceAdvisor" | "reportedIssue" | "handover" | "repairOrderWaiver";
             /** @description Status code, ISO time, employee name or text. Null: no value. Empty: an employee whose record no longer exists. */
             before: string | null;
             after: string | null;
@@ -32236,6 +32387,133 @@ export interface components {
             photos?: string[];
             /** Format: binary */
             signature?: string;
+        };
+        RepairOrderWaiverStateDto: {
+            reason: string | null;
+            /** Format: date-time */
+            at: string;
+            byName: string | null;
+        };
+        RepairOrderDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            status: "PRINTED" | "SIGNED";
+            /** @enum {string} */
+            channel: "CHECK_IN" | "TABLET" | "PAPER";
+            signedByName: string | null;
+            /** Format: date-time */
+            signedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            priceMode: "LINES" | "UPPER_LIMIT" | "BY_EFFORT";
+            upperLimitCents: number | null;
+            termsVersion: number | null;
+            hasScan: boolean;
+        };
+        RepairOrderPartyDto: {
+            name: string;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+            phone: string | null;
+            email: string | null;
+            /** @enum {string|null} */
+            preferred_language: "de" | "en" | null;
+        };
+        RepairOrderVehicleDto: {
+            make: string;
+            model: string;
+            plate: string | null;
+            vin: string | null;
+            mileage: number | null;
+        };
+        RepairOrderTaskDto: {
+            id: string;
+            title: string;
+        };
+        RepairOrderDraftTermsDto: {
+            version: number;
+            de: string;
+            en: string;
+        };
+        RepairOrderDraftDto: {
+            contentSha256: string;
+            customer: components["schemas"]["RepairOrderPartyDto"] | null;
+            payer: components["schemas"]["RepairOrderPartyDto"] | null;
+            vehicle: components["schemas"]["RepairOrderVehicleDto"];
+            reportedIssue: string | null;
+            tasks: components["schemas"]["RepairOrderTaskDto"][];
+            /** @description Null when no lines are entered. */
+            linesTotalGrossCents: number | null;
+            approvalLimitCents: number | null;
+            /** Format: date */
+            wishedDateDefault: string | null;
+            terms: components["schemas"]["RepairOrderDraftTermsDto"] | null;
+        };
+        RepairOrderStateDto: {
+            /** @enum {string} */
+            requirement: "OFF" | "REMIND" | "REQUIRED";
+            isInternal: boolean;
+            /** @description Ask the customer to sign now. */
+            needed: boolean;
+            /** @description Work cannot start until it is signed or a reason is recorded. */
+            blocksWorkStart: boolean;
+            signed: boolean;
+            approvedEstimate: boolean;
+            waiver: components["schemas"]["RepairOrderWaiverStateDto"] | null;
+            documents: components["schemas"]["RepairOrderDocumentDto"][];
+            /** @description Tasks that no signed repair order contains. */
+            unsignedTaskIds: string[];
+            /** @description Null without the right to read customer data. */
+            draft: components["schemas"]["RepairOrderDraftDto"] | null;
+        };
+        SignRepairOrderDto: {
+            /** @enum {string} */
+            locale: "de" | "en";
+            /** @enum {string} */
+            priceMode: "LINES" | "UPPER_LIMIT" | "BY_EFFORT";
+            /** @description Required for UPPER_LIMIT; ignored otherwise. */
+            upperLimitCents?: number;
+            /** Format: date */
+            wishedDate?: string;
+            /** @description PNG data URL of the drawn signature. */
+            signature: string;
+            signedByName: string;
+            /** @description `draft.contentSha256` of what the customer was shown. */
+            contentSha256: string;
+            /** @enum {string} */
+            channel: "CHECK_IN" | "TABLET";
+        };
+        RepairOrderIdResponseDto: {
+            id: string;
+        };
+        PrintRepairOrderDto: {
+            /** @enum {string} */
+            locale: "de" | "en";
+            /** @enum {string} */
+            priceMode: "LINES" | "UPPER_LIMIT" | "BY_EFFORT";
+            /** @description Required for UPPER_LIMIT; ignored otherwise. */
+            upperLimitCents?: number;
+            /** Format: date */
+            wishedDate?: string;
+        };
+        RepairOrderWaiverDto: {
+            reason: string;
+        };
+        RepairOrderTermsVersionDto: {
+            version: number;
+            bodyDe: string;
+            bodyEn: string;
+            /** Format: date-time */
+            approvedAt: string;
+        };
+        RepairOrderTermsResponseDto: {
+            current: components["schemas"]["RepairOrderTermsVersionDto"] | null;
+        };
+        ApproveRepairOrderTermsDto: {
+            bodyDe: string;
+            bodyEn: string;
         };
         PreviewInspectionCatalogueDto: {
             /**
@@ -34737,6 +35015,8 @@ export interface components {
             closedAt: string | null;
             /** @description Set when archived PDF generation failed */
             pdfGenerationError: string | null;
+            /** @description AUT-4234: the rejected claim this one files again */
+            refiledFromClaimId: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -34795,6 +35075,10 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+        };
+        RefileWarrantyClaimDto: {
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
         };
         WarrantyClaimDocumentDto: {
             id: string;
@@ -39414,6 +39698,8 @@ export interface components {
             tenantId: string;
             /** @description Identity of the signed-in member (user id). */
             memberId: string;
+            /** @description Active site the answer holds for; null without one. Ask again after a site change. */
+            siteId: string | null;
             /** @description Effective permission identifiers, sorted. */
             permissions: string[];
             /** @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role. */
@@ -60459,6 +60745,224 @@ export interface operations {
             };
         };
     };
+    WorkshopRepairOrderController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignRepairOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderIdResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintRepairOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderIdResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_waive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairOrderWaiverDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_getScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_uploadScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    signedByName: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderIdResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderTermsController_getCurrent: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderTermsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopRepairOrderTermsController_approve: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRepairOrderTermsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairOrderTermsResponseDto"];
+                };
+            };
+        };
+    };
     InspectionCatalogController_preview: {
         parameters: {
             query?: never;
@@ -64782,6 +65286,54 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateWarrantyClaimDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimController_refile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefileWarrantyClaimDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimController_revertDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

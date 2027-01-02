@@ -985,6 +985,48 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopRepairOrderController.get': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopRepairOrderController.sign': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopRepairOrderController.print': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopRepairOrderController.waive': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopRepairOrderController.uploadScan': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopRepairOrderController.getPdf': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopRepairOrderController.getScan': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'InspectionCatalogController.preview': op(
     'inspection.catalogue.preview',
     BACK_OFFICE,
@@ -1147,6 +1189,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LoanerTermsController.approve': op('legal_entity.update', ADMINS, 'tenant'),
+  'WorkshopRepairOrderTermsController.getCurrent': op(
+    'legal_entity.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'WorkshopRepairOrderTermsController.approve': op(
+    'legal_entity.update',
+    ADMINS,
+    'tenant',
+  ),
   'LoanerBookingsController.list': op(
     'loaner.booking.read',
     EVERY_ROLE_EXCEPT_TECH,
@@ -1411,6 +1463,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WarrantyClaimController.update': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyClaimController.refile': op(
+    'warranty_claim.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyClaimController.revertDecision': op(
     'warranty_claim.update',
     BACK_OFFICE,
     'site',

@@ -18,6 +18,7 @@
       "mechanic": "Mechanic: {{value}}",
       "serviceAdvisor": "Service advisor: {{value}}",
       "reportedIssue": "Problem: “{{value}}”",
+      "repairOrderWaiver": "Continued without a signed repair order: “{{value}}”",
       "handover": "Vehicle handed over"
     },
     "removed": {
@@ -28,6 +29,7 @@
       "mechanic": "Mechanic removed",
       "serviceAdvisor": "Service advisor removed",
       "reportedIssue": "Problem removed",
+      "repairOrderWaiver": "Continued without a signed repair order",
       "handover": "Handover taken back"
     }
   },
@@ -1710,8 +1712,22 @@
       "closeNeedsBearer": "Choose who bears the difference first.",
       "closeClaim": "Close claim",
       "deleteDraft": "Delete draft",
+      "refile": "File again",
+      "revertDecision": "Undo decision",
+      "refileTitle": "File again",
+      "refileDescription": "This claim is closed. A draft with its content, lines and files is created.",
+      "refileConfirm": "Create draft",
+      "refiled": "New draft created",
+      "refileFailed": "Failed to file the claim again",
+      "revertTitle": "Undo the decision?",
+      "revertDescription": "The claim is submitted again. Date, note and promised amount are removed; task payers stay.",
+      "reverted": "Decision undone",
+      "revertFailed": "Failed to undo the decision",
+      "refiledFrom": "Filed again from: {{claim}}",
+      "refiledAs": "Filed again as: {{claim}}",
       "deleteTitle": "Delete this draft?",
       "deleteDescription": "The draft is removed for good.",
+      "deleteRefiledDescription": "The draft is deleted. The old claim opens again if its lines are still free.",
       "draftDeleted": "Draft deleted",
       "deleteFailed": "Draft not deleted",
       "claimType": "Claim type",
@@ -4914,6 +4930,8 @@
     "warrantyReject": "Record warranty claim rejection",
     "warrantyClose": "Close warranty claim",
     "warrantyDelete": "Delete warranty claim draft",
+    "warrantyRefile": "File warranty claim again",
+    "warrantyRevertDecision": "Undo warranty claim decision",
     "warrantyUseLinesTotal": "Use the lines total as the claimed amount",
     "warrantyNoLinesSelected": "Select the claimed lines first.",
     "loanerAddVehicle": "New loaner vehicle",
@@ -6376,5 +6394,90 @@
       "mineHint": "Your user must be linked to an employee for this.",
       "reset": "Reset filter"
     }
+  },
+  "repairOrder": {
+    "title": "Repair order",
+    "cardTitle": "Repair orders",
+    "loadFailed": "Repair order not loaded",
+    "signFailed": "Signature not saved",
+    "printFailed": "Print sheet not created",
+    "scanFailed": "Scan not uploaded",
+    "fileFailed": "Document not loaded",
+    "customer": "Customer",
+    "payer": "Invoice to",
+    "vehicle": "Vehicle",
+    "vin": "VIN {{value}}",
+    "mileage": "{{value}} km",
+    "tasks": "Work",
+    "price": {
+      "title": "Price information",
+      "lines": "As listed: {{amount}} incl. VAT",
+      "noLines": "As listed (some or all prices missing)",
+      "upperLimit": "Upper limit incl. VAT",
+      "limit": "Upper limit in EUR",
+      "byEffort": "By effort"
+    },
+    "wishedDate": "Wished date",
+    "language": "Document language",
+    "languages": {
+      "de": "German",
+      "en": "English"
+    },
+    "terms": "Terms (version {{version}})",
+    "signatureTitle": "Customer signature",
+    "sign": "Sign order",
+    "print": "Print for paper",
+    "later": "Later",
+    "cancel": "Cancel",
+    "signed": "Repair order saved",
+    "signNew": "Sign new",
+    "fileName": "repair-order",
+    "missing": {
+      "price": "Choose the price information",
+      "limit": "Enter the upper limit",
+      "name": "Name missing",
+      "signature": "Signature missing"
+    },
+    "openPdf": "Open PDF",
+    "openScan": "Open scan",
+    "status": {
+      "PRINTED": "Printed",
+      "SIGNED": "Signed"
+    },
+    "mode": {
+      "LINES": "As listed",
+      "UPPER_LIMIT": "Upper limit",
+      "BY_EFFORT": "By effort",
+      "limit": "Upper limit {{amount}}"
+    },
+    "scan": {
+      "open": "Upload scan",
+      "title": "Upload the signed sheet",
+      "file": "Scan or photo (PDF, JPG, PNG)",
+      "signedByName": "Signed by",
+      "save": "Upload",
+      "missing": {
+        "file": "Choose a file",
+        "size": "File is larger than 10 MB",
+        "name": "Name missing"
+      }
+    },
+    "notice": {
+      "open": "Repair order not signed yet",
+      "required": "Work starts only with a repair order",
+      "sign": "Sign"
+    },
+    "waiver": {
+      "open": "Continue without signature",
+      "title": "Continue without signature",
+      "reason": "Reason",
+      "placeholder": "e.g. ordered by phone, key box",
+      "missing": "Enter a reason",
+      "confirm": "Save reason",
+      "saved": "Reason saved",
+      "failed": "Reason not saved",
+      "office": "Work starts only with a signed repair order. The office can record the reason."
+    },
+    "taskNotSigned": "Not signed"
   }
 }

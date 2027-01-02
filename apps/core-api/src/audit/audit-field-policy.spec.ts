@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   AUDIT_DENIED_FIELDS,
   AUDIT_FIELD_ALLOWLIST,
+  AUTOMATIC_AUDIT_TABLES,
   AUDIT_OMITTED_MARKER,
   applyAuditFieldPolicy,
   applyAuditFieldPolicyToDiff,
@@ -410,6 +411,24 @@ describe('audit field policy: completed check-in (AUT-3907)', () => {
     });
     expect(diff).toMatchObject({
       status: { before: 'DRAFT', after: 'COMPLETED' },
+    });
+  });
+});
+
+describe('repair order waiver (AUT-4909)', () => {
+  it('WHEN the reason is written or erased THEN the automatic audit rows do not copy it', () => {
+    const diff = applyAuditFieldPolicyToDiff(
+      'WorkshopOrder',
+      {
+        repair_order_waiver_reason: { before: 'Called Erika', after: null },
+        repair_order_waived_at: { before: null, after: 'then' },
+      },
+      AUTOMATIC_AUDIT_TABLES,
+    );
+
+    expect(JSON.stringify(diff)).not.toContain('Called Erika');
+    expect(diff).toMatchObject({
+      repair_order_waived_at: { before: null, after: 'then' },
     });
   });
 });

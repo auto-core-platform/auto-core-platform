@@ -172,6 +172,26 @@ export function WarrantyClaimStatusActions({
           label={t('warranty.editor.deleteDraft')}
         />
       )}
+      {claim.status === 'REJECTED' && (
+        <RegistryActionByIdButton
+          {...buttonProps}
+          actionId={idFor(ENTITY_ACTION_IDS.warrantyClaimRefile)}
+          variant='default'
+          className='max-md:min-h-11'
+          disabled={isBusy}
+          label={t('warranty.editor.refile')}
+        />
+      )}
+      {(claim.status === 'APPROVED' || claim.status === 'REJECTED') && (
+        <RegistryActionByIdButton
+          {...buttonProps}
+          actionId={idFor(ENTITY_ACTION_IDS.warrantyClaimRevertDecision)}
+          variant='ghost'
+          className='max-md:min-h-11'
+          disabled={isBusy}
+          label={t('warranty.editor.revertDecision')}
+        />
+      )}
       {statusChanges.includes('CLOSED') && (
         <RegistryActionByIdButton
           {...buttonProps}

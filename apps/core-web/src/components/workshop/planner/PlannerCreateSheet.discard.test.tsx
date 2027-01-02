@@ -54,6 +54,8 @@ const clickOutside = async () => {
 describe('PlannerCreateSheet discard question (AUT-4127)', () => {
   beforeEach(() => {
     const idle = { data: undefined, isLoading: false, isPending: false, mutateAsync: vi.fn() }
+    // The automatic mock returns no query key, and a query without a key renders without end.
+    vi.mocked(workshopApi.workshopKeys.planner).mockImplementation((from, to) => ['workshop', 'planner', from, to] as never)
     vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({ data: { mechanics: [], bays: [] } } as never)
     for (const hook of [
       workshopApi.useWorkshopOrder,

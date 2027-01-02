@@ -22,6 +22,7 @@ function build() {
   const checkIn = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
     workshopCheckIn: { updateMany: checkIn },
+    workshopRepairOrder: { deleteMany: jest.fn() },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'wo-1' }]),
     workshopOrder: {
       findFirstOrThrow: jest.fn().mockResolvedValue(current),
@@ -87,6 +88,18 @@ describe('workshop intake values (AUT-3909)', () => {
       tx,
     );
     expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('drops the printed repair orders only when the payer changes too (AUT-4909)', async () => {
+    const { tx, run } = build();
+
+    await run({ fuelLevel: 40 });
+    expect(tx.workshopRepairOrder.deleteMany).not.toHaveBeenCalled();
+
+    await run({ fuelLevel: 40, billToCustomerId: null });
+    expect(tx.workshopRepairOrder.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'PRINTED' },
+    });
   });
 
   it('writes no history when nothing changes', async () => {

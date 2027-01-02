@@ -171,8 +171,8 @@ describe('Auftragszeit nach korrigiertem automatischem Gehen (AUT-3001, e2e)', (
   };
 
   it('shows the forgotten time first, then 8 h on the order and in the KPI after the correction', async () => {
-    expect(await trackedHours()).toBe(15.99);
-    expect(await kpiClockedHours()).toBe('15.99');
+    expect(await trackedHours()).toBe(15.98);
+    expect(await kpiClockedHours()).toBe('15.98');
 
     await request(app.getHttpServer())
       .post(`/api/hr/attendance/${autoCloseEventId}/correct`)

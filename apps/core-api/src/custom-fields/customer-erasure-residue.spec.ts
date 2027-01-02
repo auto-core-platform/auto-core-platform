@@ -5,6 +5,7 @@ import {
   anonymizeImportRows,
   anonymizeSalesDeliveries,
   clearOrderCallbackPhones,
+  clearUnsignedRepairOrders,
 } from './customer-erasure-residue.js';
 
 const TENANT = 'tenant-1';
@@ -70,6 +71,36 @@ describe('customer erasure residue (AUT-2818)', () => {
         reason: { not: null },
       },
       data: { reason: null },
+    });
+  });
+
+  it('deletes only unsigned repair order sheets and the waiver reason; signed ones stay (AUT-4909)', async () => {
+    const deleteMany = jest.fn((_args: object) => Promise.resolve({ count: 1 }));
+    const updateMany = jest.fn((_args: object) => Promise.resolve({ count: 1 }));
+    await clearUnsignedRepairOrders(
+      {
+        workshopRepairOrder: { deleteMany },
+        workshopOrder: { updateMany },
+      } as unknown as Parameters<typeof clearUnsignedRepairOrders>[0],
+      't1',
+      'c1',
+    );
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 't1',
+        status: 'PRINTED',
+        workshop_order: {
+          OR: [{ customer_id: 'c1' }, { bill_to_customer_id: 'c1' }],
+        },
+      },
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 't1',
+        customer_id: 'c1',
+        repair_order_waiver_reason: { not: null },
+      },
+      data: { repair_order_waiver_reason: null },
     });
   });
 

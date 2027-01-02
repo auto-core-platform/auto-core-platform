@@ -12,6 +12,13 @@ import {
   createRetryCheckInUploadsAction,
   createRetryCheckInPhotoSelectionAction,
 } from '../page-control-actions'
+import {
+  createOpenRepairOrderPdfAction,
+  createOpenRepairOrderScanAction,
+  createSignRepairOrderAction,
+  createUploadRepairOrderScanAction,
+  createWaiveRepairOrderAction,
+} from '../repair-order-actions'
 
 const t = ((key: string) => key) as TFunction<'workshop'>
 
@@ -26,4 +33,9 @@ export const registeredWorkshopCheckInActions = () => [
   createRetryCheckInCreateAction(t),
   createRetryCheckInUploadsAction(t),
   createRetryCheckInPhotoSelectionAction(t),
+  createSignRepairOrderAction(t),
+  createWaiveRepairOrderAction(t),
+  createOpenRepairOrderPdfAction(t),
+  createOpenRepairOrderScanAction(t),
+  createUploadRepairOrderScanAction(t),
 ]
