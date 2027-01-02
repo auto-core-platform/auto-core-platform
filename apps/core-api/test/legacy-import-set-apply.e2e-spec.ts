@@ -4,7 +4,6 @@ import request from 'supertest';
 import { ImportAuditWriter } from '../src/import/import-audit.writer.js';
 import { IMPORT_SET_APPLY_BATCH_SIZE } from '../src/import/import.constants.js';
 import { settleInlineImportWorkers } from '../src/import/import-dispatch.js';
-import { RowByRowApplyRunner } from '../src/import/import-row-apply.runner.js';
 import type { ImportJobOptionsWithWorker } from '../src/import/import-job.worker-state.js';
 import { ImportWorkerOrchestration } from '../src/import/import-worker-orchestration.js';
 import {
@@ -76,6 +75,19 @@ describe('Legacy history written as sets (AUT-4308, e2e)', () => {
       where: { tenant_id: tenantId },
     });
     const documentOf = (id: string | null) => externalIdOf.get(id ?? '');
+    /** The planned payload with the ids of this tenant replaced. */
+    const comparable = (normalized: unknown) => {
+      const payload = { ...(normalized as Record<string, unknown>) };
+      if ('legal_entity_id' in payload) {
+        payload.legal_entity_id = payload.legal_entity_id !== null;
+      }
+      if ('legacy_document_id' in payload) {
+        payload.legacy_document_id = documentOf(
+          payload.legacy_document_id as string,
+        );
+      }
+      return payload;
+    };
     const byKey = <T>(values: T[]) =>
       values.map((value) => JSON.stringify(value)).sort();
     return {
@@ -139,7 +151,7 @@ describe('Legacy history written as sets (AUT-4308, e2e)', () => {
           r.errors_json,
           r.warnings_json,
           r.before_snapshot_json,
-          (r.normalized_json as { payload_sha256: string }).payload_sha256,
+          comparable(r.normalized_json),
         ]),
       ),
     };
@@ -163,36 +175,70 @@ describe('Legacy history written as sets (AUT-4308, e2e)', () => {
     }),
   ];
 
-  /** The runner's set step; its result says whether a span was written as one set. */
-  const setStep = () =>
-    jest.spyOn(
-      RowByRowApplyRunner.prototype as unknown as {
-        applyCreateSpan: () => Promise<boolean>;
-      },
-      'applyCreateSpan',
-    );
+  /** Every job row of a job, as stored. */
+  const jobRows = (jobId: string) =>
+    createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.tenant.tenantId,
+    ).importJobRow.findMany({
+      where: { tenant_id: suite.tenant.tenantId, import_job_id: jobId },
+      orderBy: { row_no: 'asc' },
+    });
+
+  /** Writing the record ids back must not change or drop another column of the job rows. */
+  async function expectJobRowsKept(
+    jobId: string,
+    before: Awaited<ReturnType<typeof jobRows>>,
+  ) {
+    const after = await jobRows(jobId);
+    const kept = (rows: typeof after) =>
+      rows.map(({ entity_id: _entity, apply_seq: _seq, ...row }) => row);
+    expect(kept(after)).toEqual(kept(before));
+    expect(after.map((row) => row.apply_seq)).toEqual([1, 2, 3]);
+    expect(after.filter((row) => row.entity_id === null)).toEqual([]);
+  }
+
+  /** A file of one row is never written as a set: the reference the set path is compared with. */
+  async function applyRowByRow(documents: Record<string, string>[]) {
+    for (const record of documents) {
+      const job = await docs.dryRun([record], {}, suite.otherToken);
+      await docs.applyJob(job.id, suite.otherToken);
+    }
+    // All line files are previewed first: a document with applied lines takes no further line file.
+    const jobIds: string[] = [];
+    for (const record of lineRecords) {
+      jobIds.push((await lines.dryRun([record], {}, suite.otherToken)).id);
+    }
+    for (const jobId of jobIds) {
+      await lines.applyJob(jobId, suite.otherToken);
+    }
+  }
 
   it('WHEN a history file is applied as one set THEN records, mappings, audit entries, hashes and job rows equal the row-by-row path', async () => {
-    const step = setStep();
+    const setAudits = jest.spyOn(
+      ImportAuditWriter.prototype,
+      'writeEntityAudits',
+    );
+    const rowAudit = jest.spyOn(
+      ImportAuditWriter.prototype,
+      'writeEntityAudit',
+    );
     const documents = documentRecords(3);
     const documentJob = await docs.dryRun(documents);
+    const documentRows = await jobRows(documentJob.id);
     await docs.applyWithTotals(documentJob, { create: 3, error: 0 });
-    await lines.applyWithTotals(await lines.dryRun(lineRecords), {
-      create: 3,
-      error: 0,
-    });
-    // Both files were written as sets.
-    expect(await Promise.all(step.mock.results.map((r) => r.value))).toEqual([
-      true,
-      true,
-    ]);
+    // The documents were written as one set.
+    expect(setAudits).toHaveBeenCalledTimes(1);
+    expect(setAudits.mock.calls[0][4]).toHaveLength(3);
+    expect(rowAudit).not.toHaveBeenCalled();
+    await expectJobRowsKept(documentJob.id, documentRows);
 
-    // The same two files, every row through the single-row writer.
-    step.mockImplementation(() => Promise.resolve(false));
-    const documentsByRow = await docs.dryRun(documents, {}, suite.otherToken);
-    await docs.applyJob(documentsByRow.id, suite.otherToken);
-    const linesByRow = await lines.dryRun(lineRecords, {}, suite.otherToken);
-    await lines.applyJob(linesByRow.id, suite.otherToken);
+    const lineJob = await lines.dryRun(lineRecords);
+    const lineRows = await jobRows(lineJob.id);
+    await lines.applyWithTotals(lineJob, { create: 3, error: 0 });
+    await expectJobRowsKept(lineJob.id, lineRows);
+
+    await applyRowByRow(documents);
 
     const sets = await snapshot(suite.tenant.tenantId);
     const single = await snapshot(suite.otherTenant.tenantId);

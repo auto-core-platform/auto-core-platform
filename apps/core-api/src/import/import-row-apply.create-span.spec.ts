@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import { Logger } from '@nestjs/common';
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { IMPORT_ROW_TX_MAX_ATTEMPTS } from './import.constants.js';
 import { applyCreateRowsTogether } from './import-row-apply.create-span.js';
 import type { ImportApplyRow } from './import-type-handler.js';
 import { ImportWorkerLeaseLostError } from './import-worker.errors.js';
@@ -172,6 +173,23 @@ describe('applyCreateRowsTogether', () => {
 
     expect(createRows).toHaveBeenCalledTimes(2);
     expect(totals.create).toBe(2);
+  });
+
+  it('warns and leaves the rows to the row-by-row path when every attempt ends in a write conflict', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const { createRows, totals, apply } = setup();
+    createRows.mockRejectedValue(prismaError('P2034'));
+
+    await expect(apply()).resolves.toBe(false);
+
+    expect(createRows).toHaveBeenCalledTimes(IMPORT_ROW_TX_MAX_ATTEMPTS);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('written one by one jobId=job-1'),
+    );
+    expect(totals.create).toBe(0);
   });
 
   it('counts the set and writes nothing again when a lost answer hid its commit', async () => {

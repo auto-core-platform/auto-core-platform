@@ -151,6 +151,36 @@ function toCreateSpan(
 }
 
 /**
+ * What follows a failed attempt: the set committed after all, it is tried again, or its rows are left for the
+ * row-by-row path. Errors that are not about a row or contention are thrown.
+ */
+async function afterFailedAttempt(
+  ctx: CreateSpanContext,
+  span: CreateSpan,
+  error: unknown,
+  attempt: number,
+): Promise<'committed' | 'retry' | 'row_by_row'> {
+  const kind = classifyImportApplyError(error);
+  if (kind === 'lease_lost') {
+    throw error;
+  }
+  if (await isSpanCommitted(ctx.prisma, span)) {
+    return 'committed';
+  }
+  if (kind !== 'row' && kind !== 'retryable') {
+    throw error;
+  }
+  if (kind === 'retryable' && attempt < IMPORT_ROW_TX_MAX_ATTEMPTS) {
+    await delayMs(retryableTransactionDelayMs(attempt - 1));
+    return 'retry';
+  }
+  ctx.logger.warn(
+    `Import apply rows written one by one jobId=${span.input.job.id} fromRowNo=${span.rows[0].row_no} cause=${describeImportApplyCause(error)}`,
+  );
+  return 'row_by_row';
+}
+
+/**
  * Set-based apply of planned CREATE rows of a background job, in one serializable transaction. Returns false when
  * nothing was written and the rows have to be applied one by one, which names the reason per row. Errors that are not
  * about a row are thrown as on the row-by-row path.
@@ -169,31 +199,20 @@ export async function applyCreateRowsTogether(
     (sum, row) => importTotalsAfterApplyRowTally(sum, row.action, 'written'),
     totals,
   );
-  for (let attempt = 0; attempt < IMPORT_ROW_TX_MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 1; ; attempt++) {
     try {
       await commitCreateSpan(ctx.prisma, span, nextTotals);
-      Object.assign(totals, nextTotals);
-      return true;
+      break;
     } catch (error) {
-      const kind = classifyImportApplyError(error);
-      if (kind === 'lease_lost') {
-        throw error;
-      }
-      if (await isSpanCommitted(ctx.prisma, span)) {
-        Object.assign(totals, nextTotals);
-        return true;
-      }
-      if (kind === 'row') {
-        ctx.logger.warn(
-          `Import apply rows written one by one jobId=${input.job.id} fromRowNo=${rows[0].row_no} cause=${describeImportApplyCause(error)}`,
-        );
+      const next = await afterFailedAttempt(ctx, span, error, attempt);
+      if (next === 'row_by_row') {
         return false;
       }
-      if (kind !== 'retryable') {
-        throw error;
+      if (next === 'committed') {
+        break;
       }
-      await delayMs(retryableTransactionDelayMs(attempt));
     }
   }
-  return false;
+  Object.assign(totals, nextTotals);
+  return true;
 }
