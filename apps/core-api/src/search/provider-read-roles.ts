@@ -47,3 +47,23 @@ export const SEARCH_ROLE_EXEMPTIONS = {
   legal_entity: 'OWNER/ADMIN master data; no list operation mirrored',
   site: 'OWNER/ADMIN master data; no list operation mirrored',
 } as const;
+
+/** Types without a list operation that a custom role reads all the same, by the permission of the record. */
+const CUSTOM_ROLE_TYPE_PERMISSIONS: Readonly<Record<string, string>> = {
+  appointment: 'workshop.planner.read',
+  vehicle_notice: 'vehicle.notice.read',
+  vehicle_sale: 'vehicle_sale.read',
+};
+
+/** AUT-4919: whether the permissions of a custom role open this record type; a custom role has no role name. */
+export function customRoleMayRead(
+  type: string,
+  permissions: ReadonlySet<string>,
+): boolean {
+  const key = (SEARCH_READ_OPERATIONS as Record<string, string>)[type];
+  const entry = key ? OPERATION_TABLE[key] : undefined;
+  if (entry?.kind === 'protected') {
+    return entry.permissions.every((permission) => permissions.has(permission));
+  }
+  return permissions.has(CUSTOM_ROLE_TYPE_PERMISSIONS[type] ?? '');
+}

@@ -42,9 +42,10 @@ export function assertHeld(
   granted: Iterable<string>,
   actor: EffectiveAccess,
 ): void {
-  for (const id of granted) {
-    if (!actor.permissions.has(id as PermissionId)) throw permissionNotHeld();
-  }
+  const missing = [...granted].filter(
+    (id) => !actor.permissions.has(id as PermissionId),
+  );
+  if (missing.length > 0) throw permissionNotHeld(missing.sort());
 }
 
 export type RequestedRole = {

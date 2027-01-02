@@ -357,6 +357,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'TenantRoleController.findAll': op('role.manage', ADMINS, 'tenant'),
+  'TenantRoleController.findTemplates': op('role.manage', ADMINS, 'tenant'),
   'TenantRoleController.findMembers': op('role.manage', ADMINS, 'tenant'),
   'TenantRoleController.create': op('role.manage', ADMINS, 'tenant'),
   'TenantRoleController.update': op('role.manage', ADMINS, 'tenant'),

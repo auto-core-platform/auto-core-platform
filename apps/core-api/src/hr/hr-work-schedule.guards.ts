@@ -6,9 +6,15 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { HrSiteScopeService } from './hr-site-scope.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 export function assertCanReadSchedules(role: string | undefined): void {
-  if (role !== 'OWNER' && role !== 'ADMIN' && role !== 'SALES') {
+  if (
+    role !== 'OWNER' &&
+    role !== 'ADMIN' &&
+    role !== 'SALES' &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException(
       'Schedule access is restricted to managers and SALES.',
     );

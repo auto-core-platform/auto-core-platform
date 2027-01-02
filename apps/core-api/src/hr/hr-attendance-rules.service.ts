@@ -100,7 +100,7 @@ export class HrAttendanceRulesService {
   }
 
   async getRules(): Promise<AttendanceRulesResponseDto> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertTenantAdminRole();
     const tenantId = await this.tenantContext.getTenantId();
     const [{ country, rules }, youths] = await Promise.all([
       this.loadRules(tenantId),
@@ -131,7 +131,7 @@ export class HrAttendanceRulesService {
   async updateRules(
     dto: UpdateAttendanceRulesDto,
   ): Promise<AttendanceRulesResponseDto> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertTenantAdminRole();
     const tenantId = await this.tenantContext.getTenantId();
     await this.siteScope.assertEmployees(
       (dto.youthEmployees ?? []).map(({ employeeId }) => employeeId),

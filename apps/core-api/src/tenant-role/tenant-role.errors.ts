@@ -43,10 +43,11 @@ export const roleProtected = () =>
     message: 'System roles cannot be changed.',
   });
 
-export const permissionNotHeld = () =>
+export const permissionNotHeld = (missingPermissionIds: readonly string[]) =>
   new ForbiddenException({
     code: 'TENANT_ROLE_PERMISSION_NOT_HELD',
     message: 'You can only grant permissions that you hold yourself.',
+    missingPermissionIds,
   });
 
 export const unknownPermission = () =>

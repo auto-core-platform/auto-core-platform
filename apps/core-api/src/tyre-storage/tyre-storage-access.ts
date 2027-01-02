@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantMemberRole } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 /** Workshop desk write: Linear SERVICE_ADVISOR maps to tenant role SALES in ACP. */
 const WRITE_ROLES: ReadonlySet<TenantMemberRole> = new Set([
@@ -27,7 +28,10 @@ export function isTyreStorageManager(
 export function assertTyreSettingsWrite(
   tenantContext: TenantContextService,
 ): void {
-  if (!isTyreStorageManager(tenantContext)) {
+  if (
+    !isTyreStorageManager(tenantContext) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException(
       'Tyre storage settings are changed by managers only.',
     );
@@ -46,7 +50,10 @@ export function assertTyreStorageRead(
 ): void {
   const role = tenantContext.getAuthenticatedUser()?.role as
     TenantMemberRole | undefined;
-  if (!role || !READ_ROLES.has(role)) {
+  if (
+    (!role || !READ_ROLES.has(role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException('Tyre storage access is not permitted.');
   }
 }
@@ -56,7 +63,10 @@ export function assertTyreStorageWrite(
 ): void {
   const role = tenantContext.getAuthenticatedUser()?.role as
     TenantMemberRole | undefined;
-  if (!role || !WRITE_ROLES.has(role)) {
+  if (
+    (!role || !WRITE_ROLES.has(role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException(
       'Tyre storage changes are restricted to workshop desk roles.',
     );
@@ -104,5 +114,9 @@ export function canSeeTyreStorageFee(
 ): boolean {
   const role = tenantContext.getAuthenticatedUser()?.role as
     TenantMemberRole | undefined;
-  return Boolean(role && WRITE_ROLES.has(role));
+  return (
+    Boolean(role && WRITE_ROLES.has(role)) ||
+    // A custom role that may hand sets out bills the fee at that moment.
+    TenantContextStorage.getCustomRolePermissions().has('tyre.set.check_out')
+  );
 }

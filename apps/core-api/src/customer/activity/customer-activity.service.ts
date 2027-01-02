@@ -18,6 +18,8 @@ import type {
   CustomerActivityFetchContext,
   CustomerActivitySourceAdapter,
 } from './customer-activity.types.js';
+import { TenantContextStorage } from '../../common/services/tenant-context.storage.js';
+import type { PermissionId } from '../../permissions/permission-catalogue.js';
 
 @Injectable()
 export class CustomerActivityService {
@@ -47,9 +49,16 @@ export class CustomerActivityService {
     const limit = resolveActivityLimit(query.limit);
     const cursor = decodeActivityCursor(query.cursor);
     const typeFilter = parseActivityTypesFilter(query.types);
-    const access = legacyAccessOfRole(
+    const byRole = legacyAccessOfRole(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    const access = {
+      role: byRole.role,
+      permissions: new Set([
+        ...byRole.permissions,
+        ...(TenantContextStorage.getCustomRolePermissions() as ReadonlySet<PermissionId>),
+      ]),
+    };
 
     const activeAdapters = this.adapters.filter(
       (adapter) =>

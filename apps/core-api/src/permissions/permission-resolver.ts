@@ -31,6 +31,8 @@ export type EffectiveAccess = {
   roles?: readonly LegacyRole[];
   /** What `permissionsVersion` derives from besides the permissions. */
   fence?: AccessFence;
+  /** The part of `permissions` that custom roles (roles without a system key) grant. */
+  customPermissions?: ReadonlySet<PermissionId>;
 };
 
 export type AccessFence = {
@@ -413,6 +415,11 @@ export function accessOfMember(member: MemberAccessRow): EffectiveAccess {
     role: roles[0] ?? null,
     roles,
     permissions,
+    customPermissions: new Set(
+      active
+        .filter((role) => !role.system_key)
+        .flatMap((role) => assignedPermissions(role, member)),
+    ),
     fence: {
       authorizationVersion: member.authorization_version ?? 0,
       isOwner: member.is_owner,

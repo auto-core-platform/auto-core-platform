@@ -3,6 +3,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 /**
  * Kostenvoranschlag actions and advisor decisions are for back-office roles (ADR-0025 §5). TECH sessions are
@@ -36,7 +37,10 @@ export function assertEstimateRole(
   roles: ReadonlySet<string> = ESTIMATE_ROLES,
 ): void {
   const user = tenantContext.getAuthenticatedUser();
-  if (!user?.role || !roles.has(user.role)) {
+  if (
+    (!user?.role || !roles.has(user.role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException({
       code: 'ESTIMATE_ROLE_FORBIDDEN',
       message:
@@ -76,7 +80,10 @@ export function assertBackOfficeRole(
   action: string,
 ): void {
   const user = tenantContext.getAuthenticatedUser();
-  if (!user?.role || !ESTIMATE_ROLES.has(user.role)) {
+  if (
+    (!user?.role || !ESTIMATE_ROLES.has(user.role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException({
       code: 'WORKSHOP_ROLE_FORBIDDEN',
       message: `${action} requires the owner, admin or sales role.`,

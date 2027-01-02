@@ -28,9 +28,7 @@
     "en": "The invitation is still open. Use \"Resend\".",
     "de": "Einladung läuft noch – bitte „Erneut senden“ nutzen.",
     "public": true,
-    "params": [
-      "memberId"
-    ],
+    "params": ["memberId"],
     "note": "AUT-2604: re-invite of an invitation that is still open in the caller's own tenant. AUT-2604: the member whose open invitation \"Resend\" acts on."
   },
   "LANDING_DEMO_ACCOUNT_CONFLICT": {
@@ -96,10 +94,7 @@
     "en": "This short name is already taken (tenant \"{{existingTenantName}}\").",
     "de": "Dieser Kurzname ist schon vergeben (Mandant „{{existingTenantName}}“).",
     "public": true,
-    "params": [
-      "existingTenantName",
-      "suggestedSlug"
-    ]
+    "params": ["existingTenantName", "suggestedSlug"]
   },
   "PLATFORM_TENANT_SLUG_TOO_LONG": {
     "en": "The short name may be at most 63 characters long.",
@@ -111,9 +106,7 @@
     "en": "You now work in another dealership. Nothing was saved.",
     "de": "Sie arbeiten inzwischen in einem anderen Autohaus. Es wurde nichts gespeichert.",
     "public": true,
-    "params": [
-      "activeTenantId"
-    ],
+    "params": ["activeTenantId"],
     "note": "AUT-3220: a write from a page that shows another tenant than the active one. AUT-3220: the tenant the user works in now; the web notice names it."
   },
   "TENANT_INACTIVE": {
@@ -126,11 +119,7 @@
     "en": "This person is already a member. Role and status are unchanged.",
     "de": "Diese Person ist bereits Mitglied. Rolle und Status bleiben unverändert.",
     "public": true,
-    "params": [
-      "memberId",
-      "role",
-      "isActive"
-    ],
+    "params": ["memberId", "role", "isActive"],
     "note": "AUT-3222: an invite never changes an existing member. AUT-3222: names the existing member so the client can offer resend or reactivation."
   },
   "TENANT_MEMBER_IDP_UNAVAILABLE": {
@@ -183,9 +172,7 @@
     "en": "The role is still assigned. Remove it from all members first.",
     "de": "Die Rolle ist noch zugewiesen. Bitte zuerst bei allen Mitgliedern entfernen.",
     "public": true,
-    "params": [
-      "memberCount"
-    ]
+    "params": ["memberCount"]
   },
   "TENANT_ROLE_NAME_TAKEN": {
     "en": "A role with this name already exists.",
@@ -195,7 +182,8 @@
   "TENANT_ROLE_PERMISSION_NOT_HELD": {
     "en": "You can only grant permissions that you hold yourself.",
     "de": "Sie können nur Berechtigungen vergeben, die Sie selbst haben.",
-    "public": true
+    "public": true,
+    "params": ["missingPermissionIds"]
   },
   "TENANT_ROLE_PROTECTED": {
     "en": "System roles cannot be changed.",

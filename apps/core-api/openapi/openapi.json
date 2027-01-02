@@ -47163,6 +47163,27 @@
         ]
       }
     },
+    "/api/tenant-roles/templates": {
+      "get": {
+        "operationId": "TenantRoleController_findTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleTemplatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
     "/api/tenant-roles/{id}/members": {
       "get": {
         "operationId": "TenantRoleController_findMembers",
@@ -129214,6 +129235,18 @@
           "memberCount": {
             "type": "number",
             "description": "Members holding the role, at any site."
+          },
+          "templateKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "The ready-made role this one was copied from."
+          },
+          "newTemplatePermissionIds": {
+            "description": "Rights the template gained since the copy that this role does not hold; never added by themselves.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -129223,7 +129256,9 @@
           "systemKey",
           "version",
           "isActive",
-          "memberCount"
+          "memberCount",
+          "templateKey",
+          "newTemplatePermissionIds"
         ]
       },
       "TenantRolesListMetaDto": {
@@ -129267,6 +129302,46 @@
           "meta"
         ]
       },
+      "RoleTemplateDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "PARTS",
+              "RECEPTION",
+              "WORKSHOP_MANAGER",
+              "CAR_SALES",
+              "VEHICLE_DISPOSITION",
+              "MANAGEMENT"
+            ]
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "permissionIds"
+        ]
+      },
+      "RoleTemplatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "CreateTenantRoleDto": {
         "type": "object",
         "properties": {
@@ -129279,6 +129354,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "templateKey": {
+            "type": "string",
+            "enum": [
+              "PARTS",
+              "RECEPTION",
+              "WORKSHOP_MANAGER",
+              "CAR_SALES",
+              "VEHICLE_DISPOSITION",
+              "MANAGEMENT"
+            ],
+            "description": "The ready-made role this one is copied from."
           }
         },
         "required": [

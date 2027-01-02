@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 /**
  * Roles that may read credit notes (list, detail, PDF, invoice credit-note list).
@@ -21,7 +22,8 @@ export function assertCreditNoteReadRole(
   if (
     !CREDIT_NOTE_READ_ROLES.has(
       tenantContext.getAuthenticatedUser()?.role ?? '',
-    )
+    ) &&
+    !TenantContextStorage.isGrantedByCustomRole()
   ) {
     throw new ForbiddenException('Tenant credit note read access is required.');
   }

@@ -1,4 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 export const INVENTORY_STOCK_MUTATION_ROLES = ['OWNER', 'ADMIN'] as const;
 
@@ -14,8 +15,9 @@ export function inventoryMutationForbidden(): ForbiddenException {
 
 export function assertCanMutateInventoryStock(role: string | undefined): void {
   if (
-    role &&
-    (INVENTORY_STOCK_MUTATION_ROLES as readonly string[]).includes(role)
+    (role &&
+      (INVENTORY_STOCK_MUTATION_ROLES as readonly string[]).includes(role)) ||
+    TenantContextStorage.isGrantedByCustomRole()
   ) {
     return;
   }

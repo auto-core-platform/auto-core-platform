@@ -15,12 +15,7 @@
     },
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
-      "params": [
-        "lineNumber",
-        "taxRate",
-        "taxCase",
-        "legalEntityId"
-      ]
+      "params": ["lineNumber", "taxRate", "taxCase", "legalEntityId"]
     },
     "ACP_RKSV_UNAVAILABLE": {
       "public": true,
@@ -180,11 +175,7 @@
     },
     "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": {
       "public": true,
-      "params": [
-        "conflictingEventId",
-        "conflictingType",
-        "conflictingAt"
-      ]
+      "params": ["conflictingEventId", "conflictingType", "conflictingAt"]
     },
     "ATTENDANCE_DAY_INVALID": {
       "public": true,
@@ -204,9 +195,7 @@
     },
     "ATTENDANCE_EVENT_ALREADY_CORRECTED": {
       "public": true,
-      "params": [
-        "replacementEventId"
-      ]
+      "params": ["replacementEventId"]
     },
     "ATTENDANCE_EVENT_NOT_FOUND": {
       "public": true,
@@ -246,11 +235,7 @@
     },
     "ATTENDANCE_SEQUENCE_INVALID": {
       "public": true,
-      "params": [
-        "conflictingEventId",
-        "conflictingType",
-        "conflictingAt"
-      ]
+      "params": ["conflictingEventId", "conflictingType", "conflictingAt"]
     },
     "ATTENDANCE_SHIFT_INVALID": {
       "public": true,
@@ -258,9 +243,7 @@
     },
     "ATTENDANCE_SHIFT_TOO_LONG": {
       "public": true,
-      "params": [
-        "field"
-      ]
+      "params": ["field"]
     },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": true,
@@ -404,15 +387,11 @@
     },
     "BANK_COLLECTIVE_BILL_CHANGED": {
       "public": true,
-      "params": [
-        "number"
-      ]
+      "params": ["number"]
     },
     "BANK_COLLECTIVE_CREDIT_CHANGED": {
       "public": true,
-      "params": [
-        "number"
-      ]
+      "params": ["number"]
     },
     "BANK_COLLECTIVE_ONE_PARTIAL": {
       "public": true,
@@ -420,21 +399,15 @@
     },
     "BANK_COLLECTIVE_OTHER_PARTY": {
       "public": true,
-      "params": [
-        "number"
-      ]
+      "params": ["number"]
     },
     "BANK_COLLECTIVE_REST_REASON_REQUIRED": {
       "public": true,
-      "params": [
-        "difference"
-      ]
+      "params": ["difference"]
     },
     "BANK_COLLECTIVE_SUM_MISMATCH": {
       "public": true,
-      "params": [
-        "difference"
-      ]
+      "params": ["difference"]
     },
     "BANK_CUSTOMER_CREDIT_USED": {
       "public": true,
@@ -466,15 +439,11 @@
     },
     "BANK_INVOICE_NOT_OPEN": {
       "public": true,
-      "params": [
-        "invoiceStatus"
-      ]
+      "params": ["invoiceStatus"]
     },
     "BANK_PERIOD_LOCKED": {
       "public": true,
-      "params": [
-        "lockDay"
-      ]
+      "params": ["lockDay"]
     },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
@@ -498,10 +467,7 @@
     },
     "BANK_STATEMENT_INVALID_ENTRY": {
       "public": true,
-      "params": [
-        "entry",
-        "field"
-      ]
+      "params": ["entry", "field"]
     },
     "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
       "public": true,
@@ -661,71 +627,43 @@
     },
     "BRAND_IN_USE_CATALOG_ITEMS": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_IN_USE_LABOR_OPERATIONS": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_IN_USE_MAKE_ALIASES": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_IN_USE_MARGIN_RULES": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_IN_USE_OEM_CONCERNS": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_IN_USE_PARTS_REQUISITIONS": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_IN_USE_VEHICLES": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_IN_USE_VENDORS": {
       "public": true,
-      "params": [
-        "brandName",
-        "count"
-      ]
+      "params": ["brandName", "count"]
     },
     "BRAND_LOGO_TOO_LARGE": {
       "public": true,
-      "params": [
-        "maxMiB"
-      ]
+      "params": ["maxMiB"]
     },
     "BRAND_NAME_EXISTS": {
       "public": true,
-      "params": [
-        "existingName"
-      ]
+      "params": ["existingName"]
     },
     "BRAND_PDF_ACTIONS": {
       "public": true,
@@ -1225,11 +1163,7 @@
     },
     "CREDIT_NOTE_NUMBER_ALREADY_USED": {
       "public": true,
-      "params": [
-        "takenNumber",
-        "nextFreeNumber",
-        "legalEntityId"
-      ]
+      "params": ["takenNumber", "nextFreeNumber", "legalEntityId"]
     },
     "CREDIT_NOTE_PREFIX_INVALID": {
       "public": true,
@@ -1309,9 +1243,7 @@
     },
     "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": {
       "public": true,
-      "params": [
-        "remaining"
-      ]
+      "params": ["remaining"]
     },
     "CREDIT_NOT_AVAILABLE": {
       "public": true,
@@ -1398,35 +1330,20 @@
     },
     "CUSTOMER_ERASE_LOANER_OUT": {
       "public": true,
-      "params": [
-        "plates",
-        "reservations"
-      ]
+      "params": ["plates", "reservations"]
     },
     "CUSTOMER_ERASE_OPEN_RESERVATIONS": {
       "public": true,
-      "params": [
-        "reservations"
-      ]
+      "params": ["reservations"]
     },
     "CUSTOMER_ERASE_TYRE_SETS_STORED": {
       "public": true,
-      "params": [
-        "count",
-        "numbers"
-      ],
-      "structuredParams": [
-        "tyreSets"
-      ]
+      "params": ["count", "numbers"],
+      "structuredParams": ["tyreSets"]
     },
     "CUSTOMER_ERASURE_BLOCKED": {
       "public": true,
-      "params": [
-        "count",
-        "totalAmount",
-        "totalCredit",
-        "currency"
-      ]
+      "params": ["count", "totalAmount", "totalCredit", "currency"]
     },
     "CUSTOMER_ERASURE_RECEIVED_IN_FUTURE": {
       "public": true,
@@ -1459,9 +1376,7 @@
     "CUSTOMER_IDENTITY_INCOMPLETE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "missingFields"
-      ]
+      "structuredParams": ["missingFields"]
     },
     "CUSTOMER_IS_BILL_TO": {
       "public": true,
@@ -1509,10 +1424,7 @@
     },
     "CUSTOMER_PAYER_BLOCKED_ORDERS": {
       "public": true,
-      "params": [
-        "name",
-        "blockReason"
-      ]
+      "params": ["name", "blockReason"]
     },
     "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
       "public": false,
@@ -1529,16 +1441,12 @@
     "CUSTOMER_PHONE_DUPLICATE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "CUSTOMER_PHONE_LIMIT": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "CUSTOMER_PRICE_GROUP_INACTIVE": {
       "public": false,
@@ -1567,9 +1475,7 @@
     "CUSTOMER_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "CUSTOMER_VAT_ID_INVALID": {
       "public": true,
@@ -1621,26 +1527,16 @@
     },
     "CUSTOM_FIELD_PRINT_CHOICE_REQUIRED": {
       "public": true,
-      "params": [
-        "count"
-      ]
+      "params": ["count"]
     },
     "CUSTOM_FIELD_PRINT_LIMIT_EXCEEDED": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "CUSTOM_FIELD_PRINT_UNSUPPORTED_CHARACTERS": {
       "public": true,
-      "params": [
-        "count",
-        "entity"
-      ],
-      "structuredParams": [
-        "printTexts",
-        "printRecords"
-      ]
+      "params": ["count", "entity"],
+      "structuredParams": ["printTexts", "printRecords"]
     },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
@@ -1692,15 +1588,8 @@
     },
     "DELIVERY_NOTE_ALREADY_BOOKED": {
       "public": true,
-      "params": [
-        "reference",
-        "quantity",
-        "bookedAt",
-        "bookedBy"
-      ],
-      "nullableParams": [
-        "bookedBy"
-      ]
+      "params": ["reference", "quantity", "bookedAt", "bookedBy"],
+      "nullableParams": ["bookedBy"]
     },
     "DEMO_ACTION_FORBIDDEN": {
       "public": true,
@@ -1768,9 +1657,7 @@
     },
     "DOWN_PAYMENT_UNPAID": {
       "public": true,
-      "params": [
-        "number"
-      ]
+      "params": ["number"]
     },
     "DRY_RUN_FLAG_INVALID": {
       "public": true,
@@ -1814,15 +1701,11 @@
     },
     "EMPLOYEE_CLOCKED_IN": {
       "public": true,
-      "params": [
-        "employeeName"
-      ]
+      "params": ["employeeName"]
     },
     "EMPLOYEE_HANDOVER_MECHANIC_NOT_AT_SITE": {
       "public": true,
-      "params": [
-        "siteName"
-      ]
+      "params": ["siteName"]
     },
     "EMPLOYEE_HANDOVER_SITES_CHANGED": {
       "public": true,
@@ -1830,37 +1713,23 @@
     },
     "EMPLOYEE_HAS_HR_RECORDS": {
       "public": true,
-      "params": [
-        "employeeName",
-        "count"
-      ]
+      "params": ["employeeName", "count"]
     },
     "EMPLOYEE_HAS_LINKED_RECORDS": {
       "public": true,
-      "params": [
-        "employeeName"
-      ]
+      "params": ["employeeName"]
     },
     "EMPLOYEE_HAS_WORKSHOP_ORDERS": {
       "public": true,
-      "params": [
-        "employeeName",
-        "count",
-        "isActive"
-      ]
+      "params": ["employeeName", "count", "isActive"]
     },
     "EMPLOYEE_HAS_WORK_RECORDS": {
       "public": true,
-      "params": [
-        "employeeName",
-        "count"
-      ]
+      "params": ["employeeName", "count"]
     },
     "EMPLOYEE_LABOR_RUNNING": {
       "public": true,
-      "params": [
-        "employeeName"
-      ]
+      "params": ["employeeName"]
     },
     "EMPLOYEE_NOT_FOUND": {
       "public": true,
@@ -1868,10 +1737,7 @@
     },
     "EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED": {
       "public": true,
-      "params": [
-        "employeeName",
-        "count"
-      ]
+      "params": ["employeeName", "count"]
     },
     "EMPLOYEE_USER_ALREADY_LINKED": {
       "public": true,
@@ -1955,12 +1821,8 @@
     },
     "ESTIMATE_CUSTOMER_INCOMPLETE": {
       "public": true,
-      "params": [
-        "customerId"
-      ],
-      "structuredParams": [
-        "missingFields"
-      ]
+      "params": ["customerId"],
+      "structuredParams": ["missingFields"]
     },
     "ESTIMATE_CUSTOMER_PROOF_CHANNEL": {
       "public": true,
@@ -2220,9 +2082,7 @@
     },
     "EXPORT_RANGE_CROSSES_FISCAL_YEAR": {
       "public": true,
-      "params": [
-        "fiscalYearStartMonth"
-      ]
+      "params": ["fiscalYearStartMonth"]
     },
     "EXPORT_RANGE_REVERSED": {
       "public": true,
@@ -2242,9 +2102,7 @@
     },
     "EXPORT_WITHDRAW_LATER_RUN_FIRST": {
       "public": true,
-      "params": [
-        "filename"
-      ]
+      "params": ["filename"]
     },
     "EXTERNAL_RESULT_CONFLICT": {
       "public": false,
@@ -2388,15 +2246,11 @@
     },
     "FISCAL_PERIOD_IN_CLOSING": {
       "public": true,
-      "params": [
-        "lockDay"
-      ]
+      "params": ["lockDay"]
     },
     "FISCAL_PERIOD_LOCKED": {
       "public": true,
-      "params": [
-        "lockDay"
-      ]
+      "params": ["lockDay"]
     },
     "FISCAL_PERIOD_UNLOCK_FORBIDDEN": {
       "public": true,
@@ -2472,11 +2326,7 @@
     },
     "HR_ATTENDANCE_INVALID_TRANSITION": {
       "public": true,
-      "params": [
-        "employeeName",
-        "currentState",
-        "since"
-      ]
+      "params": ["employeeName", "currentState", "since"]
     },
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
       "public": true,
@@ -2492,15 +2342,11 @@
     },
     "HR_WORK_SCHEDULE_VERSION_CONFLICT": {
       "public": true,
-      "params": [
-        "conflictingEffectiveFrom"
-      ]
+      "params": ["conflictingEffectiveFrom"]
     },
     "HR_WORK_SCHEDULE_VERSION_STARTED": {
       "public": true,
-      "params": [
-        "conflictingEffectiveFrom"
-      ]
+      "params": ["conflictingEffectiveFrom"]
     },
     "HTTP_400": {
       "public": true,
@@ -2604,10 +2450,7 @@
     },
     "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
       "public": true,
-      "params": [
-        "value",
-        "column"
-      ]
+      "params": ["value", "column"]
     },
     "IMPORT_AMBIGUOUS_VENDOR": {
       "public": true,
@@ -2627,12 +2470,8 @@
     },
     "IMPORT_APPLY_IN_PROGRESS": {
       "public": true,
-      "params": [
-        "leaseExpiresAt"
-      ],
-      "nullableParams": [
-        "leaseExpiresAt"
-      ]
+      "params": ["leaseExpiresAt"],
+      "nullableParams": ["leaseExpiresAt"]
     },
     "IMPORT_ARTICLE_NOT_FOUND": {
       "public": true,
@@ -2640,9 +2479,7 @@
     },
     "IMPORT_ARTICLE_NO_AMBIGUOUS": {
       "public": true,
-      "params": [
-        "parts"
-      ]
+      "params": ["parts"]
     },
     "IMPORT_BIN_CODE_INVALID": {
       "public": false,
@@ -2666,9 +2503,7 @@
     },
     "IMPORT_COLUMN_NOT_IMPORTED": {
       "public": true,
-      "params": [
-        "columns"
-      ]
+      "params": ["columns"]
     },
     "IMPORT_CONSENT_COLUMN_IGNORED": {
       "public": true,
@@ -2684,16 +2519,11 @@
     },
     "IMPORT_CSV_COLUMN_COUNT": {
       "public": true,
-      "params": [
-        "actual",
-        "expected"
-      ]
+      "params": ["actual", "expected"]
     },
     "IMPORT_CSV_UNCLOSED_QUOTE": {
       "public": true,
-      "params": [
-        "line"
-      ]
+      "params": ["line"]
     },
     "IMPORT_CUSTOMER_ANONYMIZED": {
       "public": true,
@@ -2801,10 +2631,7 @@
     },
     "IMPORT_DUPLICATE_PLATE_IN_FILE": {
       "public": true,
-      "params": [
-        "plate",
-        "row"
-      ]
+      "params": ["plate", "row"]
     },
     "IMPORT_DUPLICATE_SKU_IN_FILE": {
       "public": true,
@@ -2948,9 +2775,7 @@
     },
     "IMPORT_JOB_NOT_UNDOABLE": {
       "public": true,
-      "params": [
-        "reason"
-      ]
+      "params": ["reason"]
     },
     "IMPORT_JOB_PURGED": {
       "public": true,
@@ -3038,9 +2863,7 @@
     },
     "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
       "public": true,
-      "params": [
-        "date"
-      ]
+      "params": ["date"]
     },
     "IMPORT_OPEN_ITEM_NO_DUE_DATE": {
       "public": true,
@@ -3048,9 +2871,7 @@
     },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
-      "params": [
-        "row"
-      ]
+      "params": ["row"]
     },
     "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": {
       "public": true,
@@ -3078,9 +2899,7 @@
     },
     "IMPORT_ORDER_IMPORTED_AGAIN": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "IMPORT_ORDER_INTAKE_VALUES_MISSING": {
       "public": true,
@@ -3088,42 +2907,27 @@
     },
     "IMPORT_ORDER_INVOICED_AFTER_IMPORT": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "IMPORT_ORDER_LINE_ALREADY_RETURNED": {
       "public": true,
-      "params": [
-        "quantity",
-        "unit"
-      ]
+      "params": ["quantity", "unit"]
     },
     "IMPORT_ORDER_LINE_CORE_TAX": {
       "public": true,
-      "params": [
-        "taxCode"
-      ]
+      "params": ["taxCode"]
     },
     "IMPORT_ORDER_LINE_FRACTION_NOT_PICKABLE": {
       "public": true,
-      "params": [
-        "quantity",
-        "unit"
-      ]
+      "params": ["quantity", "unit"]
     },
     "IMPORT_ORDER_LINE_FREE_TEXT": {
       "public": true,
-      "params": [
-        "number"
-      ]
+      "params": ["number"]
     },
     "IMPORT_ORDER_LINE_ISSUE_NOT_RETURNABLE": {
       "public": true,
-      "params": [
-        "quantity",
-        "unit"
-      ]
+      "params": ["quantity", "unit"]
     },
     "IMPORT_ORDER_LINE_NEGATIVE": {
       "public": true,
@@ -3131,17 +2935,11 @@
     },
     "IMPORT_ORDER_LINE_NET_MISMATCH": {
       "public": true,
-      "params": [
-        "actual",
-        "expected"
-      ]
+      "params": ["actual", "expected"]
     },
     "IMPORT_ORDER_LINE_PAYER_RATE": {
       "public": true,
-      "params": [
-        "billed",
-        "imported"
-      ]
+      "params": ["billed", "imported"]
     },
     "IMPORT_ORDER_LINE_REFERENCES_NOT_KEPT": {
       "public": true,
@@ -3153,43 +2951,27 @@
     },
     "IMPORT_ORDER_LINE_ROUNDING": {
       "public": true,
-      "params": [
-        "difference"
-      ]
+      "params": ["difference"]
     },
     "IMPORT_ORDER_LINE_ROUNDING_TOO_LARGE": {
       "public": true,
-      "params": [
-        "actual",
-        "expected"
-      ]
+      "params": ["actual", "expected"]
     },
     "IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN": {
       "public": true,
-      "params": [
-        "taxCode"
-      ]
+      "params": ["taxCode"]
     },
     "IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": [
-        "taxCode",
-        "rate",
-        "allowedRates"
-      ]
+      "params": ["taxCode", "rate", "allowedRates"]
     },
     "IMPORT_ORDER_LINE_UNIT_MISMATCH": {
       "public": true,
-      "params": [
-        "unit",
-        "partUnit"
-      ]
+      "params": ["unit", "partUnit"]
     },
     "IMPORT_ORDER_LINE_ZERO_RATE": {
       "public": true,
-      "params": [
-        "taxCode"
-      ]
+      "params": ["taxCode"]
     },
     "IMPORT_ORDER_NOT_OPEN": {
       "public": true,
@@ -3213,15 +2995,11 @@
     },
     "IMPORT_ORDER_PARTIALLY_INVOICED": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "IMPORT_ORDER_PAYER_INFERRED": {
       "public": true,
-      "params": [
-        "payerName"
-      ]
+      "params": ["payerName"]
     },
     "IMPORT_ORDER_PAYER_MISMATCH": {
       "public": true,
@@ -3229,22 +3007,15 @@
     },
     "IMPORT_ORDER_QUOTE_SKIPPED": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "IMPORT_ORDER_SECOND_FOR_VEHICLE": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "IMPORT_ORDER_SIBLING_REFUSED": {
       "public": true,
-      "params": [
-        "row",
-        "line"
-      ]
+      "params": ["row", "line"]
     },
     "IMPORT_ORDER_SITE_UNKNOWN": {
       "public": true,
@@ -3252,16 +3023,11 @@
     },
     "IMPORT_ORDER_SPLIT_MERGED": {
       "public": true,
-      "params": [
-        "line"
-      ]
+      "params": ["line"]
     },
     "IMPORT_ORDER_SPLIT_ROUNDING": {
       "public": true,
-      "params": [
-        "billed",
-        "file"
-      ]
+      "params": ["billed", "file"]
     },
     "IMPORT_ORDER_SPLIT_UNSUPPORTED": {
       "public": true,
@@ -3269,16 +3035,11 @@
     },
     "IMPORT_ORDER_TOO_MANY_LINES": {
       "public": true,
-      "params": [
-        "lines",
-        "max"
-      ]
+      "params": ["lines", "max"]
     },
     "IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "IMPORT_ORDER_VEHICLE_MISSING": {
       "public": true,
@@ -3306,15 +3067,11 @@
     },
     "IMPORT_PART_BRAND_UNKNOWN": {
       "public": true,
-      "params": [
-        "brand"
-      ]
+      "params": ["brand"]
     },
     "IMPORT_PART_HISTORY_AFTER_CUTOVER": {
       "public": true,
-      "params": [
-        "last"
-      ]
+      "params": ["last"]
     },
     "IMPORT_PART_HISTORY_NO_CUTOVER": {
       "public": true,
@@ -3326,9 +3083,7 @@
     },
     "IMPORT_PART_MONTH_TOO_OLD": {
       "public": true,
-      "params": [
-        "first"
-      ]
+      "params": ["first"]
     },
     "IMPORT_PART_NAME_REQUIRED": {
       "public": true,
@@ -3340,15 +3095,11 @@
     },
     "IMPORT_PART_NUMBER_TAKEN": {
       "public": true,
-      "params": [
-        "sku"
-      ]
+      "params": ["sku"]
     },
     "IMPORT_PART_OTHER_BRAND": {
       "public": true,
-      "params": [
-        "brand"
-      ]
+      "params": ["brand"]
     },
     "IMPORT_PART_SITE_DUPLICATE": {
       "public": true,
@@ -3360,18 +3111,11 @@
     },
     "IMPORT_PLATE_IN_USE": {
       "public": true,
-      "params": [
-        "plate",
-        "vehicle",
-        "vin"
-      ]
+      "params": ["plate", "vehicle", "vin"]
     },
     "IMPORT_PLATE_IN_USE_NO_VIN": {
       "public": true,
-      "params": [
-        "plate",
-        "vehicle"
-      ]
+      "params": ["plate", "vehicle"]
     },
     "IMPORT_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -3395,12 +3139,7 @@
     },
     "IMPORT_QUANTITY_NOT_WHOLE": {
       "public": true,
-      "params": [
-        "row",
-        "sku",
-        "unit",
-        "quantity"
-      ]
+      "params": ["row", "sku", "unit", "quantity"]
     },
     "IMPORT_REFERENCE_INVALID": {
       "public": true,
@@ -3544,9 +3283,7 @@
     },
     "IMPORT_UNKNOWN_OPTIONS": {
       "public": true,
-      "params": [
-        "options"
-      ]
+      "params": ["options"]
     },
     "IMPORT_UNKNOWN_OWNER": {
       "public": true,
@@ -3690,21 +3427,15 @@
     },
     "IMPORT_VENDOR_SAME_IBAN": {
       "public": true,
-      "params": [
-        "name"
-      ]
+      "params": ["name"]
     },
     "IMPORT_VENDOR_SAME_NAME": {
       "public": true,
-      "params": [
-        "name"
-      ]
+      "params": ["name"]
     },
     "IMPORT_VENDOR_SAME_VAT_ID": {
       "public": true,
-      "params": [
-        "name"
-      ]
+      "params": ["name"]
     },
     "IMPORT_VENDOR_SKONTO_INCOMPLETE": {
       "public": true,
@@ -3800,10 +3531,7 @@
     },
     "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
       "public": true,
-      "params": [
-        "minDate",
-        "maxDate"
-      ]
+      "params": ["minDate", "maxDate"]
     },
     "INVENTORY_COUNT_ENTRY_OUTDATED": {
       "public": true,
@@ -3819,65 +3547,36 @@
     },
     "INVENTORY_COUNT_OVERLAP": {
       "public": true,
-      "params": [
-        "countNumber",
-        "countId"
-      ]
+      "params": ["countNumber", "countId"]
     },
     "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": {
       "public": true,
-      "params": [
-        "sku",
-        "locationCode",
-        "blockedLines"
-      ]
+      "params": ["sku", "locationCode", "blockedLines"]
     },
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
       "public": true,
-      "params": [
-        "sku",
-        "locationCode",
-        "blockedLines"
-      ]
+      "params": ["sku", "locationCode", "blockedLines"]
     },
     "INVENTORY_COUNT_POSTING_NO_VALUATION": {
       "public": true,
-      "params": [
-        "sku",
-        "locationCode",
-        "blockedLines"
-      ]
+      "params": ["sku", "locationCode", "blockedLines"]
     },
     "INVENTORY_COUNT_UNCOUNTED_LINES": {
       "public": true,
-      "params": [
-        "uncountedCount"
-      ]
+      "params": ["uncountedCount"]
     },
     "INVENTORY_ITEM_EAN_EXISTS": {
       "public": true,
-      "params": [
-        "ean",
-        "sku",
-        "itemId"
-      ]
+      "params": ["ean", "sku", "itemId"]
     },
     "INVENTORY_ITEM_SKU_EXISTS": {
       "public": true,
-      "params": [
-        "sku",
-        "itemId"
-      ],
-      "nullableParams": [
-        "itemId"
-      ]
+      "params": ["sku", "itemId"],
+      "nullableParams": ["itemId"]
     },
     "INVENTORY_ITEM_SKU_SIMILAR": {
       "public": true,
-      "params": [
-        "sku",
-        "itemId"
-      ]
+      "params": ["sku", "itemId"]
     },
     "INVENTORY_ITEM_SUCCESSOR_CYCLE": {
       "public": true,
@@ -3905,9 +3604,7 @@
     },
     "INVITATION_PENDING": {
       "public": true,
-      "params": [
-        "memberId"
-      ]
+      "params": ["memberId"]
     },
     "INVOICE_ALREADY_PAID": {
       "public": true,
@@ -3928,9 +3625,7 @@
     "INVOICE_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "INVOICE_DELIVERY_E_INVOICE": {
       "public": true,
@@ -3970,9 +3665,7 @@
     },
     "INVOICE_DISCOUNT_TARGET_TOO_HIGH": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "INVOICE_DRAFT_COST_BEARER_MISSING": {
       "public": true,
@@ -3988,9 +3681,7 @@
     },
     "INVOICE_DRAFT_VERSION_STALE": {
       "public": true,
-      "params": [
-        "changedBy"
-      ]
+      "params": ["changedBy"]
     },
     "INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
@@ -4018,10 +3709,7 @@
     },
     "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": [
-        "line",
-        "rates"
-      ]
+      "params": ["line", "rates"]
     },
     "INVOICE_LINE_ORDER_MISMATCH": {
       "public": true,
@@ -4029,9 +3717,7 @@
     },
     "INVOICE_NEXT_NUMBER_TOO_LOW": {
       "public": true,
-      "params": [
-        "highestIssued"
-      ]
+      "params": ["highestIssued"]
     },
     "INVOICE_NOT_DRAFT": {
       "public": true,
@@ -4043,11 +3729,7 @@
     },
     "INVOICE_NUMBER_ALREADY_USED": {
       "public": true,
-      "params": [
-        "takenNumber",
-        "nextFreeNumber",
-        "legalEntityId"
-      ]
+      "params": ["takenNumber", "nextFreeNumber", "legalEntityId"]
     },
     "INVOICE_ORDER_HAS_UNBILLED_LINES": {
       "public": true,
@@ -4055,9 +3737,7 @@
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
-      "params": [
-        "orderStatus"
-      ]
+      "params": ["orderStatus"]
     },
     "INVOICE_PAYMENT_TERMS_MISSING": {
       "public": true,
@@ -4153,9 +3833,7 @@
     },
     "LABOR_ENTRY_ALREADY_OPEN": {
       "public": true,
-      "params": [
-        "runningTaskId"
-      ]
+      "params": ["runningTaskId"]
     },
     "LABOR_ENTRY_NOT_FOUND": {
       "public": true,
@@ -4203,17 +3881,11 @@
     },
     "LABOR_PACKAGE_OPERATION_NOT_FOUND": {
       "public": true,
-      "params": [
-        "position",
-        "reference"
-      ]
+      "params": ["position", "reference"]
     },
     "LABOR_PACKAGE_PART_NOT_FOUND": {
       "public": true,
-      "params": [
-        "position",
-        "reference"
-      ]
+      "params": ["position", "reference"]
     },
     "LABOR_PACKAGE_VERSION_OVERLAP": {
       "public": true,
@@ -4261,9 +3933,7 @@
     },
     "LEAVE_BEFORE_HIRE_DATE": {
       "public": true,
-      "params": [
-        "hiredOn"
-      ]
+      "params": ["hiredOn"]
     },
     "LEAVE_CANCELLED_NOT_EDITABLE": {
       "public": true,
@@ -4291,10 +3961,7 @@
     },
     "LEAVE_INSUFFICIENT_BALANCE": {
       "public": true,
-      "params": [
-        "requestedHours",
-        "remainingHours"
-      ]
+      "params": ["requestedHours", "remainingHours"]
     },
     "LEAVE_NOT_PENDING": {
       "public": true,
@@ -4306,16 +3973,11 @@
     },
     "LEAVE_NO_WORK_SCHEDULE": {
       "public": true,
-      "params": [
-        "date"
-      ]
+      "params": ["date"]
     },
     "LEAVE_OVERLAP": {
       "public": true,
-      "params": [
-        "startOn",
-        "endOn"
-      ]
+      "params": ["startOn", "endOn"]
     },
     "LEAVE_REJECT_REASON_REQUIRED": {
       "public": true,
@@ -4396,9 +4058,7 @@
     "LEGAL_ENTITY_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "LEGAL_ENTITY_VAT_ID_INVALID": {
       "public": true,
@@ -4578,11 +4238,7 @@
     },
     "LOANER_BOOKING_OVERLAP": {
       "public": true,
-      "params": [
-        "bookedFrom",
-        "bookedTo",
-        "bookedBy"
-      ]
+      "params": ["bookedFrom", "bookedTo", "bookedBy"]
     },
     "LOANER_CHARGE_AMOUNT_REQUIRED": {
       "public": true,
@@ -4598,9 +4254,7 @@
     },
     "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
       "public": true,
-      "params": [
-        "maxOdometer"
-      ]
+      "params": ["maxOdometer"]
     },
     "LOANER_CORRECTION_EMPTY": {
       "public": true,
@@ -4624,9 +4278,7 @@
     },
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
       "public": true,
-      "params": [
-        "plannedFrom"
-      ]
+      "params": ["plannedFrom"]
     },
     "LOANER_FEE_NOT_CUSTOMER_BORNE": {
       "public": true,
@@ -4662,9 +4314,7 @@
     },
     "LOANER_HANDOVER_END_REQUIRED": {
       "public": true,
-      "params": [
-        "plannedTo"
-      ]
+      "params": ["plannedTo"]
     },
     "LOANER_INVALID_HANDOVER_STATE": {
       "public": true,
@@ -4672,9 +4322,7 @@
     },
     "LOANER_LICENCE_EXPIRED": {
       "public": true,
-      "params": [
-        "validUntil"
-      ]
+      "params": ["validUntil"]
     },
     "LOANER_LICENCE_VALIDITY_REQUIRED": {
       "public": true,
@@ -4682,9 +4330,7 @@
     },
     "LOANER_LONG_PERIOD_CONFIRM_REQUIRED": {
       "public": true,
-      "params": [
-        "maxDays"
-      ]
+      "params": ["maxDays"]
     },
     "LOANER_NON_TAXABLE_ACCOUNT_MISSING": {
       "public": true,
@@ -4704,28 +4350,19 @@
     },
     "LOANER_ODOMETER_IN_CONFIRM_REQUIRED": {
       "public": true,
-      "params": [
-        "drivenKm",
-        "days"
-      ]
+      "params": ["drivenKm", "days"]
     },
     "LOANER_ODOMETER_IN_INVALID": {
       "public": true,
-      "params": [
-        "minOdometer"
-      ]
+      "params": ["minOdometer"]
     },
     "LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED": {
       "public": true,
-      "params": [
-        "lastOdometer"
-      ]
+      "params": ["lastOdometer"]
     },
     "LOANER_ODOMETER_OUT_BELOW_LAST": {
       "public": true,
-      "params": [
-        "minOdometer"
-      ]
+      "params": ["minOdometer"]
     },
     "LOANER_ODOMETER_TOO_LARGE": {
       "public": true,
@@ -4745,9 +4382,7 @@
     },
     "LOANER_PICKERL_EXPIRED": {
       "public": true,
-      "params": [
-        "validUntil"
-      ]
+      "params": ["validUntil"]
     },
     "LOANER_PROTOCOL_ALREADY_SIGNED": {
       "public": true,
@@ -4783,9 +4418,7 @@
     },
     "LOANER_TIME_OVERLAP": {
       "public": true,
-      "params": [
-        "bookedFrom"
-      ]
+      "params": ["bookedFrom"]
     },
     "LOANER_TIME_REASON_REQUIRED": {
       "public": true,
@@ -4793,15 +4426,11 @@
     },
     "LOANER_VEHICLE_ALREADY_IN_FLEET": {
       "public": true,
-      "params": [
-        "displayName"
-      ]
+      "params": ["displayName"]
     },
     "LOANER_VEHICLE_CUSTOMER_OWNED": {
       "public": true,
-      "params": [
-        "ownerName"
-      ]
+      "params": ["ownerName"]
     },
     "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
@@ -4809,9 +4438,7 @@
     },
     "LOANER_VEHICLE_OPEN_ORDER": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "LOANER_VEHICLE_OVERDUE": {
       "public": true,
@@ -4843,9 +4470,7 @@
     },
     "LOCATION_HAS_STOCK": {
       "public": true,
-      "params": [
-        "stockCount"
-      ]
+      "params": ["stockCount"]
     },
     "LOCATION_INACTIVE": {
       "public": true,
@@ -4858,9 +4483,7 @@
     "LOCATION_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "MANUAL_EXPIRY_AMBIGUITY": {
       "public": false,
@@ -4888,19 +4511,13 @@
     },
     "MASTER_DATA_FIELD_TOO_LONG": {
       "public": true,
-      "params": [
-        "max"
-      ],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "params": ["max"],
+      "structuredParams": ["field_issues"]
     },
     "MASTER_DATA_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "MAX_ATTEMPTS_EXCEEDED": {
       "public": false,
@@ -4940,9 +4557,7 @@
     },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
-      "params": [
-        "parts"
-      ]
+      "params": ["parts"]
     },
     "MECHANIC_UNDO_EXPIRED": {
       "public": true,
@@ -5115,9 +4730,7 @@
     "ONLINE_BOOKING_CUSTOMER_CANDIDATES": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "candidates"
-      ]
+      "structuredParams": ["candidates"]
     },
     "ONLINE_BOOKING_DAY_FULL": {
       "public": true,
@@ -5157,10 +4770,7 @@
     },
     "ONLINE_BOOKING_REQUEST_ACCEPTED": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "ONLINE_BOOKING_REQUEST_EXPIRED": {
       "public": true,
@@ -5193,9 +4803,7 @@
     "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "vehicle"
-      ]
+      "structuredParams": ["vehicle"]
     },
     "ONLINE_BOOKING_WINDOW_EMPTY": {
       "public": true,
@@ -5263,9 +4871,7 @@
     },
     "OVERRUN_AMOUNT_MISMATCH": {
       "public": true,
-      "params": [
-        "expected_amount_gross"
-      ]
+      "params": ["expected_amount_gross"]
     },
     "OVERRUN_NOT_DETECTED": {
       "public": false,
@@ -5337,16 +4943,12 @@
     },
     "PART_REQUEST_QTY_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "PART_REQUEST_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "PASS_THROUGH_ACCOUNT_MISSING": {
       "public": false,
@@ -5355,9 +4957,7 @@
     "PAYMENT_CONFIRMATION_REQUIRED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "paymentWarnings"
-      ]
+      "structuredParams": ["paymentWarnings"]
     },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
@@ -5373,9 +4973,7 @@
     },
     "PDF_TEXT_UNSUPPORTED_CHARACTER": {
       "public": true,
-      "params": [
-        "character"
-      ]
+      "params": ["character"]
     },
     "PICKERL_57A_PREP": {
       "public": false,
@@ -5411,11 +5009,7 @@
     },
     "PICKERL_ORDER_AT_OTHER_SITE": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber",
-        "siteName"
-      ]
+      "params": ["orderId", "orderNumber", "siteName"]
     },
     "PICKUP_DELAY_EMAIL_BLOCKED": {
       "public": true,
@@ -5439,9 +5033,7 @@
     "PLANNER_RANGE_INVALID": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "PLANNER_RANGE_TOO_LARGE": {
       "public": true,
@@ -5473,10 +5065,7 @@
     },
     "PLATFORM_TENANT_SLUG_TAKEN": {
       "public": true,
-      "params": [
-        "existingTenantName",
-        "suggestedSlug"
-      ]
+      "params": ["existingTenantName", "suggestedSlug"]
     },
     "PLATFORM_TENANT_SLUG_TOO_LONG": {
       "public": true,
@@ -5676,10 +5265,7 @@
     },
     "PURCHASE_INVOICE_ALREADY_POSTED": {
       "public": true,
-      "params": [
-        "changedBy",
-        "changedAt"
-      ]
+      "params": ["changedBy", "changedAt"]
     },
     "PURCHASE_INVOICE_ALREADY_REVERSED": {
       "public": true,
@@ -5751,9 +5337,7 @@
     },
     "PURCHASE_INVOICE_QTY_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
       "public": true,
@@ -5765,29 +5349,20 @@
     },
     "PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY": {
       "public": true,
-      "params": [
-        "lines"
-      ]
+      "params": ["lines"]
     },
     "PURCHASE_INVOICE_STALE": {
       "public": true,
-      "params": [
-        "changedBy",
-        "changedAt"
-      ]
+      "params": ["changedBy", "changedAt"]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": [
-        "rates"
-      ]
+      "params": ["rates"]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
@@ -5803,9 +5378,7 @@
     },
     "PURCHASE_INVOICE_TOTAL_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": {
       "public": true,
@@ -5813,9 +5386,7 @@
     },
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": {
       "public": true,
@@ -5827,15 +5398,11 @@
     },
     "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
       "public": true,
-      "params": [
-        "purchaseNumber"
-      ]
+      "params": ["purchaseNumber"]
     },
     "PURCHASE_ORDER_BILLED_NOT_RECEIVED": {
       "public": true,
-      "params": [
-        "quantity"
-      ]
+      "params": ["quantity"]
     },
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
       "public": true,
@@ -5871,16 +5438,11 @@
     },
     "PURCHASE_ORDER_ITEM_RESERVED": {
       "public": true,
-      "params": [
-        "orderNumber",
-        "quantity"
-      ]
+      "params": ["orderNumber", "quantity"]
     },
     "PURCHASE_ORDER_ITEM_RESERVED_SENT": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
       "public": true,
@@ -5896,9 +5458,7 @@
     },
     "PURCHASE_ORDER_NOT_RECEIVABLE": {
       "public": true,
-      "params": [
-        "status"
-      ]
+      "params": ["status"]
     },
     "PURCHASE_ORDER_NO_ITEMS": {
       "public": true,
@@ -5910,9 +5470,7 @@
     },
     "PURCHASE_ORDER_QTY_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
       "public": true,
@@ -5932,9 +5490,7 @@
     },
     "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "PURCHASE_ORDER_VENDOR_INACTIVE": {
       "public": true,
@@ -6006,10 +5562,7 @@
     },
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
       "public": true,
-      "params": [
-        "sku",
-        "remaining"
-      ]
+      "params": ["sku", "remaining"]
     },
     "PURCHASE_RECEIPT_HAS_RETURN": {
       "public": true,
@@ -6061,10 +5614,7 @@
     },
     "PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED": {
       "public": true,
-      "params": [
-        "oldPrice",
-        "newPrice"
-      ]
+      "params": ["oldPrice", "newPrice"]
     },
     "PURCHASE_REPLACEMENT_SAME_PART": {
       "public": true,
@@ -6437,9 +5987,7 @@
     "REVENUE_GROUP_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "REVERSAL_DATE_INVALID": {
       "public": true,
@@ -6459,9 +6007,7 @@
     },
     "SALES_BATTERY_ANSWER_MISSING": {
       "public": true,
-      "params": [
-        "line"
-      ]
+      "params": ["line"]
     },
     "SALES_DELIVERY_FULLY_RETURNED": {
       "public": true,
@@ -6477,9 +6023,7 @@
     },
     "SALES_DELIVERY_RETURN_EXCEEDED": {
       "public": true,
-      "params": [
-        "remaining"
-      ]
+      "params": ["remaining"]
     },
     "SALES_DELIVERY_RETURN_LOCATION_REQUIRED": {
       "public": true,
@@ -6503,9 +6047,7 @@
     },
     "SALES_ORDER_HAS_INVOICE": {
       "public": true,
-      "params": [
-        "invoiceId"
-      ]
+      "params": ["invoiceId"]
     },
     "SALES_ORDER_INVOICED_LOCKED": {
       "public": true,
@@ -6517,30 +6059,18 @@
     },
     "SALES_ORDER_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
-      "params": [
-        "line"
-      ],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "params": ["line"],
+      "structuredParams": ["field_issues"]
     },
     "SALES_ORDER_ITEM_PRICE_NEGATIVE": {
       "public": true,
-      "params": [
-        "line"
-      ],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "params": ["line"],
+      "structuredParams": ["field_issues"]
     },
     "SALES_ORDER_ITEM_QUANTITY_INVALID": {
       "public": true,
-      "params": [
-        "line"
-      ],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "params": ["line"],
+      "structuredParams": ["field_issues"]
     },
     "SALES_ORDER_LINE_DISCOUNT_INVALID": {
       "public": true,
@@ -6573,15 +6103,11 @@
     "SALES_ORDER_QUANTITY_UNBILLED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "unbilledLines"
-      ]
+      "structuredParams": ["unbilledLines"]
     },
     "SALES_ORDER_STALE": {
       "public": true,
-      "params": [
-        "changedBy"
-      ]
+      "params": ["changedBy"]
     },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
@@ -6657,11 +6183,7 @@
     },
     "SALES_STOCK_INSUFFICIENT": {
       "public": true,
-      "params": [
-        "itemNo",
-        "requested",
-        "available"
-      ]
+      "params": ["itemNo", "requested", "available"]
     },
     "SAVED_VIEW_CHANGED": {
       "public": true,
@@ -6733,11 +6255,7 @@
     },
     "SCHEDULED_ORDER_DECISION_REQUIRED": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber",
-        "scheduledStartAt"
-      ]
+      "params": ["orderId", "orderNumber", "scheduledStartAt"]
     },
     "SCHEDULED_ORDER_TEXT_CHANGED": {
       "public": true,
@@ -6766,9 +6284,7 @@
     "SENT_RANGE_INVALID": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "SESSION_NOT_FOUND": {
       "public": true,
@@ -6805,16 +6321,12 @@
     "SETTLEMENT_RECEIPT_DATE_IN_FUTURE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "SETTLEMENT_RECEIPT_NUMBER_REQUIRED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "SHOP_SUPPLIES_REVENUE_GROUP_INVALID": {
       "public": true,
@@ -6822,14 +6334,8 @@
     },
     "SHORTAGE_ALREADY_ORDERED": {
       "public": true,
-      "params": [
-        "itemNo",
-        "workshopOrderNumber",
-        "orderNumber"
-      ],
-      "structuredParams": [
-        "alreadyOrdered"
-      ]
+      "params": ["itemNo", "workshopOrderNumber", "orderNumber"],
+      "structuredParams": ["alreadyOrdered"]
     },
     "SIGNATURE_CLIENT_REQUIRED": {
       "public": true,
@@ -6913,10 +6419,7 @@
     },
     "SMALL_AMOUNT_LIMIT_TOO_HIGH": {
       "public": true,
-      "params": [
-        "limit",
-        "currency"
-      ]
+      "params": ["limit", "currency"]
     },
     "SOURCE_CONFLICT": {
       "public": false,
@@ -6944,9 +6447,7 @@
     },
     "STAGING_TOTE_OCCUPIED": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "STALE_CATALOG": {
       "public": false,
@@ -6962,12 +6463,7 @@
     },
     "STOCK_ADJUST_BELOW_RESERVED": {
       "public": true,
-      "params": [
-        "locationName",
-        "reserved",
-        "orderNumbers",
-        "orderIds"
-      ]
+      "params": ["locationName", "reserved", "orderNumbers", "orderIds"]
     },
     "STOCK_ADJUST_BOTH_GIVEN": {
       "public": true,
@@ -6975,10 +6471,7 @@
     },
     "STOCK_ADJUST_COUNT_CONFLICT": {
       "public": true,
-      "params": [
-        "locationName",
-        "available"
-      ]
+      "params": ["locationName", "available"]
     },
     "STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED": {
       "public": true,
@@ -6986,10 +6479,7 @@
     },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
-      "params": [
-        "locationName",
-        "available"
-      ]
+      "params": ["locationName", "available"]
     },
     "STOCK_ADJUST_QUANTITY_REQUIRED": {
       "public": true,
@@ -7021,9 +6511,7 @@
     },
     "STOCK_QUANTITY_LIMIT_EXCEEDED": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "STOCK_QUANTITY_NOT_WHOLE": {
       "public": true,
@@ -7031,9 +6519,7 @@
     },
     "STOCK_QUANTITY_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "STOCK_RECEIPT_REVERSAL_CONSUMED": {
       "public": true,
@@ -7045,9 +6531,7 @@
     },
     "STOCK_RECEIPT_REVERSAL_PURCHASE_ORDER": {
       "public": true,
-      "params": [
-        "orderNumber"
-      ]
+      "params": ["orderNumber"]
     },
     "STOCK_RECEIPT_REVERSAL_RESERVED": {
       "public": true,
@@ -7055,26 +6539,15 @@
     },
     "STOCK_TRANSFER_ACCEPT_BIN_REQUIRED": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "outstanding"
-      ]
+      "params": ["lineId", "sku", "outstanding"]
     },
     "STOCK_TRANSFER_APPROVED_QTY_INVALID": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "requested"
-      ]
+      "params": ["lineId", "sku", "requested"]
     },
     "STOCK_TRANSFER_BIN_WRONG_SITE": {
       "public": true,
@@ -7086,11 +6559,7 @@
     },
     "STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "missing"
-      ]
+      "params": ["lineId", "sku", "missing"]
     },
     "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": {
       "public": true,
@@ -7098,18 +6567,11 @@
     },
     "STOCK_TRANSFER_DAMAGED_MUST_BLOCK": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_DEST_BIN_FROZEN": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "locationCode"
-      ]
+      "params": ["lineId", "sku", "locationCode"]
     },
     "STOCK_TRANSFER_DEST_BIN_INVALID": {
       "public": true,
@@ -7117,32 +6579,19 @@
     },
     "STOCK_TRANSFER_DUPLICATE_LINE": {
       "public": true,
-      "params": [
-        "lineId"
-      ]
+      "params": ["lineId"]
     },
     "STOCK_TRANSFER_INSUFFICIENT_STOCK": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "locationCode",
-        "available",
-        "requested"
-      ]
+      "params": ["lineId", "sku", "locationCode", "available", "requested"]
     },
     "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": {
       "public": true,
-      "params": [
-        "lineId"
-      ]
+      "params": ["lineId"]
     },
     "STOCK_TRANSFER_LOSS_VALUE_MISSING": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_NEEDED_BY_IN_PAST": {
       "public": true,
@@ -7150,10 +6599,7 @@
     },
     "STOCK_TRANSFER_NOTHING_SHIPPED": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_NOT_EDITABLE": {
       "public": true,
@@ -7165,17 +6611,11 @@
     },
     "STOCK_TRANSFER_QTY_TOO_LARGE": {
       "public": true,
-      "params": [
-        "max"
-      ]
+      "params": ["max"]
     },
     "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "outstanding"
-      ]
+      "params": ["lineId", "sku", "outstanding"]
     },
     "STOCK_TRANSFER_REJECT_REASON_REQUIRED": {
       "public": true,
@@ -7183,27 +6623,15 @@
     },
     "STOCK_TRANSFER_RESERVED_ELSEWHERE": {
       "public": true,
-      "params": [
-        "sku",
-        "transferNumber",
-        "available",
-        "requested"
-      ]
+      "params": ["sku", "transferNumber", "available", "requested"]
     },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "outstanding"
-      ]
+      "params": ["lineId", "sku", "outstanding"]
     },
     "STOCK_TRANSFER_SHIP_LINE_MISSING": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_SHIP_NOTHING_SELECTED": {
       "public": true,
@@ -7215,25 +6643,15 @@
     },
     "STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_SHIP_QTY_INVALID": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "approved"
-      ]
+      "params": ["lineId", "sku", "approved"]
     },
     "STOCK_TRANSFER_SHIP_SOURCE_REQUIRED": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_SITE_INACTIVE": {
       "public": true,
@@ -7241,10 +6659,7 @@
     },
     "STOCK_TRANSFER_SOURCE_BIN_FROZEN": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku"
-      ]
+      "params": ["lineId", "sku"]
     },
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
       "public": true,
@@ -7252,12 +6667,7 @@
     },
     "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": {
       "public": true,
-      "params": [
-        "lineId",
-        "sku",
-        "assigned",
-        "requested"
-      ]
+      "params": ["lineId", "sku", "assigned", "requested"]
     },
     "SUPPLIER_E_INVOICE_ALREADY_CHECKED": {
       "public": true,
@@ -7269,9 +6679,7 @@
     },
     "SUPPLIER_E_INVOICE_BILL_EXISTS": {
       "public": true,
-      "params": [
-        "purchaseInvoiceId"
-      ]
+      "params": ["purchaseInvoiceId"]
     },
     "SUPPLIER_E_INVOICE_BILL_MISMATCH": {
       "public": true,
@@ -7283,9 +6691,7 @@
     },
     "SUPPLIER_E_INVOICE_CONFIRMATION_REQUIRED": {
       "public": true,
-      "params": [
-        "confirmations"
-      ]
+      "params": ["confirmations"]
     },
     "SUPPLIER_E_INVOICE_FILES_REQUIRED": {
       "public": true,
@@ -7365,9 +6771,7 @@
     },
     "TASK_HAS_OPEN_PART_REQUEST": {
       "public": true,
-      "params": [
-        "parts"
-      ]
+      "params": ["parts"]
     },
     "TASK_LINE_NOT_FOUND": {
       "public": true,
@@ -7375,9 +6779,7 @@
     },
     "TENANT_CONTEXT_MISMATCH": {
       "public": true,
-      "params": [
-        "activeTenantId"
-      ]
+      "params": ["activeTenantId"]
     },
     "TENANT_INACTIVE": {
       "public": true,
@@ -7385,11 +6787,7 @@
     },
     "TENANT_MEMBER_ALREADY_EXISTS": {
       "public": true,
-      "params": [
-        "memberId",
-        "role",
-        "isActive"
-      ]
+      "params": ["memberId", "role", "isActive"]
     },
     "TENANT_MEMBER_IDP_UNAVAILABLE": {
       "public": true,
@@ -7429,9 +6827,7 @@
     },
     "TENANT_ROLE_IN_USE": {
       "public": true,
-      "params": [
-        "memberCount"
-      ]
+      "params": ["memberCount"]
     },
     "TENANT_ROLE_NAME_TAKEN": {
       "public": true,
@@ -7439,7 +6835,7 @@
     },
     "TENANT_ROLE_PERMISSION_NOT_HELD": {
       "public": true,
-      "params": []
+      "params": ["missingPermissionIds"]
     },
     "TENANT_ROLE_PROTECTED": {
       "public": true,
@@ -7504,9 +6900,7 @@
     "TRANSFER_DATE_IN_FUTURE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
       "public": true,
@@ -7522,11 +6916,7 @@
     },
     "TYRE_BIN_OCCUPIED": {
       "public": true,
-      "params": [
-        "bin",
-        "occupant",
-        "freeBin"
-      ]
+      "params": ["bin", "occupant", "freeBin"]
     },
     "TYRE_DISPOSAL_ALREADY_PENDING": {
       "public": true,
@@ -7570,27 +6960,19 @@
     },
     "TYRE_DOT_FUTURE_DATE": {
       "public": true,
-      "params": [
-        "position"
-      ]
+      "params": ["position"]
     },
     "TYRE_DOT_INVALID_FORMAT": {
       "public": true,
-      "params": [
-        "position"
-      ]
+      "params": ["position"]
     },
     "TYRE_DOT_INVALID_WEEK": {
       "public": true,
-      "params": [
-        "position"
-      ]
+      "params": ["position"]
     },
     "TYRE_EVALUATION_DATE_INVALID": {
       "public": true,
-      "params": [
-        "position"
-      ]
+      "params": ["position"]
     },
     "TYRE_EVENT_BEFORE_LATEST": {
       "public": true,
@@ -7750,15 +7132,11 @@
     },
     "TYRE_THRESHOLDS_INVALID": {
       "public": true,
-      "params": [
-        "position"
-      ]
+      "params": ["position"]
     },
     "TYRE_TREAD_INVALID": {
       "public": true,
-      "params": [
-        "position"
-      ]
+      "params": ["position"]
     },
     "TYRE_WHEEL_SEASON_MISMATCH": {
       "public": true,
@@ -7815,9 +7193,7 @@
     "VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "VALIDATION_RETRIES_EXHAUSTED": {
       "public": false,
@@ -7849,10 +7225,7 @@
     },
     "VALUE_OUT_OF_RANGE": {
       "public": true,
-      "params": [
-        "min",
-        "max"
-      ]
+      "params": ["min", "max"]
     },
     "VAT_CONTAINER_UNSUPPORTED": {
       "public": true,
@@ -8019,10 +7392,7 @@
     },
     "VEHICLE_HAS_ACTIVE_ORDER": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "VEHICLE_IDENTITY_MISMATCH": {
       "public": true,
@@ -8055,9 +7425,7 @@
     "VEHICLE_LISTING_NOT_READY": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "VEHICLE_LISTING_PHOTO_INVALID": {
       "public": true,
@@ -8125,9 +7493,7 @@
     },
     "VEHICLE_MILEAGE_LOWER": {
       "public": true,
-      "params": [
-        "previousMileage"
-      ]
+      "params": ["previousMileage"]
     },
     "VEHICLE_MODEL_REQUIRED": {
       "public": true,
@@ -8135,9 +7501,7 @@
     },
     "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": {
       "public": true,
-      "params": [
-        "saleNumber"
-      ]
+      "params": ["saleNumber"]
     },
     "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
       "public": true,
@@ -8153,9 +7517,7 @@
     },
     "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
       "public": true,
-      "params": [
-        "saleNumber"
-      ]
+      "params": ["saleNumber"]
     },
     "VEHICLE_MOVE_PREP_OPEN": {
       "public": true,
@@ -8468,9 +7830,7 @@
     "VEHICLE_PRICE_TOO_LARGE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "VEHICLE_PURCHASE_BILL_NOT_FOUND": {
       "public": true,
@@ -8546,11 +7906,7 @@
     },
     "VEHICLE_PURCHASE_REVERSAL_BANK_PAID": {
       "public": true,
-      "params": [
-        "bank",
-        "amount",
-        "paidOn"
-      ]
+      "params": ["bank", "amount", "paidOn"]
     },
     "VEHICLE_PURCHASE_REVERSAL_IN_PREP": {
       "public": true,
@@ -8640,15 +7996,11 @@
     },
     "VEHICLE_PURCHASE_VIN_IN_STOCK": {
       "public": true,
-      "params": [
-        "vehicleId"
-      ]
+      "params": ["vehicleId"]
     },
     "VEHICLE_PURCHASE_YEAR_INVALID": {
       "public": true,
-      "params": [
-        "maxYear"
-      ]
+      "params": ["maxYear"]
     },
     "VEHICLE_REPORT_PAGE_TOO_LARGE": {
       "public": true,
@@ -8668,12 +8020,7 @@
     },
     "VEHICLE_RESERVATION_CHANGED": {
       "public": true,
-      "params": [
-        "customerId",
-        "customerName",
-        "reservedByName",
-        "reservedAt"
-      ]
+      "params": ["customerId", "customerName", "reservedByName", "reservedAt"]
     },
     "VEHICLE_SALE_BUYER_CHANGE_HAS_TRADE_IN": {
       "public": true,
@@ -8709,10 +8056,7 @@
     },
     "VEHICLE_SALE_DRAFT_EXISTS": {
       "public": true,
-      "params": [
-        "saleNumber",
-        "customerName"
-      ]
+      "params": ["saleNumber", "customerName"]
     },
     "VEHICLE_SALE_EDIT_NOT_DRAFT": {
       "public": true,
@@ -8812,10 +8156,7 @@
     },
     "VEHICLE_SALE_ON_LOAN": {
       "public": true,
-      "params": [
-        "customerName",
-        "returnDate"
-      ]
+      "params": ["customerName", "returnDate"]
     },
     "VEHICLE_SALE_PASS_THROUGH_E_INVOICE": {
       "public": true,
@@ -8832,16 +8173,12 @@
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "VEHICLE_SALE_PRICE_REQUIRED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "VEHICLE_SALE_PURCHASE_PRICE_MISSING": {
       "public": true,
@@ -8849,9 +8186,7 @@
     },
     "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
       "public": true,
-      "params": [
-        "customerName"
-      ]
+      "params": ["customerName"]
     },
     "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED": {
       "public": true,
@@ -8887,9 +8222,7 @@
     },
     "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
       "public": true,
-      "params": [
-        "purchaseId"
-      ]
+      "params": ["purchaseId"]
     },
     "VEHICLE_SALE_TOTAL_INVALID": {
       "public": true,
@@ -9062,16 +8395,11 @@
     "VEHICLE_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "VEHICLE_VIN_DUPLICATE": {
       "public": true,
-      "params": [
-        "existingVehicleId",
-        "existingVehicleLabel"
-      ]
+      "params": ["existingVehicleId", "existingVehicleLabel"]
     },
     "VEHICLE_VIN_INVALID": {
       "public": true,
@@ -9091,10 +8419,7 @@
     },
     "VENDOR_ACCOUNT_NUMBER_TAKEN": {
       "public": true,
-      "params": [
-        "existingVendorId",
-        "existingVendorName"
-      ]
+      "params": ["existingVendorId", "existingVendorName"]
     },
     "VENDOR_ARTICLE_EXISTS": {
       "public": true,
@@ -9118,18 +8443,11 @@
     },
     "VENDOR_BRAND_NOT_SUPPORTED": {
       "public": true,
-      "params": [
-        "vendorName",
-        "brandName",
-        "itemNo"
-      ]
+      "params": ["vendorName", "brandName", "itemNo"]
     },
     "VENDOR_CHANGED_CONFLICT": {
       "public": true,
-      "params": [
-        "changedBy",
-        "fields"
-      ]
+      "params": ["changedBy", "fields"]
     },
     "VENDOR_CONTACT_NAME_OR_ROLE_REQUIRED": {
       "public": true,
@@ -9177,9 +8495,7 @@
     },
     "VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
-      "params": [
-        "rates"
-      ]
+      "params": ["rates"]
     },
     "VENDOR_CREDIT_NOTE_VENDOR_MISMATCH": {
       "public": true,
@@ -9215,9 +8531,7 @@
     "VENDOR_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "VENDOR_VAT_ID_INVALID": {
       "public": true,
@@ -9229,10 +8543,7 @@
     },
     "WALK_IN_LIMIT_EXCEEDED": {
       "public": true,
-      "params": [
-        "limit",
-        "currency"
-      ]
+      "params": ["limit", "currency"]
     },
     "WARRANTY_ANSWER_FILE_INVALID": {
       "public": true,
@@ -9392,42 +8703,23 @@
     },
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
       "public": true,
-      "params": [
-        "bookingRequestId",
-        "customerName",
-        "startAt",
-        "endAt"
-      ]
+      "params": ["bookingRequestId", "customerName", "startAt", "endAt"]
     },
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": {
       "public": true,
-      "params": [
-        "startAt",
-        "endAt"
-      ]
+      "params": ["startAt", "endAt"]
     },
     "WORKSHOP_BAY_OCCUPIED": {
       "public": true,
-      "params": [
-        "orderNumber",
-        "startAt",
-        "endAt"
-      ]
+      "params": ["orderNumber", "startAt", "endAt"]
     },
     "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
       "public": true,
-      "params": [
-        "orderNumber",
-        "assignee",
-        "orderId"
-      ]
+      "params": ["orderNumber", "assignee", "orderId"]
     },
     "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
       "public": true,
-      "params": [
-        "orderNumber",
-        "orderId"
-      ]
+      "params": ["orderNumber", "orderId"]
     },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
@@ -9439,17 +8731,11 @@
     },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "WORKSHOP_BOARD_MECHANIC_INACTIVE": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_ABSENT": {
       "public": true,
@@ -9457,45 +8743,28 @@
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
       "public": true,
-      "params": [
-        "orderId",
-        "orderNumber"
-      ]
+      "params": ["orderId", "orderNumber"]
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "WORKSHOP_BRING_AFTER_START": {
       "public": true,
@@ -9503,11 +8772,7 @@
     },
     "WORKSHOP_BRING_DECISION_REQUIRED": {
       "public": true,
-      "params": [
-        "bringAt",
-        "defaultBringAt",
-        "canKeep"
-      ]
+      "params": ["bringAt", "defaultBringAt", "canKeep"]
     },
     "WORKSHOP_BRING_OUTSIDE_HOURS": {
       "public": true,
@@ -9515,11 +8780,7 @@
     },
     "WORKSHOP_BRING_SLOT_FULL": {
       "public": true,
-      "params": [
-        "bringAt",
-        "nextBringAt",
-        "limit"
-      ]
+      "params": ["bringAt", "nextBringAt", "limit"]
     },
     "WORKSHOP_BRING_TOO_EARLY": {
       "public": true,
@@ -9568,9 +8829,7 @@
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "WORKSHOP_COST_BEARER_BILLED": {
       "public": true,
@@ -9602,12 +8861,7 @@
     },
     "WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED": {
       "public": true,
-      "params": [
-        "estimateNumber",
-        "approvedGross",
-        "currentGross",
-        "declined"
-      ]
+      "params": ["estimateNumber", "approvedGross", "currentGross", "declined"]
     },
     "WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE": {
       "public": true,
@@ -9615,10 +8869,7 @@
     },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {
       "public": true,
-      "params": [
-        "estimateNumber",
-        "estimateStatus"
-      ]
+      "params": ["estimateNumber", "estimateStatus"]
     },
     "WORKSHOP_FINDING_ORDER_CLOSED": {
       "public": true,
@@ -9630,10 +8881,7 @@
     },
     "WORKSHOP_HOLIDAY_DATE_TAKEN": {
       "public": true,
-      "params": [
-        "existingName",
-        "existingDate"
-      ]
+      "params": ["existingName", "existingDate"]
     },
     "WORKSHOP_HOLIDAY_FIELD_BLANK": {
       "public": true,
@@ -9650,9 +8898,7 @@
     "WORKSHOP_HOLIDAY_VALIDATION_FAILED": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": {
       "public": true,
@@ -9660,9 +8906,7 @@
     },
     "WORKSHOP_INSPECTION_ITEMS_OPEN": {
       "public": true,
-      "params": [
-        "open"
-      ]
+      "params": ["open"]
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
@@ -9760,9 +9004,7 @@
     "WORKSHOP_OPENING_HOURS_INCOMPLETE": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "WORKSHOP_ORDER_ALREADY_INVOICED": {
       "public": true,
@@ -9770,10 +9012,7 @@
     },
     "WORKSHOP_ORDER_AT_OTHER_SITE": {
       "public": true,
-      "params": [
-        "siteId",
-        "siteName"
-      ]
+      "params": ["siteId", "siteName"]
     },
     "WORKSHOP_ORDER_BOX_WAITING": {
       "public": true,
@@ -9857,9 +9096,7 @@
     },
     "WORKSHOP_ORDER_ODOMETER_LOWER": {
       "public": true,
-      "params": [
-        "lastOdometer"
-      ]
+      "params": ["lastOdometer"]
     },
     "WORKSHOP_ORDER_ONLY_INTERNAL_WORK": {
       "public": true,
@@ -9987,11 +9224,7 @@
     },
     "WORKSHOP_PICK_INSUFFICIENT_STOCK": {
       "public": true,
-      "params": [
-        "itemNo",
-        "requested",
-        "available"
-      ]
+      "params": ["itemNo", "requested", "available"]
     },
     "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": {
       "public": true,
@@ -10003,34 +9236,19 @@
     },
     "WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE": {
       "public": true,
-      "params": [
-        "lineId",
-        "itemNo",
-        "requested",
-        "open"
-      ]
+      "params": ["lineId", "itemNo", "requested", "open"]
     },
     "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": {
       "public": true,
-      "params": [
-        "lineId",
-        "itemNo",
-        "requested",
-        "available"
-      ]
+      "params": ["lineId", "itemNo", "requested", "available"]
     },
     "WORKSHOP_PICK_QUANTITY_NOT_WHOLE": {
       "public": true,
-      "params": [
-        "itemNo",
-        "unit"
-      ]
+      "params": ["itemNo", "unit"]
     },
     "WORKSHOP_PICK_SOURCE_BIN_MISSING": {
       "public": true,
-      "params": [
-        "itemNo"
-      ]
+      "params": ["itemNo"]
     },
     "WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE": {
       "public": true,
@@ -10042,16 +9260,11 @@
     },
     "WORKSHOP_PICK_STAGING_INCOMPLETE": {
       "public": true,
-      "params": [
-        "lineId",
-        "itemNo"
-      ]
+      "params": ["lineId", "itemNo"]
     },
     "WORKSHOP_PICK_STOCK_MISSING": {
       "public": true,
-      "params": [
-        "itemNo"
-      ]
+      "params": ["itemNo"]
     },
     "WORKSHOP_PICK_TOTE_MISMATCH": {
       "public": true,
@@ -10127,12 +9340,7 @@
     },
     "WORKSHOP_SCHEDULE_CHANGED": {
       "public": true,
-      "params": [
-        "orderNumber",
-        "bayId",
-        "startAt",
-        "endAt"
-      ]
+      "params": ["orderNumber", "bayId", "startAt", "endAt"]
     },
     "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,
@@ -10161,9 +9369,7 @@
     "WORKSHOP_SLOT_MINUTES_INVALID": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "WORKSHOP_SORT_STALE": {
       "public": true,
@@ -10175,21 +9381,15 @@
     },
     "WORKSHOP_STOCK_PREP_FEE_COST_MISSING": {
       "public": true,
-      "params": [
-        "lines"
-      ]
+      "params": ["lines"]
     },
     "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
       "public": true,
-      "params": [
-        "lines"
-      ]
+      "params": ["lines"]
     },
     "WORKSHOP_STOCK_PREP_PART_COST_MISSING": {
       "public": true,
-      "params": [
-        "lines"
-      ]
+      "params": ["lines"]
     },
     "WORKSHOP_TASK_CHANGED": {
       "public": true,
@@ -10209,9 +9409,7 @@
     },
     "WORKSHOP_TASK_LABOR_RUNNING": {
       "public": true,
-      "params": [
-        "mechanicName"
-      ]
+      "params": ["mechanicName"]
     },
     "WORKSHOP_TASK_NOTES_STALE": {
       "public": true,
@@ -10223,9 +9421,7 @@
     },
     "WORKSHOP_TASK_PARTS_INCOMPLETE": {
       "public": true,
-      "params": [
-        "parts"
-      ]
+      "params": ["parts"]
     },
     "WORKSHOP_TASK_PAYER_INVOICED": {
       "public": true,
@@ -10234,15 +9430,11 @@
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,
       "params": [],
-      "structuredParams": [
-        "field_issues"
-      ]
+      "structuredParams": ["field_issues"]
     },
     "WORKSHOP_ZERO_RATE_REASON_REQUIRED": {
       "public": true,
-      "params": [
-        "description"
-      ]
+      "params": ["description"]
     },
     "ZERO_UNIT_PRICE": {
       "public": false,

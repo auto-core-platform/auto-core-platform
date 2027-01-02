@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { EmployeeRole, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 export interface ResolvedEmployeeMe {
   id: string;
@@ -78,14 +79,32 @@ export class HrIdentityService {
   /** Who may read the month report of the whole team (hr.attendance.report.read). */
   assertAttendanceReportReader(): void {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    if (role !== 'OWNER' && role !== 'ADMIN' && role !== 'ACCOUNTING') {
+    if (
+      role !== 'OWNER' &&
+      role !== 'ADMIN' &&
+      role !== 'ACCOUNTING' &&
+      !TenantContextStorage.isGrantedByCustomRole()
+    ) {
       throw new ForbiddenException('Attendance report access is required.');
     }
   }
 
   isOwnerAdmin(): boolean {
+    return (
+      this.isOwnerAdminRole() || TenantContextStorage.isGrantedByCustomRole()
+    );
+  }
+
+  private isOwnerAdminRole(): boolean {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
     return role === 'OWNER' || role === 'ADMIN';
+  }
+
+  /** Company settings, which no operation permission opens: owners and admins only. */
+  assertTenantAdminRole(): void {
+    if (!this.isOwnerAdminRole()) {
+      throw new ForbiddenException('Tenant admin access is required.');
+    }
   }
 
   assertOwnerAdmin(): void {

@@ -6,6 +6,7 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { isApiKeyPrincipal } from '../auth/types/authenticated-user.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 const CONSENT_LEDGER_ROLES = new Set(['OWNER', 'ADMIN', 'SALES']);
 
@@ -18,7 +19,10 @@ export function assertConsentLedgerAccess(
       'Consent ledger access is not allowed for API keys.',
     );
   }
-  if (!user?.role || !CONSENT_LEDGER_ROLES.has(user.role)) {
+  if (
+    (!user?.role || !CONSENT_LEDGER_ROLES.has(user.role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException(
       'Consent ledger access is not allowed for this role.',
     );

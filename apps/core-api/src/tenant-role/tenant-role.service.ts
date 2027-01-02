@@ -12,10 +12,17 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateTenantRoleDto,
   ListTenantRolesQueryDto,
+  RoleTemplatesResponseDto,
   TenantRoleMembersResponseDto,
   TenantRoleResponseDto,
   UpdateTenantRoleDto,
 } from './dto/tenant-role.dto.js';
+import {
+  ROLE_TEMPLATE_KEYS,
+  ROLE_TEMPLATES,
+  isRoleTemplateKey,
+  newTemplatePermissions,
+} from './role-templates.js';
 import { recordRoleAudit } from './tenant-role.audit.js';
 import {
   roleArchived,
@@ -70,6 +77,17 @@ export class TenantRoleService {
     };
   }
 
+  /** The ready-made roles to copy (AUT-4919). Which of their rights the actor lacks follows from their own. */
+  async findTemplates(): Promise<RoleTemplatesResponseDto> {
+    await requireRoleManager(this.prisma, this.actor(), 'role.manage');
+    return {
+      data: ROLE_TEMPLATE_KEYS.map((key) => ({
+        key,
+        permissionIds: [...ROLE_TEMPLATES[key]].sort(),
+      })),
+    };
+  }
+
   /** Who an edit of the role affects, named before it is saved (ADR-0034 §6). */
   async findMembers(id: string): Promise<TenantRoleMembersResponseDto> {
     const actor = this.actor();
@@ -117,6 +135,7 @@ export class TenantRoleService {
           tenant_id: actor.tenantId,
           name: dto.name,
           permission_ids: permissionIds,
+          ...templateOrigin(dto.templateKey),
         },
       });
       await recordRoleAudit(tx, {
@@ -164,6 +183,7 @@ export class TenantRoleService {
         data: {
           name,
           permission_ids: resulting,
+          ...reviewedTemplateRights(role, resulting),
           version: { increment: 1 },
         },
       });
@@ -255,6 +275,32 @@ function knownPermissions(ids: readonly string[]) {
   return [...ids].sort();
 }
 
+function templateOrigin(key: CreateTenantRoleDto['templateKey']) {
+  return key
+    ? {
+        template_key: key,
+        template_permission_ids: [...ROLE_TEMPLATES[key]],
+      }
+    : {};
+}
+
+/** A template right the role has held once was offered: taking it out again is not offered a second time. */
+function reviewedTemplateRights(
+  role: TenantRole,
+  resulting: readonly string[],
+) {
+  if (!role.template_key || !isRoleTemplateKey(role.template_key)) return {};
+  const offered = new Set<string>(ROLE_TEMPLATES[role.template_key]);
+  return {
+    template_permission_ids: [
+      ...new Set([
+        ...role.template_permission_ids,
+        ...resulting.filter((id) => offered.has(id)),
+      ]),
+    ],
+  };
+}
+
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
   const other = new Set(b);
   return a.length === other.size && a.every((id) => other.has(id));
@@ -324,6 +370,7 @@ function roleSnapshot(role: TenantRole) {
     permission_ids: role.permission_ids,
     version: role.version,
     is_active: role.is_active,
+    ...(role.template_key ? { template_key: role.template_key } : {}),
   };
 }
 
@@ -343,5 +390,7 @@ function toRoleResponse(
     version: role.version,
     isActive: role.is_active,
     memberCount,
+    templateKey: role.template_key,
+    newTemplatePermissionIds: newTemplatePermissions(role),
   };
 }

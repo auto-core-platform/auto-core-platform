@@ -6,6 +6,7 @@ import {
 import { DiscountType, Prisma, WarrantyClaimStatus } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { discountedLineNet } from '../invoices/line-net.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 /** Owners, admins and the workshop advisor (tenant role SALES) work with claims. TECH never does. */
 export const WARRANTY_CLAIM_ROLES: ReadonlySet<string> = new Set([
@@ -59,7 +60,10 @@ export function assertWarrantyClaimAccess(
   tenantContext: TenantContextService,
 ): void {
   const role = tenantContext.getAuthenticatedUser()?.role;
-  if (!role || !WARRANTY_CLAIM_ROLES.has(role)) {
+  if (
+    (!role || !WARRANTY_CLAIM_ROLES.has(role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException(
       'Garantie/Kulanz claims are restricted to owners, admins and workshop advisors.',
     );

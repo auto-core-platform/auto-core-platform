@@ -28,6 +28,7 @@ import {
   MEMBER_ROLE_SELECT,
   primaryRoleOf,
 } from '../../permissions/member-roles.js';
+import { TenantContextStorage } from '../../common/services/tenant-context.storage.js';
 
 const NOTE_SELECT = {
   id: true,
@@ -445,7 +446,12 @@ export class CustomerNotesService {
   private assertNoteAccess(): void {
     const authUser = this.tenantContext.getAuthenticatedUser();
     const role = authUser && 'role' in authUser ? authUser.role : null;
-    if (role !== 'OWNER' && role !== 'ADMIN' && role !== 'SALES') {
+    if (
+      role !== 'OWNER' &&
+      role !== 'ADMIN' &&
+      role !== 'SALES' &&
+      !TenantContextStorage.isGrantedByCustomRole()
+    ) {
       throw new ForbiddenException(
         'Missing permission to access customer notes.',
       );

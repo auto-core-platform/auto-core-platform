@@ -2386,6 +2386,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   TENANT_CONTEXT_MISMATCH: ["activeTenantId"],
   TENANT_MEMBER_ALREADY_EXISTS: ["memberId","role","isActive"],
   TENANT_ROLE_IN_USE: ["memberCount"],
+  TENANT_ROLE_PERMISSION_NOT_HELD: ["missingPermissionIds"],
   TYRE_BIN_OCCUPIED: ["bin","occupant","freeBin"],
   TYRE_DOT_FUTURE_DATE: ["position"],
   TYRE_DOT_INVALID_FORMAT: ["position"],

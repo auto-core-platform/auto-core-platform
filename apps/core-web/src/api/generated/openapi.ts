@@ -15413,6 +15413,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-roles/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantRoleController_findTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-roles/{id}/members": {
         parameters: {
             query?: never;
@@ -40737,6 +40753,10 @@ export interface components {
             isActive: boolean;
             /** @description Members holding the role, at any site. */
             memberCount: number;
+            /** @description The ready-made role this one was copied from. */
+            templateKey: string | null;
+            /** @description Rights the template gained since the copy that this role does not hold; never added by themselves. */
+            newTemplatePermissionIds: string[];
         };
         TenantRolesListMetaDto: {
             total: number;
@@ -40748,9 +40768,22 @@ export interface components {
             data: components["schemas"]["TenantRoleResponseDto"][];
             meta: components["schemas"]["TenantRolesListMetaDto"];
         };
+        RoleTemplateDto: {
+            /** @enum {string} */
+            key: "PARTS" | "RECEPTION" | "WORKSHOP_MANAGER" | "CAR_SALES" | "VEHICLE_DISPOSITION" | "MANAGEMENT";
+            permissionIds: string[];
+        };
+        RoleTemplatesResponseDto: {
+            data: components["schemas"]["RoleTemplateDto"][];
+        };
         CreateTenantRoleDto: {
             name: string;
             permissionIds: string[];
+            /**
+             * @description The ready-made role this one is copied from.
+             * @enum {string}
+             */
+            templateKey?: "PARTS" | "RECEPTION" | "WORKSHOP_MANAGER" | "CAR_SALES" | "VEHICLE_DISPOSITION" | "MANAGEMENT";
         };
         TenantRoleMemberDto: {
             memberId: string;
@@ -73862,6 +73895,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantRoleResponseDto"];
+                };
+            };
+        };
+    };
+    TenantRoleController_findTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleTemplatesResponseDto"];
                 };
             };
         };
