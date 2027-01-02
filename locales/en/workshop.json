@@ -1939,6 +1939,18 @@
         "zero": "For 0 € record a rejection",
         "above": "At most {{amount}}"
       }
+    },
+    "stale": {
+      "title": "Changed in the meantime",
+      "kept": "Your entries stay in the form.",
+      "reload": "Reload",
+      "reloadFailed": "Reload failed",
+      "back": "Back",
+      "brandData": "Manufacturer fields",
+      "causingPart": "Causing part",
+      "mainLabour": "Main labour",
+      "locked": "Locked: copy it now.",
+      "newStatus": "New status:"
     }
   },
   "orderHeader": {

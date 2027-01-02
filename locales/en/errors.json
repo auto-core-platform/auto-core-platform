@@ -2115,6 +2115,7 @@
     "WARRANTY_CLAIM_LOCKED": "Warranty claim locked.",
     "WARRANTY_CLAIM_NOT_DELETABLE": "Only a draft never submitted can be deleted.",
     "WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN": "Warranty claim order not checked in.",
+    "WARRANTY_CLAIM_STALE": "Changed in the meantime.",
     "WARRANTY_CLAIM_STATE_CHANGED": "Warranty claim state changed.",
     "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": "Warranty claim submission incomplete.",
     "WEBHOOKS_NOT_CONFIGURED": "Webhooks are not configured for this environment.",

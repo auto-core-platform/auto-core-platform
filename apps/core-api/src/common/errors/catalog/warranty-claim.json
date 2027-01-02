@@ -139,6 +139,11 @@
     "de": "Auftrag des Garantieantrags ist nicht eingecheckt.",
     "public": true
   },
+  "WARRANTY_CLAIM_STALE": {
+    "en": "Changed in the meantime.",
+    "de": "Inzwischen geändert.",
+    "public": true
+  },
   "WARRANTY_CLAIM_STATE_CHANGED": {
     "en": "Warranty claim state changed.",
     "de": "Status des Garantieantrags hat sich geändert.",

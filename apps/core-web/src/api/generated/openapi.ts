@@ -34946,6 +34946,41 @@ export interface components {
             /** @description Labor and part lines of this workshop order that the claim covers. */
             lineItemIds?: string[];
         };
+        WarrantyClaimBaseDto: {
+            /** @enum {string} */
+            type?: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            complaint?: string | null;
+            causeCorrection?: string | null;
+            /** @description Claimed amount in EUR, net of VAT. */
+            claimedAmountNet?: number | null;
+            /** @description Labor and part lines of this workshop order that the claim covers. Replaces the current set. */
+            lineItemIds?: string[];
+            /** @description Values of the brand's claim fields. Replaces the stored values. */
+            data?: {
+                [key: string]: string;
+            };
+            /** @description The part line of this claim that caused the damage. One only. */
+            causingPartLineItemId?: string | null;
+            /** @description The main labour line of this damage case. */
+            mainLabourLineItemId?: string | null;
+            /** @description Amount the manufacturer approved, EUR net. */
+            approvedAmountNet?: number | null;
+            /**
+             * @description Who bears the difference when less than claimed is approved. Dropped without a difference.
+             * @enum {string|null}
+             */
+            differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
+            /** @description Claim reference at the OEM, typed in by the advisor. */
+            externalReference?: string | null;
+            /**
+             * @description Decision day of the OEM, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            decisionDate?: string | null;
+            decisionNote?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
+        };
         UpdateWarrantyClaimDto: {
             /** @enum {string} */
             type?: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
@@ -34970,8 +35005,6 @@ export interface components {
              * @enum {string|null}
              */
             differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
-            /** @enum {string} */
-            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
             externalReference?: string | null;
             /**
@@ -34980,6 +35013,10 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
+            /** @description The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite. */
+            base?: components["schemas"]["WarrantyClaimBaseDto"];
         };
         RefileWarrantyClaimDto: {
             /** @enum {string} */

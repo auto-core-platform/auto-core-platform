@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Access } from "@/access/access";
 import { toast } from "sonner";
-import { downloadWarrantyClaimPdf, useUpdateWarrantyClaim } from "@/api/warranty-claims";
+import { downloadWarrantyClaimPdf } from "@/api/warranty-claims";
+import { ClaimStaleNotice } from "./ClaimStaleNotice";
+import { useClaimSaving } from "./use-claim-saving";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { RegistryActionByIdButton } from "@/features/actions/RegistryActionButton";
 import { warrantyClaimActionId } from "@/features/actions/warranty-claim-actions";
@@ -30,7 +32,6 @@ import {
   TEXTAREA_CLASS_NAME,
   buildClaimLineRows,
   buildClaimPatch,
-  draftFromClaim,
   draftPromisedAmountIssue,
   formatEur,
   isWarrantyClaimContentEditable,
@@ -39,6 +40,7 @@ import {
   selectedNetCents,
   warrantyClaimPdfFileName,
   warrantyClaimTypeLabel,
+  dialogDraft,
   type WarrantyClaimDraft,
 } from "./warranty-claim-form";
 import {
@@ -89,7 +91,6 @@ export function WarrantyClaimEditor({
   claims = [],
 }: WarrantyClaimEditorProps) {
   const { t } = useTranslation("workshop");
-  const updateClaim = useUpdateWarrantyClaim();
   const promisedMessage = usePromisedAmountMessage();
 
   const statusChangeLabel = (status: Exclude<WarrantyClaimStatus, "DRAFT">) => {
@@ -107,11 +108,8 @@ export function WarrantyClaimEditor({
     }
     return t(key[status])
   }
-  const initialDraft = draftFromClaim(claim);
-  // Last draft the API acknowledged. Saves send only what differs from it.
-  const savedDraftRef = useRef<WarrantyClaimDraft>(initialDraft);
-  const latestDraftRef = useRef<WarrantyClaimDraft>(initialDraft);
-  const [draft, setDraft] = useState<WarrantyClaimDraft>(initialDraft);
+  const saving = useClaimSaving(orderId, claim);
+  const { draft, setDraft, savedDraftRef, latestDraftRef } = saving;
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [decisionOutcome, setDecisionOutcome] = useState<WarrantyClaimDecisionOutcome | null>(null);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
@@ -132,19 +130,18 @@ export function WarrantyClaimEditor({
   const contentLocked = !contentEditable || isBusy;
   const metadataLocked = !metadataEditable || isBusy;
 
-  // The diff is taken when a save runs, against the last draft the API acknowledged.
-  const sendDraft = async (snapshot: WarrantyClaimDraft) => {
+  // The diff is taken when a save runs, against the last draft the API acknowledged. The draft is read then
+  // too: since this save was queued, an import or a reload may have changed fields (AUT-4236).
+  const sendDraft = async () => {
     const acknowledged = savedDraftRef.current;
-    // Amount and bearer are read now: an import may have changed them since this save was queued.
-    const { approvedAmount, differenceBearer } = latestDraftRef.current;
-    const current = { ...snapshot, approvedAmount, differenceBearer };
+    const current = latestDraftRef.current;
     // An amount the server would refuse stays out, like an unreadable claimed amount.
     const sendable = draftPromisedAmountIssue(claim, current.approvedAmount)
       ? { ...current, approvedAmount: acknowledged.approvedAmount }
       : current;
     const payload = buildClaimPatch(acknowledged, sendable);
     if (!payload) return;
-    await updateClaim.mutateAsync({ orderId, claimId: claim.id, payload });
+    await saving.send(payload);
     // An amount that cannot be read is left out of the payload, so the acknowledged amount stays the old one.
     savedDraftRef.current = parseClaimedAmount(sendable.claimedAmount).valid
       ? sendable
@@ -153,8 +150,8 @@ export function WarrantyClaimEditor({
 
   // Saves run one after another, so a slow earlier save cannot land after a newer one.
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const persistDraft = (snapshot: WarrantyClaimDraft): Promise<void> => {
-    const run = saveQueueRef.current.then(() => sendDraft(snapshot));
+  const persistDraft = (): Promise<void> => {
+    const run = saveQueueRef.current.then(sendDraft);
     saveQueueRef.current = run.catch(() => undefined);
     return run;
   };
@@ -163,15 +160,17 @@ export function WarrantyClaimEditor({
     save: persistDraft,
     // This editor saves on unmount itself (below).
     saveOnLeave: false,
-    onError: (error) => toast.error(getErrorMessage(error, t("warranty.editor.saveFailed"))),
+    // A refused save shows the notice instead of a toast.
+    onError: (error) => {
+      if (!saving.isHeld()) toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
+    },
   });
 
-  usePromisedAmountSync(claim, savedDraftRef, latestDraftRef, setDraft);
+  usePromisedAmountSync(claim, savedDraftRef, latestDraftRef, saving.baseRef, setDraft);
 
   const updateDraft = (patch: Partial<WarrantyClaimDraft>) => {
     const next = { ...latestDraftRef.current, ...patch };
-    latestDraftRef.current = next;
-    setDraft(next);
+    saving.show(next);
     void triggerAutoSave(next);
   };
 
@@ -193,7 +192,7 @@ export function WarrantyClaimEditor({
       return false;
     }
     try {
-      await persistDraft(snapshot);
+      await persistDraft();
       return true;
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
@@ -206,6 +205,8 @@ export function WarrantyClaimEditor({
   const saveOnUnmount = useRef<() => void>(() => undefined);
   useEffect(() => {
     saveOnUnmount.current = () => {
+      // A refused draft is kept for the next editor of this claim; there is nothing to send.
+      if (saving.isHeld()) return;
       const snapshot = latestDraftRef.current;
       // The save leaves an amount that cannot be read out, so the other edits still go through. The
       // advisor is told, because this editor is gone and cannot show the field error any more.
@@ -214,7 +215,7 @@ export function WarrantyClaimEditor({
       }
       const promised = promisedMessage(draftPromisedAmountIssue(claim, snapshot.approvedAmount), claim.claimedAmountNet);
       if (promised) toast.error(promised);
-      persistDraft(snapshot).catch((error: unknown) => {
+      persistDraft().catch((error: unknown) => {
         toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
       });
     };
@@ -253,7 +254,7 @@ export function WarrantyClaimEditor({
     try {
       const saved = await flushPendingChanges();
       if (!saved) return false;
-      await updateClaim.mutateAsync({ orderId, claimId: claim.id, payload: { status, ...extra } });
+      await saving.send({ status, ...extra });
       const partly =
         status === "APPROVED" &&
         extra.approvedAmountNet != null &&
@@ -265,6 +266,12 @@ export function WarrantyClaimEditor({
       toast.error(getErrorMessage(error, t("warranty.editor.updateStatusFailed")));
       return false;
     } finally {
+      // Refused as outdated: what the dialog asked for stays in the form, and the notice takes over.
+      if (saving.isHeld()) {
+        saving.keepRefused(dialogDraft(extra));
+        setDecisionOutcome(null);
+        claimBrand.setSubmitOpen(false);
+      }
       setBusyAction(null);
     }
   };
@@ -364,6 +371,14 @@ export function WarrantyClaimEditor({
 
       <ClaimPayerPanel claim={claim} payer={payer} buttonProps={claimActionButtonProps} />
       {payer.dialog}
+
+      <ClaimStaleNotice
+        stale={saving.stale}
+        mine={draft}
+        rows={rows}
+        // Through the autosave, so the indicator of the refused save follows this one.
+        onSave={() => void triggerAutoSave(latestDraftRef.current, { immediate: true })}
+      />
 
       {statusNotice && <p className="rounded-md bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{statusNotice}</p>}
 

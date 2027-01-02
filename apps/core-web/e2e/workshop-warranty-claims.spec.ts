@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoCriticalA11yViolations } from './utils/a11y'
+import { heightOf } from './utils/height-of'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_SHELL } from './helpers/de-shell'
@@ -664,6 +665,79 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  /** One stored draft for all windows. Like the API, it refuses a complaint written over an unseen one (AUT-4236). */
+  async function mockSharedDraft(page: Page, claim: MockClaim) {
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0410' })
+    const claimUrl = `/api/workshop/orders/${ORDER_ID}/warranty-claims/${claim.id}`
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`), (route) =>
+      route.fulfill({ json: { data: [claim], meta: { total: 1 } } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(claimUrl), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        const { base, ...changes } = route.request().postDataJSON() as Partial<MockClaim> & { base: Partial<MockClaim> }
+        if (base.complaint !== claim.complaint && changes.complaint !== claim.complaint) {
+          await route.fulfill({ status: 409, json: { code: 'WARRANTY_CLAIM_STALE', message: 'stale' } })
+          return
+        }
+        Object.assign(claim, changes)
+      }
+      await route.fulfill({ json: claim })
+    })
+  }
+
+  test('WHEN a second window saves the same draft text at 375px THEN it is told and keeps its own text', async ({
+    page,
+    context,
+  }, testInfo) => {
+    const claim = { ...draftClaim(), complaint: 'Kupplung rutscht' }
+    const second = await context.newPage()
+    const refused = { status: 409, urlSuffix: `/warranty-claims/${claim.id}` }
+    const errors = [trackErrors(page), trackErrors(second, refused)]
+    // The beforeEach mocks belong to the first window only.
+    await second.route(/\/warranty-claims\/[^/?]+\/documents$/, (route) => route.fulfill({ json: { data: [] } }))
+    await second.route(/\/api\/workshop\/orders\/[^/?]+\/documents$/, (route) =>
+      route.fulfill({ json: { documents: [], photos: [] } }),
+    )
+    await second.route(/\/api\/workshop\/orders\/[^/?]+\/warranty-approvals$/, (route) =>
+      route.fulfill({ json: { data: [] } }),
+    )
+    for (const window of [page, second]) {
+      await window.setViewportSize({ width: 375, height: 812 })
+      await mockSharedDraft(window, claim)
+      await new AutoCorePage(window, 'Order').navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+      await expect(window.getByLabel(W.editor.complaint)).toHaveValue('Kupplung rutscht')
+    }
+
+    await page.getByLabel(W.editor.complaint).fill('Text aus Fenster eins')
+    await expect.poll(() => claim.complaint).toBe('Text aus Fenster eins')
+    await second.getByLabel(W.editor.complaint).fill('Text aus Fenster zwei')
+
+    const notice = second.getByRole('alert').filter({ hasText: deWorkshop.warranty.stale.title })
+    await expect(notice).toBeVisible()
+    await expect(second.getByLabel(W.editor.complaint)).toHaveValue('Text aus Fenster zwei')
+    expect(claim.complaint).toBe('Text aus Fenster eins')
+    const reload = notice.getByRole('button', { name: deWorkshop.warranty.stale.reload })
+    await expect.poll(heightOf(reload)).toBeGreaterThanOrEqual(44)
+    await reload.click()
+
+    const choice = second.getByRole('alertdialog', { name: deWorkshop.warranty.stale.title })
+    await expect(choice.getByTestId('claim-conflict-complaint-theirs')).toContainText('Text aus Fenster eins')
+    await expect(choice.getByTestId('claim-conflict-complaint-mine')).toContainText('Text aus Fenster zwei')
+    await expectNoPageScroll(second)
+    await testInfo.attach('aut-4236-claim-changed-choice-de-375', {
+      body: await second.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await choice.getByRole('button', { name: deWorkshop.orderDetail.conflict.saveMine }).click()
+    await expect.poll(() => claim.complaint).toBe('Text aus Fenster zwei')
+    await expect(notice).toBeHidden()
+    expect(errors).toEqual([[], []])
   })
 
   test('offers no delete for a submitted claim (DE)', async ({ page }, testInfo) => {

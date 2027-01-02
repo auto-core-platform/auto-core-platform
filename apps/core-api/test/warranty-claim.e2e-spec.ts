@@ -1334,6 +1334,82 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
     });
 
+    it('refuses the second of two saves of one text that start from the same state (AUT-4236)', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId, { complaint: 'Alt' });
+
+      const releaseClaim = await holdRowLock(
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM warranty_claims WHERE id = ${claimId} FOR UPDATE`,
+      );
+      const save = (complaint: string) =>
+        request(app.getHttpServer())
+          .patch(claimsPath(fixture.orderId, claimId))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ complaint, base: { complaint: 'Alt' } });
+      const saves = Promise.all([save('Text A'), save('Text B')]);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      } finally {
+        await releaseClaim();
+      }
+      const answers = await saves;
+
+      expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+      const refused = answers.find((answer) => answer.status === 409);
+      expect(refused?.body).toMatchObject({ code: 'WARRANTY_CLAIM_STALE' });
+      const won = answers.find((answer) => answer.status === 200);
+      const stored = await request(app.getHttpServer())
+        .get(claimsPath(fixture.orderId, claimId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(stored.body.complaint).toBe(won?.body.complaint);
+      expect(await auditEntries(claimId)).toHaveLength(2);
+
+      await patchClaim(fixture.orderId, claimId, {
+        causeCorrection: 'Ursache',
+        base: { causeCorrection: null },
+      });
+    });
+
+    it('answers a save made on a draft that was submitted meanwhile as outdated (AUT-4236)', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+        base: { status: 'DRAFT' },
+      });
+
+      const refused = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { complaint: 'Zu spät', base: { status: 'DRAFT' } },
+        409,
+      );
+      expect(refused.body).toMatchObject({ code: 'WARRANTY_CLAIM_STALE' });
+    });
+
+    it('refuses a submission of a text the advisor never saw (AUT-4236)', async () => {
+      const fixture = await seedOrder();
+      const body = completeClaimBody(fixture);
+      const claimId = await createClaim(fixture.orderId, body);
+      await patchClaim(fixture.orderId, claimId, { complaint: 'Neuer Text' });
+
+      const refused = await patchClaim(
+        fixture.orderId,
+        claimId,
+        {
+          status: 'SUBMITTED_EXTERNALLY',
+          base: { status: 'DRAFT', complaint: 'Alter Text' },
+        },
+        409,
+      );
+      expect(refused.body).toMatchObject({ code: 'WARRANTY_CLAIM_STALE' });
+    });
+
     it('refuses to delete a task whose line is on a claim', async () => {
       const fixture = await seedOrder();
       const claimId = await createClaim(fixture.orderId, {
