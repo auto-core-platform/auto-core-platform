@@ -11,6 +11,11 @@ import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import type { Request, Response } from 'express';
 import { failedSaveSignal } from '../logging/operational-signals.js';
+import {
+  sanitizePrismaErrorForSentry,
+  sanitizePrismaErrorMessage,
+  sanitizePrismaMeta,
+} from '../logging/sanitize-prisma-error.js';
 import { applyPdfDownloadCacheControlIfNeeded } from '../pdf/pdf-download-cache.js';
 import {
   ApplicationError,
@@ -474,7 +479,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       type: 'prisma_error',
       requestId: context.requestId,
       code: exception.code,
-      meta: exception.meta ?? {},
+      meta: sanitizePrismaMeta(exception.meta),
       ...(context.tenantId ? { tenantId: context.tenantId } : {}),
       ...(context.actorId ? { actorId: context.actorId } : {}),
     };
@@ -549,20 +554,26 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     exception: Error,
     context: ErrorRequestContext,
   ): ResolvedError {
+    const isPrisma = isPrismaClientError(exception);
+    const loggedError = isPrisma
+      ? sanitizePrismaErrorForSentry(exception)
+      : exception;
     const logPayload = {
       type: 'http_error',
       requestId: context.requestId,
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       errorName: exception.constructor.name,
-      message: exception.message,
+      message: isPrisma
+        ? sanitizePrismaErrorMessage(exception.message)
+        : exception.message,
       ...(context.tenantId ? { tenantId: context.tenantId } : {}),
       ...(context.actorId ? { actorId: context.actorId } : {}),
     };
-    this.logger.error(JSON.stringify(logPayload), exception.stack);
+    this.logger.error(JSON.stringify(logPayload), loggedError.stack);
 
     // Prisma texts quote the query with its arguments (tenant id), so no environment returns them.
     const message =
-      process.env.NODE_ENV === 'production' || isPrismaClientError(exception)
+      process.env.NODE_ENV === 'production' || isPrisma
         ? this.serverErrorMessage(context.requestId)
         : exception.message;
     return {
@@ -611,7 +622,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (jobId) {
         tags.jobId = jobId;
       }
-      const captured = Sentry.captureException(exception, { tags });
+      const sentryException =
+        exception instanceof Error && isPrismaClientError(exception)
+          ? sanitizePrismaErrorForSentry(exception)
+          : exception;
+      const captured = Sentry.captureException(sentryException, { tags });
       return captured || undefined;
     } catch {
       return undefined;

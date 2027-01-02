@@ -11,7 +11,16 @@ import type { Request } from 'express';
 import * as crypto from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { readBearerTokenFromAuthorizationHeader } from '../http/read-bearer-authorization.js';
+import { redactRequestPath } from '../logging/redact-request-path.js';
 import { resolveCloudTasksOidcAudience } from '../services/cloud-tasks.urls.js';
+
+function formatSafeRoute(request: Request): string {
+  const pathOnly = (request.originalUrl ?? request.url ?? '').split(
+    /[?#]/,
+    1,
+  )[0];
+  return redactRequestPath(pathOnly ?? '');
+}
 
 @Injectable()
 export class CloudTasksWorkerGuard implements CanActivate {
@@ -38,7 +47,7 @@ export class CloudTasksWorkerGuard implements CanActivate {
 
     if (!crypto.timingSafeEqual(expectedHash, providedHash)) {
       this.logger.warn(
-        `Invalid Cloud Tasks worker secret attempt from IP: ${request.ip} for route: ${request.originalUrl}`,
+        `Invalid Cloud Tasks worker secret attempt for route: ${formatSafeRoute(request)}`,
       );
       throw new UnauthorizedException('Unauthorized');
     }
@@ -72,7 +81,7 @@ export class CloudTasksWorkerGuard implements CanActivate {
     const payload = await this.readOidcPayload(token, audience, request);
     if (payload?.email !== invokerEmail || payload.email_verified !== true) {
       this.logger.warn(
-        `Rejected Cloud Tasks OIDC token for route: ${request.originalUrl}`,
+        `Rejected Cloud Tasks OIDC token for route: ${formatSafeRoute(request)}`,
       );
       throw new ForbiddenException();
     }
@@ -105,7 +114,7 @@ export class CloudTasksWorkerGuard implements CanActivate {
       return ticket.getPayload();
     } catch (error) {
       this.logger.warn(
-        `Invalid Cloud Tasks OIDC token for route: ${request.originalUrl}`,
+        `Invalid Cloud Tasks OIDC token for route: ${formatSafeRoute(request)}`,
       );
       if (
         error instanceof Error &&

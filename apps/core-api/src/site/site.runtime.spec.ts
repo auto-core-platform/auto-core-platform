@@ -678,6 +678,43 @@ describe('SiteService behavior', () => {
       );
     });
 
+    it('notifies active site members and deduplicates users whose active site was cleared', async () => {
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+        name: 'Graz',
+      });
+      harness.prisma.inventoryStock.count.mockResolvedValue(0);
+      harness.prisma.vehicle.count.mockResolvedValue(0);
+      harness.prisma.stockTransfer.count.mockResolvedValue(0);
+      harness.prisma.user.findMany.mockResolvedValue([
+        { firebaseUid: 'uid-1' },
+      ]);
+      harness.prisma.siteMembership.findMany.mockResolvedValue([
+        { user: { firebaseUid: 'uid-1' } },
+        { user: { firebaseUid: 'uid-2' } },
+        { user: { firebaseUid: null } },
+      ]);
+      harness.prisma.site.update.mockResolvedValue({
+        id: 'site-1',
+        is_active: false,
+      });
+
+      await service.updateSite('site-1', { isActive: false });
+
+      expect(
+        harness.dashboardRealtime.emitSiteAccessScopeUpdated,
+      ).toHaveBeenCalledTimes(2);
+      expect(
+        harness.dashboardRealtime.emitSiteAccessScopeUpdated,
+      ).toHaveBeenNthCalledWith(1, 'uid-1');
+      expect(
+        harness.dashboardRealtime.emitSiteAccessScopeUpdated,
+      ).toHaveBeenNthCalledWith(2, 'uid-2');
+    });
+
     it.each(['SALES', 'ACCOUNTING', 'MECHANIC'])(
       'forbids %s from updating a site',
       async (role) => {

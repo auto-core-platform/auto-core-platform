@@ -38,8 +38,17 @@ export const LOCKABLE_TENANT_TABLES = [
 
 export type LockableTenantTable = (typeof LOCKABLE_TENANT_TABLES)[number];
 
+const LOCKABLE_TENANT_TABLE_SET: ReadonlySet<string> = new Set(
+  LOCKABLE_TENANT_TABLES,
+);
+
 /** FOR NO KEY UPDATE does not wait for inserts that only reference the row (foreign key checks). */
 export type TenantRowLockStrength = 'FOR UPDATE' | 'FOR NO KEY UPDATE';
+
+const TENANT_ROW_LOCK_STRENGTH_SET: ReadonlySet<string> = new Set([
+  'FOR UPDATE',
+  'FOR NO KEY UPDATE',
+]);
 
 async function lockTenantRows(
   tx: Prisma.TransactionClient,
@@ -48,6 +57,12 @@ async function lockTenantRows(
   ids: readonly string[],
   strength: TenantRowLockStrength = 'FOR UPDATE',
 ): Promise<void> {
+  if (!LOCKABLE_TENANT_TABLE_SET.has(tableName)) {
+    throw new RangeError(`Disallowed lock table: ${String(tableName)}`);
+  }
+  if (!TENANT_ROW_LOCK_STRENGTH_SET.has(strength)) {
+    throw new RangeError(`Disallowed lock strength: ${String(strength)}`);
+  }
   const sortedIds = [...new Set(ids)].sort();
   if (sortedIds.length === 0) {
     return;

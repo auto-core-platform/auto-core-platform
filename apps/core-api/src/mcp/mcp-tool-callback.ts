@@ -26,8 +26,15 @@ export function createMcpToolCallback<TName extends string>(
       }),
     );
     return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+      content: [
+        {
+          type: 'text' as const,
+          text: JSON.stringify(result),
+          _meta: { untrusted_data: true },
+        },
+      ],
       structuredContent: toMcpJsonObject(result),
+      _meta: { untrusted_data: true },
     };
   };
 }

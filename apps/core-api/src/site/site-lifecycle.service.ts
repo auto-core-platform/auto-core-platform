@@ -167,14 +167,29 @@ export class SiteLifecycleService {
       return row;
     });
 
+    const clearedUids = new Set<string>();
     for (const user of clearedUsers) {
       if (!user.firebaseUid) continue;
+      clearedUids.add(user.firebaseUid);
       this.dashboardRealtime?.emitSiteContextUpdated(
         user.firebaseUid,
         null,
         tenantId,
       );
       this.dashboardRealtime?.emitSiteAccessScopeUpdated(user.firebaseUid);
+    }
+
+    if (updateData.is_active === false) {
+      const members = await this.prisma.siteMembership.findMany({
+        where: { tenant_id: tenantId, site_id: existing.id, is_active: true },
+        select: { user: { select: { firebaseUid: true } } },
+      });
+      for (const member of members) {
+        const uid = member.user?.firebaseUid;
+        if (!uid || clearedUids.has(uid)) continue;
+        clearedUids.add(uid);
+        this.dashboardRealtime?.emitSiteAccessScopeUpdated(uid);
+      }
     }
 
     await this.syncFiscalRegister(tenantId, id, existing.legal_entity_id, dto);

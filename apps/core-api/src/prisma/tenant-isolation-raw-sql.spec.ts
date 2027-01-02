@@ -95,6 +95,7 @@ const approvedRawSql: Record<string, string[]> = {
     'postgresRunInSavepoint:$executeRawUnsafe',
     'postgresRunInSavepoint:executeRawUnsafe',
     'postgresRunInSavepoint:executeRawUnsafe',
+    'postgresRunInSavepoint:executeRawUnsafe',
   ],
   'sales/helpers/invoice-inventory.helpers.ts': ['lockSaleStockRows:$queryRaw'],
   'scheduler/cron-job-advisory-lock.ts': [

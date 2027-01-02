@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -37,6 +38,10 @@ describe('DocumentBrandingUploadAdmissionService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    tenantContext.getAuthenticatedUser.mockReturnValue({
+      role: 'OWNER',
+      userId: 'firebase-user-1',
+    });
     tx = {
       legalEntity: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -88,6 +93,25 @@ describe('DocumentBrandingUploadAdmissionService', () => {
     );
   });
 
+  it.each(['SALES', 'TECH', 'ACCOUNTING', 'DEMO'])(
+    'rejects %s with 403 before purpose or file validation (S29)',
+    async (role) => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({
+        role,
+        userId: 'firebase-non-admin',
+      });
+
+      await expect(
+        service.admit(legalEntityId, 'OTHER', upload(PDF_BYTES)),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.admit(legalEntityId, 'LOGO', upload(PDF_BYTES)),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.legalEntity.findFirst).not.toHaveBeenCalled();
+      expect(storage.storeImmutable).not.toHaveBeenCalled();
+    },
+  );
+
   it('rejects an unknown purpose before touching the database', async () => {
     await expect(
       service.admit(legalEntityId, 'OTHER', upload(PNG_HEADER)),
@@ -121,7 +145,10 @@ describe('DocumentBrandingUploadAdmissionService', () => {
       traceId: 'trace-1',
     });
     expect(prisma.documentBrandAsset.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({ tenant_id: tenantId, state: 'QUARANTINED' }),
+      where: expect.objectContaining({
+        tenant_id: tenantId,
+        state: 'QUARANTINED',
+      }),
       data: { validation_dispatched_at: expect.any(Date) },
     });
   });

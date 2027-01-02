@@ -129,4 +129,72 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
       else process.env.SCOPE_CONTEXT_HMAC_SECRET = previous;
     }
   });
+
+  it('still marks the lineage ended and emits SESSION_ENDED_EVENT with allTenants when 0 memberships are active (S28)', async () => {
+    const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET;
+    process.env.SCOPE_CONTEXT_HMAC_SECRET =
+      'test-secret-value-at-least-32-chars';
+    const recordEndedLineageForMemberships = jest.fn(async () => undefined);
+    const markEnded = jest.fn();
+    const emitAsync = jest.fn<(...args: unknown[]) => Promise<unknown[]>>(
+      async () => [],
+    );
+    const revokeRefreshTokens = jest.fn(async () => undefined);
+    try {
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          ScopeContextLogoutService,
+          {
+            provide: EndedSessionLineageService,
+            useValue: { recordEndedLineageForMemberships },
+          },
+          {
+            provide: SystemPrismaService,
+            useValue: {
+              tenantMember: {
+                findMany: jest.fn(async () => []),
+              },
+              user: { findFirst: jest.fn(async () => null) },
+            },
+          },
+          { provide: SessionLineageGate, useValue: { markEnded } },
+          { provide: EventEmitter2, useValue: { emitAsync } },
+          {
+            provide: SCOPE_CONTEXT_IDP_PORT,
+            useValue: {
+              verifyIdTokenWithRevocation: jest.fn(async () => ({
+                sub: 'uid',
+                authTimeSeconds: 1_700_000_000,
+              })),
+              revokeRefreshTokens,
+            },
+          },
+        ],
+      }).compile();
+
+      await moduleRef.get(ScopeContextLogoutService).logout(
+        {
+          userId: 'uid',
+          email: 'u@example.com',
+          tenantId: 'tenant-a',
+          role: 'ADMIN',
+        },
+        'token',
+      );
+
+      expect(markEnded).toHaveBeenCalledWith(
+        [{ tenantId: 'tenant-a' }],
+        'uid',
+        1_700_000_000,
+      );
+      expect(emitAsync).toHaveBeenCalledWith(SESSION_ENDED_EVENT, {
+        userId: 'uid',
+        tenantIds: ['tenant-a'],
+        allTenants: true,
+      });
+    } finally {
+      if (previous === undefined) delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
+      else process.env.SCOPE_CONTEXT_HMAC_SECRET = previous;
+    }
+  });
 });

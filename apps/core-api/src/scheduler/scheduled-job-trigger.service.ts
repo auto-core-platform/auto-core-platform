@@ -90,7 +90,7 @@ export function runStartupScheduledJobTrigger(app: INestApplication): void {
     service?.triggerStartupJobs();
   } catch (error) {
     // Startup trigger must never crash application bootstrap
-    console.error(
+    new Logger('ScheduledJobStartupTrigger').error(
       `Failed to initialize scheduled job startup trigger: ${error instanceof Error ? error.message : 'unknown error'}`,
     );
   }

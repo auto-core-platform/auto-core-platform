@@ -28,6 +28,9 @@ export type ScannerRequest = Request & {
 };
 
 const BASIC_PREFIX = 'Basic ';
+const UNAUTHORIZED_LOG_WINDOW_MS = 60_000;
+const MAX_UNAUTHORIZED_LOGS_PER_WINDOW = 15;
+const MAX_UNAUTHORIZED_LOG_KEYS = 2_000;
 
 /**
  * Route guard of the scanner endpoint (ADR-0044 section 2). The route is `@Public()` for the session guard, so
@@ -36,10 +39,15 @@ const BASIC_PREFIX = 'Basic ';
  * Basic credentials and the AuthenticationToken must both match one active integration (constant time). The
  * tenant comes only from that integration. Order: unknown or mismatching secret (401), revoked (401), budget
  * (429). Every request of a known integration that reaches the guard leaves one request-log row; bodies the SOAP
- * middleware rejects (413, 400) never reach it and leave none.
+ * middleware rejects (413, 400) never reach it and leave none. Repeated 401 log writes are capped per integration.
  */
 @Injectable()
 export class ScannerAuthGuard implements CanActivate {
+  private readonly unauthorizedLogWindows = new Map<
+    string,
+    { count: number; expiresAt: number }
+  >();
+
   constructor(
     private readonly auth: ScannerAuthService,
     private readonly tenantContext: TenantContextService,
@@ -92,7 +100,9 @@ export class ScannerAuthGuard implements CanActivate {
 
     if (result.status !== 'ok') {
       principal.log.reason = 'unauthorized';
-      await this.requestLog.record(principal, HttpStatus.UNAUTHORIZED);
+      if (this.shouldRecordUnauthorizedLog(principal.integrationId, now)) {
+        await this.requestLog.record(principal, HttpStatus.UNAUTHORIZED);
+      }
       throw new UnauthorizedException();
     }
 
@@ -121,6 +131,39 @@ export class ScannerAuthGuard implements CanActivate {
       role: 'SCANNER',
       servicePrincipal: { kind: 'scanner', integrationId },
     });
+  }
+
+  private shouldRecordUnauthorizedLog(
+    integrationId: string,
+    now: Date,
+  ): boolean {
+    const nowMs = now.getTime();
+    const existing = this.unauthorizedLogWindows.get(integrationId);
+    if (existing && existing.expiresAt > nowMs) {
+      if (existing.count >= MAX_UNAUTHORIZED_LOGS_PER_WINDOW) {
+        return false;
+      }
+      existing.count += 1;
+      return true;
+    }
+    if (this.unauthorizedLogWindows.size >= MAX_UNAUTHORIZED_LOG_KEYS) {
+      for (const [key, entry] of this.unauthorizedLogWindows) {
+        if (entry.expiresAt <= nowMs) {
+          this.unauthorizedLogWindows.delete(key);
+        }
+      }
+      if (this.unauthorizedLogWindows.size >= MAX_UNAUTHORIZED_LOG_KEYS) {
+        const oldestKey = this.unauthorizedLogWindows.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.unauthorizedLogWindows.delete(oldestKey);
+        }
+      }
+    }
+    this.unauthorizedLogWindows.set(integrationId, {
+      count: 1,
+      expiresAt: nowMs + UNAUTHORIZED_LOG_WINDOW_MS,
+    });
+    return true;
   }
 }
 

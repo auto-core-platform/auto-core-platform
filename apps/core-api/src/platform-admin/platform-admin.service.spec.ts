@@ -15,7 +15,13 @@ import {
 } from '../tenant-setup/tenant-setup-status.spec.support.js';
 import { PlatformAdminService } from './platform-admin.service.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
+import type { EventEmitter2 } from '@nestjs/event-emitter';
+import { TENANT_ACCESS_REVOKED_EVENT } from '../auth/scope-context/session-ended.event.js';
 import type { TenantMemberService } from '../tenant-member/tenant-member.service.js';
+
+const mockEvents = {
+  emitAsync: jest.fn().mockResolvedValue([]),
+};
 
 const mockSystemPrisma = {
   tenant: {
@@ -116,6 +122,7 @@ describe('PlatformAdminService', () => {
       mockSystemPrisma as unknown as SystemPrismaService,
       mockPrisma as unknown as PrismaService,
       mockTenantMembers as unknown as TenantMemberService,
+      mockEvents as unknown as EventEmitter2,
     );
   });
 
@@ -953,5 +960,57 @@ describe('PlatformAdminService', () => {
         data: [],
       });
     });
+  });
+
+  describe('tenant access revocation event (S28)', () => {
+    const baseTenant = {
+      id: 'tenant-2',
+      name: 'North Branch',
+      slug: 'north-branch',
+      is_active: true,
+      custom_fields_enabled: false,
+      public_api_write_enabled: false,
+      counter_collective_billing_enabled: false,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      updatedAt: new Date('2026-01-01T00:00:00Z'),
+      _count: { memberships: 1 },
+    };
+
+    it('emits TENANT_ACCESS_REVOKED_EVENT once when deactivating an active tenant', async () => {
+      mockSystemPrisma.tenant.findUnique.mockResolvedValueOnce(baseTenant);
+      mockSystemPrisma.tenant.update.mockResolvedValueOnce({
+        ...baseTenant,
+        is_active: false,
+      });
+
+      await service.update('tenant-2', { isActive: false }, superAdmin);
+
+      expect(mockEvents.emitAsync).toHaveBeenCalledTimes(1);
+      expect(mockEvents.emitAsync).toHaveBeenCalledWith(
+        TENANT_ACCESS_REVOKED_EVENT,
+        { tenantId: 'tenant-2' },
+      );
+    });
+
+    it.each([
+      ['renaming an active tenant', true, { name: 'South Branch' }],
+      ['deactivating an already-inactive tenant', false, { isActive: false }],
+    ])(
+      'does not emit TENANT_ACCESS_REVOKED_EVENT when %s',
+      async (_, wasActive, dto) => {
+        mockSystemPrisma.tenant.findUnique.mockResolvedValueOnce({
+          ...baseTenant,
+          is_active: wasActive,
+        });
+        mockSystemPrisma.tenant.update.mockResolvedValueOnce({
+          ...baseTenant,
+          is_active: wasActive,
+        });
+
+        await service.update('tenant-2', dto, superAdmin);
+
+        expect(mockEvents.emitAsync).not.toHaveBeenCalled();
+      },
+    );
   });
 });

@@ -99,6 +99,7 @@ describe('tyre storage floor work (AUT-4182)', () => {
     'TyreReceiptController.addSignature',
     'TyreOutboundAssignmentController.assign',
     'TyreOutboundAssignmentController.release',
+    'TyreMeasurementController.uploadStorageMedia',
   ])('keeps %s closed for TECH', (id) => {
     const entry = OPERATION_TABLE[id];
     expect(entry.kind === 'protected' ? entry.legacy : ['TECH']).not.toContain(

@@ -124,7 +124,15 @@ function aggregateQuantitiesByStock(
   return Array.from(quantitiesByStock.values());
 }
 
-async function lockEntityRows(
+const PICK_LOCK_TABLES: ReadonlySet<string> = new Set([
+  'workshop_tasks',
+  'workshop_task_line_items',
+  'parts_reservations',
+  'inventory_stocks',
+  'storage_locations',
+]);
+
+export async function lockEntityRows(
   tx: Prisma.TransactionClient,
   tableName:
     | 'workshop_tasks'
@@ -135,6 +143,9 @@ async function lockEntityRows(
   tenantId: string,
   ids: readonly string[],
 ): Promise<void> {
+  if (!PICK_LOCK_TABLES.has(tableName)) {
+    throw new RangeError(`Disallowed pick lock table: ${String(tableName)}`);
+  }
   const uniqueIds = Array.from(new Set(ids)).sort();
   if (uniqueIds.length === 0) {
     return;

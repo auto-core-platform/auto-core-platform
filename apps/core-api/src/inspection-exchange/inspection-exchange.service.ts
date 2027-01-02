@@ -1,10 +1,19 @@
-import { BadGatewayException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import { Prisma, type ExternalInspectionResult } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
-import { assertInspectionImportWriteAccess } from './inspection-exchange.authorization.js';
+import {
+  assertInspectionImportReadAccess,
+  assertInspectionImportWriteAccess,
+} from './inspection-exchange.authorization.js';
 import {
   inspectedOnInVienna,
   parsePlateValidUntil,
@@ -56,6 +65,7 @@ export class InspectionExchangeService {
     private readonly siteContext: SiteContextService,
     @Inject(EBV_DMS_RESULT_READ_PORT)
     private readonly ebvPort: EbvDmsResultReadPort,
+    @Optional() private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async previewImport(
@@ -596,6 +606,10 @@ export class InspectionExchangeService {
   }
 
   async listActiveConnections() {
+    await assertInspectionImportReadAccess(
+      this.tenantContext,
+      this.permissionResolver,
+    );
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await requireActiveCurrentUser(this.prisma, this.tenantContext, tenantId);
@@ -620,6 +634,10 @@ export class InspectionExchangeService {
   }
 
   async listImports(vehicleId: string, page: number, limit: number) {
+    await assertInspectionImportReadAccess(
+      this.tenantContext,
+      this.permissionResolver,
+    );
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await requireActiveCurrentUser(this.prisma, this.tenantContext, tenantId);
@@ -661,6 +679,10 @@ export class InspectionExchangeService {
   }
 
   async getExternalResult(vehicleId: string, resultId: string) {
+    await assertInspectionImportReadAccess(
+      this.tenantContext,
+      this.permissionResolver,
+    );
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await requireActiveCurrentUser(this.prisma, this.tenantContext, tenantId);

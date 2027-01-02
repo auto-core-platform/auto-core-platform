@@ -33,6 +33,8 @@ type AuthenticateBearerTokenOptions = {
   allowPlatformAdmin?: boolean;
   /** AUT-3220: set for writes, so a locked active tenant fails the request instead of switching tenant. */
   pinActiveTenant?: boolean;
+  /** S28: check Firebase revocation status (used on WebSocket handshakes). */
+  checkRevoked?: boolean;
 };
 
 @Injectable()
@@ -54,18 +56,22 @@ export class AuthService {
   ): Promise<TenantAuthenticatedUser>;
   async authenticateBearerToken(
     authorizationHeader: string | undefined,
-    options: { allowPlatformAdmin: true; pinActiveTenant?: boolean },
+    options: {
+      allowPlatformAdmin: true;
+      pinActiveTenant?: boolean;
+      checkRevoked?: boolean;
+    },
   ): Promise<AuthenticatedUser>;
   async authenticateBearerToken(
     authorizationHeader: string | undefined,
-    options: { pinActiveTenant?: boolean },
+    options: { pinActiveTenant?: boolean; checkRevoked?: boolean },
   ): Promise<TenantAuthenticatedUser>;
   async authenticateBearerToken(
     authorizationHeader?: string,
     options: AuthenticateBearerTokenOptions = {},
   ): Promise<AuthenticatedUser> {
     const token = extractBearerTokenFromHeader(authorizationHeader);
-    const claims = await this.verifyToken(token);
+    const claims = await this.verifyToken(token, options.checkRevoked === true);
     const tenantUser = await this.authSessionService.resolveTenantUser(
       claims,
       ...(options.pinActiveTenant ? [{ pinActiveTenant: true }] : []),
@@ -128,7 +134,10 @@ export class AuthService {
     );
   }
 
-  private async verifyToken(token: string): Promise<AuthClaims> {
+  private async verifyToken(
+    token: string,
+    checkRevoked = false,
+  ): Promise<AuthClaims> {
     if (process.env.NODE_ENV === 'test') {
       const payload = await this.verifyTestToken(token);
 
@@ -141,7 +150,9 @@ export class AuthService {
     }
 
     try {
-      const decoded = await getFirebaseAdminAuth().verifyIdToken(token);
+      const decoded = checkRevoked
+        ? await getFirebaseAdminAuth().verifyIdToken(token, true)
+        : await getFirebaseAdminAuth().verifyIdToken(token);
       return this.assertClaims(this.mapFirebaseClaims(decoded));
     } catch (error) {
       if (error instanceof UnauthorizedException) {

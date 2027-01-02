@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -12,6 +13,8 @@ import { getFirebaseAdminAuth } from '../auth/firebase-admin.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { setActiveTenant } from '../common/services/user-active-tenant.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import type { SystemPrismaTransactionClient } from '../prisma/system-prisma.types.js';
@@ -171,10 +174,11 @@ export class TenantMemberService {
     private readonly dashboardRealtime: DashboardRealtimeService,
     private readonly prisma: PrismaService,
     private readonly invitations: TenantInvitationService,
+    @Optional() private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async findAll(query: ListTenantMembersQueryDto) {
-    this.assertMemberListAccess();
+    await this.assertMemberListAccess();
 
     const tenantId = this.tenantContext.getRequiredTenantId();
     const { page, limit, skip } = resolveTenantMemberPagination(query);
@@ -919,12 +923,17 @@ export class TenantMemberService {
     return readMembershipOrThrow(this.systemPrisma, id, tenantId);
   }
 
-  /** The list feeds the account picker of the employee detail: back office roles may read it. */
-  private assertMemberListAccess(): void {
-    const role = this.tenantContext.getAuthenticatedUser()?.role;
-
-    if (role !== 'ADMIN' && role !== 'OWNER' && role !== 'SALES') {
-      throw new ForbiddenException('Back office access is required.');
+  private async assertMemberListAccess(): Promise<void> {
+    if (
+      !(await callerHoldsPermission(
+        this.tenantContext,
+        this.permissionResolver,
+        'employee.update',
+      ))
+    ) {
+      throw new ForbiddenException(
+        'Permission employee.update is required to list tenant members.',
+      );
     }
   }
 

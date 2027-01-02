@@ -7,7 +7,14 @@ const REFERENCE_FILE = 'src/customer/customer.service.ts';
 /** Files with approved rules of their own. Each needs its own positive and negative cases in a spec. */
 const APPROVED = [
   'src/hr/hr-attendance-lock.ts',
+  'src/inventory-count/inventory-count-posting.service.ts',
+  'src/inventory/guarded-price-operation-locks.ts',
+  'src/inventory/inventory-valuation.service.ts',
+  'src/inventory/stock-move.service.ts',
+  'src/prisma/fixtures/legacy-migration-purge-flag.ts',
   'src/prisma/locks/advisory-lock.ts',
+  'src/prisma/system-prisma.types.ts',
+  'src/purchase/purchase-order-create-savepoint.ts',
 ];
 
 /** Apart from eslint-architecture.spec.ts, because it resolves the config of several thousand files. */

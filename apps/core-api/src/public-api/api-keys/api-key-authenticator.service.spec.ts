@@ -1,14 +1,26 @@
+import { jest } from '@jest/globals';
 import { UnauthorizedException } from '@nestjs/common';
-import { ApiKeyAuthenticatorService } from './api-key-authenticator.service.js';
-import {
+
+const realTokenModule = await import('./api-key-token.js');
+const {
   API_KEY_HASH_VERSION,
   buildApiKeyDisplayPrefix,
   createApiKeyCredentials,
   hashApiKeySecret,
-} from './api-key-token.js';
+} = realTokenModule;
+const verifyApiKeySecretSpy = jest.fn(realTokenModule.verifyApiKeySecret);
+
+jest.unstable_mockModule('./api-key-token.js', () => ({
+  ...realTokenModule,
+  verifyApiKeySecret: verifyApiKeySecretSpy,
+}));
+
+const { ApiKeyAuthenticatorService } =
+  await import('./api-key-authenticator.service.js');
 
 const PEPPER = Buffer.alloc(32, 5);
 const NOW = new Date('2026-10-09T10:00:00.000Z');
+const DECOY_DIGEST = '0'.repeat(64);
 
 type Credentials = ReturnType<typeof createApiKeyCredentials>;
 
@@ -41,8 +53,8 @@ async function storedRow(
 function createPrismaMock() {
   return {
     tenantApiKey: {
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
   };
 }
@@ -64,14 +76,19 @@ describe('ApiKeyAuthenticatorService', () => {
   const originalPepper = process.env.API_KEY_PEPPER;
   const originalNodeEnv = process.env.NODE_ENV;
   let prisma: ReturnType<typeof createPrismaMock>;
-  let lookup: { findForVerification: jest.Mock };
-  let service: ApiKeyAuthenticatorService;
+  let lookup: {
+    findForVerification: jest.Mock<(...args: unknown[]) => Promise<unknown>>;
+  };
+  let service: InstanceType<typeof ApiKeyAuthenticatorService>;
 
   beforeEach(() => {
+    verifyApiKeySecretSpy.mockClear();
     process.env.API_KEY_PEPPER = PEPPER.toString('base64');
     process.env.NODE_ENV = 'test';
     prisma = createPrismaMock();
-    lookup = { findForVerification: jest.fn() };
+    lookup = {
+      findForVerification: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    };
     service = new ApiKeyAuthenticatorService(prisma as never, lookup as never);
   });
 
@@ -101,14 +118,22 @@ describe('ApiKeyAuthenticatorService', () => {
         UnauthorizedException,
       );
       expect(lookup.findForVerification).not.toHaveBeenCalled();
+      expect(verifyApiKeySecretSpy).not.toHaveBeenCalled();
     });
 
-    it('rejects an unknown key id with the same generic message', async () => {
+    it('rejects an unknown key id with the same generic message and runs decoy verification once (S27)', async () => {
       const credentials = createApiKeyCredentials();
       lookup.findForVerification.mockResolvedValue(null);
 
       await expect(service.verifyToken(credentials.token)).rejects.toThrow(
         'Invalid API key.',
+      );
+      expect(verifyApiKeySecretSpy).toHaveBeenCalledTimes(1);
+      expect(verifyApiKeySecretSpy).toHaveBeenCalledWith(
+        credentials.keyId,
+        credentials.secret,
+        DECOY_DIGEST,
+        PEPPER,
       );
     });
 
@@ -124,31 +149,43 @@ describe('ApiKeyAuthenticatorService', () => {
       ).rejects.toThrow('Invalid API key.');
     });
 
-    it('rejects a key whose tenant is inactive', async () => {
+    it('rejects a key whose tenant is inactive after running verification once (S27)', async () => {
       const credentials = createApiKeyCredentials();
-      lookup.findForVerification.mockResolvedValue(
-        await storedRow(credentials, {
-          tenant: {
-            is_active: false,
-            api_rate_limit_per_minute: 60,
-            public_api_write_enabled: false,
-          },
-        }),
-      );
+      const row = await storedRow(credentials, {
+        tenant: {
+          is_active: false,
+          api_rate_limit_per_minute: 60,
+          public_api_write_enabled: false,
+        },
+      });
+      lookup.findForVerification.mockResolvedValue(row);
 
       await expect(service.verifyToken(credentials.token)).rejects.toThrow(
         'Invalid API key.',
+      );
+      expect(verifyApiKeySecretSpy).toHaveBeenCalledTimes(1);
+      expect(verifyApiKeySecretSpy).toHaveBeenCalledWith(
+        row.id,
+        credentials.secret,
+        row.secret_hash,
+        PEPPER,
       );
     });
 
-    it('rejects an unknown digest version instead of guessing the scheme', async () => {
+    it('rejects an unknown digest version after running verification once (S27)', async () => {
       const credentials = createApiKeyCredentials();
-      lookup.findForVerification.mockResolvedValue(
-        await storedRow(credentials, { hash_version: 99 }),
-      );
+      const row = await storedRow(credentials, { hash_version: 99 });
+      lookup.findForVerification.mockResolvedValue(row);
 
       await expect(service.verifyToken(credentials.token)).rejects.toThrow(
         'Invalid API key.',
+      );
+      expect(verifyApiKeySecretSpy).toHaveBeenCalledTimes(1);
+      expect(verifyApiKeySecretSpy).toHaveBeenCalledWith(
+        row.id,
+        credentials.secret,
+        row.secret_hash,
+        PEPPER,
       );
     });
 
@@ -235,6 +272,24 @@ describe('ApiKeyAuthenticatorService', () => {
 
       expect(decision.allowed).toBe(false);
       expect(decision.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+    });
+
+    it('allows requests beyond 120 for a key whose configured budget is 600/min (S26)', async () => {
+      const highBudget = { ...principal, rateLimitPerMinute: 600 };
+      prisma.tenantApiKey.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const decision = await service.consumeRateLimit(highBudget, NOW);
+
+      expect(decision).toEqual({ allowed: true, retryAfterSeconds: 0 });
+      expect(prisma.tenantApiKey.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: highBudget.apiKeyId,
+          tenant_id: highBudget.tenantId,
+          rate_window_expires_at: { gt: NOW },
+          rate_window_count: { lt: 600 },
+        },
+        data: { rate_window_count: { increment: 1 } },
+      });
     });
   });
 

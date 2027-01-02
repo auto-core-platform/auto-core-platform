@@ -53,7 +53,29 @@ describe('auth throttling', () => {
         originalUrl: '/api/customers',
       } as Request),
     ).toBe(false);
+    expect(
+      shouldThrottleAuthRoute({
+        method: 'GET',
+        originalUrl: '/api/auth/me/preferences',
+      } as Request),
+    ).toBe(false);
   });
+
+  it.each([
+    ['GET', '/api/AUTH/ME'],
+    ['GET', '/api/auth/me/'],
+    ['GET', '/api/auth/me/#section'],
+    ['POST', '/api/auth/switch-tenant/'],
+    ['POST', '/api/auth/logout/'],
+    ['POST', '/api\\Auth\\Scope-Context/'],
+  ])(
+    'normalizes %s %s so rate limiting cannot be bypassed (S27)',
+    (method, originalUrl) => {
+      expect(shouldThrottleAuthRoute({ method, originalUrl } as Request)).toBe(
+        true,
+      );
+    },
+  );
 
   it('defines a generous read bucket and tighter write bucket', () => {
     expect(AUTH_ME_RATE_LIMIT).toEqual({ limit: 120, ttl: 60_000 });

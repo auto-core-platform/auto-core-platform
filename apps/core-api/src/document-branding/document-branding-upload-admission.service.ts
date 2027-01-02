@@ -49,12 +49,12 @@ export class DocumentBrandingUploadAdmissionService {
     purposeValue: string,
     file: Express.Multer.File | undefined,
   ) {
+    assertTenantAdmin(this.tenantContext);
     const purpose = requirePurpose(purposeValue);
     const originalBytes = requireUpload(file, purpose);
     const detectedMimeType = detectMimeType(originalBytes);
     assertPurposeSupportsMime(purpose, detectedMimeType);
 
-    assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const currentUser = await requireActiveCurrentUser(
       this.prisma,

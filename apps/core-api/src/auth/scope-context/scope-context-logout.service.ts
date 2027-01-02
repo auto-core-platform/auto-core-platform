@@ -68,6 +68,17 @@ export class ScopeContextLogoutService {
     });
 
     if (memberships.length === 0) {
+      this.lineageGate.markEnded(
+        [{ tenantId: user.tenantId }],
+        verified.sub,
+        verified.authTimeSeconds,
+      );
+      const ended: SessionEndedEvent = {
+        userId: verified.sub,
+        tenantIds: [user.tenantId],
+        allTenants: true,
+      };
+      await this.events?.emitAsync(SESSION_ENDED_EVENT, ended);
       return;
     }
 

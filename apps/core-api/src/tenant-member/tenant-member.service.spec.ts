@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { TenantMemberService } from './tenant-member.service.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
+import type { PermissionResolver } from '../permissions/permission-resolver.js';
 import { memberRow } from '../permissions/member-row.spec.support.js';
 import { roleHistoryRead } from './member-roles-read.spec.support.js';
 
@@ -81,6 +82,7 @@ const mockPrisma = {
 
 const mockTenantContext = {
   getRequiredTenantId: jest.fn().mockReturnValue('tenant-a'),
+  getTenantId: jest.fn().mockResolvedValue('tenant-a'),
   getAuthenticatedUser: jest.fn().mockReturnValue({
     userId: 'admin-user',
     email: 'admin@autocore.com',
@@ -211,7 +213,7 @@ describe('TenantMemberService', () => {
       .mockImplementation(jest.fn().mockReturnValue(mockFirebaseAuth));
   });
 
-  it.each(['TECH', 'ACCOUNTING', 'DEMO'])(
+  it.each(['TECH', 'ACCOUNTING', 'DEMO', 'SALES'])(
     'answers 403 for the member list with role %s',
     async (role) => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({
@@ -227,9 +229,9 @@ describe('TenantMemberService', () => {
     },
   );
 
-  it('lets SALES read the member list for the employee account picker', async () => {
+  it('allows SALES with an additional role holding employee.update to read the member list', async () => {
     mockTenantContext.getAuthenticatedUser.mockReturnValue({
-      userId: 'u',
+      userId: 'u-sales-hr',
       tenantId: 'tenant-a',
       role: 'SALES',
     });
@@ -237,9 +239,50 @@ describe('TenantMemberService', () => {
     mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
     mockFirebaseAuth.getUsers.mockResolvedValue({ users: [], notFound: [] });
 
-    const result = await service.findAll({ page: 1, limit: 25 });
+    const resolver = {
+      resolve: () =>
+        Promise.resolve({ permissions: new Set(['employee.update']) }),
+    } as unknown as PermissionResolver;
+    const serviceWithResolver = new TestableTenantMemberService(
+      mockSystemPrisma as unknown as SystemPrismaService,
+      mockTenantContext as unknown as TenantContextService,
+      mockDashboardRealtime as unknown as DashboardRealtimeService,
+      mockPrisma as unknown as PrismaService,
+      mockInvitations as unknown as TenantInvitationService,
+      resolver,
+    );
+    jest
+      .spyOn(serviceWithResolver, 'getFirebaseAuth')
+      .mockImplementation(jest.fn().mockReturnValue(mockFirebaseAuth));
+
+    const result = await serviceWithResolver.findAll({ page: 1, limit: 25 });
 
     expect(result.data).toEqual([]);
+  });
+
+  it('answers 403 for SALES when resolved permissions do not include employee.update', async () => {
+    mockTenantContext.getAuthenticatedUser.mockReturnValue({
+      userId: 'u-sales',
+      tenantId: 'tenant-a',
+      role: 'SALES',
+    });
+
+    const resolver = {
+      resolve: () => Promise.resolve({ permissions: new Set<string>() }),
+    } as unknown as PermissionResolver;
+    const serviceWithResolver = new TestableTenantMemberService(
+      mockSystemPrisma as unknown as SystemPrismaService,
+      mockTenantContext as unknown as TenantContextService,
+      mockDashboardRealtime as unknown as DashboardRealtimeService,
+      mockPrisma as unknown as PrismaService,
+      mockInvitations as unknown as TenantInvitationService,
+      resolver,
+    );
+
+    await expect(
+      serviceWithResolver.findAll({ page: 1, limit: 25 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(mockSystemPrisma.tenantMember.findMany).not.toHaveBeenCalled();
   });
 
   it('lists tenant members with related user data in a paginated response', async () => {

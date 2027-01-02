@@ -11,6 +11,7 @@ import { requireActiveCurrentUser } from '../site/site.authorization.js';
 import {
   assertCatalogueActivationAccess,
   assertCatalogueReadAccess,
+  assertFindingReferenceWriteAccess,
 } from './inspection-catalog.authorization.js';
 import {
   entryLocator,
@@ -425,7 +426,7 @@ export class InspectionCatalogService {
     dto: CreateInspectionFindingReferenceDto,
     now = new Date(),
   ) {
-    assertCatalogueReadAccess(this.tenantContext);
+    assertFindingReferenceWriteAccess(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const user = await requireActiveCurrentUser(

@@ -13,6 +13,9 @@ async function postgresRunInSavepoint<T>(
   attempt: number,
   fn: () => Promise<T>,
 ): Promise<T> {
+  if (!Number.isSafeInteger(attempt) || attempt < 0) {
+    throw new RangeError(`Invalid savepoint attempt: ${String(attempt)}`);
+  }
   const savepoint = `po_number_alloc_${attempt}`;
   const executeRawUnsafe = (
     tx as PrismaTypes.TransactionClient & {
@@ -20,12 +23,15 @@ async function postgresRunInSavepoint<T>(
     }
   )['$executeRawUnsafe'].bind(tx);
   await executeRawUnsafe(`SAVEPOINT ${savepoint}`);
+  let result: T;
   try {
-    return await fn();
+    result = await fn();
   } catch (error) {
     await executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${savepoint}`);
     throw error;
   }
+  await executeRawUnsafe(`RELEASE SAVEPOINT ${savepoint}`);
+  return result;
 }
 
 export const postgresPurchaseOrderCreateSavepoint: PurchaseOrderCreateSavepointPort =
