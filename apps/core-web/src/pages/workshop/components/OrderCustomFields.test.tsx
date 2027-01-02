@@ -171,6 +171,36 @@ describe('OrderCustomFields (AUT-4284)', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
+  it('closes the conflict notice when the edit is cancelled', async () => {
+    await renderOrder()
+    await section()
+    refusal = { status: 409, code: 'WORKSHOP_ORDER_FIELD_STALE' }
+    const input = await edit('Freigabe', 'A', 'Meins')
+    await screen.findByRole('alert')
+    await waitFor(() => expect(input).toBeEnabled())
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('saves the value the editor opened with when it is typed again after a reload', async () => {
+    await renderOrder()
+    await section()
+    refusal = { status: 409, code: 'WORKSHOP_ORDER_FIELD_STALE' }
+    stored = order({ custom_fields: { freigabe: 'Kollege', tank: 'voll' } })
+    const input = await edit('Freigabe', 'A', 'Meins')
+    const notice = await screen.findByRole('alert')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Neu laden' }))
+    await waitFor(() => expect(notice).toHaveTextContent('Gespeichert ist: Kollege'))
+
+    fireEvent.change(input, { target: { value: 'A' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await waitFor(() => expect(patches).toHaveLength(2))
+    expect(patches[1]).toEqual({ custom_fields: { freigabe: 'A' }, expectedCustomFields: { freigabe: 'Kollege' } })
+  })
+
   it('CF15: drops a field archived in another session and keeps the other input', async () => {
     await renderOrder()
     await section()

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useRef } from 'react'
+import { useRef, type ComponentProps } from 'react'
 import { z } from 'zod'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -122,6 +122,7 @@ function CustomFieldControl({
         rawValue={rawValue}
         readOnly={readOnly}
         onEditStart={rememberStart}
+        editor={{ onDiscard: conflict.clear, compareWithStored: conflict.reloaded }}
         onSave={(next) => saveWithToast(next, editStartRef.current)}
       />
     )
@@ -138,6 +139,8 @@ function CustomFieldControl({
         emptyText={t('customFields.emptyValue')}
         ariaLabel={def.label}
         onEditStart={rememberStart}
+        onDiscard={conflict.clear}
+        compareWithStored={conflict.reloaded}
         onSave={async (nextText) => {
           await saveWithToast(nextText.trim() || null, editStartRef.current)
         }}
@@ -230,6 +233,7 @@ function CustomNumberRow({
   rawValue,
   onSave,
   onEditStart,
+  editor,
   readOnly,
 }: {
   def: CustomFieldDefinition
@@ -237,6 +241,7 @@ function CustomNumberRow({
   readOnly: boolean
   onSave: (next: number | null) => Promise<void>
   onEditStart: () => void
+  editor: Pick<ComponentProps<typeof InlineEdit>, 'onDiscard' | 'compareWithStored'>
 }) {
   const { t, i18n } = useTranslation('common')
   const language = i18n.language
@@ -257,6 +262,7 @@ function CustomNumberRow({
         schema={schema}
         readOnly={readOnly}
         onEditStart={onEditStart}
+        {...editor}
         maxLength={500}
         placeholder={t('customFields.placeholder')}
         emptyText={t('customFields.emptyValue')}

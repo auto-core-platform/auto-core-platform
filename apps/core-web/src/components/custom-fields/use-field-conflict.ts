@@ -32,6 +32,8 @@ export function useFieldConflict(
 
   return {
     notice,
+    /** The stored value was read again after the refusal. */
+    reloaded: conflict?.reloaded ?? false,
     seenValue: (seen: unknown) => (conflict?.reloaded ? (rawValue ?? null) : seen),
     clear: () => setConflict(null),
     /** True when the error is a conflict this field now shows itself. */

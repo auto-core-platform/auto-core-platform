@@ -4,9 +4,23 @@ import * as workshopApi from '@/api/workshop'
 import * as customersApi from '@/api/customers'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { deWorkshop } from '@/test/de-workshop'
+import { toast } from 'sonner'
 
 vi.mock('@/components/customers/use-company-country', () => ({ useCompanyCountry: () => 'AT' }))
 vi.mock('@/api/workshop')
+vi.mock('./RegistrationDocumentReview', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./RegistrationDocumentReview')>()
+  return {
+    RegistrationDocumentReview: (props: Parameters<typeof actual.RegistrationDocumentReview>[0]) => (
+      <>
+        <button type="button" onClick={() => void props.onApply({} as never)}>
+          apply stub
+        </button>
+        <actual.RegistrationDocumentReview {...props} />
+      </>
+    ),
+  }
+})
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -90,4 +104,17 @@ describe('RegistrationDocumentIntakeStep', () => {
     view.unmount()
     expect(onTargetChange).toHaveBeenLastCalledWith(null)
   })
+
+  it('names the fields a corrected holder cleared (AUT-4284)', async () => {
+    ;(workshopApi.useApplyRegistrationIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue({ cleared_custom_fields: [{ key: 'flotte', label: 'Flottennummer', label_en: null }] }),
+      isPending: false,
+    })
+    render(<RegistrationDocumentIntakeStep onTargetChange={vi.fn()} onContinueCheckIn={onContinueCheckIn} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'apply stub' }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deWorkshop.registrationIntake.toastConfirmed, { description: 'Geleerte Felder: Flottennummer', duration: 10_000 }))
+  })
 })
+

@@ -92,6 +92,15 @@ describe('useCreditNoteVehicleReturn (AUT-2946)', () => {
     expect(screen.queryByRole('link', { name: hint.openVehicle })).not.toBeInTheDocument()
   })
 
+  it('WHEN the take-back clears fields of the former owner THEN the message names them (AUT-4284)', async () => {
+    mutateAsync.mockResolvedValue(reversal({ status: 'REVERSED', eligible: false, cleared_custom_fields: [{ key: 'flotte', label: 'Flottennummer', label_en: null }] }))
+    renderPage('OWNER', reversal())
+    fireEvent.click(screen.getByRole('button', { name: hint.action }))
+    fireEvent.click(await screen.findByRole('button', { name: hint.confirm }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(hint.toast.done, { description: 'Geleerte Felder: Flottennummer', duration: 10_000 }))
+  })
+
   it('WHEN the take-back fails THEN the reason shows and the button stays', async () => {
     mutateAsync.mockRejectedValue(new Error())
     renderPage('OWNER', reversal())

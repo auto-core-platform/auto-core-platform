@@ -55,6 +55,31 @@ export function toDefinitionForm(definition: CustomFieldDefinition | null): Defi
   }
 }
 
+const sameText = (left: string | undefined, right: string | undefined) => (left ?? '').trim() === (right ?? '').trim()
+
+/** Per option: a label the user changed stays, every other one follows the stored definition. */
+function rebaseOptionLabels(
+  current: Record<string, string>,
+  base: Record<string, string>,
+  latest: Record<string, string>,
+): Record<string, string> {
+  const options = new Set([...Object.keys(current), ...Object.keys(latest)])
+  return Object.fromEntries(
+    [...options].flatMap((option) => {
+      const label = sameText(current[option], base[option]) ? latest[option] : current[option]
+      return label === undefined ? [] : [[option, label]]
+    }),
+  )
+}
+
+/** The user's option list without what the other person removed, plus what that person added. */
+function rebaseOptionsText(current: string, base: string, latest: string): string {
+  const [mine, before, theirs] = [current, base, latest].map(parseOptions)
+  const kept = mine.filter((option) => theirs.includes(option) || !before.includes(option))
+  const added = theirs.filter((option) => !before.includes(option) && !mine.includes(option))
+  return [...kept, ...added].join('\n')
+}
+
 /**
  * After a version conflict: what the user changed stays, everything untouched follows the stored definition, so
  * saving again does not undo the other person's change.
@@ -64,7 +89,15 @@ export function rebaseDefinitionForm(current: DefinitionForm, base: DefinitionFo
     const untouched = JSON.stringify(current[field]) === JSON.stringify(base[field])
     return [field, untouched ? latest[field] : current[field]]
   })
-  return Object.fromEntries(entries) as DefinitionForm
+  const merged = Object.fromEntries(entries) as DefinitionForm
+  return {
+    ...merged,
+    optionsText:
+      current.optionsText === base.optionsText
+        ? latest.optionsText
+        : rebaseOptionsText(current.optionsText, base.optionsText, latest.optionsText),
+    optionLabelsEn: rebaseOptionLabels(current.optionLabelsEn, base.optionLabelsEn, latest.optionLabelsEn),
+  }
 }
 
 export function parseOptions(optionsText: string): string[] {

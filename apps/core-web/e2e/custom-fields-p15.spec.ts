@@ -129,4 +129,29 @@ test.describe('Custom fields P1.5 (AUT-4284)', () => {
     await section.scrollIntoViewIfNeeded()
     await testInfo.attach('custom-fields-order-saved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('WHEN printing is switched on for a vehicle field with values THEN the dialog asks to keep or clear them (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await enableCustomFields(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/custom-fields/definitions'), (route) =>
+      route.fulfill({ json: [definition('VEHICLE', 'stellplatz', 'Stellplatz')] }),
+    )
+    await page.route(/\/api\/custom-fields\/definitions\/def-stellplatz$/, (route) =>
+      route.fulfill({ status: 422, json: { statusCode: 422, code: 'CUSTOM_FIELD_PRINT_CHOICE_REQUIRED', params: { count: 3 }, message: 'choose' } }),
+    )
+
+    await page.goto('/settings/custom-fields')
+    await page.getByRole('button', { name: 'Fahrzeuge', exact: true }).click()
+    await page.getByRole('button', { name: 'Bearbeiten' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Auf Rechnungen drucken').check()
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+    const question = dialog.getByRole('radio', { name: 'Werte behalten und drucken' })
+    await expect(question).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Speichern' }).scrollIntoViewIfNeeded()
+    await testInfo.attach('custom-field-print-choice-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
+
