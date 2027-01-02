@@ -1,0 +1,1766 @@
+{
+  "accounting_export.create": [
+    "Buchhaltungsexport erstellen",
+    "Create accounting export"
+  ],
+  "accounting_export.download": [
+    "Buchhaltungsexport herunterladen",
+    "Download accounting export"
+  ],
+  "accounting_export.preview": [
+    "Buchhaltungsexport prüfen",
+    "Preview accounting export"
+  ],
+  "accounting_export.read": [
+    "Buchhaltungsexporte ansehen",
+    "View accounting exports"
+  ],
+  "agent.action.read": [
+    "Agent-Aktionen ansehen",
+    "View agent actions"
+  ],
+  "agent.domain_event.read": [
+    "Ereignis-Feed ansehen",
+    "View domain event feed"
+  ],
+  "agent.policy.evaluate": [
+    "Agent-Regel prüfen",
+    "Evaluate agent policy"
+  ],
+  "agent.policy.read": [
+    "Agent-Regeln ansehen",
+    "View agent policies"
+  ],
+  "agent.policy.update": [
+    "Agent-Regeln ändern",
+    "Edit agent policies"
+  ],
+  "agent.proposal.apply": [
+    "Agent-Vorschlag ausführen",
+    "Apply agent proposal"
+  ],
+  "agent.proposal.approve": [
+    "Agent-Vorschlag freigeben",
+    "Approve agent proposal"
+  ],
+  "agent.proposal.create": [
+    "Agent-Vorschlag anlegen",
+    "Create agent proposal"
+  ],
+  "agent.proposal.read": [
+    "Agent-Vorschläge ansehen",
+    "View agent proposals"
+  ],
+  "agent.proposal.reject": [
+    "Agent-Vorschlag ablehnen",
+    "Reject agent proposal"
+  ],
+  "agent.proposal.submit": [
+    "Aktion zur Freigabe einreichen",
+    "Submit pending action"
+  ],
+  "agent.supervision.read": [
+    "Agent-Überwachung ansehen",
+    "View agent supervision"
+  ],
+  "api_key.create": [
+    "API-Schlüssel erstellen",
+    "Create API key"
+  ],
+  "api_key.read": [
+    "API-Schlüssel ansehen",
+    "View API keys"
+  ],
+  "api_key.revoke": [
+    "API-Schlüssel widerrufen",
+    "Revoke API key"
+  ],
+  "audit.read": [
+    "Änderungsprotokoll ansehen",
+    "View audit log"
+  ],
+  "bank_reconciliation.import": [
+    "Kontoauszug importieren",
+    "Import bank statement"
+  ],
+  "bank_reconciliation.manage": [
+    "Banktransaktionen zuordnen und bearbeiten",
+    "Allocate and manage bank transactions"
+  ],
+  "bank_reconciliation.read": [
+    "Banktransaktionen ansehen",
+    "View bank transactions"
+  ],
+  "bay.create": [
+    "Hebebühne anlegen",
+    "Create bay"
+  ],
+  "bay.delete": [
+    "Hebebühne löschen",
+    "Delete bay"
+  ],
+  "bay.read": [
+    "Hebebühnen ansehen",
+    "View bays"
+  ],
+  "bay.update": [
+    "Hebebühne ändern",
+    "Edit bay"
+  ],
+  "brand.create": [
+    "Marke anlegen",
+    "Create brand"
+  ],
+  "brand.delete": [
+    "Marke löschen",
+    "Delete brand"
+  ],
+  "brand.read": [
+    "Marken ansehen",
+    "View brands"
+  ],
+  "brand.update": [
+    "Marke ändern",
+    "Edit brand"
+  ],
+  "cash_register.approval.confirm": [
+    "Kassenaktion als zweite Person bestätigen",
+    "Confirm a cash action as second person"
+  ],
+  "cash_register.closing.create": [
+    "Kassensturz und Tagesabschluss",
+    "Count and close the cash day"
+  ],
+  "cash_register.credit.pay_out": [
+    "Kundenguthaben aus der Kasse auszahlen",
+    "Pay out customer credit from the register"
+  ],
+  "cash_register.expense.record": [
+    "Kleinausgabe und sonstige Einlage buchen",
+    "Record small expense or other money in"
+  ],
+  "cash_register.manage": [
+    "Kassen einrichten und Limits ändern",
+    "Set up cash registers and limits"
+  ],
+  "cash_register.payment.correct": [
+    "Kassenzahlung korrigieren",
+    "Correct a register payment"
+  ],
+  "cash_register.payment.take": [
+    "Kassieren",
+    "Take register payments"
+  ],
+  "cash_register.private.record": [
+    "Privatbewegung in der Kasse buchen",
+    "Record private cash movement"
+  ],
+  "cash_register.read": [
+    "Kassen ansehen",
+    "View cash registers"
+  ],
+  "cash_register.receipt.reprint": [
+    "Kassenbeleg erneut drucken",
+    "Reprint register receipt"
+  ],
+  "cash_register.safe.manage": [
+    "Tresor zählen und zur Bank einzahlen",
+    "Count safe and deposit to bank"
+  ],
+  "cash_register.transfer.record": [
+    "Bankeinzahlung, Wechselgeld und Umbuchung",
+    "Bank deposit, change money and transfer"
+  ],
+  "catalog.external.read": [
+    "Externen Katalog durchsuchen",
+    "Search external catalogue"
+  ],
+  "catalog.read": [
+    "Katalog durchsuchen",
+    "Search catalogue"
+  ],
+  "credit_note.create": [
+    "Gutschrift anlegen",
+    "Create credit note"
+  ],
+  "credit_note.edit": [
+    "Gutschrift bearbeiten",
+    "Edit credit note"
+  ],
+  "credit_note.einvoice.send": [
+    "E-Gutschrift versenden",
+    "Send e-credit note"
+  ],
+  "credit_note.finalize": [
+    "Gutschrift ausstellen",
+    "Issue credit note"
+  ],
+  "credit_note.pdf.generate": [
+    "Gutschrift-PDF erzeugen",
+    "Generate credit note PDF"
+  ],
+  "credit_note.read": [
+    "Gutschriften ansehen",
+    "View credit notes"
+  ],
+  "credit_note.request": [
+    "Gutschrift anfordern",
+    "Request credit note"
+  ],
+  "credit_note.void": [
+    "Gutschrift stornieren",
+    "Void credit note"
+  ],
+  "custom_field.definition.manage": [
+    "Eigene Felder verwalten",
+    "Manage custom fields"
+  ],
+  "custom_field.definition.read": [
+    "Eigene Felder ansehen",
+    "View custom fields"
+  ],
+  "customer.collective_billing.update": [
+    "Sammelrechnung beim Kunden einstellen",
+    "Change collective invoice setting"
+  ],
+  "customer.consent.read": [
+    "Einwilligungen ansehen",
+    "View consents"
+  ],
+  "customer.consent.record": [
+    "Einwilligung erfassen",
+    "Record consent"
+  ],
+  "customer.create": [
+    "Kunde anlegen",
+    "Create customer"
+  ],
+  "customer.delete": [
+    "Kunde löschen",
+    "Delete customer"
+  ],
+  "customer.erase": [
+    "Kundendaten löschen (DSGVO)",
+    "Erase customer data (GDPR)"
+  ],
+  "customer.gdpr_export": [
+    "DSGVO-Auskunft exportieren",
+    "Export GDPR Art. 15 package"
+  ],
+  "customer.note.manage": [
+    "Kundennotizen verwalten",
+    "Manage customer notes"
+  ],
+  "customer.note.read": [
+    "Kundennotizen ansehen",
+    "View customer notes"
+  ],
+  "customer.payment_terms.update": [
+    "Zahlungsbedingungen ändern",
+    "Change payment terms"
+  ],
+  "customer.privacy_objection.lift": [
+    "DSGVO-Widerspruch aufheben",
+    "Lift a privacy objection"
+  ],
+  "customer.privacy.signature.request": [
+    "Datenschutzerklärung per autosign unterschreiben lassen",
+    "Request a privacy declaration signature with autosign"
+  ],
+  "customer.read": [
+    "Kunden ansehen",
+    "View customers"
+  ],
+  "customer.update": [
+    "Kunde ändern",
+    "Edit customer"
+  ],
+  "decision_shadow_log.read": [
+    "Entscheidungsprotokoll ansehen",
+    "View decision shadow log"
+  ],
+  "document_branding.confirm": [
+    "Dokumentdesign bestätigen",
+    "Confirm document branding"
+  ],
+  "document_branding.edit": [
+    "Dokumentdesign bearbeiten",
+    "Edit document branding"
+  ],
+  "document_branding.extract": [
+    "Dokumentdesign auslesen",
+    "Extract document branding"
+  ],
+  "document_branding.preview": [
+    "Dokumentdesign-Vorschau",
+    "Preview document branding"
+  ],
+  "document_branding.read": [
+    "Dokumentdesign ansehen",
+    "View document branding"
+  ],
+  "document_branding.reset": [
+    "Dokumentdesign zurücksetzen",
+    "Reset document branding"
+  ],
+  "document_branding.upload": [
+    "Dokumentdesign-Datei hochladen",
+    "Upload branding asset"
+  ],
+  "employee.create": [
+    "Mitarbeiter anlegen",
+    "Create employee"
+  ],
+  "employee.delete": [
+    "Mitarbeiter löschen",
+    "Delete employee"
+  ],
+  "employee.details.read": [
+    "Personaldaten ansehen",
+    "View employee records"
+  ],
+  "employee.read": [
+    "Mitarbeiter ansehen",
+    "View employees"
+  ],
+  "employee.update": [
+    "Mitarbeiter ändern",
+    "Edit employee"
+  ],
+  "finance.closing.post": [
+    "In Monat im Abschluss buchen",
+    "Post into a month in closing"
+  ],
+  "finance.dunning.approve": [
+    "Mahnlauf freigeben",
+    "Approve dunning run"
+  ],
+  "finance.dunning.block.update": [
+    "Mahnsperre ändern",
+    "Edit dunning block"
+  ],
+  "finance.dunning.read": [
+    "Mahnwesen ansehen",
+    "View dunning"
+  ],
+  "finance.dunning.run": [
+    "Mahnlauf starten",
+    "Start dunning run"
+  ],
+  "finance.dunning.settings.update": [
+    "Mahneinstellungen ändern",
+    "Edit dunning settings"
+  ],
+  "finance.gross_profit.read": [
+    "Rohertrag ansehen",
+    "View gross profit"
+  ],
+  "finance.lock_date.advance": [
+    "Periode sperren (Sperrdatum vorsetzen)",
+    "Close period (move lock date forward)"
+  ],
+  "finance.receivables.contact.create": [
+    "Anrufnotiz zu offenen Posten erfassen",
+    "Record a call on open items"
+  ],
+  "finance.receivables.read": [
+    "Offene Posten ansehen",
+    "View receivables"
+  ],
+  "finance.revenue_group.create": [
+    "Erlösgruppe anlegen",
+    "Create revenue group"
+  ],
+  "finance.revenue_group.read": [
+    "Erlösgruppen ansehen",
+    "View revenue groups"
+  ],
+  "finance.revenue_group.update": [
+    "Erlösgruppe bearbeiten",
+    "Edit revenue group"
+  ],
+  "finance.revenue_report.read": [
+    "Umsatz ansehen",
+    "View revenue"
+  ],
+  "finance.settings.read": [
+    "Finanzeinstellungen ansehen",
+    "View finance settings"
+  ],
+  "finance.settings.update": [
+    "Finanzeinstellungen ändern",
+    "Edit finance settings"
+  ],
+  "fiscal_receipt.cancel": [
+    "Kassenbeleg stornieren",
+    "Cancel fiscal receipt"
+  ],
+  "hr.attendance.punch": [
+    "Zeit für Mitarbeiter buchen",
+    "Punch time for employee"
+  ],
+  "hr.attendance.read": [
+    "Anwesenheit ansehen",
+    "View attendance"
+  ],
+  "hr.attendance.report.read": [
+    "Monatsauswertung ansehen",
+    "View attendance report"
+  ],
+  "hr.availability.read": [
+    "Personalverfügbarkeit ansehen",
+    "View staff availability"
+  ],
+  "hr.leave_balance.update": [
+    "Urlaubskonto ändern",
+    "Edit leave balance"
+  ],
+  "hr.leave.cancel": [
+    "Abwesenheit stornieren",
+    "Cancel leave"
+  ],
+  "hr.leave.create": [
+    "Abwesenheit für Mitarbeiter anlegen",
+    "Create leave for employee"
+  ],
+  "hr.leave.decide": [
+    "Urlaubsanträge genehmigen oder ablehnen",
+    "Approve or reject leave requests"
+  ],
+  "hr.leave.read": [
+    "Team-Abwesenheiten ansehen",
+    "View team leave"
+  ],
+  "hr.leave.settings.update": [
+    "Urlaubsfreigabe einstellen",
+    "Configure leave approval"
+  ],
+  "hr.leave.update": [
+    "Abwesenheit ändern",
+    "Edit leave"
+  ],
+  "hr.schedule.create": [
+    "Arbeitszeitmodell anlegen",
+    "Create work schedule"
+  ],
+  "hr.schedule.read": [
+    "Arbeitszeitmodelle ansehen",
+    "View work schedules"
+  ],
+  "hr.schedule.update": [
+    "Arbeitszeitmodell ändern",
+    "Edit work schedule"
+  ],
+  "hr.self.clock.punch": [
+    "Eigene Zeit buchen",
+    "Punch own time"
+  ],
+  "hr.self.clock.read": [
+    "Eigene Zeitbuchung ansehen",
+    "View own clock"
+  ],
+  "hr.self.leave.create": [
+    "Eigene Abwesenheit beantragen",
+    "Request own leave"
+  ],
+  "hr.self.leave.read": [
+    "Eigene Abwesenheiten ansehen",
+    "View own leave"
+  ],
+  "hr.self.read": [
+    "Eigenes Personalprofil ansehen",
+    "View own HR profile"
+  ],
+  "import.apply": [
+    "Import ausführen",
+    "Apply import"
+  ],
+  "import.cancel": [
+    "Import abbrechen",
+    "Cancel import"
+  ],
+  "import.canonical_migration.validate": [
+    "Migrationspaket prüfen",
+    "Validate migration bundle"
+  ],
+  "import.create": [
+    "Import anlegen",
+    "Create import"
+  ],
+  "import.job.read": [
+    "Importe ansehen",
+    "View imports"
+  ],
+  "import.mapping_profile.create": [
+    "Zuordnungsprofil anlegen",
+    "Create mapping profile"
+  ],
+  "import.mapping_profile.read": [
+    "Zuordnungsprofile ansehen",
+    "View mapping profiles"
+  ],
+  "import.source.create": [
+    "Importquelle anlegen",
+    "Create import source"
+  ],
+  "import.source.delete": [
+    "Importquelle löschen",
+    "Delete import source"
+  ],
+  "import.source.read": [
+    "Importquellen ansehen",
+    "View import sources"
+  ],
+  "import.source.update": [
+    "Importquelle ändern",
+    "Edit import source"
+  ],
+  "import.template.read": [
+    "Importvorlagen ansehen",
+    "View import templates"
+  ],
+  "import.undo": [
+    "Import rückgängig machen",
+    "Undo import"
+  ],
+  "import.undo.preview": [
+    "Rückgängig-Vorschau ansehen",
+    "Preview import undo"
+  ],
+  "import.upload.finalize": [
+    "Import-Upload abschließen",
+    "Finalize import upload"
+  ],
+  "import.upload.start": [
+    "Import-Upload starten",
+    "Start import upload"
+  ],
+  "inspection.catalogue.activate": [
+    "Prüfkatalog aktivieren",
+    "Activate inspection catalogue"
+  ],
+  "inspection.catalogue.preview": [
+    "Prüfkatalog prüfen",
+    "Preview inspection catalogue"
+  ],
+  "inspection.catalogue.read": [
+    "Prüfkatalog ansehen",
+    "View inspection catalogue"
+  ],
+  "inspection.exchange.apply": [
+    "Prüfdatenimport übernehmen",
+    "Apply inspection import"
+  ],
+  "inspection.exchange.import": [
+    "Prüfdatenimport prüfen",
+    "Preview inspection import"
+  ],
+  "inspection.exchange.read": [
+    "Prüfdaten ansehen",
+    "View inspection exchange"
+  ],
+  "inspection.finding_reference.create": [
+    "Befundverweis anlegen",
+    "Create finding reference"
+  ],
+  "inspection.measurement.apply": [
+    "Messwerte übernehmen",
+    "Apply measurements"
+  ],
+  "inspection.measurement.import": [
+    "Messwerte prüfen",
+    "Preview measurements"
+  ],
+  "inspection.measurement.read": [
+    "Messwerte ansehen",
+    "View measurements"
+  ],
+  "inspector_evidence.create": [
+    "Prüfernachweis anlegen",
+    "Create inspector evidence"
+  ],
+  "inspector_evidence.read": [
+    "Prüfernachweise ansehen",
+    "View inspector evidence"
+  ],
+  "inspector_evidence.review": [
+    "Prüfernachweis beurteilen",
+    "Review inspector evidence"
+  ],
+  "invoice.bad_debt.write": [
+    "Uneinbringliche Forderung ausbuchen",
+    "Write off bad debts"
+  ],
+  "invoice.collective.issue": [
+    "Sammelrechnung ausstellen",
+    "Issue collective invoice"
+  ],
+  "invoice.draft.create": [
+    "Rechnungsentwurf anlegen",
+    "Create invoice draft"
+  ],
+  "invoice.draft.edit": [
+    "Rechnungsentwurf bearbeiten",
+    "Edit invoice draft"
+  ],
+  "invoice.einvoice.send": [
+    "E-Rechnung versenden",
+    "Send e-invoice"
+  ],
+  "invoice.issue": [
+    "Rechnung ausstellen",
+    "Issue invoice"
+  ],
+  "invoice.pdf.generate": [
+    "Rechnungs-PDF erzeugen",
+    "Generate invoice PDF"
+  ],
+  "invoice.read": [
+    "Rechnungen ansehen",
+    "View invoices"
+  ],
+  "invoice.read.all_sites": [
+    "Rechnungen aller Standorte ansehen",
+    "View invoices of all sites"
+  ],
+  "invoice.send": [
+    "Rechnung versenden",
+    "Send invoice"
+  ],
+  "invoice.settlement.read": [
+    "Zahlungsstand ansehen",
+    "View settlement"
+  ],
+  "invoice.settlement.reconcile": [
+    "Zahlung abgleichen",
+    "Reconcile settlement"
+  ],
+  "invoice.settlement.record": [
+    "Zahlung erfassen",
+    "Record settlement"
+  ],
+  "invoice.transfer.record": [
+    "Überweisung erfassen",
+    "Record bank transfer"
+  ],
+  "invoice.transfer.reverse": [
+    "Überweisung stornieren",
+    "Reverse bank transfer"
+  ],
+  "labor.category.manage": [
+    "Arbeitskategorien verwalten",
+    "Manage labor categories"
+  ],
+  "labor.operation.manage": [
+    "Arbeitspositionen verwalten",
+    "Manage labor operations"
+  ],
+  "labor.price_group.manage": [
+    "Preisgruppen verwalten",
+    "Manage price groups"
+  ],
+  "labor.read": [
+    "Arbeitspositionen ansehen",
+    "View labor operations"
+  ],
+  "legacy_document.hold.manage": [
+    "Rechtliche Sperre für Altbelege verwalten",
+    "Manage legal hold of legacy documents"
+  ],
+  "legacy_document.read": [
+    "Altbelege ansehen",
+    "View legacy documents"
+  ],
+  "legacy_open_item.close": [
+    "Altbestand offener Posten abschließen",
+    "Close legacy open items"
+  ],
+  "legacy_open_item.export": [
+    "Offene Posten Vorsystem exportieren",
+    "Export legacy open items"
+  ],
+  "legacy_open_item.flag.read": [
+    "Hinweis auf überfällige Rechnungen ansehen",
+    "View overdue invoices flag"
+  ],
+  "legacy_open_item.read": [
+    "Offene Posten Vorsystem ansehen",
+    "View legacy open items"
+  ],
+  "legal_entity.accounting_profile.read": [
+    "Buchhaltungsprofil ansehen",
+    "View accounting profile"
+  ],
+  "legal_entity.accounting_profile.update": [
+    "Buchhaltungsprofil ändern",
+    "Edit accounting profile"
+  ],
+  "legal_entity.create": [
+    "Rechtsträger anlegen",
+    "Create legal entity"
+  ],
+  "legal_entity.delete": [
+    "Rechtsträger löschen",
+    "Delete legal entity"
+  ],
+  "legal_entity.read": [
+    "Rechtsträger ansehen",
+    "View legal entities"
+  ],
+  "legal_entity.summary.read": [
+    "Rechtsträger-Übersicht ansehen",
+    "View legal entity summary"
+  ],
+  "legal_entity.update": [
+    "Rechtsträger ändern",
+    "Edit legal entity"
+  ],
+  "loaner.booking.cancel": [
+    "Leihwagenbuchung stornieren",
+    "Cancel loaner booking"
+  ],
+  "loaner.booking.create": [
+    "Leihwagenbuchung anlegen",
+    "Create loaner booking"
+  ],
+  "loaner.booking.hand_over": [
+    "Leihwagen übergeben",
+    "Hand over loaner"
+  ],
+  "loaner.booking.no_show": [
+    "Nichterscheinen erfassen",
+    "Mark loaner no-show"
+  ],
+  "loaner.booking.read": [
+    "Leihwagenbuchungen ansehen",
+    "View loaner bookings"
+  ],
+  "loaner.booking.return": [
+    "Leihwagen zurücknehmen",
+    "Return loaner"
+  ],
+  "loaner.booking.summary.read": [
+    "Leihwagenbuchungen auflisten",
+    "List loaner bookings"
+  ],
+  "loaner.booking.update": [
+    "Leihwagenbuchung ändern",
+    "Edit loaner booking"
+  ],
+  "loaner.driver_record.read": [
+    "Aufbewahrte Lenkerdaten ansehen",
+    "View retained driver data"
+  ],
+  "loaner.driver_record.update": [
+    "Sperrvermerk für Lenkerdaten setzen",
+    "Set hold on retained driver data"
+  ],
+  "loaner.vehicle.availability.read": [
+    "Freie Leihwagen ansehen",
+    "View available loaners"
+  ],
+  "loaner.vehicle.create": [
+    "Leihwagen anlegen",
+    "Create loaner vehicle"
+  ],
+  "loaner.vehicle.delete": [
+    "Leihwagen löschen",
+    "Delete loaner vehicle"
+  ],
+  "loaner.vehicle.read": [
+    "Leihwagen ansehen",
+    "View loaner vehicles"
+  ],
+  "loaner.vehicle.update": [
+    "Leihwagen ändern",
+    "Edit loaner vehicle"
+  ],
+  "margin_rule.create": [
+    "Margenregel anlegen",
+    "Create margin rule"
+  ],
+  "margin_rule.delete": [
+    "Margenregel löschen",
+    "Delete margin rule"
+  ],
+  "margin_rule.read": [
+    "Margenregeln ansehen",
+    "View margin rules"
+  ],
+  "margin_rule.threshold.update": [
+    "Margenschwelle ändern",
+    "Edit margin threshold"
+  ],
+  "margin_rule.update": [
+    "Margenregel ändern",
+    "Edit margin rule"
+  ],
+  "mechanic.finding.submit": [
+    "Befund melden",
+    "Submit finding"
+  ],
+  "mechanic.media.upload": [
+    "Mechaniker-Medien hochladen",
+    "Upload mechanic media"
+  ],
+  "mechanic.part.receive": [
+    "Teile erhalten",
+    "Receive parts"
+  ],
+  "mechanic.part.request": [
+    "Teil anfordern",
+    "Request part"
+  ],
+  "mechanic.part.suggest": [
+    "Teilevorschläge ansehen",
+    "View part suggestions"
+  ],
+  "mechanic.queue.read": [
+    "Mechaniker-Warteschlange ansehen",
+    "View mechanic queue"
+  ],
+  "mechanic.task.checklist.read": [
+    "Mechaniker-Checkliste ansehen",
+    "View mechanic checklist"
+  ],
+  "mechanic.task.checklist.update": [
+    "Mechaniker-Checkliste ändern",
+    "Edit mechanic checklist"
+  ],
+  "mechanic.task.complete": [
+    "Aufgabe abschließen",
+    "Complete task"
+  ],
+  "mechanic.task.diagnostics.save": [
+    "Diagnose speichern",
+    "Save diagnostics"
+  ],
+  "mechanic.task.pause": [
+    "Aufgabe pausieren",
+    "Pause task"
+  ],
+  "mechanic.task.read": [
+    "Mechaniker-Aufgabe ansehen",
+    "View mechanic task"
+  ],
+  "mechanic.task.start": [
+    "Aufgabe starten",
+    "Start task"
+  ],
+  "mechanic.task.switch": [
+    "Aufgabe wechseln",
+    "Switch task"
+  ],
+  "mechanic.voice_note.upload": [
+    "Sprachnotiz hochladen",
+    "Upload voice note"
+  ],
+  "member.invite": [
+    "Mitglied einladen",
+    "Invite member"
+  ],
+  "member.read": [
+    "Mitglieder ansehen",
+    "View members"
+  ],
+  "member.roles.manage": [
+    "Rollen von Mitgliedern ändern",
+    "Edit member roles"
+  ],
+  "member.update": [
+    "Mitglied ändern",
+    "Edit member"
+  ],
+  "notification.defaults.manage": [
+    "Benachrichtigungs-Standards je Rolle verwalten",
+    "Manage notification defaults per role"
+  ],
+  "notification.outbox.replay": [
+    "Fehlgeschlagene Benachrichtigungen wiederholen",
+    "Replay failed notifications"
+  ],
+  "online_booking.appointment_type.manage": [
+    "Terminarten verwalten",
+    "Manage appointment types"
+  ],
+  "online_booking.appointment_type.read": [
+    "Terminarten ansehen",
+    "View appointment types"
+  ],
+  "online_booking.request.decide": [
+    "Buchungsanfragen annehmen oder ablehnen",
+    "Accept or reject booking requests"
+  ],
+  "online_booking.request.read": [
+    "Buchungsanfragen ansehen",
+    "View booking requests"
+  ],
+  "online_booking.settings.manage": [
+    "Online-Buchung einstellen",
+    "Manage online booking"
+  ],
+  "online_booking.settings.read": [
+    "Online-Buchung ansehen",
+    "View online booking"
+  ],
+  "parts.requisition.create": [
+    "Teilebedarf anlegen",
+    "Create parts requisition"
+  ],
+  "parts.requisition.purchase": [
+    "Bestellung aus Teilebedarf anlegen",
+    "Create order from requisition"
+  ],
+  "parts.requisition.read": [
+    "Teilebedarf ansehen",
+    "View parts requisitions"
+  ],
+  "parts.reservation.consume": [
+    "Reservierung verbrauchen",
+    "Consume reservation"
+  ],
+  "parts.reservation.create": [
+    "Teil reservieren",
+    "Reserve part"
+  ],
+  "parts.reservation.release": [
+    "Reservierung freigeben",
+    "Release reservation"
+  ],
+  "purchase.invoice.create": [
+    "Eingangsrechnung anlegen",
+    "Create purchase invoice"
+  ],
+  "purchase.invoice.delete": [
+    "Eingangsrechnung löschen",
+    "Delete purchase invoice"
+  ],
+  "purchase.invoice.pay": [
+    "Eingangsrechnung bezahlen",
+    "Pay purchase invoice"
+  ],
+  "purchase.invoice.post": [
+    "Eingangsrechnung buchen",
+    "Post purchase invoice"
+  ],
+  "purchase.invoice.read": [
+    "Eingangsrechnungen ansehen",
+    "View purchase invoices"
+  ],
+  "purchase.invoice.skonto_override": [
+    "Skonto über Satz oder Frist erfassen",
+    "Record Skonto beyond rate or deadline"
+  ],
+  "purchase.invoice.update": [
+    "Eingangsrechnung ändern",
+    "Edit purchase invoice"
+  ],
+  "purchase.order.create": [
+    "Bestellung anlegen",
+    "Create purchase order"
+  ],
+  "purchase.order.delete": [
+    "Bestellung löschen",
+    "Delete purchase order"
+  ],
+  "purchase.order.read": [
+    "Bestellungen ansehen",
+    "View purchase orders"
+  ],
+  "purchase.order.receive": [
+    "Wareneingang zur Bestellung buchen",
+    "Receive purchase order"
+  ],
+  "purchase.order.send": [
+    "Bestellung versenden",
+    "Send purchase order"
+  ],
+  "purchase.order.update": [
+    "Bestellung ändern",
+    "Edit purchase order"
+  ],
+  "registration_intake.abort": [
+    "Zulassungserfassung abbrechen",
+    "Abort registration intake"
+  ],
+  "registration_intake.apply": [
+    "Zulassungserfassung übernehmen",
+    "Apply registration intake"
+  ],
+  "registration_intake.create": [
+    "Zulassungserfassung anlegen",
+    "Create registration intake"
+  ],
+  "registration_intake.delete": [
+    "Zulassungserfassung löschen",
+    "Delete registration intake"
+  ],
+  "registration_intake.order": [
+    "Auftrag aus Zulassungserfassung anlegen",
+    "Create order from intake"
+  ],
+  "registration_intake.purge": [
+    "Zulassungsdokument löschen",
+    "Purge intake document"
+  ],
+  "registration_intake.read": [
+    "Zulassungserfassung ansehen",
+    "View registration intake"
+  ],
+  "report.revenue.read": [
+    "Umsatzbericht ansehen",
+    "View revenue report"
+  ],
+  "report.weekly_pdf.generate": [
+    "Wochenbericht-PDF erzeugen",
+    "Generate weekly report PDF"
+  ],
+  "report.workshop_kpi.mechanic.read": [
+    "Werkstatt-Kennzahlen je Mitarbeiter ansehen",
+    "View workshop KPIs per employee"
+  ],
+  "report.workshop_kpi.read": [
+    "Werkstatt-Kennzahlen (Summen) ansehen",
+    "View workshop KPI totals"
+  ],
+  "role.manage": [
+    "Rollen verwalten",
+    "Manage roles"
+  ],
+  "sales.order.create": [
+    "Kundenauftrag anlegen",
+    "Create sales order"
+  ],
+  "sales.order.delete": [
+    "Kundenauftrag löschen",
+    "Delete sales order"
+  ],
+  "sales.order.invoice": [
+    "Rechnung aus Kundenauftrag anlegen",
+    "Create invoice from sales order"
+  ],
+  "sales.order.read": [
+    "Kundenaufträge ansehen",
+    "View sales orders"
+  ],
+  "sales.order.update": [
+    "Kundenauftrag ändern",
+    "Edit sales order"
+  ],
+  "search.global": [
+    "Globale Suche nutzen",
+    "Use global search"
+  ],
+  "settings.catalog_provider.read": [
+    "Katalog-Anbieter ansehen",
+    "View catalogue providers"
+  ],
+  "settings.catalog_provider.update": [
+    "Katalog-Anbieter ändern",
+    "Edit catalogue providers"
+  ],
+  "settings.integrations.autosign.manage": [
+    "autosign-Verbindungen verwalten",
+    "Manage autosign connections"
+  ],
+  "site.create": [
+    "Standort anlegen",
+    "Create site"
+  ],
+  "site.delete": [
+    "Standort löschen",
+    "Delete site"
+  ],
+  "site.membership.manage": [
+    "Standortzugang verwalten",
+    "Manage site access"
+  ],
+  "site.membership.read": [
+    "Standortzugänge ansehen",
+    "View site access"
+  ],
+  "site.read": [
+    "Standorte ansehen",
+    "View sites"
+  ],
+  "site.update": [
+    "Standort ändern",
+    "Edit site"
+  ],
+  "stock.adjust": [
+    "Bestand korrigieren",
+    "Adjust stock"
+  ],
+  "stock.adjust.override_value": [
+    "Korrekturwert manuell überschreiben",
+    "Override stock adjustment value"
+  ],
+  "stock.cost.read": [
+    "Einkaufspreise im Lager ansehen",
+    "View purchase prices in stock"
+  ],
+  "stock.count": [
+    "Inventur erfassen",
+    "Record stock count"
+  ],
+  "stock.count.read": [
+    "Inventuren ansehen",
+    "View stock counts"
+  ],
+  "stock.count.value.read": [
+    "Inventurwerte ansehen",
+    "View stock count values"
+  ],
+  "stock.history.read": [
+    "Lagerbewegungen ansehen",
+    "View stock history"
+  ],
+  "stock.item.create": [
+    "Artikel anlegen",
+    "Create item"
+  ],
+  "stock.item.update": [
+    "Artikel ändern",
+    "Edit item"
+  ],
+  "stock.location.manage": [
+    "Lagerorte verwalten",
+    "Manage storage locations"
+  ],
+  "stock.location.read": [
+    "Lagerorte ansehen",
+    "View storage locations"
+  ],
+  "stock.move": [
+    "Bestand umlagern",
+    "Move stock"
+  ],
+  "stock.read": [
+    "Lagerbestand ansehen",
+    "View stock"
+  ],
+  "stock.receive": [
+    "Wareneingang buchen",
+    "Receive stock"
+  ],
+  "stock.transfer.approve": [
+    "Umlagerung freigeben",
+    "Approve stock transfer"
+  ],
+  "stock.transfer.cancel": [
+    "Umlagerung stornieren",
+    "Cancel stock transfer"
+  ],
+  "stock.transfer.create": [
+    "Umlagerung anlegen",
+    "Create stock transfer"
+  ],
+  "stock.transfer.read": [
+    "Umlagerungen ansehen",
+    "View stock transfers"
+  ],
+  "stock.transfer.receive": [
+    "Umlagerung einlagern",
+    "Receive stock transfer"
+  ],
+  "stock.transfer.reject": [
+    "Umlagerung ablehnen",
+    "Reject stock transfer"
+  ],
+  "stock.transfer.return": [
+    "Umlagerung zurückgeben",
+    "Return stock transfer"
+  ],
+  "stock.transfer.ship": [
+    "Umlagerung versenden",
+    "Ship stock transfer"
+  ],
+  "stock.valuation.read": [
+    "Lagerwert ansehen",
+    "View stock value"
+  ],
+  "task.create": [
+    "Aufgabe anlegen",
+    "Create task"
+  ],
+  "task.read": [
+    "Aufgaben ansehen",
+    "View tasks"
+  ],
+  "task.update": [
+    "Aufgabe bearbeiten",
+    "Work on tasks"
+  ],
+  "tenant.locale.read": [
+    "Sprache ansehen",
+    "View locale"
+  ],
+  "tenant.locale.update": [
+    "Sprache ändern",
+    "Edit locale"
+  ],
+  "tyre.measurement.create": [
+    "Reifenmessung erfassen",
+    "Record tyre measurement"
+  ],
+  "tyre.measurement.read": [
+    "Reifenmessungen ansehen",
+    "View tyre measurements"
+  ],
+  "tyre.set.check_in": [
+    "Reifensatz einlagern",
+    "Check in tyre set"
+  ],
+  "tyre.set.check_out": [
+    "Reifensatz ausgeben",
+    "Check out tyre set"
+  ],
+  "tyre.set.create": [
+    "Reifensatz anlegen",
+    "Create tyre set"
+  ],
+  "tyre.set.delete": [
+    "Reifensatz löschen",
+    "Delete tyre set"
+  ],
+  "tyre.set.detail.read": [
+    "Reifensatz ansehen",
+    "View tyre set"
+  ],
+  "tyre.set.dispose": [
+    "Reifensatz entsorgen",
+    "Dispose tyre set"
+  ],
+  "tyre.set.export": [
+    "Reifensätze exportieren",
+    "Export tyre sets"
+  ],
+  "tyre.set.inspect": [
+    "Reifensatz prüfen",
+    "Inspect tyre set"
+  ],
+  "tyre.set.move": [
+    "Reifensatz umlagern",
+    "Move tyre set"
+  ],
+  "tyre.set.read": [
+    "Reifensätze ansehen",
+    "View tyre sets"
+  ],
+  "tyre.set.update": [
+    "Reifensatz ändern",
+    "Edit tyre set"
+  ],
+  "tyre.settings.read": [
+    "Reifeneinstellungen ansehen",
+    "View tyre settings"
+  ],
+  "tyre.settings.update": [
+    "Reifeneinstellungen ändern",
+    "Edit tyre settings"
+  ],
+  "vehicle_notice.create": [
+    "Fahrzeughinweis anlegen",
+    "Create vehicle notice"
+  ],
+  "vehicle_order.cancel": [
+    "Fahrzeugbestellung stornieren",
+    "Cancel vehicle order"
+  ],
+  "vehicle_order.create": [
+    "Fahrzeugbestellung anlegen",
+    "Create vehicle order"
+  ],
+  "vehicle_order.read": [
+    "Fahrzeugbestellungen ansehen",
+    "View vehicle orders"
+  ],
+  "vehicle_order.update": [
+    "Fahrzeugbestellung ändern",
+    "Edit vehicle order"
+  ],
+  "vehicle_purchase.cancel": [
+    "Fahrzeugankauf stornieren",
+    "Cancel vehicle purchase"
+  ],
+  "vehicle_purchase.create": [
+    "Fahrzeugankauf anlegen",
+    "Create vehicle purchase"
+  ],
+  "vehicle_purchase.delete": [
+    "Fahrzeugankauf löschen",
+    "Delete vehicle purchase"
+  ],
+  "vehicle_purchase.payable.read": [
+    "Fahrzeug-Verbindlichkeiten ansehen",
+    "View vehicle purchase payables"
+  ],
+  "vehicle_purchase.read": [
+    "Fahrzeugankäufe ansehen",
+    "View vehicle purchases"
+  ],
+  "vehicle_purchase.receive": [
+    "Fahrzeugankauf übernehmen",
+    "Receive vehicle purchase"
+  ],
+  "vehicle_purchase.reverse": [
+    "Eingebuchten Ankauf stornieren",
+    "Reverse received vehicle purchase"
+  ],
+  "vehicle_purchase.update": [
+    "Fahrzeugankauf ändern",
+    "Edit vehicle purchase"
+  ],
+  "vehicle_sale.cancel": [
+    "Fahrzeugverkauf stornieren",
+    "Cancel vehicle sale"
+  ],
+  "vehicle_sale.contract.generate": [
+    "Kaufvertrag-PDF erzeugen",
+    "Generate sales contract PDF"
+  ],
+  "vehicle_sale.create": [
+    "Fahrzeugverkauf anlegen",
+    "Create vehicle sale"
+  ],
+  "vehicle_sale.finalize": [
+    "Fahrzeugverkauf abschließen",
+    "Complete vehicle sale"
+  ],
+  "vehicle_sale.gewaehrleistung.correct": [
+    "Gewährleistung korrigieren",
+    "Correct warranty terms"
+  ],
+  "vehicle_sale.read": [
+    "Fahrzeugverkäufe ansehen",
+    "View vehicle sales"
+  ],
+  "vehicle_sale.reverse": [
+    "Fahrzeugverkauf rückabwickeln",
+    "Reverse vehicle sale"
+  ],
+  "vehicle_sale.trade_in.remove": [
+    "Inzahlungnahme entfernen",
+    "Remove trade-in"
+  ],
+  "vehicle_sale.trade_in.update": [
+    "Inzahlungnahme ändern",
+    "Edit trade-in"
+  ],
+  "vehicle_sale.update": [
+    "Fahrzeugverkauf ändern",
+    "Edit vehicle sale"
+  ],
+  "vehicle_stock.cost.create": [
+    "Fremdkosten auf Fahrzeug buchen",
+    "Book external cost on vehicle"
+  ],
+  "vehicle_stock.cost.read": [
+    "Einkaufspreis und Marge ansehen",
+    "View purchase cost and margin"
+  ],
+  "vehicle_stock.cost.reverse": [
+    "Fremdkosten am Fahrzeug stornieren",
+    "Cancel external vehicle cost"
+  ],
+  "vehicle_stock.equipment_option.read": [
+    "Ausstattungsoptionen ansehen",
+    "View equipment options"
+  ],
+  "vehicle_stock.equipment_option.update": [
+    "Ausstattungsoption ändern",
+    "Edit equipment option"
+  ],
+  "vehicle_stock.equipment.read": [
+    "Ausstattung ansehen",
+    "View equipment"
+  ],
+  "vehicle_stock.equipment.update": [
+    "Ausstattung ändern",
+    "Edit equipment"
+  ],
+  "vehicle_stock.gewaehrleistung.read": [
+    "Gewährleistungsfristen ansehen",
+    "View warranty due"
+  ],
+  "vehicle_stock.listing.channel.update": [
+    "Inseratskanal ändern",
+    "Edit listing channel"
+  ],
+  "vehicle_stock.listing.create": [
+    "Inserat anlegen",
+    "Create listing"
+  ],
+  "vehicle_stock.listing.export": [
+    "Inserat exportieren",
+    "Export listing"
+  ],
+  "vehicle_stock.listing.push": [
+    "Inserat übertragen",
+    "Push listing"
+  ],
+  "vehicle_stock.listing.read": [
+    "Inserat ansehen",
+    "View listing"
+  ],
+  "vehicle_stock.listing.update": [
+    "Inserat ändern",
+    "Edit listing"
+  ],
+  "vehicle_stock.move_site": [
+    "Fahrzeug an Standort verlegen",
+    "Move vehicle to site"
+  ],
+  "vehicle_stock.photo.cover": [
+    "Titelfoto festlegen",
+    "Set cover photo"
+  ],
+  "vehicle_stock.photo.delete": [
+    "Foto löschen",
+    "Delete photo"
+  ],
+  "vehicle_stock.photo.read": [
+    "Fotos ansehen",
+    "View photos"
+  ],
+  "vehicle_stock.photo.reorder": [
+    "Fotos sortieren",
+    "Reorder photos"
+  ],
+  "vehicle_stock.photo.upload": [
+    "Foto hochladen",
+    "Upload photo"
+  ],
+  "vehicle_stock.read": [
+    "Fahrzeugbestand ansehen",
+    "View vehicle stock"
+  ],
+  "vehicle_stock.report.margin": [
+    "Fahrzeugmarge ansehen",
+    "View vehicle margin report"
+  ],
+  "vehicle_stock.report.read": [
+    "Standzeitbericht ansehen",
+    "View stock age report"
+  ],
+  "vehicle_stock.update": [
+    "Fahrzeugbestand ändern",
+    "Edit vehicle stock"
+  ],
+  "vehicle.campaign.create": [
+    "Rückrufe und Kampagnen anlegen",
+    "Create recalls and campaigns"
+  ],
+  "vehicle.create": [
+    "Fahrzeug anlegen",
+    "Create vehicle"
+  ],
+  "vehicle.decommission": [
+    "Fahrzeug stilllegen und reaktivieren",
+    "Decommission and reactivate vehicle"
+  ],
+  "vehicle.delete": [
+    "Fahrzeug löschen",
+    "Delete vehicle"
+  ],
+  "vehicle.identity.resolve": [
+    "Fahrzeugidentität klären",
+    "Resolve vehicle identity"
+  ],
+  "vehicle.inspection_record.create": [
+    "Prüfprotokoll anlegen",
+    "Create inspection record"
+  ],
+  "vehicle.inspection_record.delete": [
+    "Prüfprotokoll löschen",
+    "Delete inspection record"
+  ],
+  "vehicle.inspection_record.read": [
+    "Prüfprotokolle ansehen",
+    "View inspection records"
+  ],
+  "vehicle.inspection_record.update": [
+    "Prüfprotokoll ändern",
+    "Edit inspection record"
+  ],
+  "vehicle.notice.manage": [
+    "Fahrzeughinweise verwalten",
+    "Manage vehicle notices"
+  ],
+  "vehicle.notice.plan": [
+    "Offene Aktionen planen",
+    "Plan open campaigns"
+  ],
+  "vehicle.notice.read": [
+    "Fahrzeughinweise ansehen",
+    "View vehicle notices"
+  ],
+  "vehicle.nova.calculate": [
+    "NoVA berechnen",
+    "Calculate NoVA"
+  ],
+  "vehicle.party.manage": [
+    "Fahrzeugbeteiligte verwalten",
+    "Manage vehicle parties"
+  ],
+  "vehicle.party.read": [
+    "Fahrzeugbeteiligte ansehen",
+    "View vehicle parties"
+  ],
+  "vehicle.pickerl.export": [
+    "Pickerl-Fälligkeiten exportieren",
+    "Export pickerl due list"
+  ],
+  "vehicle.pickerl.read": [
+    "Pickerl-Fälligkeiten ansehen",
+    "View pickerl due"
+  ],
+  "vehicle.read": [
+    "Fahrzeuge ansehen",
+    "View vehicles"
+  ],
+  "vehicle.update": [
+    "Fahrzeug ändern",
+    "Edit vehicle"
+  ],
+  "vehicle.valuation.create": [
+    "Bewertung anlegen",
+    "Create valuation"
+  ],
+  "vehicle.valuation.read": [
+    "Bewertungen ansehen",
+    "View valuations"
+  ],
+  "vendor.bank.manage": [
+    "Lieferanten-Bankdaten verwalten",
+    "Manage vendor bank details"
+  ],
+  "vendor.create": [
+    "Lieferant anlegen",
+    "Create vendor"
+  ],
+  "vendor.delete": [
+    "Lieferant löschen",
+    "Delete vendor"
+  ],
+  "vendor.read": [
+    "Lieferanten ansehen",
+    "View vendors"
+  ],
+  "vendor.unbilled_receipts.read": [
+    "Nicht verrechnete Wareneingänge ansehen",
+    "View unbilled receipts"
+  ],
+  "vendor.update": [
+    "Lieferant ändern",
+    "Edit vendor"
+  ],
+  "views.shared.manage": [
+    "Geteilte Ansichten verwalten",
+    "Manage shared views"
+  ],
+  "voice_translation.settings.read": [
+    "Sprachübersetzung ansehen",
+    "View voice translation settings"
+  ],
+  "voice_translation.settings.update": [
+    "Sprachübersetzung ändern",
+    "Edit voice translation settings"
+  ],
+  "voice_translation.transcribe": [
+    "Sprache transkribieren",
+    "Transcribe voice"
+  ],
+  "warranty_claim.create": [
+    "Garantiefall anlegen",
+    "Create warranty claim"
+  ],
+  "warranty_claim.read": [
+    "Garantiefälle ansehen",
+    "View warranty claims"
+  ],
+  "warranty_claim.update": [
+    "Garantiefall ändern",
+    "Edit warranty claim"
+  ],
+  "workshop.board.assign": [
+    "Werkstattplan zuweisen",
+    "Assign on workshop board"
+  ],
+  "workshop.board.read": [
+    "Werkstattplan ansehen",
+    "View workshop board"
+  ],
+  "workshop.capacity.read": [
+    "Werkstattkapazität ansehen",
+    "View workshop capacity"
+  ],
+  "workshop.check_in.complete": [
+    "Fahrzeugannahme abschließen",
+    "Complete check-in"
+  ],
+  "workshop.check_in.create": [
+    "Fahrzeugannahme anlegen",
+    "Create check-in"
+  ],
+  "workshop.check_in.edit": [
+    "Fahrzeugannahme bearbeiten",
+    "Edit check-in"
+  ],
+  "workshop.check_in.media.upload": [
+    "Annahme-Medien hochladen",
+    "Upload check-in media"
+  ],
+  "workshop.check_in.read": [
+    "Fahrzeugannahme ansehen",
+    "View check-in"
+  ],
+  "workshop.command.interpret": [
+    "Sprachbefehl auswerten",
+    "Interpret workshop command"
+  ],
+  "workshop.command.propose": [
+    "Sprachbefehl vorschlagen",
+    "Propose workshop command"
+  ],
+  "workshop.communication.read": [
+    "Kundenkommunikation ansehen",
+    "View order communications"
+  ],
+  "workshop.estimate.create": [
+    "Kostenvoranschlag anlegen",
+    "Create estimate"
+  ],
+  "workshop.estimate.decide": [
+    "Kostenvoranschlag entscheiden",
+    "Record estimate decision"
+  ],
+  "workshop.estimate.pdf.generate": [
+    "Kostenvoranschlag-PDF erzeugen",
+    "Generate estimate PDF"
+  ],
+  "workshop.estimate.read": [
+    "Kostenvoranschläge ansehen",
+    "View estimates"
+  ],
+  "workshop.estimate.revise": [
+    "Kostenvoranschlag überarbeiten",
+    "Revise estimate"
+  ],
+  "workshop.estimate.send": [
+    "Kostenvoranschlag senden",
+    "Send estimate"
+  ],
+  "workshop.estimate.signature.request": [
+    "Kostenvoranschlag per autosign unterschreiben lassen",
+    "Request an estimate signature with autosign"
+  ],
+  "workshop.finding.propose": [
+    "Befund vorschlagen",
+    "Propose finding"
+  ],
+  "workshop.finding.read": [
+    "Befunde ansehen",
+    "View findings"
+  ],
+  "workshop.holiday.manage": [
+    "Feiertage verwalten",
+    "Manage holidays"
+  ],
+  "workshop.holiday.read": [
+    "Feiertage ansehen",
+    "View holidays"
+  ],
+  "workshop.kpi_person_report.manage": [
+    "Auswertung je Person ein- und ausschalten",
+    "Turn per-person KPI evaluation on or off"
+  ],
+  "workshop.kpi_target.manage": [
+    "Werkstatt-Zielwerte pflegen",
+    "Manage workshop KPI targets"
+  ],
+  "workshop.labor_entry.correct": [
+    "Auftragszeit korrigieren",
+    "Correct clocked task time"
+  ],
+  "workshop.order.create": [
+    "Werkstattauftrag anlegen",
+    "Create workshop order"
+  ],
+  "workshop.order.invoice": [
+    "Rechnung aus Werkstattauftrag anlegen",
+    "Create invoice from workshop order"
+  ],
+  "workshop.order.notes.undo": [
+    "Interne Notizen rückgängig machen",
+    "Undo internal notes edit"
+  ],
+  "workshop.order.pdf.generate": [
+    "Auftrags-PDF erzeugen",
+    "Generate order PDF"
+  ],
+  "workshop.order.read": [
+    "Werkstattaufträge ansehen",
+    "View workshop orders"
+  ],
+  "workshop.order.register": [
+    "Fahrzeug in Werkstatt anmelden",
+    "Register vehicle at workshop"
+  ],
+  "workshop.order.update": [
+    "Werkstattauftrag ändern",
+    "Edit workshop order"
+  ],
+  "workshop.overrun.notify": [
+    "Überschreitung melden",
+    "Notify cost overrun"
+  ],
+  "workshop.parts.pick": [
+    "Teile entnehmen",
+    "Pick parts"
+  ],
+  "workshop.planner.read": [
+    "Werkstattplaner ansehen",
+    "View workshop planner"
+  ],
+  "workshop.ready_email.resend": [
+    "Fertigmeldung erneut senden",
+    "Resend ready email"
+  ],
+  "workshop.settings.read": [
+    "Werkstatteinstellungen ansehen",
+    "View workshop settings"
+  ],
+  "workshop.settings.update": [
+    "Werkstatteinstellungen ändern",
+    "Edit workshop settings"
+  ],
+  "workshop.task.checklist.read": [
+    "Aufgaben-Checkliste ansehen",
+    "View task checklist"
+  ],
+  "workshop.task.checklist.update": [
+    "Aufgaben-Checkliste ändern",
+    "Edit task checklist"
+  ],
+  "workshop.task.create": [
+    "Aufgabe anlegen",
+    "Create task"
+  ],
+  "workshop.task.delete": [
+    "Aufgabe löschen",
+    "Delete task"
+  ],
+  "workshop.task.lines.edit": [
+    "Aufgabenpositionen bearbeiten",
+    "Edit task lines"
+  ],
+  "workshop.task.update": [
+    "Aufgabe ändern",
+    "Edit task"
+  ],
+  "workshop.waiting_tasks.resume": [
+    "Wartende Aufgaben fortsetzen",
+    "Resume waiting tasks"
+  ]
+}

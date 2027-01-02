@@ -32,7 +32,7 @@ export function formatIssueMessage(
   mapping?: Record<string, string>,
 ): string {
   const message = getErrorMessage({ data: issue })
-  // The quantity text names its column itself, and opening stock has no wizard field labels.
+  // The quantity text names its column itself.
   if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
   if (LEGACY_AMOUNT_CODES.has(issue.code ?? '')) {
     return `${message} (${translateEnum('importAmountField', issue.field)})`

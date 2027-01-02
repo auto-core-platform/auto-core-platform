@@ -21,7 +21,7 @@ import {
 
 export const STOCK_OPENING_ISSUE_CODES = {
   UNKNOWN_PART: 'IMPORT_UNKNOWN_PART',
-  UNKNOWN_SITE: 'IMPORT_UNKNOWN_SITE',
+  UNKNOWN_SITE: 'IMPORT_PART_SITE_UNKNOWN_SITE',
   NEGATIVE_QUANTITY: 'IMPORT_NEGATIVE_QUANTITY',
   DUPLICATE_TUPLE: 'IMPORT_DUPLICATE_STOCK_OPENING_KEY',
   BIN_CREATED: 'IMPORT_BIN_WILL_BE_CREATED',
@@ -41,6 +41,14 @@ export const MAX_STOCK_MILLIS = 9_999_999_999n;
 
 const QTY_PATTERN = /^(\d{1,7})(?:\.(\d{1,3}))?$/;
 const COST_PATTERN = /^(\d{1,8})(?:\.(\d{1,2}))?$/;
+
+const GERMAN_DECIMAL = /^(\d{1,3}(?:\.\d{3})+|\d+),(\d+)$/;
+
+/** "1.234,50" from a German spreadsheet becomes "1234.50"; anything else stays. */
+function dotDecimal(raw: string): string {
+  const match = GERMAN_DECIMAL.exec(raw);
+  return match ? `${match[1].replaceAll('.', '')}.${match[2]}` : raw;
+}
 
 const STOCK_LOCATION_TYPES: ReadonlySet<LocationType> = new Set([
   LocationType.bin,
@@ -126,8 +134,8 @@ function parseQuantity(raw: string, issues: ImportRowIssue[]): bigint | null {
     });
     return null;
   }
-  const match = QTY_PATTERN.exec(raw);
-  if (!match) {
+  const value = dotDecimal(raw);
+  if (!QTY_PATTERN.test(value)) {
     issues.push(
       invalidIssue(
         'quantity',
@@ -136,7 +144,7 @@ function parseQuantity(raw: string, issues: ImportRowIssue[]): bigint | null {
     );
     return null;
   }
-  return parseMillis(raw);
+  return parseMillis(value);
 }
 
 function parseUnitCost(raw: string, issues: ImportRowIssue[]): bigint | null {
@@ -144,7 +152,7 @@ function parseUnitCost(raw: string, issues: ImportRowIssue[]): bigint | null {
     issues.push(requiredIssue('unit_cost'));
     return null;
   }
-  const match = COST_PATTERN.exec(raw);
+  const match = COST_PATTERN.exec(dotDecimal(raw));
   if (!match) {
     issues.push(
       invalidIssue(
@@ -541,8 +549,7 @@ export function planStockOpeningRow(
     return errorRow(rowNo, cell(record, mapping, 'external_id') || null, [
       {
         code: STOCK_OPENING_ISSUE_CODES.CUTOVER_DATE_REQUIRED,
-        message:
-          'The manifest cutover_date is required for an opening stock import',
+        message: 'cutover_date is required for an opening stock import',
       },
     ]);
   }

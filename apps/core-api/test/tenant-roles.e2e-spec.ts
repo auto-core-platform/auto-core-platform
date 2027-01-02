@@ -33,6 +33,7 @@ describe('tenant roles (AUT-870 e2e)', () => {
   let siteId: string;
   let adminRoleId: string;
   let salesRoleId: string;
+  let accountingRoleId: string;
   let techRoleId: string;
   let claimsEvents: jest.SpyInstance;
 
@@ -127,6 +128,7 @@ describe('tenant roles (AUT-870 e2e)', () => {
     );
     adminRoleId = roles.get('ADMIN')!;
     salesRoleId = roles.get('SALES')!;
+    accountingRoleId = roles.get('ACCOUNTING')!;
     techRoleId = roles.get('TECH')!;
     // No Firebase in tests: claim sync and token revocation of the member writers.
     const members: { getFirebaseAuth: () => unknown } = app.get<{
@@ -406,6 +408,107 @@ describe('tenant roles (AUT-870 e2e)', () => {
       { roleId: role.id, siteId: randomUUID() },
     ]);
     expect(unknown.status).toBe(404);
+  });
+
+  it("names who holds a role and previews a member's rights without writing (AUT-871)", async () => {
+    const holder = await member('SALES');
+    const role = await createRole(['stock.read', 'purchase.order.receive']);
+    expect((await assign(holder, [{ roleId: role.id }])).status).toBe(200);
+
+    const holders = await as(
+      admin,
+      api().get(`/api/tenant-roles/${role.id}/members`),
+    ).expect(200);
+    expect(holders.body.data).toEqual([
+      expect.objectContaining({ memberId: holder.id, isActive: true }),
+    ]);
+
+    const listed = await as(
+      admin,
+      api().get('/api/tenant-members?limit=100'),
+    ).expect(200);
+    expect(
+      listed.body.data.find((row: { id: string }) => row.id === holder.id)
+        .assignedRoles,
+    ).toEqual([{ name: role.name, systemKey: null }]);
+
+    const before = await memberRow(holder);
+    const preview = (assignments: object[], bearer = admin) =>
+      as(
+        bearer,
+        api().post(`/api/tenant-members/${holder.id}/roles/preview`),
+      ).send({ assignments });
+    const result = await preview([
+      { roleId: salesRoleId },
+      { roleId: role.id, siteId },
+    ]).expect(200);
+    expect(result.body.before).toEqual({
+      permissionIds: ['purchase.order.receive', 'stock.read'],
+      sites: [],
+    });
+    expect(result.body.after.permissionIds).toContain('invoice.issue');
+    // The site-bound role adds only what is not held everywhere and works on a site's documents.
+    expect(result.body.after.sites).toEqual([
+      { siteId, permissionIds: expect.any(Array) },
+    ]);
+    expect((await memberRow(holder)).authorization_version).toBe(
+      before.authorization_version,
+    );
+    await preview([{ roleId: randomUUID() }]).expect(404);
+
+    // Role matrix and tenant limits: only a role manager, only inside the own tenant.
+    for (const person of [await member('SALES'), await member('TECH')]) {
+      await as(
+        person.bearer,
+        api().get(`/api/tenant-roles/${role.id}/members`),
+      ).expect(403);
+      await preview([], person.bearer).expect(403);
+    }
+    const other = await createE2eTenant(app, basePrisma, 'aut871-other');
+    const otherAdmin = (await member('ADMIN', other.tenantId)).bearer;
+    await as(
+      otherAdmin,
+      api().get(`/api/tenant-roles/${role.id}/members`),
+    ).expect(404);
+    await preview([], otherAdmin).expect(404);
+  });
+
+  it('replaces custom roles with the role already shown, and keeps a grant of a site role (AUT-871)', async () => {
+    const holder = await member('SALES');
+    const role = await createRole(['stock.read']);
+    expect((await assign(holder, [{ roleId: role.id }])).status).toBe(200);
+    const patch = (body: object, bearer = admin) =>
+      as(bearer, api().patch(`/api/tenant-members/${holder.id}`)).send(body);
+    const assigned = async () =>
+      (
+        await as(
+          admin,
+          api().get(`/api/tenant-members/${holder.id}/roles`),
+        ).expect(200)
+      ).body.assignments.map((a: { systemKey: string | null }) => a.systemKey);
+
+    // The custom-only member is stored as TECH: without the flag that is no change.
+    await patch({ role: 'TECH' }).expect(200);
+    expect(await assigned()).toEqual([null]);
+    await patch({ role: 'TECH', replaceRoles: true }).expect(200);
+    expect(await assigned()).toEqual(['TECH']);
+
+    expect(
+      (
+        await assign(holder, [
+          { roleId: accountingRoleId },
+          { roleId: salesRoleId, siteId },
+        ])
+      ).status,
+    ).toBe(200);
+    await patch({ canCollectPayment: true }).expect(200);
+    expect((await memberRow(holder)).can_collect_payment).toBe(true);
+
+    // Nobody drops their own further roles this way.
+    const self = await member('ADMIN');
+    await as(self.bearer, api().patch(`/api/tenant-members/${self.id}`))
+      .send({ role: 'ADMIN', replaceRoles: true })
+      .expect(403);
   });
 
   it('protects system roles and keeps other tenants out', async () => {

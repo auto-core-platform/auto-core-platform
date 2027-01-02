@@ -2146,7 +2146,9 @@
       "roleChange": {
         "title": "Rolle ändern?",
         "body": "{{name}} wechselt von {{from}} zu {{to}}. Sitzungen werden beendet, die Person meldet sich neu an.",
-        "confirm": "Rolle ändern"
+        "confirm": "Rolle ändern",
+        "choose": "Rolle wählen",
+        "replaceBody": "{{name}}: {{from}} wird durch {{to}} ersetzt. Alle anderen Rollen entfallen."
       },
       "deactivateDialog": {
         "title": "{{name}} deaktivieren?",
@@ -2210,6 +2212,95 @@
       "empty": "Keine Standorte vorhanden",
       "loadFailed": "Standorte konnten nicht geladen werden",
       "loading": "Standorte werden geladen …"
+    },
+    "roles": {
+      "tab": "Rollen",
+      "membersTab": "Mitglieder",
+      "none": "Keine Rolle",
+      "create": "Neue Rolle",
+      "search": "Rollen suchen",
+      "empty": "Keine Rollen gefunden.",
+      "protected": "System",
+      "memberCount_one": "{{count}} Mitglied",
+      "memberCount_other": "{{count}} Mitglieder",
+      "loading": "Wird geladen …",
+      "loadFailed": "Rollen konnten nicht geladen werden.",
+      "conflict": "Inzwischen geändert.",
+      "reload": "Neu laden",
+      "sort": {
+        "label": "Sortierung",
+        "name": "Name",
+        "members": "Mitglieder"
+      },
+      "areas": {
+        "workshop": "Werkstatt",
+        "warehouse": "Lager & Teile",
+        "purchasing": "Einkauf",
+        "sales": "Verkauf & Kunden",
+        "vehicles": "Fahrzeuge",
+        "billing": "Rechnungen & Zahlungen",
+        "finance": "Buchhaltung & Berichte",
+        "staff": "Personal",
+        "administration": "Verwaltung",
+        "general": "Allgemein & Agenten"
+      },
+      "editor": {
+        "newTitle": "Neue Rolle",
+        "editTitle": "Rolle bearbeiten",
+        "viewTitle": "Systemrolle",
+        "name": "Name",
+        "permissions": "Rechte",
+        "permissionsInfo": "Sie können nur Rechte vergeben, die Sie selbst haben.",
+        "permissionsInfoAria": "Hinweis zu Rechten",
+        "permissionSearch": "Rechte suchen",
+        "noPermissionMatch": "Kein passendes Recht."
+      },
+      "blocked": {
+        "name": "Name fehlt",
+        "conflict": "Zuerst neu laden",
+        "notHeld": "Enthält Rechte, die Sie nicht haben",
+        "unchanged": "Keine Änderungen",
+        "assigned_one": "Noch {{count}} Mitglied zugewiesen",
+        "assigned_other": "Noch {{count}} Mitgliedern zugewiesen",
+        "roleNotHeld": "Eine Rolle hat Rechte, die Sie nicht haben",
+        "needsSystemRole": "Standortrolle braucht eine Systemrolle überall"
+      },
+      "confirm": {
+        "title_one": "Änderung für {{count}} Mitglied",
+        "title_other": "Änderung für {{count}} Mitglieder",
+        "members": "Betroffene Mitglieder",
+        "added": "Neue Rechte",
+        "removed": "Entzogene Rechte",
+        "apply": "Anwenden"
+      },
+      "archive": {
+        "button": "Archivieren",
+        "title": "Rolle „{{name}}“ archivieren?",
+        "confirm": "Archivieren"
+      },
+      "toast": {
+        "saved": "Rolle gespeichert.",
+        "saveFailed": "Rolle konnte nicht gespeichert werden.",
+        "archived": "Rolle archiviert.",
+        "archiveFailed": "Rolle konnte nicht archiviert werden.",
+        "gone": "Die Rolle wurde inzwischen archiviert.",
+        "assigned": "Rollen gespeichert.",
+        "assignFailed": "Rollen konnten nicht gespeichert werden."
+      },
+      "member": {
+        "info": "Rechte aus allen Rollen werden addiert. Eine Rolle für einen Standort wirkt nur dort und nur, wenn das Mitglied dort arbeitet.",
+        "infoAria": "Hinweis zu Rollen",
+        "save": "Rollen speichern",
+        "allSites": "Alle Standorte",
+        "sitesOf": "Standorte für {{role}}",
+        "inactiveSite": "Inaktiver Standort",
+        "rights": "Rechte: {{before}} → {{after}}",
+        "showAll": "Alle anzeigen",
+        "showChanges": "Nur Änderungen",
+        "atSite": "Zusätzlich: {{site}}",
+        "previewFailed": "Rechte konnten nicht geladen werden.",
+        "replace": "Rolle ersetzen"
+      }
     }
   },
   "legalEntities": {
@@ -3003,7 +3094,8 @@
         "PART_SITE_MONTHLY_QUANTITY": "Zuerst den Anfangsbestand importieren. Eine Zeile je Teil, Standort und Monat, z. B. 11/2026, höchstens 36 Monate. Rücknahmen abziehen; Minus ist erlaubt. Monate, die in der Datei fehlen, bleiben; „löschen“ entfernt einen Monat.",
         "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ).",
         "VEHICLE_STOCK_OPENING": "Art: USED, NEW, DEMO. Steuer: PRIVATE_SELLER, VAT_SHOWN (Bruttopreis), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Preis 0 = noch unbekannt.",
-        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ."
+        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ.",
+        "STOCK_OPENING_BALANCE": "Zuerst die Teile aus demselben Quellsystem importieren. Menge z. B. 2 oder 1,5. Einstandspreis netto, z. B. 12,50."
       },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
@@ -3080,7 +3172,11 @@
         "rrpNet": "UVP ist netto",
         "fileBrand": "Marke der Datei",
         "fileBrandNone": "Keine Angabe",
-        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen"
+        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen",
+        "cutoverDate": "Stichtag",
+        "cutoverDateHintLabel": "Zum Stichtag",
+        "cutoverDateHint": "Der Anfangsbestand zählt ab diesem Tag.",
+        "cutoverDateReason": "Stichtag eingeben"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
@@ -3143,7 +3239,9 @@
         "error": "Fehler: {{value}}",
         "partPrices": "Teilepreise ändern: {{value}}",
         "offerOnly": "Nur Lieferantenangebot: {{value}}",
-        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}"
+        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}",
+        "stockValue": "Bestandswert: {{value}}",
+        "cutoverDate": "Stichtag: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",

@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateTenantRoleDto,
   ListTenantRolesQueryDto,
+  TenantRoleMembersResponseDto,
   TenantRoleResponseDto,
   UpdateTenantRoleDto,
 } from './dto/tenant-role.dto.js';
@@ -66,6 +67,40 @@ export class TenantRoleService {
     return {
       data: roles.map((role) => toRoleResponse(role, counts.get(role.id) ?? 0)),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  /** Who an edit of the role affects, named before it is saved (ADR-0034 §6). */
+  async findMembers(id: string): Promise<TenantRoleMembersResponseDto> {
+    const actor = this.actor();
+    await requireRoleManager(this.prisma, actor, 'role.manage');
+    const role = await this.prisma.tenantRole.findFirst({
+      where: { id, tenant_id: actor.tenantId },
+      select: { id: true },
+    });
+    if (!role) throw roleNotFound();
+    const members = await this.prisma.tenantMember.findMany({
+      where: {
+        tenant_id: actor.tenantId,
+        roleAssignments: { some: { role_id: id } },
+      },
+      orderBy: withIdTieBreak<Prisma.TenantMemberOrderByWithRelationInput>([
+        { user: { email: 'asc' } },
+      ]),
+      select: {
+        id: true,
+        is_active: true,
+        user: { select: { email: true, firstName: true, lastName: true } },
+      },
+    });
+    return {
+      data: members.map((member) => ({
+        memberId: member.id,
+        email: member.user.email,
+        firstName: member.user.firstName,
+        lastName: member.user.lastName,
+        isActive: member.is_active,
+      })),
     };
   }
 

@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 
 import { isOwnAccount } from '@/access/team-member-access'
 import { useAuth } from '@/auth/AuthProvider'
-import { formatTenantMemberRole } from '@/lib/i18n'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 type RemoveMembershipDialogProps = {
+  /** `role` is the label to show. */
   member: { userId: string; email: string; name: string; role: string } | null
   siteName: string | undefined
   onClose: () => void
@@ -37,7 +37,7 @@ export function RemoveMembershipDialog({ member, siteName, onClose, onConfirm }:
           </AlertDialogDescription>
           {member ? (
             <p className="text-sm text-muted-foreground">
-              {t('sites.removeDialog.role', { role: formatTenantMemberRole(member.role) })}
+              {t('sites.removeDialog.role', { role: member.role })}
             </p>
           ) : null}
         </AlertDialogHeader>

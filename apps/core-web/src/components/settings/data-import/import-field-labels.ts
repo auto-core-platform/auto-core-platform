@@ -537,6 +537,15 @@ const PART_SITE_MONTHLY_QUANTITY_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'quantity', required: true, headerAliases: ['abgang', 'issued', 'quantity', 'menge'] },
 ]
 
+const STOCK_OPENING_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id'] },
+  { key: 'part_external_id', required: true, headerAliases: ['part_external_id', 'teile-nr'] },
+  { key: 'site_code', required: true, headerAliases: ['site_code', 'standort'] },
+  { key: 'bin_code', required: true, headerAliases: ['bin_code', 'lagerplatz'] },
+  { key: 'quantity', required: true, headerAliases: ['quantity', 'menge', 'bestand'] },
+  { key: 'unit_cost', required: true, headerAliases: ['unit_cost', 'einstandspreis', 'ek'] },
+]
+
 export const VEHICLE_STOCK_OPENING_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'external_id', required: true, headerAliases: ['external_id'] },
   { key: 'vehicle_external_id', required: true, headerAliases: ['vehicle_external_id'] },
@@ -571,6 +580,7 @@ const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[
   PART_SITE_HISTORY: PART_SITE_HISTORY_IMPORT_FIELDS,
   PART_SITE_MONTHLY_QUANTITY: PART_SITE_MONTHLY_QUANTITY_IMPORT_FIELDS,
   TYRE_SET: TYRE_SET_IMPORT_FIELDS,
+  STOCK_OPENING_BALANCE: STOCK_OPENING_IMPORT_FIELDS,
   LEGACY_OPEN_ITEM: LEGACY_OPEN_ITEM_IMPORT_FIELDS,
   VEHICLE_STOCK_OPENING: VEHICLE_STOCK_OPENING_IMPORT_FIELDS,
   VEHICLE_STOCK_OPENING_COST: VEHICLE_STOCK_OPENING_COST_IMPORT_FIELDS,

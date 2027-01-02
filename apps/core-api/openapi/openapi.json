@@ -47228,6 +47228,36 @@
         ]
       }
     },
+    "/api/tenant-roles/{id}/members": {
+      "get": {
+        "operationId": "TenantRoleController_findMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRoleMembersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-roles"
+        ]
+      }
+    },
     "/api/tenant-roles/{id}": {
       "patch": {
         "operationId": "TenantRoleController_update",
@@ -47366,6 +47396,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MemberRolesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/roles/preview": {
+      "post": {
+        "operationId": "TenantMemberRoleController_previewRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMemberRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRolesPreviewResponseDto"
                 }
               }
             }
@@ -48008,7 +48078,7 @@
                   },
                   "options": {
                     "type": "string",
-                    "description": "JSON import options"
+                    "description": "JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest."
                   }
                 }
               }
@@ -125931,6 +126001,23 @@
           "review_valid_until"
         ]
       },
+      "TenantMemberAssignedRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "systemKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set for the protected system roles."
+          }
+        },
+        "required": [
+          "name",
+          "systemKey"
+        ]
+      },
       "TenantMemberResponseDto": {
         "type": "object",
         "properties": {
@@ -125989,6 +126076,13 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "assignedRoles": {
+            "description": "The assigned roles; sent by the member list only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberAssignedRoleDto"
+            }
           }
         },
         "required": [
@@ -126131,6 +126225,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "assignedRoles": {
+            "description": "The assigned roles; sent by the member list only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMemberAssignedRoleDto"
+            }
+          },
           "inviteLink": {
             "type": "string",
             "nullable": true,
@@ -126180,6 +126281,10 @@
                 "$ref": "#/components/schemas/TenantMemberRole"
               }
             ]
+          },
+          "replaceRoles": {
+            "type": "boolean",
+            "description": "With `role`: drop every other role of the member, also when `role` is the one already shown."
           },
           "isActive": {
             "type": "boolean"
@@ -129352,6 +129457,50 @@
           "permissionIds"
         ]
       },
+      "TenantRoleMemberDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memberId",
+          "email",
+          "firstName",
+          "lastName",
+          "isActive"
+        ]
+      },
+      "TenantRoleMembersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Every member holding the role, at any site.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantRoleMemberDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "UpdateTenantRoleDto": {
         "type": "object",
         "properties": {
@@ -129435,6 +129584,91 @@
           "memberId",
           "authorizationVersion",
           "assignments"
+        ]
+      },
+      "PreviewRoleAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "roleId"
+        ]
+      },
+      "PreviewMemberRolesDto": {
+        "type": "object",
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewRoleAssignmentDto"
+            }
+          }
+        },
+        "required": [
+          "assignments"
+        ]
+      },
+      "SitePermissionsDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "permissionIds": {
+            "description": "What the member may additionally do at this site.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteId",
+          "permissionIds"
+        ]
+      },
+      "MemberPermissionSetDto": {
+        "type": "object",
+        "properties": {
+          "permissionIds": {
+            "description": "Effective permissions at every site.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitePermissionsDto"
+            }
+          }
+        },
+        "required": [
+          "permissionIds",
+          "sites"
+        ]
+      },
+      "MemberRolesPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/MemberPermissionSetDto"
+          },
+          "after": {
+            "$ref": "#/components/schemas/MemberPermissionSetDto"
+          }
+        },
+        "required": [
+          "before",
+          "after"
         ]
       },
       "MemberRoleAssignmentDto": {
@@ -131763,7 +131997,7 @@
               },
               {
                 "entity_type": "STOCK_OPENING_BALANCE",
-                "wizard": false,
+                "wizard": true,
                 "required_fields": [
                   "external_id",
                   "part_external_id",
