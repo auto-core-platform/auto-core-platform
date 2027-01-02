@@ -254,7 +254,7 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
             Promise.resolve({
               nova: true,
               pickerl57a: true,
-              huAu: false,
+              huAu: true,
               kaufvertragAt: true,
               willhabenExport: true,
             }),
