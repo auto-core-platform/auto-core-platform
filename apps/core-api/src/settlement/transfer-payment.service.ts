@@ -52,14 +52,7 @@ import {
   loadTransferInvoice,
   resolveTransferScope,
 } from './transfer-payment.booking.js';
-import {
-  hasLaterMarginRecovery,
-  isCreditedSinceRecovery,
-} from '../finance/write-off/bad-debt.js';
-import {
-  badDebtNewerRecoveryFirst,
-  badDebtRecoveryCredited,
-} from './bad-debt.errors.js';
+import { assertRecoveryReversible } from './bad-debt-recovery-reversal.js';
 import {
   TRANSFER_ERROR_CODES,
   transferConflict,
@@ -339,12 +332,7 @@ export class TransferPaymentService {
       if (updated.count !== 1) {
         throw rule.refuse('The payment was already reversed.');
       }
-      if (await hasLaterMarginRecovery(tx, tenantId, paymentId)) {
-        throw badDebtNewerRecoveryFirst();
-      }
-      if (await isCreditedSinceRecovery(tx, tenantId, paymentId)) {
-        throw badDebtRecoveryCredited();
-      }
+      await assertRecoveryReversible(tx, tenantId, paymentId);
       // AUT-4237: a reversed payment takes back what it had booked on a written-off receivable.
       await reverseWriteOffs(tx, tenantId, [paymentId], reversedOn ?? lockDay);
       const fresh = await loadTransferInvoice(tx, tenantId, siteId, invoiceId);

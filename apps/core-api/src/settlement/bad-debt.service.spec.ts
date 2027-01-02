@@ -430,7 +430,7 @@ describe('BadDebtService.reverse (AUT-4237)', () => {
     const { service, db } = build({ found, existing: row });
     db.payment.findFirst.mockResolvedValue({
       bank_reopen_status: 'FINALIZED',
-    } as never);
+    });
     db.invoiceWriteOff.updateMany.mockImplementation(() => {
       found.write_offs = [];
       return Promise.resolve({ count: 1 });
