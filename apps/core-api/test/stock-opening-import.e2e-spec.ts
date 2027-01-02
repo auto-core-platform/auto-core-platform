@@ -523,7 +523,10 @@ describe('Stock opening import (e2e)', () => {
     });
 
     it.each([
-      [{ cutover_date: '2026-02-30' }, 'IMPORT_INVALID_CUTOVER_DATE'],
+      [
+        { cutover_date: `${CUTOVER.slice(0, 4)}-02-30` },
+        'IMPORT_INVALID_CUTOVER_DATE',
+      ],
       [{ cutover_dat: CUTOVER }, 'IMPORT_UNKNOWN_OPTIONS'],
     ])('refuses %p with 400 %s', async (options, code) => {
       const response = await uploadPlain(options);
