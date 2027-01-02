@@ -46,6 +46,15 @@ export class PlannerSlotsQueryDto {
   bayId?: string;
 
   @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The order the slot is for. A remote order without early start gets no proposal inside its withdrawal period.',
+  })
+  @IsOptional()
+  @IsUUID()
+  orderId?: string;
+
+  @ApiPropertyOptional({
     enum: ['true', 'false'],
     description:
       'Also propose windows over several working days when the duration exceeds the longest working day.',
@@ -143,4 +152,12 @@ export class PlannerSlotsResponseDto {
 
   @ApiProperty({ description: 'More proposals follow after the last one.' })
   hasMore!: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    description:
+      'AUT-4239: set when the search starts here because the withdrawal period of the order still runs.',
+  })
+  earliestStartDate?: string;
 }

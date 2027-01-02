@@ -18,7 +18,9 @@
     "estimateApprovalConfirmed": {
       "subject": "Confirmation of your order: estimate {{estimateNumber}}",
       "thanks": "thank you for your order on estimate {{estimateNumber}} (version {{version}}) for {{totalGross}} gross on {{approvedAt}}.",
-      "confirm": "We hereby confirm your order. {{contactSentence}}"
+      "confirm": "We hereby confirm your order. {{contactSentence}}",
+      "earlyStartRequested": "You asked us to start before the 14 days have ended:",
+      "earlyStartNotRequested": "We will start only after the 14 days have ended."
     },
     "orderReady": {
       "subject": "{{orderNumber}}",
@@ -92,6 +94,11 @@
       "validity": "The estimate is valid until {{validUntil}}. {{contactSentence}}",
       "reminderSubject": "Reminder: estimate {{estimateNumber}} for your signature",
       "reminderIntro": "your signature is still pending for estimate {{estimateNumber}} for your vehicle {{vehicleLabel}}."
+    },
+    "withdrawalReceipt": {
+      "subject": "Receipt of your withdrawal – order {{orderNumber}}",
+      "received": "We received your withdrawal for order {{order}} on {{receivedAt}}.",
+      "next": "We will contact you. If work was already done at your request, a proportionate amount may be due."
     }
   },
   "landingDemo": {

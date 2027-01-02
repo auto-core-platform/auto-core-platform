@@ -160,6 +160,24 @@ export class WorkshopEstimateCustomerQuestionDto {
   asked_at!: string;
 }
 
+/** AUT-4239: a private customer's remote order, with its withdrawal period. */
+export class WorkshopEstimateDistanceContractDto {
+  @ApiProperty({
+    description:
+      'The customer asked to start before the withdrawal period ends. Without it work starts only after it.',
+  })
+  early_start_requested!: boolean;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'First instant after the withdrawal period.',
+  })
+  withdrawal_ends_at!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  withdrawn_at!: string | null;
+}
+
 /** A decision that staff withdrew (AUT-3892). It stays in the history of the version. */
 export class WorkshopEstimateRevokedApprovalDto {
   @ApiProperty()
@@ -270,6 +288,12 @@ export class WorkshopEstimateVersionSummaryDto {
     description: 'Withdrawn decisions, newest first.',
   })
   revoked_approvals!: WorkshopEstimateRevokedApprovalDto[];
+  @ApiPropertyOptional({
+    type: WorkshopEstimateDistanceContractDto,
+    nullable: true,
+    description: 'AUT-4239: set after a remote order with withdrawal right.',
+  })
+  distance_contract?: WorkshopEstimateDistanceContractDto | null;
   /** AUT-3878: only on the sent version waiting for the customer, when the order no longer matches it. */
   @ApiPropertyOptional({ type: WorkshopEstimateSentChangeDto, nullable: true })
   changed_since_send?: WorkshopEstimateSentChangeDto | null;

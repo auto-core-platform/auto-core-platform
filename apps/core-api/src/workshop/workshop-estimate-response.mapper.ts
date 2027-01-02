@@ -8,6 +8,7 @@ import type {
   WorkshopEstimateDraftPreviewDto,
   WorkshopEstimateOverrunWarningDto,
   WorkshopEstimateResponseDto,
+  WorkshopEstimateDistanceContractDto,
   WorkshopEstimateRevokedApprovalDto,
   WorkshopEstimateSnapshotDto,
   WorkshopEstimateVersionDetailDto,
@@ -51,6 +52,14 @@ export function workshopEstimateApprovalSelect(tenantId: string) {
     revoke_reason: true,
     revoked_by_customer: true,
     revoked_by_user: { select: { firstName: true, lastName: true } },
+    distance_contract: {
+      where: { tenant_id: tenantId },
+      select: {
+        early_start_requested: true,
+        withdrawal_ends_at: true,
+        withdrawn_at: true,
+      },
+    },
   } satisfies Prisma.WorkshopEstimateApprovalSelect;
 }
 
@@ -162,6 +171,20 @@ function toRevokedApprovalDtos(
     }));
 }
 
+/** The newest remote order of the version; a withdrawn decision can still be followed by a withdrawal. */
+function toDistanceContractDto(
+  approvals: WorkshopEstimateApprovalRow[],
+): WorkshopEstimateDistanceContractDto | null {
+  const contract = approvals.flatMap((row) => row.distance_contract ?? [])[0];
+  return contract
+    ? {
+        early_start_requested: contract.early_start_requested,
+        withdrawal_ends_at: contract.withdrawal_ends_at.toISOString(),
+        withdrawn_at: toIso(contract.withdrawn_at),
+      }
+    : null;
+}
+
 export function toWorkshopEstimateVersionSummaryDto(
   row: WorkshopEstimateVersionSummaryRow,
 ): WorkshopEstimateVersionSummaryDto {
@@ -188,6 +211,7 @@ export function toWorkshopEstimateVersionSummaryDto(
       row.total_gross,
     ),
     revoked_approvals: toRevokedApprovalDtos(row.approvals),
+    distance_contract: toDistanceContractDto(row.approvals),
     customer_questions: row.customer_questions.map((question) => ({
       id: question.id,
       text: question.text,

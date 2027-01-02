@@ -345,6 +345,7 @@ VALUES
   ('vehicle_sale_lines'),
   ('warranty_claim_lines'),
   ('workshop_check_ins'),
+  ('workshop_distance_contracts'),
   ('workshop_inspection_items'),
   ('credit_note_items'),
   ('e_invoice_dispatches'),
@@ -1395,6 +1396,9 @@ VALUES
   ('workshop_check_ins', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_command_presets', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('workshop_command_sessions', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
+  ('workshop_distance_contracts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_distance_contracts', 'workshop_estimate_approvals', 'tenant_id,approval_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_distance_contracts', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_approval_tokens', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_approval_tokens', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_approvals', 'signature_requests', 'tenant_id,signature_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1755,6 +1759,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."credit_note_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_inspection_items"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_distance_contracts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_check_ins"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

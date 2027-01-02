@@ -99,6 +99,24 @@ export class PublicEstimateDecisionDto {
   @IsOptional()
   @IsIn(DISPLAY_LANGUAGES)
   legal_language?: DisplayLanguage;
+
+  @ApiPropertyOptional({
+    maxLength: 64,
+    description:
+      'AUT-4239: `distance_contract.text_sha256` of the withdrawal information the customer saw. Needed to approve a remote order.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  withdrawal_text_sha256?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4239: the voluntary request to start before the withdrawal period ends. Never required.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  early_start_requested?: boolean;
 }
 
 /** A selection to price before the customer decides; it changes nothing. */

@@ -372,6 +372,24 @@
     "de": "Diese Version wurde durch eine neuere ersetzt. Bestätigen Sie die aktuelle Version.",
     "public": true
   },
+  "ESTIMATE_WITHDRAWAL_NOT_AVAILABLE": {
+    "en": "There is no order to withdraw from for this link.",
+    "de": "Zu diesem Link gibt es keinen Auftrag zum Widerrufen.",
+    "public": true,
+    "note": "Public estimate link without a distance contract (AUT-4239)."
+  },
+  "ESTIMATE_WITHDRAWAL_PERIOD_ENDED": {
+    "en": "The withdrawal period has ended. Please call the workshop.",
+    "de": "Die Frist für den Widerruf ist abgelaufen. Bitte rufen Sie die Werkstatt an.",
+    "public": true,
+    "note": "Public estimate link, withdrawal after the period (AUT-4239)."
+  },
+  "ESTIMATE_WITHDRAWAL_TEXT_CHANGED": {
+    "en": "The information on your right of withdrawal has changed. Please reload the page and confirm again.",
+    "de": "Die Informationen zum Rücktrittsrecht haben sich geändert. Bitte lesen Sie die Seite neu und bestätigen Sie erneut.",
+    "public": true,
+    "note": "Public estimate approval, the shown withdrawal texts are outdated (AUT-4239)."
+  },
   "OVERRUN_ALREADY_NOTIFIED": {
     "en": "The customer was already notified about this overrun.",
     "de": "Der Kunde wurde zu dieser Abweichung bereits informiert.",

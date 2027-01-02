@@ -1040,6 +1040,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopCommandSession.deleteMany(),
   },
   {
+    table: 'workshop_distance_contracts',
+    clean: (p) => p.workshopDistanceContract.deleteMany(),
+  },
+  {
     table: 'workshop_estimate_approvals',
     clean: (p) => p.workshopEstimateApproval.deleteMany(),
   },

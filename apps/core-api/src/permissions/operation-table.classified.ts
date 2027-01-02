@@ -164,6 +164,14 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer question on a signed estimate token. Throttled.',
   ),
+  'PublicEstimateApprovalController.readWithdrawal': classified(
+    'public',
+    'Withdrawal period of the order behind a link; the token is the credential (AUT-4239).',
+  ),
+  'PublicEstimateApprovalController.withdraw': classified(
+    'public',
+    'Withdrawal from a distance contract without login, as the law requires (AUT-4239).',
+  ),
   'PublicEstimateApprovalController.decide': classified(
     'public',
     'Customer estimate approval by signed token. Throttled.',

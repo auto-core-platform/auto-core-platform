@@ -68,6 +68,20 @@ export const ESTIMATE_APPROVAL_ERRORS = {
     message:
       'Online kann dieser Auftrag nicht erteilt werden. Bitte rufen Sie uns an oder bringen Sie das Fahrzeug.',
   },
+  withdrawalTextChanged: {
+    code: 'ESTIMATE_WITHDRAWAL_TEXT_CHANGED',
+    message:
+      'Die Informationen zum Rücktrittsrecht haben sich geändert. Bitte lesen Sie die Seite neu und bestätigen Sie erneut.',
+  },
+  withdrawalPeriodEnded: {
+    code: 'ESTIMATE_WITHDRAWAL_PERIOD_ENDED',
+    message:
+      'Die Frist für den Widerruf ist abgelaufen. Bitte rufen Sie die Werkstatt an.',
+  },
+  withdrawalNotAvailable: {
+    code: 'ESTIMATE_WITHDRAWAL_NOT_AVAILABLE',
+    message: 'Zu diesem Link gibt es keinen Auftrag zum Widerrufen.',
+  },
   notDecidable: {
     code: 'ESTIMATE_NOT_DECIDABLE',
     message:

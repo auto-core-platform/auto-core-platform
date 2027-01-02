@@ -426,6 +426,7 @@ model Tenant {
 
   repairOrderTermsVersions RepairOrderTermsVersion[]
   workshopRepairOrders     WorkshopRepairOrder[]
+  distance_contracts WorkshopDistanceContract[]
 
   @@map("tenants")
 }
@@ -8520,6 +8521,7 @@ model WorkshopOrder {
   arrival_checks                  VehicleArrivalCheck[]
   safety_defects WorkshopSafetyDefect[]
   documents                       VehicleDocument[]
+  distance_contracts WorkshopDistanceContract[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -8746,6 +8748,40 @@ enum EstimateDeclineReason {
   ELSEWHERE
 }
 
+/// AUT-4239: the evidence of one distance contract, a private customer's remote order through the estimate link.
+/// The texts shown, the voluntary early start and the times never change (trigger); a withdrawal is set once.
+model WorkshopDistanceContract {
+  id                           String                   @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant                   @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "wdc_tenant_fkey")
+  approval_id                  String
+  approval                     WorkshopEstimateApproval @relation(fields: [tenant_id, approval_id], references: [tenant_id, id], onDelete: Restrict, map: "wdc_approval_fkey")
+  workshop_order_id            String
+  workshop_order               WorkshopOrder            @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, map: "wdc_order_fkey")
+  country_iso                  String                   @db.VarChar(2)
+  text_version                 String
+  text_sha256                  String
+  /// The rendered information, instruction, model form and consent, in every language shown.
+  texts                        Json
+  shown_language               String?                  @db.VarChar(2)
+  early_start_requested        Boolean                  @default(false)
+  concluded_at                 DateTime
+  /// First instant after the withdrawal period.
+  withdrawal_ends_at           DateTime
+  withdrawn_at                 DateTime?
+  withdrawal_ip_address        String?
+  withdrawal_user_agent        String?
+  /// Why no receipt mail was written for the withdrawal; null when one was.
+  withdrawal_receipt_skip_code String?
+  createdAt                    DateTime                 @default(now())
+
+  @@unique([tenant_id, id], map: "wdc_tenant_id_uq")
+  @@unique([tenant_id, approval_id], map: "wdc_tenant_approval_uq")
+  @@index([tenant_id])
+  @@index([tenant_id, workshop_order_id], map: "wdc_order_idx")
+  @@map("workshop_distance_contracts")
+}
+
 // Evidence for one decision on a sent estimate version (ADR-0025 §7). The API never deletes a row and only ever
 // sets the revoked_* columns once (AUT-3892), so a changed decision stays visible. One decision that is not revoked
 // per version, enforced by the partial index wea_tenant_version_active_uq (migration only).
@@ -8799,6 +8835,7 @@ model WorkshopEstimateApproval {
   revoke_reason                    String?                        @db.VarChar(500)
   revoked_by_customer              Boolean                        @default(false)
   createdAt                        DateTime                       @default(now())
+  distance_contract                WorkshopDistanceContract[]
 
   @@unique([tenant_id, id], map: "wea_tenant_id_uq")
   @@index([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_idx")
@@ -8860,6 +8897,8 @@ enum NotificationEventType {
   ONLINE_BOOKING_RECEIVED
   /// AUT-3882: confirmation to the customer after an estimate approval.
   CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED
+  /// AUT-4239: receipt to the customer after the withdrawal from a distance contract.
+  CUSTOMER_WITHDRAWAL_RECEIPT
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
   /// AUT-1682: stock transfer requested; in-app notice to the source site.

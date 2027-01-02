@@ -12,6 +12,7 @@ import {
   PublicEstimateDecision,
   type PublicEstimateDecisionDto,
 } from './public-estimate-approval.dto.js';
+import { DistanceContractService } from '../distance-contract/distance-contract.service.js';
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval.rate-limit.js';
 import { PublicEstimateApprovalService } from './public-estimate-approval.service.js';
 import { memberRow } from '../../permissions/member-row.spec.support.js';
@@ -182,6 +183,7 @@ function build() {
     partialApprovals as never,
     confirmations as never,
     pdfs as never,
+    new DistanceContractService({ find: () => null }),
   );
   return {
     service,

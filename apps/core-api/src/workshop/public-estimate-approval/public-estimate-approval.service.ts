@@ -45,10 +45,15 @@ import {
   lockOrderAndCheckClosed,
 } from '../workshop-estimate-order-closed.js';
 import {
-  ONLINE_ORDER_FACTS_SELECT,
-  isOnlineOrderAllowed,
-  type OnlineOrderFacts,
-} from '../workshop-estimate-online-order.js';
+  DISTANCE_ORDER_SELECT,
+  type DistanceOrder,
+  type OnlineOrderMode,
+} from '../distance-contract/distance-contract.mode.js';
+import {
+  DistanceContractService,
+  type DistanceContractTerms,
+} from '../distance-contract/distance-contract.service.js';
+import type { WithdrawalTexts } from '../distance-contract/withdrawal-text.source.js';
 import { hashApprovalToken } from '../workshop-estimate-approval-token.helpers.js';
 import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
 import {
@@ -103,7 +108,7 @@ type ResolvedApproval = {
   /** The customer already answered: the link only reads, and a decision is refused. */
   decided: boolean;
   /** Read live on every request, so a car that arrives after the send unlocks the same link (AUT-3885). */
-  order: OnlineOrderFacts;
+  order: DistanceOrder;
   /** The phone of the company that runs the site, for "Werkstatt anrufen" (AUT-3887). */
   workshopPhone: string | null;
 };
@@ -117,9 +122,18 @@ export type PublicEstimateRecordedDecision = {
   decided_at: string;
 };
 
+/** The texts of a distance contract; `text_sha256` is sent back with the order. */
+export type PublicDistanceContractTerms = {
+  text_sha256: string;
+  de: WithdrawalTexts;
+  en: WithdrawalTexts | null;
+};
+
 export type PublicEstimateReadResult = PublicEstimateView & {
   /** False for a private customer who was never in the shop: the page then asks to call or come by (AUT-3885). */
   online_order_available: boolean;
+  /** AUT-4239: the withdrawal information to show before a remote order; null for every other order. */
+  distance_contract: PublicDistanceContractTerms | null;
   /** Null while the estimate can still be decided. */
   decision: PublicEstimateRecordedDecision | null;
   /** AUT-3886: keys of the tasks declined in a partial approval. */
@@ -155,6 +169,7 @@ export class PublicEstimateApprovalService {
     private readonly partialApprovals: WorkshopEstimatePartialApprovalService,
     private readonly confirmations: WorkshopEstimateConfirmationService,
     private readonly pdfs: WorkshopEstimatePdfService,
+    private readonly distance: DistanceContractService,
     @Optional()
     @Inject(WorkshopEstimateSignatureService)
     private readonly signatures?: WorkshopEstimateSignatureService,
@@ -174,16 +189,15 @@ export class PublicEstimateApprovalService {
     const approval = await this.resolve(rawToken, now, true);
     const snapshot = await this.loadReadableSnapshot(approval);
     const declined = await this.loadDeclinedTasks(approval, snapshot);
+    const online = this.distance.mode(snapshot, approval.order);
     return {
       ...projectPublicEstimate(snapshot),
       ...projectPublicSelection(
         snapshot,
         declined.map((task) => task.task_id),
       ),
-      online_order_available: isOnlineOrderAllowed(
-        snapshot.customer.type,
-        approval.order,
-      ),
+      online_order_available: online.mode !== 'BLOCKED',
+      distance_contract: termsToShow(online, approval.decided),
       decision: approval.decided ? await this.loadDecision(approval) : null,
       declined_task_keys: declined.map((task) => task.key),
       workshop_phone: approval.workshopPhone,
@@ -430,14 +444,20 @@ export class PublicEstimateApprovalService {
       if (closed) {
         throw this.orderClosed();
       }
-      if (input.approve) {
-        await this.assertOnlineOrderAllowed(tx, approval, version);
-      }
+      const terms = input.approve
+        ? await this.distance.assertOrderableInTx(tx, {
+            tenantId: approval.tenantId,
+            orderId: version.workshop_order_id,
+            snapshot: version.snapshot,
+            textSha256: dto.withdrawal_text_sha256,
+            earlyStartRequested: dto.early_start_requested,
+          })
+        : null;
       return this.recordDecision(
         tx,
         approval,
         version,
-        { ...input, selection },
+        { ...input, selection, terms },
         request,
         now,
       );
@@ -463,21 +483,6 @@ export class PublicEstimateApprovalService {
     };
   }
 
-  /** Checked again under the order lock: the page's answer may be older than the order. */
-  private async assertOnlineOrderAllowed(
-    tx: Prisma.TransactionClient,
-    approval: ResolvedApproval,
-    version: DecidableVersion,
-  ): Promise<void> {
-    const order = await tx.workshopOrder.findFirstOrThrow({
-      where: { id: version.workshop_order_id, tenant_id: approval.tenantId },
-      select: ONLINE_ORDER_FACTS_SELECT,
-    });
-    if (!isOnlineOrderAllowed(version.snapshot.customer.type, order)) {
-      throw new ConflictException(ESTIMATE_APPROVAL_ERRORS.remoteOnly);
-    }
-  }
-
   /**
    * One transaction: the token is consumed, the version moves out of SENT, the evidence row is written, and the audit
    * row and the domain event follow it (ADR-0025 §7, AUT-355).
@@ -486,7 +491,10 @@ export class PublicEstimateApprovalService {
     tx: Prisma.TransactionClient,
     approval: ResolvedApproval,
     version: DecidableVersion,
-    input: DecisionInput & { selection: PartialApproval },
+    input: DecisionInput & {
+      selection: PartialApproval;
+      terms: DistanceContractTerms | null;
+    },
     request: PublicApprovalRequestMeta,
     now: Date,
   ): Promise<QueuedConfirmation | null> {
@@ -524,13 +532,35 @@ export class PublicEstimateApprovalService {
       now,
     );
     if (!input.approve) return null;
-    return this.confirmations.queueInTx(tx, {
+    const confirmation = {
       tenantId: approval.tenantId,
       versionId: approval.versionId,
       approvalId: created.id,
       channel: EstimateApprovalChannel.LINK,
       approvedAt: now,
+    };
+    if (!input.terms) {
+      return this.confirmations.queueInTx(tx, confirmation);
+    }
+    await this.distance.recordInTx(tx, {
+      ...input.terms,
+      tenantId: approval.tenantId,
+      approvalId: created.id,
+      orderId: version.workshop_order_id,
+      countryIso: version.snapshot.seller.country_iso,
+      shownLanguage: input.legalLanguage,
+      timeZone: version.time_zone,
+      concludedAt: now,
     });
+    const mail = await this.confirmations.queueInTx(tx, {
+      ...confirmation,
+      distanceContract: input.terms,
+    });
+    // No distance contract without the information on a durable medium: the whole decision rolls back.
+    if (!mail) {
+      throw new ConflictException(ESTIMATE_APPROVAL_ERRORS.remoteOnly);
+    }
+    return mail;
   }
 
   private async loadDecidableVersion(
@@ -546,7 +576,13 @@ export class PublicEstimateApprovalService {
         legal_text_version: true,
         legal_text_sha256: true,
         total_gross: true,
-        estimate: { select: { workshop_order_id: true, site_id: true } },
+        estimate: {
+          select: {
+            workshop_order_id: true,
+            site_id: true,
+            site: { select: { timezone: true } },
+          },
+        },
       },
     });
     if (
@@ -568,6 +604,7 @@ export class PublicEstimateApprovalService {
       total_gross: version.total_gross,
       workshop_order_id: version.estimate.workshop_order_id,
       site_id: version.estimate.site_id,
+      time_zone: version.estimate.site.timezone,
     };
   }
 
@@ -731,7 +768,7 @@ export class PublicEstimateApprovalService {
         valid_until: true,
         estimate: {
           select: {
-            workshop_order: { select: ONLINE_ORDER_FACTS_SELECT },
+            workshop_order: { select: DISTANCE_ORDER_SELECT },
             site: { select: { legal_entity: { select: { phone: true } } } },
           },
         },
@@ -914,6 +951,7 @@ type DecidableVersion = {
   total_gross: Prisma.Decimal | null;
   workshop_order_id: string;
   site_id: string;
+  time_zone: string;
 };
 
 /** Vorname and Nachname (AUT-3885); a single word such as "xx" is no proof of who ordered. */
@@ -950,6 +988,18 @@ function declineOf(dto: PublicEstimateDecisionDto, approve: boolean) {
     declineReason: dto.decline_reason ?? null,
     declineComment: dto.decline_comment?.trim() || null,
   };
+}
+
+/** The texts only matter while the customer can still order. */
+function termsToShow(
+  online: OnlineOrderMode,
+  decided: boolean,
+): PublicDistanceContractTerms | null {
+  if (decided || online.mode !== 'DISTANCE') {
+    return null;
+  }
+  const { sha256, de, en } = online.texts;
+  return { text_sha256: sha256, de, en };
 }
 
 function phoneOrNull(phone: string | null): string | null {

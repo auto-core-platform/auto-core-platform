@@ -6161,6 +6161,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/estimate-approvals/{token}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether the order of a link can be withdrawn from
+         * @description Null for a link without a distance contract. Answers also after the link expired.
+         */
+        get: operations["PublicEstimateApprovalController_readWithdrawal"];
+        put?: never;
+        /**
+         * Withdraw from a distance contract by its approval link
+         * @description Records the withdrawal once, mails the receipt and notifies the workshop. Repeating it returns the first receipt.
+         */
+        post: operations["PublicEstimateApprovalController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays": {
         parameters: {
             query?: never;
@@ -28155,6 +28179,10 @@ export interface components {
              * @enum {string}
              */
             legal_language?: "de" | "en";
+            /** @description AUT-4239: `distance_contract.text_sha256` of the withdrawal information the customer saw. Needed to approve a remote order. */
+            withdrawal_text_sha256?: string;
+            /** @description AUT-4239: the voluntary request to start before the withdrawal period ends. Never required. */
+            early_start_requested?: boolean;
         };
         /** @enum {string} */
         WorkshopHolidaySource: "MANUAL" | "IMPORTED";
@@ -28597,6 +28625,11 @@ export interface components {
             slots: components["schemas"]["PlannerFreeSlotDto"][];
             /** @description More proposals follow after the last one. */
             hasMore: boolean;
+            /**
+             * Format: date
+             * @description AUT-4239: set when the search starts here because the withdrawal period of the order still runs.
+             */
+            earliestStartDate?: string;
         };
         WorkshopCapacityAbsentMechanicDto: {
             name: string;
@@ -31648,6 +31681,17 @@ export interface components {
             revoke_reason: string;
             revoked_by_customer: boolean;
         };
+        WorkshopEstimateDistanceContractDto: {
+            /** @description The customer asked to start before the withdrawal period ends. Without it work starts only after it. */
+            early_start_requested: boolean;
+            /**
+             * Format: date-time
+             * @description First instant after the withdrawal period.
+             */
+            withdrawal_ends_at: string;
+            /** Format: date-time */
+            withdrawn_at: string | null;
+        };
         WorkshopEstimateSentChangeDto: {
             /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
             current_total_gross: string;
@@ -31680,6 +31724,8 @@ export interface components {
             customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
             /** @description Withdrawn decisions, newest first. */
             revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
+            /** @description AUT-4239: set after a remote order with withdrawal right. */
+            distance_contract?: components["schemas"]["WorkshopEstimateDistanceContractDto"] | null;
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
@@ -31742,7 +31788,7 @@ export interface components {
             /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_APPROVAL_REVOKED" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION" | "CUSTOMER_REACHED" | "CUSTOMER_NOT_REACHED" | "PICKUP_DELAY_EMAIL";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_APPROVAL_REVOKED" | "ESTIMATE_WITHDRAWN" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION" | "CUSTOMER_REACHED" | "CUSTOMER_NOT_REACHED" | "PICKUP_DELAY_EMAIL";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -31878,6 +31924,8 @@ export interface components {
             customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
             /** @description Withdrawn decisions, newest first. */
             revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
+            /** @description AUT-4239: set after a remote order with withdrawal right. */
+            distance_contract?: components["schemas"]["WorkshopEstimateDistanceContractDto"] | null;
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             /** @description Tasks of the sent version; empty for drafts. */
             tasks: components["schemas"]["WorkshopEstimateTaskChoiceDto"][];
@@ -56966,6 +57014,81 @@ export interface operations {
             };
         };
     };
+    PublicEstimateApprovalController_readWithdrawal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The withdrawal period and receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is not valid. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicEstimateApprovalController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recorded withdrawal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is not valid or there is nothing to withdraw from. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The withdrawal period has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_listHolidays: {
         parameters: {
             query?: {
@@ -57281,6 +57404,8 @@ export interface operations {
                 maxPerDay?: number;
                 /** @description Also propose windows over several working days when the duration exceeds the longest working day. */
                 multiDay?: "true" | "false";
+                /** @description The order the slot is for. A remote order without early start gets no proposal inside its withdrawal period. */
+                orderId?: string;
                 /** @description Start before (morning) or from (afternoon) 12:00 site time. */
                 timeOfDay?: "morning" | "afternoon";
                 /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */

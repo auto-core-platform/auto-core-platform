@@ -82,6 +82,8 @@ export interface EstimateApprovalRecord {
   /** Set when staff withdrew the decision (AUT-3892). */
   revoked_at?: Date | null;
   revoked_by_name?: string | null;
+  /** AUT-4239: the customer's withdrawal from a distance contract. */
+  distance_contract?: ReadonlyArray<{ withdrawn_at: Date | null }>;
 }
 
 /**
@@ -161,6 +163,33 @@ function revocationEntries(
       },
     },
   ];
+}
+
+/** The customer withdrew from a distance contract (AUT-4239). */
+function withdrawalEntries(
+  row: EstimateApprovalRecord,
+  versionNumbers: ReadonlyMap<string, number>,
+): TimedEntry[] {
+  return (row.distance_contract ?? []).flatMap(({ withdrawn_at }) => {
+    if (!withdrawn_at) return [];
+    const id = `${row.id}:withdrawn`;
+    return [
+      {
+        id,
+        at: withdrawn_at,
+        dto: {
+          id,
+          kind: 'ESTIMATE_WITHDRAWN' as const,
+          channel: 'LINK' as const,
+          version: versionNumbers.get(row.workshop_estimate_version_id) ?? null,
+          occurred_at: withdrawn_at.toISOString(),
+          status: null,
+          decision: null,
+          actor_name: null,
+        },
+      },
+    ];
+  });
 }
 
 /** The entries of one overrun record: when it was found, and when the customer was told (if they were). */
@@ -396,6 +425,7 @@ export function buildWorkshopOrderCommunications({
     })),
     ...overrunRecords.flatMap((row) => overrunEntries(row, versionNumbers)),
     ...approvals.flatMap((row) => revocationEntries(row, versionNumbers)),
+    ...approvals.flatMap((row) => withdrawalEntries(row, versionNumbers)),
     ...confirmations.map((row) => confirmationEntry(row, versionNumbers)),
     ...approvals.map((row): TimedEntry => ({
       id: row.id,

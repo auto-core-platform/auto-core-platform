@@ -63,6 +63,7 @@ import {
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import { earliestWorkStart } from './distance-contract/earliest-work-start.js';
 import {
   collectSlotProposals,
   matchesPreference,
@@ -419,7 +420,14 @@ export class WorkshopPlannerService {
       });
     }
     // A date in the past starts the search today: slots in the past are never offered.
-    const fromDate = requestedFrom < today ? today : requestedFrom;
+    const notBefore = requestedFrom < today ? today : requestedFrom;
+    const heldUntil = await this.heldUntil(
+      { tenantId, siteId, orderId: query.orderId, now },
+      timeZone,
+    );
+    const earliestStartDate =
+      heldUntil && heldUntil > notBefore ? heldUntil : undefined;
+    const fromDate = earliestStartDate ?? notBefore;
     const durationMinutes = roundUpToSlotGrid(
       query.durationMinutes,
       settings.slot_minutes,
@@ -460,6 +468,7 @@ export class WorkshopPlannerService {
       durationMinutes,
       workdayMinutes,
       hasMore,
+      ...(earliestStartDate ? { earliestStartDate } : {}),
       slots: picked.map((slot) => ({
         bayId: slot.bayId,
         bayName: bayNames.get(slot.bayId) ?? '',
@@ -467,6 +476,24 @@ export class WorkshopPlannerService {
         endAt: slot.endAt.toISOString(),
       })),
     };
+  }
+
+  /** The local day a remote order may start at the earliest (AUT-4239). */
+  private async heldUntil(
+    input: {
+      tenantId: string;
+      siteId: string;
+      orderId: string | undefined;
+      now: Date;
+    },
+    timeZone: string,
+  ): Promise<string | null> {
+    const { orderId } = input;
+    if (!orderId) {
+      return null;
+    }
+    const start = await earliestWorkStart(this.prisma, { ...input, orderId });
+    return start ? formatLocalDate(start, timeZone) : null;
   }
 
   /** Working minutes of the longest day in the searched weeks. */

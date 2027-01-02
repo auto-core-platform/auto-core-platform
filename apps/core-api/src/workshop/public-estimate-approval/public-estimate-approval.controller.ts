@@ -33,6 +33,10 @@ import {
   PublicEstimateQuestionDto,
 } from './public-estimate-approval.dto.js';
 import {
+  PublicWithdrawalService,
+  type PublicWithdrawalStatus,
+} from '../distance-contract/public-withdrawal.service.js';
+import {
   PublicEstimateApprovalService,
   type PublicApprovalRequestMeta,
   type PublicEstimateDecisionResult,
@@ -62,7 +66,10 @@ function headerValue(value: string | string[] | undefined): string | null {
 @ApiTags('public-estimate-approvals')
 @Controller('public/estimate-approvals')
 export class PublicEstimateApprovalController {
-  constructor(private readonly approvals: PublicEstimateApprovalService) {}
+  constructor(
+    private readonly approvals: PublicEstimateApprovalService,
+    private readonly withdrawals: PublicWithdrawalService,
+  ) {}
 
   @Public()
   @Get(':token')
@@ -202,6 +209,45 @@ export class PublicEstimateApprovalController {
     @Body() body: PublicEstimateSelectionDto,
   ) {
     return this.approvals.quote(token, body.declined_task_keys);
+  }
+
+  @Public()
+  @Get(':token/withdrawal')
+  @Throttle({ [ESTIMATE_APPROVAL_IP_THROTTLER]: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Read whether the order of a link can be withdrawn from',
+    description:
+      'Null for a link without a distance contract. Answers also after the link expired.',
+  })
+  @ApiOkResponse({ description: 'The withdrawal period and receipt.' })
+  @ApiNotFoundResponse({ description: 'The link is not valid.' })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  readWithdrawal(
+    @Param('token') token: string,
+  ): Promise<PublicWithdrawalStatus> {
+    return this.withdrawals.status(token);
+  }
+
+  @Public()
+  @Post(':token/withdrawal')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ [ESTIMATE_APPROVAL_IP_THROTTLER]: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Withdraw from a distance contract by its approval link',
+    description:
+      'Records the withdrawal once, mails the receipt and notifies the workshop. Repeating it returns the first receipt.',
+  })
+  @ApiOkResponse({ description: 'The recorded withdrawal.' })
+  @ApiNotFoundResponse({
+    description: 'The link is not valid or there is nothing to withdraw from.',
+  })
+  @ApiGoneResponse({ description: 'The withdrawal period has ended.' })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  withdraw(
+    @Param('token') token: string,
+    @Req() request: Request,
+  ): Promise<PublicWithdrawalStatus> {
+    return this.withdrawals.withdraw(token, requestMetaOf(request));
   }
 
   @Public()

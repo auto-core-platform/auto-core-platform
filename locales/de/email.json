@@ -18,7 +18,9 @@
     "estimateApprovalConfirmed": {
       "subject": "Bestätigung Ihrer Beauftragung: Kostenvoranschlag {{estimateNumber}}",
       "thanks": "vielen Dank für Ihre Beauftragung zum Kostenvoranschlag {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
-      "confirm": "Wir bestätigen Ihre Beauftragung hiermit. {{contactSentence}}"
+      "confirm": "Wir bestätigen Ihre Beauftragung hiermit. {{contactSentence}}",
+      "earlyStartRequested": "Sie haben uns gebeten, schon vor Ablauf der 14 Tage zu beginnen:",
+      "earlyStartNotRequested": "Wir beginnen erst nach Ablauf der 14 Tage."
     },
     "orderReady": {
       "subject": "{{orderNumber}}",
@@ -92,6 +94,11 @@
       "validity": "Der Kostenvoranschlag ist gültig bis {{validUntil}} Uhr. {{contactSentence}}",
       "reminderSubject": "Erinnerung: Kostenvoranschlag {{estimateNumber}} zur Unterschrift",
       "reminderIntro": "zu Ihrem Kostenvoranschlag {{estimateNumber}} für das Fahrzeug {{vehicleLabel}} wartet noch Ihre Unterschrift."
+    },
+    "withdrawalReceipt": {
+      "subject": "Eingangsbestätigung Ihres Widerrufs – Auftrag {{orderNumber}}",
+      "received": "Wir haben Ihren Widerruf zum Auftrag {{order}} am {{receivedAt}} erhalten.",
+      "next": "Wir melden uns bei Ihnen. Wurde auf Ihren Wunsch schon gearbeitet, kann ein anteiliger Betrag anfallen."
     }
   },
   "landingDemo": {

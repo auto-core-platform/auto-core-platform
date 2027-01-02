@@ -69,6 +69,12 @@ import { AutosignModule } from '../integrations/autosign/autosign.module.js';
 import { EstimateSignatureHandler } from './estimate-signature.handler.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
 import { WorkshopEstimateRevocationService } from './workshop-estimate-revocation.service.js';
+import { DistanceContractService } from './distance-contract/distance-contract.service.js';
+import { PublicWithdrawalService } from './distance-contract/public-withdrawal.service.js';
+import {
+  CodeWithdrawalTextSource,
+  WithdrawalTextSource,
+} from './distance-contract/withdrawal-text.source.js';
 import { WorkshopEstimateConfirmationService } from './workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import { WorkshopEstimateDecidedConsumerWorkerController } from './workshop-estimate-decided-consumer.worker.controller.js';
@@ -206,6 +212,9 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     // AUT-3784: stateless; OnlineBookingModule imports this module, so it cannot be imported back.
     OnlineBookingNotificationService,
     PublicEstimateApprovalService,
+    PublicWithdrawalService,
+    DistanceContractService,
+    { provide: WithdrawalTextSource, useClass: CodeWithdrawalTextSource },
     PublicEstimateApprovalLookup,
     PublicEstimateApprovalRateLimiter,
     WorkshopEstimateService,

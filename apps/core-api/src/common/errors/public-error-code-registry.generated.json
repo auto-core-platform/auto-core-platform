@@ -2158,6 +2158,18 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_WITHDRAWAL_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_WITHDRAWAL_PERIOD_ENDED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_WITHDRAWAL_TEXT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "EVENT_NOT_PUSHABLE": {
       "public": false,
       "params": []

@@ -215,6 +215,10 @@ export async function loadWorkshopOrderCommunications(
             revoked_by_user: {
               select: { firstName: true, lastName: true },
             },
+            distance_contract: {
+              where: { tenant_id: scope.tenantId },
+              select: { withdrawn_at: true },
+            },
           },
         }),
     prisma.workshopEstimateOverrun.findMany({

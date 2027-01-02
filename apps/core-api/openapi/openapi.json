@@ -19117,6 +19117,69 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/withdrawal": {
+      "get": {
+        "description": "Null for a link without a distance contract. Answers also after the link expired.",
+        "operationId": "PublicEstimateApprovalController_readWithdrawal",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The withdrawal period and receipt."
+          },
+          "404": {
+            "description": "The link is not valid."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Read whether the order of a link can be withdrawn from",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      },
+      "post": {
+        "description": "Records the withdrawal once, mails the receipt and notifies the workshop. Repeating it returns the first receipt.",
+        "operationId": "PublicEstimateApprovalController_withdraw",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recorded withdrawal."
+          },
+          "404": {
+            "description": "The link is not valid or there is nothing to withdraw from."
+          },
+          "410": {
+            "description": "The withdrawal period has ended."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Withdraw from a distance contract by its approval link",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/workshop/holidays": {
       "get": {
         "operationId": "WorkshopController_listHolidays",
@@ -19685,6 +19748,16 @@
                 "true",
                 "false"
               ]
+            }
+          },
+          {
+            "name": "orderId",
+            "required": false,
+            "in": "query",
+            "description": "The order the slot is for. A remote order without early start gets no proposal inside its withdrawal period.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -87348,6 +87421,15 @@
               "en"
             ],
             "description": "The language version of the legal texts the customer saw when deciding. Kept as evidence."
+          },
+          "withdrawal_text_sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "AUT-4239: `distance_contract.text_sha256` of the withdrawal information the customer saw. Needed to approve a remote order."
+          },
+          "early_start_requested": {
+            "type": "boolean",
+            "description": "AUT-4239: the voluntary request to start before the withdrawal period ends. Never required."
           }
         },
         "required": [
@@ -88792,6 +88874,11 @@
           "hasMore": {
             "type": "boolean",
             "description": "More proposals follow after the last one."
+          },
+          "earliestStartDate": {
+            "type": "string",
+            "format": "date",
+            "description": "AUT-4239: set when the search starts here because the withdrawal period of the order still runs."
           }
         },
         "required": [
@@ -98186,6 +98273,30 @@
           "revoked_by_customer"
         ]
       },
+      "WorkshopEstimateDistanceContractDto": {
+        "type": "object",
+        "properties": {
+          "early_start_requested": {
+            "type": "boolean",
+            "description": "The customer asked to start before the withdrawal period ends. Without it work starts only after it."
+          },
+          "withdrawal_ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "First instant after the withdrawal period."
+          },
+          "withdrawn_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "early_start_requested",
+          "withdrawal_ends_at",
+          "withdrawn_at"
+        ]
+      },
       "WorkshopEstimateSentChangeDto": {
         "type": "object",
         "properties": {
@@ -98301,6 +98412,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopEstimateRevokedApprovalDto"
             }
+          },
+          "distance_contract": {
+            "nullable": true,
+            "description": "AUT-4239: set after a remote order with withdrawal right.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateDistanceContractDto"
+              }
+            ]
           },
           "changed_since_send": {
             "nullable": true,
@@ -98567,6 +98688,7 @@
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
               "ESTIMATE_APPROVAL_REVOKED",
+              "ESTIMATE_WITHDRAWN",
               "ESTIMATE_CONFIRMATION_EMAIL",
               "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
@@ -99030,6 +99152,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopEstimateRevokedApprovalDto"
             }
+          },
+          "distance_contract": {
+            "nullable": true,
+            "description": "AUT-4239: set after a remote order with withdrawal right.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateDistanceContractDto"
+              }
+            ]
           },
           "changed_since_send": {
             "nullable": true,

@@ -9,10 +9,12 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { resolveCustomerDocumentLanguage } from '../common/i18n/customer-document-language.js';
+import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import { buildEmailGreeting } from '../customer/customer-salutation.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { renderEstimateApprovalConfirmedEmail } from '../notifications/templates/customer-email-templates.js';
+import type { DistanceContractTerms } from './distance-contract/distance-contract.service.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import { selectEstimate } from './workshop-estimate-selection.js';
@@ -23,6 +25,15 @@ import {
   CONFIRMATION_SKIPPED_AUDIT_SOURCE,
 } from './workshop-estimate-confirmation.constants.js';
 import { resolveCustomerEmailRecipient } from './workshop-order-ready-customer-email.js';
+
+/** An English reader gets the translation first; the German original always follows. */
+function distanceMailOf(terms: DistanceContractTerms, locale: DisplayLanguage) {
+  const { de, en } = terms.texts;
+  return {
+    texts: locale === 'en' && en ? [en, de] : [de],
+    earlyStartRequested: terms.earlyStartRequested,
+  };
+}
 
 /** Approvals the customer gets a written confirmation for (AUT-3882). */
 const CONFIRMED_CHANNELS: ReadonlySet<EstimateApprovalChannel> = new Set([
@@ -36,6 +47,8 @@ export type EstimateConfirmationInput = {
   approvalId: string;
   channel: EstimateApprovalChannel;
   approvedAt: Date;
+  /** AUT-4239: a remote order; the mail then carries the withdrawal information and the model form. */
+  distanceContract?: DistanceContractTerms;
 };
 
 /** The mail written for this decision: the outbox row to wake and the address it goes to. */
@@ -122,6 +135,9 @@ export class WorkshopEstimateConfirmationService {
       approvedAt: input.approvedAt,
       documentLocale,
       greeting: buildEmailGreeting(recipient.customer, documentLocale),
+      distanceContract: input.distanceContract
+        ? distanceMailOf(input.distanceContract, documentLocale)
+        : undefined,
     });
     if (!email) {
       return null;

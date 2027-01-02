@@ -31,6 +31,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   appointmentConfirmation: 'customer.appointment_confirmation',
   privacyDeclarationSignatureLink:
     'customer.privacy_declaration_signature_link',
+  withdrawalReceipt: 'customer.withdrawal_receipt',
 } as const;
 
 /** The recipient and sender details every customer message shares. */
@@ -88,6 +89,22 @@ export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
   totalGross: string;
   /** The instant the customer's approval was recorded. */
   approvedAt: Date;
+  /** AUT-4239: a remote order. The texts are already in the order the customer reads them. */
+  distanceContract?: {
+    texts: ReadonlyArray<{
+      information: readonly string[];
+      instruction: readonly string[];
+      modelForm: readonly string[];
+      earlyStartConsent: string;
+    }>;
+    earlyStartRequested: boolean;
+  };
+}
+
+export interface WithdrawalReceiptInput extends CustomerMessageContext {
+  orderNumber: string;
+  plate: string | null;
+  receivedAt: Date;
 }
 
 export interface PickupDelayedInput extends CustomerMessageContext {
@@ -315,9 +332,56 @@ export function renderEstimateApprovalConfirmedEmail(
           approvedAt: approvedAtLabel,
         }),
         t('customer.estimateApprovalConfirmed.confirm', { contactSentence }),
+        ...distanceContractParagraphs(t, input.distanceContract),
       ],
     },
   );
+}
+
+/** AUT-4239: the texts of the annex are appended as they are, never through interpolation. */
+function distanceContractParagraphs(
+  t: ReturnType<typeof createEmailTranslator>,
+  contract: EstimateApprovalConfirmedInput['distanceContract'],
+): string[] {
+  if (!contract) {
+    return [];
+  }
+  return [
+    ...contract.texts.flatMap((texts) => [
+      ...texts.information,
+      ...texts.instruction,
+      ...texts.modelForm,
+    ]),
+    ...(contract.earlyStartRequested
+      ? [
+          t('customer.estimateApprovalConfirmed.earlyStartRequested'),
+          contract.texts[0].earlyStartConsent,
+        ]
+      : [t('customer.estimateApprovalConfirmed.earlyStartNotRequested')]),
+  ];
+}
+
+export function renderWithdrawalReceiptEmail(
+  input: WithdrawalReceiptInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  const receivedAt = formatWorkshopEstimateValidUntil(
+    requiredInstant('receivedAt', input.receivedAt),
+    documentLocale,
+  );
+  const plate = input.plate?.trim();
+  return draft(input, CUSTOMER_TEMPLATE_IDS.withdrawalReceipt, documentLocale, {
+    subject: t('customer.withdrawalReceipt.subject', { orderNumber }),
+    paragraphs: [
+      t('customer.withdrawalReceipt.received', {
+        order: plate ? `${orderNumber}, ${plate}` : orderNumber,
+        receivedAt,
+      }),
+      t('customer.withdrawalReceipt.next'),
+    ],
+  });
 }
 
 export function renderOrderReadyEmail(input: OrderReadyInput): EmailDraft {
