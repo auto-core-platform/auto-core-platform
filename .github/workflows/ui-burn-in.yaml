@@ -13,7 +13,6 @@ on:
       - 'feature/*'
     paths:
       - 'apps/core-web/e2e/**/*.spec.ts'
-      - '!apps/core-web/e2e/visual/**'
       - '!apps/core-web/e2e/perf/**'
   workflow_dispatch:
     inputs:

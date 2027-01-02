@@ -29,7 +29,6 @@ describe('run-e2e-sharded', () => {
     const flattened = shards.flat()
     expect(new Set(flattened).size).toBe(allSpecs.length)
     expect([...flattened].sort()).toEqual(allSpecs)
-    expect(flattened.some((f) => f.includes('/visual/') || f.endsWith('.visual.spec.ts'))).toBe(false)
   })
 
   it('places the heaviest UI smoke specs into separate shards via LPT', () => {
@@ -84,10 +83,10 @@ describe('run-e2e-sharded', () => {
     }
     const weights = { 'e2e/a.spec.ts': 40, 'e2e/b.spec.ts': 10 }
 
-    it('keeps only existing, non-visual specs from the changed list, without the apps/core-web prefix', () => {
+    it('keeps only known specs from the changed list, without the apps/core-web prefix', () => {
       const known = ['e2e/a.spec.ts', 'e2e/b.spec.ts']
       expect(
-        parseChangedSpecs(' apps/core-web/e2e/b.spec.ts\ne2e/a.spec.ts apps/core-web/e2e/visual/x.visual.spec.ts e2e/gone.spec.ts e2e/a.spec.ts ', known),
+        parseChangedSpecs(' apps/core-web/e2e/b.spec.ts\ne2e/a.spec.ts apps/core-web/e2e-fullstack/x.spec.ts e2e/gone.spec.ts e2e/a.spec.ts ', known),
       ).toEqual(['e2e/a.spec.ts', 'e2e/b.spec.ts'])
       expect(parseChangedSpecs(undefined, known)).toEqual([])
     })

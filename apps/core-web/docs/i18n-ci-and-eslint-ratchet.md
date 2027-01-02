@@ -66,4 +66,4 @@ To add a folder:
 - **Print and documents stay light:** `useForceLightTheme()` (used by print views such as the loaner booking protocol) and the `beforeprint` / `afterprint` listener of `AppThemeProvider` add `theme-light` to `<html>`; the light tokens are declared after the dark ones, so they win on the same element.
 - **Charts:** Slices (`DonutChart`) use `var(--chart-1)` … `var(--chart-5)`; the tooltip and the legend use the popover and foreground tokens.
 - **Toasts:** `components/ui/sonner.tsx` reads the theme from `useTheme`.
-- **Checks:** `e2e/dark-mode.spec.ts` (switch, reload, system, print, 375px), the dark block of `e2e/a11y-smoke.spec.ts` (axe contrast) and the `*-dark` baselines of `e2e/visual/pages.visual.spec.ts`.
+- **Checks:** `e2e/dark-mode.spec.ts` (switch, reload, system, print, 375px) and the dark block of `e2e/a11y-smoke.spec.ts` (axe contrast).

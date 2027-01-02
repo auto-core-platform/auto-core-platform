@@ -565,13 +565,7 @@ export function buildSuiteSpecs(cwd, classified, reportDir, execRunner = runComm
   }
   if (classified.frontendE2e.length > 0) {
     const rel = classified.frontendE2e.map((f) => f.replace(/^apps\/core-web\//, ''))
-    const hasVisual = rel.some((f) => f.endsWith('.visual.spec.ts'))
-    const projects = [
-      '--project=chromium',
-      '--project=chromium-dev-server',
-      '--project=chromium-pwa',
-      ...(hasVisual ? ['--project=visual'] : []),
-    ]
+    const projects = ['--project=chromium', '--project=chromium-dev-server', '--project=chromium-pwa']
     suites.push({
       suite: 'frontend-e2e',
       reportPath: path.join(reportDir, 'frontend-e2e.json'),

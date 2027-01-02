@@ -22,17 +22,10 @@ export const UI_SMOKE_PROJECTS = [
 ]
 
 function isUiSmokeSpecEntry(entry) {
-  return entry.isFile() && entry.name.endsWith('.spec.ts') && !entry.name.endsWith('.visual.spec.ts')
+  return entry.isFile() && entry.name.endsWith('.spec.ts')
 }
 
-function isExcludedSpecDir(name) {
-  return name === 'visual' || name === '__screenshots__'
-}
-
-/**
- * Recursively discovers Playwright UI smoke specs under `apps/core-web/e2e`,
- * excluding visual regression specs (`e2e/visual/**` and `*.visual.spec.ts`).
- */
+/** Recursively discovers Playwright UI smoke specs under `apps/core-web/e2e`. */
 export function discoverUiSmokeSpecs(webRoot = defaultWebRoot) {
   const e2eDir = path.join(webRoot, 'e2e')
   const discovered = []
@@ -40,7 +33,7 @@ export function discoverUiSmokeSpecs(webRoot = defaultWebRoot) {
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const fullPath = path.join(dir, entry.name)
-      if (entry.isDirectory() && !isExcludedSpecDir(entry.name)) {
+      if (entry.isDirectory()) {
         walk(fullPath)
       } else if (isUiSmokeSpecEntry(entry)) {
         discovered.push(path.relative(webRoot, fullPath).replaceAll('\\', '/'))
