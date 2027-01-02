@@ -127,15 +127,17 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     return { orderId: order.id, taskId: task.id };
   }
 
-  /** Replaces the running clock: its time would depend on when the test runs. 08:00 to 09:00 counts as one hour (AUT-4961). */
-  const clockOneHour = (taskId: string) =>
-    prisma.laborEntry.updateMany({
+  /** Replaces the running clock: its time would depend on when the test runs. 08:00:28 to 09:00:00 counts as one hour (AUT-4961). */
+  const clockOneHour = (taskId: string) => {
+    const fullHour = (Math.floor(Date.now() / HOUR_MS) - 2) * HOUR_MS;
+    return prisma.laborEntry.updateMany({
       where: { tenant_id: tenantId, workshop_task_id: taskId },
       data: {
-        started_at: new Date('2026-06-01T08:00:28.000Z'),
-        ended_at: new Date('2026-06-01T09:00:00.000Z'),
+        started_at: new Date(fullHour + 28_000),
+        ended_at: new Date(fullHour + HOUR_MS),
       },
     });
+  };
 
   const staffPost = (url: string, body: object = {}) =>
     http()
