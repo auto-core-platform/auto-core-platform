@@ -10,6 +10,8 @@ export type SiteMemberCardItem = {
   firstName?: string | null
   lastName?: string | null
   role: string
+  /** Names of the assigned roles, where the member list knows them. */
+  roleLabel?: string
 }
 
 export function siteMemberName(member: Pick<SiteMemberCardItem, 'firstName' | 'lastName'>) {
@@ -37,7 +39,7 @@ export function SiteMemberCards({ members, disabled, onRemove }: SiteMemberCards
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-                {formatTenantMemberRole(member.role)}
+                {member.roleLabel ?? formatTenantMemberRole(member.role)}
               </span>
               <Button
                 type="button"

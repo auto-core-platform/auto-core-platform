@@ -20,6 +20,8 @@ import { formatTenantMemberRole } from '@/lib/i18n'
 
 import { getDisplayName, getSelectableRoles, type TeamMemberAccess } from '@/access/team-member-access'
 
+import { hasRolesBesideColumn, memberRoleLabel } from './member-role-label'
+
 type ConfirmDialogProps = {
   open: boolean
   title: string
@@ -57,7 +59,7 @@ type RoleFieldProps = {
   access: TeamMemberAccess
   callerRole: string | undefined
   isPending: boolean
-  onRoleChange: (role: TenantMemberRole) => void
+  onRoleChange: (role: TenantMemberRole, replaceRoles?: boolean) => void
 }
 
 /** The role is only a draft until "Rolle speichern" is confirmed. */
@@ -65,23 +67,29 @@ export function MemberRoleField({ member, access, callerRole, isPending, onRoleC
   const { t } = useTranslation('settings')
   const [draftRole, setDraftRole] = React.useState<TenantMemberRole | null>(null)
   const [confirmOpen, setConfirmOpen] = React.useState(false)
-  const pendingRole = draftRole !== member.role ? draftRole : null
+  // With custom or several roles no single role is "the current one": every choice replaces them all.
+  const replaces = hasRolesBesideColumn(member)
+  const pendingRole = replaces || draftRole !== member.role ? draftRole : null
+  const from = replaces ? memberRoleLabel(member, t) : formatTenantMemberRole(member.role)
 
   const confirm = () => {
     setConfirmOpen(false)
-    if (pendingRole) onRoleChange(pendingRole)
+    if (!pendingRole) return
+    setDraftRole(null)
+    if (replaces) onRoleChange(pendingRole, true)
+    else onRoleChange(pendingRole)
   }
 
   return (
     <div className='space-y-2'>
       <Label>{t('team.sheet.role')}</Label>
       <Select
-        value={pendingRole ?? member.role}
+        value={pendingRole ?? (replaces ? '' : member.role)}
         disabled={isPending || access.locked}
         onValueChange={(nextRole) => setDraftRole(nextRole as TenantMemberRole)}
       >
         <SelectTrigger aria-label={t('team.sheet.roleAria')}>
-          <SelectValue />
+          <SelectValue placeholder={t('team.sheet.roleChange.choose')} />
         </SelectTrigger>
         <SelectContent>
           {getSelectableRoles(callerRole, member.role).map((role) => (
@@ -104,9 +112,9 @@ export function MemberRoleField({ member, access, callerRole, isPending, onRoleC
       <MemberConfirmDialog
         open={confirmOpen}
         title={t('team.sheet.roleChange.title')}
-        body={t('team.sheet.roleChange.body', {
+        body={t(replaces ? 'team.sheet.roleChange.replaceBody' : 'team.sheet.roleChange.body', {
           name: getDisplayName(member),
-          from: formatTenantMemberRole(member.role),
+          from,
           to: pendingRole ? formatTenantMemberRole(pendingRole) : '',
         })}
         confirmLabel={t('team.sheet.roleChange.confirm')}

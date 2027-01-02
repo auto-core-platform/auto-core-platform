@@ -15413,6 +15413,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-roles/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantRoleController_findMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-roles/{id}": {
         parameters: {
             query?: never;
@@ -15455,6 +15471,22 @@ export interface paths {
         get: operations["TenantMemberRoleController_findRoles"];
         put: operations["TenantMemberRoleController_replaceRoles"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/roles/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantMemberRoleController_previewRoles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39705,6 +39737,11 @@ export interface components {
             /** @description Source review freshness bound (max ~30 days) */
             review_valid_until: string;
         };
+        TenantMemberAssignedRoleDto: {
+            name: string;
+            /** @description Set for the protected system roles. */
+            systemKey: string | null;
+        };
         TenantMemberResponseDto: {
             /** Format: uuid */
             id: string;
@@ -39728,6 +39765,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The assigned roles; sent by the member list only. */
+            assignedRoles?: components["schemas"]["TenantMemberAssignedRoleDto"][];
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -39768,6 +39807,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The assigned roles; sent by the member list only. */
+            assignedRoles?: components["schemas"]["TenantMemberAssignedRoleDto"][];
             /** @description Link to set the password; null when none could be created. */
             inviteLink: string | null;
             /** @description True when the invitation e-mail was sent. */
@@ -39778,6 +39819,8 @@ export interface components {
         };
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
+            /** @description With `role`: drop every other role of the member, also when `role` is the one already shown. */
+            replaceRoles?: boolean;
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;
@@ -40709,6 +40752,17 @@ export interface components {
             name: string;
             permissionIds: string[];
         };
+        TenantRoleMemberDto: {
+            memberId: string;
+            email: string;
+            firstName: string | null;
+            lastName: string | null;
+            isActive: boolean;
+        };
+        TenantRoleMembersResponseDto: {
+            /** @description Every member holding the role, at any site. */
+            data: components["schemas"]["TenantRoleMemberDto"][];
+        };
         UpdateTenantRoleDto: {
             expectedVersion: number;
             name?: string;
@@ -40728,6 +40782,27 @@ export interface components {
             memberId: string;
             authorizationVersion: number;
             assignments: components["schemas"]["MemberRoleResponseItemDto"][];
+        };
+        PreviewRoleAssignmentDto: {
+            roleId: string;
+            siteId?: string | null;
+        };
+        PreviewMemberRolesDto: {
+            assignments: components["schemas"]["PreviewRoleAssignmentDto"][];
+        };
+        SitePermissionsDto: {
+            siteId: string;
+            /** @description What the member may additionally do at this site. */
+            permissionIds: string[];
+        };
+        MemberPermissionSetDto: {
+            /** @description Effective permissions at every site. */
+            permissionIds: string[];
+            sites: components["schemas"]["SitePermissionsDto"][];
+        };
+        MemberRolesPreviewResponseDto: {
+            before: components["schemas"]["MemberPermissionSetDto"];
+            after: components["schemas"]["MemberPermissionSetDto"];
         };
         MemberRoleAssignmentDto: {
             roleId: string;
@@ -73791,6 +73866,27 @@ export interface operations {
             };
         };
     };
+    TenantRoleController_findMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRoleMembersResponseDto"];
+                };
+            };
+        };
+    };
     TenantRoleController_update: {
         parameters: {
             query?: never;
@@ -73883,6 +73979,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberRolesResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberRoleController_previewRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMemberRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRolesPreviewResponseDto"];
                 };
             };
         };

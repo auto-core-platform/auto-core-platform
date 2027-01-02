@@ -214,3 +214,78 @@ export class MemberRolesResponseDto {
   @ApiProperty({ type: [MemberRoleResponseItemDto] })
   assignments!: MemberRoleResponseItemDto[];
 }
+
+export class TenantRoleMemberDto {
+  @ApiProperty()
+  memberId!: string;
+
+  @ApiProperty()
+  email!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  firstName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  lastName!: string | null;
+
+  @ApiProperty()
+  isActive!: boolean;
+}
+
+export class TenantRoleMembersResponseDto {
+  @ApiProperty({
+    type: [TenantRoleMemberDto],
+    description: 'Every member holding the role, at any site.',
+  })
+  data!: TenantRoleMemberDto[];
+}
+
+export class PreviewRoleAssignmentDto {
+  @ApiProperty()
+  @IsUUID('all')
+  roleId!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsUUID('all')
+  siteId?: string | null;
+}
+
+export class PreviewMemberRolesDto {
+  @ApiProperty({ type: [PreviewRoleAssignmentDto] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => PreviewRoleAssignmentDto)
+  assignments!: PreviewRoleAssignmentDto[];
+}
+
+export class SitePermissionsDto {
+  @ApiProperty()
+  siteId!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'What the member may additionally do at this site.',
+  })
+  permissionIds!: string[];
+}
+
+export class MemberPermissionSetDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Effective permissions at every site.',
+  })
+  permissionIds!: string[];
+
+  @ApiProperty({ type: [SitePermissionsDto] })
+  sites!: SitePermissionsDto[];
+}
+
+export class MemberRolesPreviewResponseDto {
+  @ApiProperty({ type: MemberPermissionSetDto })
+  before!: MemberPermissionSetDto;
+
+  @ApiProperty({ type: MemberPermissionSetDto })
+  after!: MemberPermissionSetDto;
+}

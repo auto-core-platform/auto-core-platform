@@ -34,7 +34,10 @@ function grantRole(
   held: readonly TenantMemberRole[],
   owner: TenantMemberRole,
 ): TenantMemberRole {
-  if (dto.role !== undefined && dto.role !== currentRole) return dto.role;
+  const replaced =
+    dto.role !== undefined &&
+    (dto.replaceRoles === true || dto.role !== currentRole);
+  if (replaced && dto.role !== undefined) return dto.role;
   return held.includes(owner) ? owner : currentRole;
 }
 
