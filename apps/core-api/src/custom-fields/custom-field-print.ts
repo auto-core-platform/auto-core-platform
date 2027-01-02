@@ -1,7 +1,13 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { CustomFieldEntity, Prisma } from '@prisma/client';
 import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
-import { optionList, type CustomFieldTarget } from './custom-field-options.js';
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
+import {
+  optionList,
+  rewriteValues,
+  whereHolds,
+  type CustomFieldTarget,
+} from './custom-field-options.js';
 import { customFieldTable } from './custom-field-table.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 import {
@@ -45,10 +51,8 @@ function printedTexts(definition: PrintableDefinition) {
   return {
     label: definition.label,
     label_en: definition.label_en,
-    options: [
-      ...optionList(definition.options),
-      ...optionList(definition.retired_options),
-    ],
+    // A retired option is printed only where a record holds it; the record check covers that.
+    options: optionList(definition.options),
     option_labels_en: Object.values(asPlainRecord(definition.option_labels_en)),
   };
 }
@@ -57,6 +61,8 @@ async function assertPrintLimit(
   tx: Prisma.TransactionClient,
   { tenantId, entity }: CustomFieldTarget,
 ): Promise<void> {
+  // Two fields switched on at once lock different rows, so the count itself is serialised.
+  await lockTextKey(tx, `custom-field-print:${tenantId}:${entity}`);
   const printable = await tx.customFieldDefinition.count({
     where: {
       tenant_id: tenantId,
@@ -80,25 +86,31 @@ async function assertPrintLimit(
  */
 async function settleVehicleValues(
   tx: Prisma.TransactionClient,
-  { tenantId, key }: CustomFieldTarget,
+  target: CustomFieldTarget,
   choice: PrintExistingValues | undefined,
 ): Promise<number> {
-  const count = await tx.vehicle.count({
-    where: {
-      tenant_id: tenantId,
-      custom_fields: { path: [key], not: Prisma.AnyNull },
-    },
-  });
+  const where = whereHolds(target);
+  const count = await tx.vehicle.count({ where });
   if (count === 0 || choice === 'KEEP') return 0;
-  if (choice === undefined) {
+  // Only the explicit word deletes; anything else is no choice.
+  if (choice !== 'CLEAR') {
     throw new UnprocessableEntityException({
       code: CUSTOM_FIELD_PRINT_CHOICE_REQUIRED_CODE,
       message: `${count} vehicles hold a value. Confirm that it may be printed or clear the values.`,
       params: { count },
     });
   }
-  // One statement: removing a JSON key row by row would not finish for a large fleet.
-  return tx.$executeRaw`UPDATE "vehicles" SET "custom_fields" = "custom_fields" - ${key}::text, "updatedAt" = now() AT TIME ZONE 'UTC' WHERE "tenant_id" = ${tenantId} AND jsonb_exists("custom_fields", ${key}::text)`;
+  const remove = (values: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(values).filter(([key]) => key !== target.key),
+    );
+  let cleared = 0;
+  let batch: number;
+  do {
+    batch = await rewriteValues(tx, target, where, SCAN_BATCH_SIZE, remove);
+    cleared += batch;
+  } while (batch > 0);
+  return cleared;
 }
 
 /** Records whose stored value holds a character the invoice PDF cannot render. */
@@ -112,8 +124,7 @@ async function findUnrenderableRecords(
   for (;;) {
     const rows = await table.findMany({
       where: {
-        tenant_id: tenantId,
-        custom_fields: { path: [key], not: Prisma.AnyNull },
+        ...whereHolds({ tenantId, entity, key }),
         ...(after ? { id: { gt: after } } : {}),
       },
       select: { id: true, custom_fields: true },

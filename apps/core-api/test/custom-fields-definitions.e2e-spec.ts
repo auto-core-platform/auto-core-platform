@@ -279,6 +279,17 @@ describe('Custom field definitions for workshop orders, print option and version
       version: 1,
     });
 
+    await patch(keep.body.id, { ...on, print_existing_values: null }).expect(
+      400,
+    );
+    await patch(keep.body.id, { version: 1, print_on_invoice: null }).expect(
+      400,
+    );
+    expect(await vehicleValues(one.id)).toEqual({
+      flotte_nr: 'F-1',
+      fahrer: 'Alt',
+    });
+
     await patch(keep.body.id, { ...on, print_existing_values: 'KEEP' }).expect(
       200,
     );
@@ -317,6 +328,52 @@ describe('Custom field definitions for workshop orders, print option and version
       printRecords: [{ id: bad.id }],
     });
     expect((await stored(body.id)).print_on_invoice).toBe(false);
+  });
+
+  it('WHEN English labels are saved and changed THEN they are stored and returned', async () => {
+    const created = await create({
+      entity: 'WORKSHOP_ORDER',
+      label: 'Priorität',
+      type: 'SELECT',
+      options: ['Eilig', 'Normal'],
+      label_en: 'Priority',
+      option_labels_en: { Eilig: 'Urgent' },
+    }).expect(201);
+    expect(created.body).toMatchObject({
+      label_en: 'Priority',
+      option_labels_en: { Eilig: 'Urgent' },
+    });
+
+    await patch(created.body.id, {
+      version: 1,
+      label_en: '',
+      option_labels_en: { Normal: 'Regular' },
+    }).expect(200);
+
+    expect(await stored(created.body.id)).toMatchObject({
+      label_en: null,
+      option_labels_en: { Normal: 'Regular' },
+    });
+  });
+
+  it('WHEN two further fields are switched on at once with four printable THEN only one gets the fifth place', async () => {
+    const ids: string[] = [];
+    for (let index = 1; index <= 6; index += 1) {
+      const { body } = await create(
+        { entity: 'CUSTOMER', label: `Parallel ${index}` },
+        other,
+      ).expect(201);
+      ids.push(body.id);
+    }
+    const on = { version: 1, print_on_invoice: true };
+    for (const id of ids.slice(0, 4)) await patch(id, on, other).expect(200);
+
+    const responses = await Promise.all([
+      patch(ids[4], on, other),
+      patch(ids[5], on, other),
+    ]);
+
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 422]);
   });
 
   it('WHEN a sixth field of one entity is made printable THEN it is refused', async () => {

@@ -17,6 +17,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -42,7 +43,7 @@ class CustomFieldPrintDto {
     description:
       'Print the value on invoices and credit notes. At most 5 fields per entity.',
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean()
   print_on_invoice?: boolean;
 
@@ -194,7 +195,7 @@ export class UpdateCustomFieldDefinitionDto extends CustomFieldPrintDto {
     description:
       'Required when a vehicle field with stored values is made printable: keep the values or clear them all.',
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsIn(PRINT_EXISTING_VALUES)
   print_existing_values?: PrintExistingValues;
 

@@ -40,6 +40,14 @@ function whereValue(target: CustomFieldTarget, value: string) {
   };
 }
 
+/** Records of the tenant that hold any value for the field. */
+export function whereHolds(target: CustomFieldTarget) {
+  return {
+    tenant_id: target.tenantId,
+    custom_fields: { path: [target.key], not: Prisma.AnyNull },
+  };
+}
+
 function countValue(
   tx: Prisma.TransactionClient,
   target: CustomFieldTarget,
@@ -65,19 +73,20 @@ function groupByValues(
 }
 
 /**
- * Rewrites one key of at most `limit` records holding `from`. The first write locks those
+ * Rewrites the values of at most `limit` records matching `where`. The first write locks those
  * rows (as in the single-record update path), so the values read afterwards are the latest.
  */
-async function replaceValue(
+export async function rewriteValues(
   tx: Prisma.TransactionClient,
   target: CustomFieldTarget,
-  { from, to }: OptionReplacement,
+  matching: ReturnType<typeof whereValue | typeof whereHolds>,
   limit: number,
+  rewrite: (values: Record<string, unknown>) => Record<string, unknown>,
 ): Promise<number> {
   const table = customFieldTable(tx, target.entity);
   const ids = (
     await table.findMany({
-      where: whereValue(target, from),
+      where: matching,
       select: { id: true },
       orderBy: { id: 'asc' },
       take: limit,
@@ -85,7 +94,7 @@ async function replaceValue(
   ).map((row) => row.id);
   if (ids.length === 0) return 0;
 
-  const where = { ...whereValue(target, from), id: { in: ids } };
+  const where = { ...matching, id: { in: ids } };
   await table.updateMany({ where, data: { updatedAt: new Date() } });
   const rows = await table.findMany({
     where,
@@ -96,10 +105,9 @@ async function replaceValue(
     await table.updateMany({
       where: { id: { in: group.ids }, tenant_id: target.tenantId },
       data: {
-        custom_fields: {
-          ...asPlainRecord(group.values),
-          [target.key]: to,
-        } as Prisma.InputJsonObject,
+        custom_fields: rewrite(
+          asPlainRecord(group.values),
+        ) as Prisma.InputJsonObject,
       },
     });
   }
@@ -149,7 +157,14 @@ export async function applyOptionChange(
   let budget = CUSTOM_FIELD_CONVERSION_BATCH_SIZE;
   for (const replacement of open) {
     if (budget === 0) break;
-    const count = await replaceValue(tx, target, replacement, budget);
+    const { from, to } = replacement;
+    const count = await rewriteValues(
+      tx,
+      target,
+      whereValue(target, from),
+      budget,
+      (values) => ({ ...values, [target.key]: to }),
+    );
     budget -= count;
     replaced.push({ ...replacement, count });
   }
@@ -184,11 +199,9 @@ export async function loadCustomFieldUsage(
     retired_options: unknown;
   },
 ): Promise<{ total: number; values: { value: string; count: number }[] }> {
-  const where = {
-    tenant_id: target.tenantId,
-    custom_fields: { path: [target.key], not: Prisma.AnyNull },
-  };
-  const total = await customFieldTable(tx, target.entity).count({ where });
+  const total = await customFieldTable(tx, target.entity).count({
+    where: whereHolds(target),
+  });
 
   const options =
     definition.type === CustomFieldType.SELECT

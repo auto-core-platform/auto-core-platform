@@ -98,6 +98,8 @@ function englishLabelData(labelEn: string | null | undefined) {
 
 // One batch of converted SELECT values can write row by row (distinct JSON per record).
 const CONVERSION_TRANSACTION = { maxWait: 5_000, timeout: 30_000 };
+// Clearing the values of a whole fleet has to finish in one step.
+const CLEARING_TRANSACTION = { maxWait: 5_000, timeout: 120_000 };
 
 @Injectable()
 export class CustomFieldsService {
@@ -361,102 +363,109 @@ export class CustomFieldsService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      // First write: it locks the row, so a second change from the same version gets nothing.
-      const claimed = await tx.customFieldDefinition.updateMany({
-        where: { id: existing.id, tenant_id: tenantId, version: dto.version },
-        data: { version: { increment: 1 } },
-      });
-      if (claimed.count === 0) throw versionConflict();
+    return this.prisma.$transaction(
+      async (tx) => {
+        // First write: it locks the row, so a second change from the same version gets nothing.
+        const claimed = await tx.customFieldDefinition.updateMany({
+          where: { id: existing.id, tenant_id: tenantId, version: dto.version },
+          data: { version: { increment: 1 } },
+        });
+        if (claimed.count === 0) throw versionConflict();
 
-      const retired = await this.retireOptions(
-        tx,
-        existing,
-        nextOptions,
-        dto.option_replacements,
-      );
-      const optionLabelsEn = optionLabelsEnData({
-        type: existing.type,
-        requested: dto.option_labels_en,
-        submitted: Array.isArray(nextOptions) ? nextOptions : undefined,
-        converted: dto.option_replacements?.map((r) => r.from),
-        previous: existing,
-        next: { ...existing, ...retired.data },
-      });
-      const updated = await tx.customFieldDefinition.update({
-        where: { id: existing.id },
-        data: {
-          ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
-          ...(nextOptions !== undefined
-            ? {
-                options: nextOptions === null ? Prisma.JsonNull : nextOptions,
-              }
-            : {}),
-          ...(dto.purpose !== undefined ? { purpose: dto.purpose.trim() } : {}),
-          ...(dto.personal_data !== undefined
-            ? { personal_data: dto.personal_data }
-            : {}),
-          ...(dto.retention_class !== undefined
-            ? {
-                retention_class:
-                  dto.retention_class.trim() ||
-                  DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
-              }
-            : {}),
-          ...(dto.archived !== undefined ? { archived: dto.archived } : {}),
-          ...displayUpdateData(existing.type, dto),
-          ...retired.data,
-          ...(dto.sort_order !== undefined
-            ? { sort_order: dto.sort_order }
-            : {}),
-          ...(dto.print_on_invoice !== undefined
-            ? { print_on_invoice: dto.print_on_invoice }
-            : {}),
-          ...englishLabelData(dto.label_en),
-          ...(optionLabelsEn !== undefined
-            ? { option_labels_en: optionLabelsEn }
-            : {}),
-        },
-      });
-      const { clearedVehicles } = await enforcePrintRules(
-        tx,
-        {
-          tenantId: existing.tenant_id,
-          entity: existing.entity,
-          key: existing.key,
-        },
-        existing,
-        updated,
-        dto.print_existing_values,
-      );
+        const retired = await this.retireOptions(
+          tx,
+          existing,
+          nextOptions,
+          dto.option_replacements,
+        );
+        const optionLabelsEn = optionLabelsEnData({
+          type: existing.type,
+          requested: dto.option_labels_en,
+          submitted: Array.isArray(nextOptions) ? nextOptions : undefined,
+          converted: dto.option_replacements?.map((r) => r.from),
+          previous: existing,
+          next: { ...existing, ...retired.data },
+        });
+        const updated = await tx.customFieldDefinition.update({
+          where: { id: existing.id },
+          data: {
+            ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
+            ...(nextOptions !== undefined
+              ? {
+                  options: nextOptions === null ? Prisma.JsonNull : nextOptions,
+                }
+              : {}),
+            ...(dto.purpose !== undefined
+              ? { purpose: dto.purpose.trim() }
+              : {}),
+            ...(dto.personal_data !== undefined
+              ? { personal_data: dto.personal_data }
+              : {}),
+            ...(dto.retention_class !== undefined
+              ? {
+                  retention_class:
+                    dto.retention_class.trim() ||
+                    DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
+                }
+              : {}),
+            ...(dto.archived !== undefined ? { archived: dto.archived } : {}),
+            ...displayUpdateData(existing.type, dto),
+            ...retired.data,
+            ...(dto.sort_order !== undefined
+              ? { sort_order: dto.sort_order }
+              : {}),
+            ...(dto.print_on_invoice !== undefined
+              ? { print_on_invoice: dto.print_on_invoice }
+              : {}),
+            ...englishLabelData(dto.label_en),
+            ...(optionLabelsEn !== undefined
+              ? { option_labels_en: optionLabelsEn }
+              : {}),
+          },
+        });
+        const { clearedVehicles } = await enforcePrintRules(
+          tx,
+          {
+            tenantId: existing.tenant_id,
+            entity: existing.entity,
+            key: existing.key,
+          },
+          existing,
+          updated,
+          dto.print_existing_values,
+        );
 
-      const normalizedBefore = normalizeAuditValue(existing);
-      const normalizedAfter = normalizeAuditValue(updated);
-      const diff = computeAuditDiff(normalizedBefore, normalizedAfter);
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: 'CustomFieldDefinition',
-          entityId: updated.id,
-          action: AuditLogAction.UPDATE,
-          actorUserId,
-          before: normalizedBefore,
-          after: Object.assign(
-            {},
-            normalizedAfter,
-            retired.replaced.length > 0
-              ? { option_replacements: retired.replaced }
-              : {},
-            clearedVehicles > 0
-              ? { cleared_vehicle_values: clearedVehicles }
-              : {},
-          ),
-          diff,
-        },
-        tx,
-      );
+        const normalizedBefore = normalizeAuditValue(existing);
+        const normalizedAfter = normalizeAuditValue(updated);
+        const diff = computeAuditDiff(normalizedBefore, normalizedAfter);
+        await this.auditService.recordTenantMutation(
+          {
+            entityType: 'CustomFieldDefinition',
+            entityId: updated.id,
+            action: AuditLogAction.UPDATE,
+            actorUserId,
+            before: normalizedBefore,
+            after: Object.assign(
+              {},
+              normalizedAfter,
+              retired.replaced.length > 0
+                ? { option_replacements: retired.replaced }
+                : {},
+              clearedVehicles > 0
+                ? { cleared_vehicle_values: clearedVehicles }
+                : {},
+            ),
+            diff,
+          },
+          tx,
+        );
 
-      return withReservedKeyMark(updated);
-    }, CONVERSION_TRANSACTION);
+        return withReservedKeyMark(updated);
+      },
+      dto.print_existing_values === 'CLEAR'
+        ? CLEARING_TRANSACTION
+        : CONVERSION_TRANSACTION,
+    );
   }
 
   async reorderDefinitions(dto: ReorderCustomFieldDefinitionsDto) {

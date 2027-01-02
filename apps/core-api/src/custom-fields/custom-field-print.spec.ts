@@ -24,9 +24,10 @@ function makeTx({ printable = 1, holding = 0 } = {}) {
     vehicle: {
       count: jest.fn().mockResolvedValue(holding),
       findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn(),
     },
     customer: { findMany: jest.fn().mockResolvedValue([]) },
-    $executeRaw: jest.fn().mockResolvedValue(holding),
+    $executeRaw: jest.fn(),
   };
 }
 
@@ -86,18 +87,55 @@ describe('enforcePrintRules (AUT-4281)', () => {
     ).rejects.toMatchObject({
       response: { code: 'CUSTOM_FIELD_KEY_RESERVED' },
     });
-    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['KEEP' as const, 0],
-    ['CLEAR' as const, 1],
-  ])('with %s runs %i clearing statements', async (choice, statements) => {
+  it('with KEEP writes no vehicle', async () => {
     const tx = makeTx({ holding: 2 });
 
-    await enforcePrintRules(tx as never, vehicle, off, definition(), choice);
+    await enforcePrintRules(tx as never, vehicle, off, definition(), 'KEEP');
 
-    expect(tx.$executeRaw).toHaveBeenCalledTimes(statements);
+    expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('with CLEAR removes only this key, batch by batch until none holds it', async () => {
+    const tx = makeTx({ holding: 2 });
+    const rows = [{ id: 'v-1', custom_fields: { flotte: 'A', other: 'B' } }];
+    tx.vehicle.findMany
+      .mockResolvedValueOnce(rows) // ids of the first batch
+      .mockResolvedValueOnce(rows) // its locked values
+      .mockResolvedValue([]);
+
+    await expect(
+      enforcePrintRules(tx as never, vehicle, off, definition(), 'CLEAR'),
+    ).resolves.toEqual({ clearedVehicles: 1 });
+
+    expect(tx.vehicle.updateMany).toHaveBeenLastCalledWith({
+      where: { id: { in: ['v-1'] }, tenant_id: 'tenant-1' },
+      data: { custom_fields: { other: 'B' } },
+    });
+  });
+
+  it('deletes nothing for a choice that is neither KEEP nor CLEAR', async () => {
+    const tx = makeTx({ holding: 2 });
+
+    await expect(
+      enforcePrintRules(tx as never, vehicle, off, definition(), null as never),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOM_FIELD_PRINT_CHOICE_REQUIRED' },
+    });
+    expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('ignores a retired option that no record holds', async () => {
+    await expect(
+      enforcePrintRules(
+        makeTx() as never,
+        customer,
+        off,
+        definition({ options: ['Neu'], retired_options: ['Alt 🛞'] }),
+      ),
+    ).resolves.toEqual({ clearedVehicles: 0 });
   });
 
   it('asks before vehicle values are printed and needs no choice when none is stored', async () => {
@@ -132,7 +170,6 @@ describe('enforcePrintRules (AUT-4281)', () => {
     ['label', { label: 'Reifen 🛞' }],
     ['label_en', { label_en: 'Tyre 🛞' }],
     ['options', { options: ['Gold 🛞'] }],
-    ['options', { retired_options: ['Alt 🛞'] }],
     ['option_labels_en', { option_labels_en: { Gold: '🛞' } }],
   ])(
     'refuses a printable field whose %s the PDF cannot render',

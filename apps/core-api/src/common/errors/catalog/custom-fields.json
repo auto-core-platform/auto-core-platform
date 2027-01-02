@@ -65,8 +65,8 @@
     "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
   },
   "CUSTOM_FIELD_PRINT_CHOICE_REQUIRED": {
-    "en": "{{count}} vehicles hold a value. Keep or clear the values.",
-    "de": "{{count}} Fahrzeuge haben einen Wert. Werte behalten oder leeren.",
+    "en": "Vehicles with a value: {{count}}. Keep or clear the values.",
+    "de": "Fahrzeuge mit Wert: {{count}}. Werte behalten oder leeren.",
     "public": true,
     "params": [
       "count"
