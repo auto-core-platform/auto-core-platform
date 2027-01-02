@@ -1,6 +1,4 @@
-import {
-  I18N_TRANSLATION_BUNDLE_VERSION,
-} from '../common/i18n/display-language.js';
+import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language.js';
 import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
@@ -81,7 +79,9 @@ describe('toRenderableInvoiceSnapshot', () => {
         },
       },
     ],
-    tax_breakdown: [{ rate: '20.00', net: '100.00', tax: '20.00', gross: '120.00' }],
+    tax_breakdown: [
+      { rate: '20.00', net: '100.00', tax: '20.00', gross: '120.00' },
+    ],
     total_net: '100.00',
     total_tax: '20.00',
     total_gross: '120.00',
@@ -173,7 +173,9 @@ describe('toRenderableInvoiceSnapshot', () => {
       {
         ...v2Snapshot,
         tax_mode: 'MARGIN_SCHEME',
-        tax_breakdown: [{ rate: '20.00', net: '15000.00', tax: '3000.00', gross: '18000.00' }],
+        tax_breakdown: [
+          { rate: '20.00', net: '15000.00', tax: '3000.00', gross: '18000.00' },
+        ],
         total_gross: '15000.00',
         total_tax: '0.00',
         items: [

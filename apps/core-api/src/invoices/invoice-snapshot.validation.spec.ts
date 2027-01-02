@@ -1,4 +1,7 @@
-import { isInvoiceSnapshot, parseInvoiceSnapshot } from './invoice-snapshot.validation.js';
+import {
+  isInvoiceSnapshot,
+  parseInvoiceSnapshot,
+} from './invoice-snapshot.validation.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 
 const validSnapshot: InvoiceSnapshot = {

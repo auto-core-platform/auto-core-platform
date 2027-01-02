@@ -81,6 +81,7 @@ describe('InvoiceSnapshotCommitService', () => {
     documentBrandAsset: { findFirst: jest.fn() },
     invoiceBrandAssetReference: { create: jest.fn() },
     catalogItem: { findMany: jest.fn() },
+    customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
     financeSettings: {
       findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
     },

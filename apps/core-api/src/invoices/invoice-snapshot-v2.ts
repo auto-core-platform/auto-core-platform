@@ -1,4 +1,8 @@
 import type { SnapshotTaxCase } from './tax-case/tax-case.js';
+import {
+  customFieldBlocksSnapshot,
+  type SnapshotCustomFieldBlock,
+} from './invoice-snapshot-custom-fields.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { DeductedDownPayment } from './down-payment-settlement.js';
 import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
@@ -260,6 +264,8 @@ export type InvoiceSnapshotV2 = {
   payer_reference?: InvoicePayerReference;
   /** AUT-4228: claims of the lines, oldest first; absent without any. */
   warranty_claims?: InvoiceWarrantyClaim[];
+  /** AUT-4285: printable custom fields per source record; absent without any. */
+  custom_field_blocks?: SnapshotCustomFieldBlock[];
   /** AUT-4423: absent without a value and on older snapshots. */
   order_number?: string;
   /** AUT-4910: the customer's order number of the sales order; absent without one. */
@@ -352,6 +358,7 @@ type SnapshotInvoiceInput = Pick<
 type BuildInvoiceSnapshotV2Input = {
   payerReference?: InvoicePayerReference | null;
   warrantyClaims?: InvoiceWarrantyClaim[];
+  customFieldBlocks?: SnapshotCustomFieldBlock[];
   documentReferences?: InvoiceDocumentReferences;
   invoice: SnapshotInvoiceInput;
   seller: LegalEntity;
@@ -1203,6 +1210,7 @@ export function buildInvoiceSnapshotV2(
     ...buildOrderingCustomerSnapshot(input.orderingCustomer),
     ...payerReferenceSnapshot(input.payerReference),
     ...warrantyClaimsSnapshot(input.warrantyClaims),
+    ...customFieldBlocksSnapshot(input.customFieldBlocks),
     ...input.documentReferences,
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),

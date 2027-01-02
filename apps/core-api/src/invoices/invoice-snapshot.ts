@@ -1,3 +1,4 @@
+import type { SnapshotCustomFieldBlock } from './invoice-snapshot-custom-fields.js';
 import type { InvoicePayerReference } from './invoice-payer-reference.helpers.js';
 import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import {
@@ -148,6 +149,8 @@ type InvoiceForSnapshot = Invoice & {
   items: InvoiceItem[];
   customer: Customer;
   vehicle: Vehicle | null;
+  /** AUT-4285: frozen printable custom fields; absent on older documents. */
+  custom_field_blocks?: SnapshotCustomFieldBlock[];
 };
 
 type DecimalLike = Prisma.Decimal | number | string;

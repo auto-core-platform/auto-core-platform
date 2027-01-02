@@ -299,6 +299,7 @@ describe('InvoicePreviewService', () => {
         ],
       },
       'invoice.findFirst': row,
+      'customFieldDefinition.findMany': [],
     };
     const tx = new Proxy(
       {},
