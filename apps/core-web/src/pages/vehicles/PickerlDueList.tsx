@@ -1,4 +1,6 @@
 import type { ColumnFiltersState } from '@tanstack/react-table'
+import { HuAuConvertButton } from '@/components/vehicles/HuAuConvertButton'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -6,7 +8,6 @@ import { createPickerlExportAction } from '@/features/actions/customer-vehicle-p
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -48,7 +49,7 @@ function PickerlExportButton({
   queryParams: ReturnType<typeof buildPickerlDueQueryParams>
   access: Access
 }) {
-  const { t } = useTranslation('vehicles')
+  const { t, context } = useInspectionTranslation('vehicles')
   const exportDueCsv = async () => {
     const searchParams = new URLSearchParams()
     if (queryParams.window) searchParams.set('window', queryParams.window.toString())
@@ -70,7 +71,7 @@ function PickerlExportButton({
       return
     }
     const text = await response.text()
-    triggerBlobDownload(new Blob([text], { type: 'text/csv' }), 'pickerl-due.csv')
+    triggerBlobDownload(new Blob([text], { type: 'text/csv' }), context === 'huAu' ? 'hu-au-due.csv' : 'pickerl-due.csv')
   }
 
   const exportAction = createPickerlExportAction(t)
@@ -186,6 +187,7 @@ function usePickerlDueDefaults(
 }
 
 type PickerlDueColumnsArgs = {
+  huAu: boolean
   hiddenView: boolean
   canManagePickerl: boolean
   emDash: string
@@ -198,7 +200,7 @@ type PickerlDueColumnsArgs = {
 }
 
 function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
-  const { hiddenView, canManagePickerl, emDash, t, unhide } = args
+  const { huAu, hiddenView, canManagePickerl, emDash, t, unhide } = args
   const { setHideVehicle, setContactVehicle, setRecordPickerlVehicle, setIntakeVehicleId } = args
   const openOrder = useOpenPickerlOrder()
   const planning = usePickerlPlanning(openOrder.request)
@@ -210,6 +212,7 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
   )
   const columns = useMemo(() => {
     const all = buildPickerlDueColumns({
+      huAu,
       onHide: setHideVehicle,
       onUnhide: unhide,
       t,
@@ -223,8 +226,8 @@ function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
     }).filter((column) => hiddenView || column.id !== 'hidden')
     if (!isPhone) return all
     return toPickerlPhoneColumns(all, { emDash, canManagePickerl, onRecordContact: setContactVehicle, onUnhide: unhide })
-  }, [canManagePickerl, emDash, getPlanHref, hiddenView, isPhone, onRecordPickerl, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, t, unhide])
-  const phoneCardMenu = isPhone
+  }, [canManagePickerl, emDash, getPlanHref, hiddenView, huAu, isPhone, onRecordPickerl, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, t, unhide])
+  const phoneCardMenu = isPhone && !huAu
     ? { onRecordPickerl, onOpenOrder: openOrder.request, onCreateOrder: setIntakeVehicleId }
     : undefined
   return { columns, openOrder, planning, phoneCardMenu }
@@ -245,7 +248,7 @@ function usePickerlDueRows(
 }
 
 export default function PickerlDueList() {
-  const { t, i18n } = useTranslation('vehicles')
+  const { t, i18n, context } = useInspectionTranslation('vehicles')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
@@ -289,7 +292,9 @@ export default function PickerlDueList() {
 
   const rows = usePickerlDueRows(responseData?.data, emDash, i18n.language)
 
+  const huAu = context === 'huAu'
   const { columns, openOrder, planning, phoneCardMenu } = usePickerlDueColumns({
+    huAu,
     hiddenView,
     canManagePickerl,
     emDash,
@@ -319,7 +324,12 @@ export default function PickerlDueList() {
         className="mb-0"
         title={t('pickerlDue.title')}
         description={<ListSiteScopeNote />}
-        actions={<PickerlExportButton queryParams={queryParams} access={access} />}
+        actions={
+          <>
+            {huAu ? <HuAuConvertButton access={access} /> : null}
+            <PickerlExportButton queryParams={queryParams} access={access} />
+          </>
+        }
       />
 
       <PickerlDueFilters

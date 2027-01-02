@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -51,7 +52,7 @@ type HidePickerlDialogProps = {
 }
 
 export function HidePickerlDialog({ vehicleId, plate, open, onOpenChange }: HidePickerlDialogProps) {
-  const { t } = useTranslation(['vehicles', 'common'])
+  const { t } = useInspectionTranslation(['vehicles', 'common'])
   const [reason, setReason] = useState<PickerlHideReason | ''>('')
   const [note, setNote] = useState('')
   const hideMutation = useHidePickerlVehicle()

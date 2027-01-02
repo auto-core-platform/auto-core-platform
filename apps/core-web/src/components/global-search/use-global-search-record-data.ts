@@ -1,3 +1,4 @@
+import { isHuAuDue } from '@/hooks/useInspectionWording'
 import { useLoanerProtocol } from '@/api/loaner-protocol'
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
 import { useCustomer, useCustomerNotes } from '@/api/customers'
@@ -116,10 +117,15 @@ function useCustomerPaletteData(customerId: string, access: Access | null | unde
   }
 }
 
+/** A German HU/AU vehicle has no §57a actions, also for a viewer at an Austrian site (AUT-4309). */
+function canInspect(vehicleId: string, due: unknown, access: Access | null | undefined, enabled: boolean) {
+  return enabled && !isHuAuDue(due) && canRecordVehicleInspection(access) && Boolean(vehicleId)
+}
+
 function useVehiclePaletteData(vehicleId: string, access: Access | null | undefined, inspectionEnabled: boolean) {
   const vehicleQuery = useVehicle(vehicleId)
   const { parties: vehicleParties, notices: vehicleNotices } = useVehicleManagementPaletteData(vehicleId, access)
-  const canInspectVehicle = inspectionEnabled && canRecordVehicleInspection(access) && Boolean(vehicleId)
+  const canInspectVehicle = canInspect(vehicleId, vehicleQuery.data?.pickerl_due, access, inspectionEnabled)
   const identityLookup = useVehicleIdentityLookup('', Boolean(vehicleId) && canResolveVehicleIdentity(access))
   const inspectionConnections = useInspectionSourceConnections(canInspectVehicle)
   const openInspectionOrder = useOpenPickerlWorkshopOrder(canInspectVehicle ? vehicleId : '')

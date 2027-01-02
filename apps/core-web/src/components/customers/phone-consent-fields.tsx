@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -26,7 +26,7 @@ type ConsentFieldProps = {
 
 /** "Customer agrees to phone reminders"; only for users who may record consent. */
 export function GrantConsentField({ visible, checked, onCheckedChange }: ConsentFieldProps) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   const canRecordConsent = can(useAccess(), 'customer.consent.record')
   if (!visible || !canRecordConsent) return null
   return (
@@ -50,7 +50,7 @@ export function GrantConsentField({ visible, checked, onCheckedChange }: Consent
 
 /** "Customer withdraws the phone consent". */
 export function RevokeConsentField({ visible, checked, onCheckedChange }: ConsentFieldProps) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   if (!visible) {
     return null
   }

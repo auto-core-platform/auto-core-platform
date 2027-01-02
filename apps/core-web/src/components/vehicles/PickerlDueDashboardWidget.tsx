@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { usePickerlDueList } from '@/api/vehicles'
@@ -11,7 +11,7 @@ import {
 const PICKERL_DUE_HREF = '/vehicles/pickerl-due'
 
 function PickerlDueTile({ window }: { window: (typeof DUE_CARD_WINDOWS)[number] }) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   const { data, isLoading, isError, refetch } = usePickerlDueList({ window, exclude_unknown: 'true', page: 1, pageSize: 1 }, { cardTimeout: true })
 
   const href = `${PICKERL_DUE_HREF}?filter_window=${window}`
@@ -29,7 +29,7 @@ function PickerlDueTile({ window }: { window: (typeof DUE_CARD_WINDOWS)[number] 
 }
 
 function PickerlDueDashboardWidgetContent() {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   return (
     <DashboardDueWindowsCard
       title={t('dashboardWidgets.pickerlDueCardTitle')}

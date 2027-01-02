@@ -211,6 +211,7 @@
   },
   "pickerlDue": {
     "title": "Pickerl fällig",
+    "title_huAu": "HU/AU fällig",
     "description": "Arbeitsliste für Fahrzeuge mit fälligem §57a-Pickerl.",
     "exportCsv": "Fällige als CSV exportieren",
     "exportFailed": "CSV-Export fehlgeschlagen",
@@ -249,6 +250,7 @@
     "statusOverdue": "Abgelaufen",
     "statusInGrace": "In Nachfrist",
     "statusInfo": "Bald fällig: Fälligkeitsmonat läuft oder steht kurz bevor. In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
+    "statusInfo_huAu": "Bald fällig: fällig in diesem oder im nächsten Monat. Abgelaufen: Fälligkeitsmonat vorbei.",
     "statusInfoAria": "Status erklärt",
     "graceRemaining_one": "noch {{count}} Tag",
     "graceRemaining_other": "noch {{count}} Tage",
@@ -278,8 +280,10 @@
       "revokeConsent": "Kunde widerruft Einwilligung",
       "revokeConsentHint": "Die Telefon-Einwilligung wird sofort deaktiviert.",
       "grantConsent": "Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)",
+      "grantConsent_huAu": "Kunde willigt in Telefon-Erinnerungen ein (HU/AU/Service)",
       "grantConsentInfoLabel": "Einwilligungstext",
       "grantConsentWording": "Der Kunde willigt ein, von der Werkstatt telefonisch an Pickerl- und Service-Termine erinnert zu werden. Die Einwilligung kann jederzeit widerrufen werden.",
+      "grantConsentWording_huAu": "Der Kunde willigt ein, von der Werkstatt telefonisch an HU/AU- und Service-Termine erinnert zu werden. Die Einwilligung kann jederzeit widerrufen werden.",
       "saveSuccess": "Kontakt erfasst.",
       "saveError": "Der Kontakt konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
       "channels": {
@@ -304,6 +308,8 @@
     },
     "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
     "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
+    "unknownHint_huAu_one": "{{count}} Fahrzeug ohne HU/AU-Datum",
+    "unknownHint_huAu_other": "{{count}} Fahrzeuge ohne HU/AU-Datum",
     "unknownHintAction": "Daten ergänzen",
     "followUpAria": "Wiedervorlage filtern",
     "followUpAll": "Wiedervorlage: Alle",
@@ -319,11 +325,13 @@
       "reason": "Grund",
       "reasonPlaceholder": "Grund auswählen",
       "reasonHint": "Das Fahrzeug erscheint wieder bei neuer Plakette oder Halterwechsel.",
+      "reasonHint_huAu": "Das Fahrzeug erscheint wieder bei neuem HU/AU-Datum oder Halterwechsel.",
       "reasonHintAria": "Hinweis zum Grund",
       "reasons": {
         "DEREGISTERED": "Abgemeldet",
         "SOLD_OR_OTHER_KEEPER": "Verkauft / anderer Halter",
         "OTHER_WORKSHOP": "Pickerl bei anderer Werkstatt",
+        "OTHER_WORKSHOP_huAu": "HU/AU bei anderer Werkstatt",
         "CUSTOMER_DECLINED": "Kunde lehnt ab"
       },
       "note": "Notiz (optional)",
@@ -341,7 +349,8 @@
       "cancel": "Abbrechen",
       "failed": "Standort konnte nicht gewechselt werden."
     },
-    "planReason": "§57a-Begutachtung"
+    "planReason": "§57a-Begutachtung",
+    "planReason_huAu": "HU/AU"
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -571,8 +580,10 @@
     "agedStockTitle": "Standzeit · über 90 Tage",
     "agedStockCostBasis": "Kostenbasis {{amount}}",
     "pickerlDueTitle": "Pickerl fällig in {{count}} Tagen",
+    "pickerlDueTitle_huAu": "HU/AU fällig in {{count}} Tagen",
     "gewaehrleistungDueTitle": "Gewährleistung endet in {{count}} Tagen",
     "pickerlDueCardTitle": "Pickerl fällig",
+    "pickerlDueCardTitle_huAu": "HU/AU fällig",
     "gewaehrleistungDueCardTitle": "Gewährleistung endet",
     "dueWindowDays": "{{count}} Tage"
   },
@@ -941,5 +952,29 @@
     "saveFailed": "Speichern fehlgeschlagen",
     "hsn": "HSN",
     "tsn": "TSN"
+  },
+  "huAu": {
+    "title": "HU/AU",
+    "convert": {
+      "open": "SERVICE-Termine übernehmen",
+      "title": "Als HU/AU übernehmen",
+      "hintAria": "Hinweis zur Übernahme",
+      "hint": "Importierte SERVICE-Termine, die HU/AU-Termine sind, auswählen. Übernommene Termine erscheinen in „HU/AU fällig“.",
+      "search": "Kennzeichen, Kunde, Referenz…",
+      "selectAll": "Alle angezeigten auswählen",
+      "shownOf": "{{shown}} von {{total}} angezeigt",
+      "loading": "Termine werden geladen…",
+      "loadError": "Termine konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "empty": "Keine SERVICE-Termine zum Übernehmen.",
+      "noneSelected": "Keine Termine ausgewählt",
+      "submit_one": "{{count}} Termin übernehmen",
+      "submit_other": "{{count}} Termine übernehmen",
+      "converted_one": "{{count}} Termin übernommen",
+      "converted_other": "{{count}} Termine übernommen",
+      "skipped_one": "{{count}} übersprungen",
+      "skipped_other": "{{count}} übersprungen",
+      "failed": "Übernahme fehlgeschlagen."
+    }
   }
 }

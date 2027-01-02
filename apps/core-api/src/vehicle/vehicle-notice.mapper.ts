@@ -1,8 +1,10 @@
-import { VehicleNoticeType, type VehicleNotice } from '@prisma/client';
+import type { VehicleNotice } from '@prisma/client';
 import type { VehicleNoticeResponseDto } from './dto/vehicle-notice.dto.js';
 import { dateToDay } from './vehicle-party-date.util.js';
-import { OPEN_DUE_DATE_LIMIT } from './vehicle-party.query.js';
-import { DUE_DATE_NOTICE_TYPES } from './vehicle-party.query.js';
+import {
+  DUE_DATE_NOTICE_TYPES,
+  OPEN_DUE_DATE_LIMIT,
+} from './vehicle-party.query.js';
 
 export type NoticeRow = VehicleNotice & {
   resolved_workshop_order?: { order_number: string } | null;

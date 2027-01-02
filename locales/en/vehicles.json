@@ -211,6 +211,7 @@
   },
   "pickerlDue": {
     "title": "Pickerl due",
+    "title_huAu": "HU/AU due",
     "description": "Work list of vehicles whose §57a Pickerl is due.",
     "exportCsv": "Export due CSV",
     "exportFailed": "CSV export failed",
@@ -249,6 +250,7 @@
     "statusOverdue": "Expired",
     "statusInGrace": "In grace period",
     "statusInfo": "Due soon: due month running or about to start. In grace period: month over, tolerance runs until “Latest by”. Expired: no valid sticker, the vehicle must not be driven.",
+    "statusInfo_huAu": "Due soon: due this month or next month. Expired: the due month is over.",
     "statusInfoAria": "Status explained",
     "graceRemaining_one": "{{count}} day left",
     "graceRemaining_other": "{{count}} days left",
@@ -278,8 +280,10 @@
       "revokeConsent": "Customer revokes consent",
       "revokeConsentHint": "Phone consent will be deactivated immediately.",
       "grantConsent": "Customer consents to phone reminders (inspection/service)",
+      "grantConsent_huAu": "Customer consents to phone reminders (HU/AU/service)",
       "grantConsentInfoLabel": "Consent wording",
       "grantConsentWording": "The customer agrees to be called by the workshop with reminders about inspection and service appointments. Consent can be withdrawn at any time.",
+      "grantConsentWording_huAu": "The customer agrees to be called by the workshop with reminders about HU/AU and service appointments. Consent can be withdrawn at any time.",
       "saveSuccess": "Contact logged.",
       "saveError": "Could not save the contact. Please try again.",
       "channels": {
@@ -304,6 +308,8 @@
     },
     "unknownHint_one": "{{count}} vehicle without Pickerl data",
     "unknownHint_other": "{{count}} vehicles without Pickerl data",
+    "unknownHint_huAu_one": "{{count}} vehicle without HU/AU date",
+    "unknownHint_huAu_other": "{{count}} vehicles without HU/AU date",
     "unknownHintAction": "Complete data",
     "followUpAria": "Filter follow-up",
     "followUpAll": "Follow-up: All",
@@ -319,11 +325,13 @@
       "reason": "Reason",
       "reasonPlaceholder": "Select a reason",
       "reasonHint": "The vehicle comes back with a new plaque or a keeper change.",
+      "reasonHint_huAu": "The vehicle comes back with a new HU/AU date or a keeper change.",
       "reasonHintAria": "Hint on the reason",
       "reasons": {
         "DEREGISTERED": "Deregistered",
         "SOLD_OR_OTHER_KEEPER": "Sold / other keeper",
         "OTHER_WORKSHOP": "Inspection at another workshop",
+        "OTHER_WORKSHOP_huAu": "HU/AU at another workshop",
         "CUSTOMER_DECLINED": "Customer declines"
       },
       "note": "Note (optional)",
@@ -341,7 +349,8 @@
       "cancel": "Cancel",
       "failed": "Could not switch the site."
     },
-    "planReason": "§57a inspection"
+    "planReason": "§57a inspection",
+    "planReason_huAu": "HU/AU"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -571,8 +580,10 @@
     "agedStockTitle": "Aged stock · over 90 days",
     "agedStockCostBasis": "Cost basis {{amount}}",
     "pickerlDueTitle": "Pickerl due in {{count}} days",
+    "pickerlDueTitle_huAu": "HU/AU due in {{count}} days",
     "gewaehrleistungDueTitle": "Warranty ends in {{count}} days",
     "pickerlDueCardTitle": "Pickerl due",
+    "pickerlDueCardTitle_huAu": "HU/AU due",
     "gewaehrleistungDueCardTitle": "Warranty ends",
     "dueWindowDays": "{{count}} days"
   },
@@ -941,5 +952,29 @@
     "saveFailed": "Saving failed",
     "hsn": "HSN",
     "tsn": "TSN"
+  },
+  "huAu": {
+    "title": "HU/AU",
+    "convert": {
+      "open": "Convert service dates",
+      "title": "Convert to HU/AU",
+      "hintAria": "About the conversion",
+      "hint": "Select imported service dates that are HU/AU dates. Converted dates appear under “HU/AU due”.",
+      "search": "Plate, customer, reference…",
+      "selectAll": "Select all shown",
+      "shownOf": "{{shown}} of {{total}} shown",
+      "loading": "Loading dates…",
+      "loadError": "Could not load the dates.",
+      "retry": "Try again",
+      "empty": "No service dates to convert.",
+      "noneSelected": "No dates selected",
+      "submit_one": "Convert {{count}} date",
+      "submit_other": "Convert {{count}} dates",
+      "converted_one": "{{count}} date converted",
+      "converted_other": "{{count}} dates converted",
+      "skipped_one": "{{count}} skipped",
+      "skipped_other": "{{count}} skipped",
+      "failed": "Conversion failed."
+    }
   }
 }

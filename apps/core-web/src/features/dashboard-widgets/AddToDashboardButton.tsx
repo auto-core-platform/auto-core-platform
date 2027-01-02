@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { Star } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { getErrorMessage } from '@/api/api-error'
@@ -28,7 +28,7 @@ export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
 }
 
 function AddToDashboardControl({ source }: AddToDashboardButtonProps) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const location = useLocation()
   const [open, setOpen] = React.useState(false)
   // The list is only needed for the duplicate hint, so it is requested once the dialog is open.

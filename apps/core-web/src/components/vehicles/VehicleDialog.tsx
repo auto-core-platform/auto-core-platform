@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
+import { isHuAuDue } from '@/hooks/useInspectionWording'
 import { Button } from '@/components/ui/button'
 import {
     DialogClose,
@@ -351,15 +352,17 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     if ('first_registration_date' in patch) suggestYear(patch.first_registration_date)
                                 }}
                             />
-                            <CapabilityGate capability="pickerl57a">
-                                <FormField
-                                    control={form.control}
-                                    name="pickerl_annual"
-                                    render={({ field }) => (
-                                        <PickerlAnnualField checked={field.value === true} onChange={field.onChange} />
-                                    )}
-                                />
-                            </CapabilityGate>
+                            {isHuAuDue((vehicle as { pickerl_due?: unknown } | undefined)?.pickerl_due) ? null : (
+                                <CapabilityGate capability="pickerl57a">
+                                    <FormField
+                                        control={form.control}
+                                        name="pickerl_annual"
+                                        render={({ field }) => (
+                                            <PickerlAnnualField checked={field.value === true} onChange={field.onChange} />
+                                        )}
+                                    />
+                                </CapabilityGate>
+                            )}
                         </VehicleMoreDetails>
 
                         <CreateCustomFieldsSection

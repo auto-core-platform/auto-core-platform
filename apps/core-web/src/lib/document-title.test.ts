@@ -117,3 +117,13 @@ describe('route title table', () => {
     expect(getRouteDocumentTitle('/workshop/pick-list')).toBe('Teile-Kommissionierung - Auto Core')
   })
 })
+
+describe('HU/AU due list title (AUT-4309)', () => {
+  it('names the German list HU/AU and leaves the Austrian one and other pages', async () => {
+    await changeUiLanguage('de')
+
+    expect(getRouteDocumentTitle(APP_ROUTE_PATHS.vehiclePickerlDue, 'huAu')).toBe('HU/AU fällig - Auto Core')
+    expect(getRouteDocumentTitle(APP_ROUTE_PATHS.vehiclePickerlDue)).toBe('Pickerl fällig - Auto Core')
+    expect(getRouteSectionTitle(APP_ROUTE_PATHS.customers, 'huAu')).toBe(getRouteSectionTitle(APP_ROUTE_PATHS.customers))
+  })
+})

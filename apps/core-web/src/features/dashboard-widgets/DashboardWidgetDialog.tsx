@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -52,7 +52,7 @@ type DashboardWidgetDialogProps = {
 }
 
 export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href, existingWidgets, onSubmit, pending = false }: DashboardWidgetDialogProps) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const isEdit = Boolean(widget)
 
   const [name, setName] = React.useState('')

@@ -19,7 +19,7 @@ describe('global search navigation targets', () => {
   afterEach(() => vi.unstubAllEnvs())
 
   it.each([true, false, null])('matches Pickerl navigation to the capability %s', (enabled) => {
-    const capabilities = enabled === null ? null : { nova: true, pickerl57a: enabled, kaufvertragAt: true, willhabenExport: true }
+    const capabilities = enabled === null ? null : { nova: true, pickerl57a: enabled, huAu: false, kaufvertragAt: true, willhabenExport: true }
     const links = hrefs(getNavigationSection({ ...context('ADMIN'), capabilities }))
     expect(links.includes('/vehicles/pickerl-due')).toBe(enabled === true)
   })

@@ -9,7 +9,9 @@ export type PickerlPlan = { returnTo?: string }
 /** Router state of the way back: the list brings this vehicle's row into view again. */
 export type PickerlPlanReturnState = { focusVehicleId: string }
 
-export function buildPickerlPlanHref({ vehicleId, reason, returnTo, orderId }: {
+export function buildPickerlPlanHref({ vehicleId, reason, returnTo, orderId, plain }: {
+  /** A normal appointment without a §57a task: German HU/AU (AUT-4309). */
+  plain?: boolean
   vehicleId: string
   reason: string
   returnTo: string
@@ -19,7 +21,7 @@ export function buildPickerlPlanHref({ vehicleId, reason, returnTo, orderId }: {
   return buildActionDialogHref(
     APP_ROUTE_PATHS.workshopPlanner,
     PLANNER_CREATE_DIALOG_ACTION_IDS[0],
-    new URLSearchParams({ vehicleId, reason, appointment: 'pickerl', returnTo, ...(orderId && { orderId }) }).toString(),
+    new URLSearchParams({ vehicleId, reason, ...(!plain && { appointment: 'pickerl', returnTo, ...(orderId && { orderId }) }) }).toString(),
   )
 }
 

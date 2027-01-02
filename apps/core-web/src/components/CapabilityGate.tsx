@@ -15,7 +15,8 @@ export function CapabilityGate({
   loadingFallback = null,
   children,
 }: {
-  capability: keyof EffectiveCapabilities
+  /** With a list, one of them is enough. */
+  capability: keyof EffectiveCapabilities | readonly (keyof EffectiveCapabilities)[]
   fallback?: ReactNode
   loadingFallback?: ReactNode
   children: ReactNode
@@ -23,5 +24,6 @@ export function CapabilityGate({
   const sessionQuery = useAuthSession()
   if (sessionQuery.isPending) return <>{loadingFallback}</>
   const capabilities = selectEffectiveCapabilities(sessionQuery.data)
-  return capabilities?.[capability] === true ? <>{children}</> : <>{fallback}</>
+  const names = typeof capability === 'string' ? [capability] : capability
+  return names.some((name) => capabilities?.[name] === true) ? <>{children}</> : <>{fallback}</>
 }

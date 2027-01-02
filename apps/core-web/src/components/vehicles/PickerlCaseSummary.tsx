@@ -1,10 +1,10 @@
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { DueCaseSummary } from '@/components/follow-up/DueCaseSummary'
 import { formatIsoDateOnly } from '@/lib/format/display'
 import type { PickerlDueRow } from './pickerl-due-columns'
 
 export function PickerlCaseSummary({ row }: { row: PickerlDueRow }) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   return (
     <DueCaseSummary
       customer={row.customer}
@@ -17,10 +17,12 @@ export function PickerlCaseSummary({ row }: { row: PickerlDueRow }) {
       vehicle={`${row.plate} · ${row.vehicle}`}
       deadlines={[
         { label: t('pickerlDue.columns.dueMonth'), value: row.dueMonth },
-        {
-          label: t('pickerlDue.columns.graceEnd'),
-          value: row.latestValidUntil ? formatIsoDateOnly(row.latestValidUntil) : t('shared.emDash'),
-        },
+        ...(row.huAu
+          ? []
+          : [{
+              label: t('pickerlDue.columns.graceEnd'),
+              value: row.latestValidUntil ? formatIsoDateOnly(row.latestValidUntil) : t('shared.emDash'),
+            }]),
       ]}
     />
   )

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { createDashboardWidgetRemoveAction } from '@/features/actions/page-control-actions'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
@@ -29,7 +29,7 @@ export function useWidgetRemoval(
   widgets: readonly DashboardWidget[],
   sourcesByKey: Record<string, DashboardWidgetTableSource>,
 ) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const removeWidget = useRemoveWidgetWithUndo()
   const access = useActionAccess()
   const action = useMemo(() => createDashboardWidgetRemoveAction(t), [t])

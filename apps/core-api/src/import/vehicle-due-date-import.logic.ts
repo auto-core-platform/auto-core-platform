@@ -398,6 +398,17 @@ function resolveStoredService(
   decideOpenUpdate(prepared, serviceDiffers(row, stored, options), options);
 }
 
+/** A SERVICE row still finds its date after it was converted to HU/AU (AUT-4309). */
+function findsNotice(
+  row: NormalizedDueRow,
+  notice: StoredServiceNotice,
+): row is NormalizedService {
+  if (row.kind === DUE_DATE_KIND.HU_AU) {
+    return notice.type === VehicleNoticeType.HU_AU_DUE;
+  }
+  return row.kind === DUE_DATE_KIND.SERVICE;
+}
+
 function resolveMapped(
   prepared: PreparedDue,
   row: NormalizedDueRow,
@@ -414,13 +425,7 @@ function resolveMapped(
     );
   } else if (row.kind === DUE_DATE_KIND.INSPECTION_57A && inspection) {
     resolveStoredInspection(prepared, row, inspection);
-  } else if (
-    notice &&
-    // A SERVICE row still finds its date after it was converted to HU/AU (AUT-4309).
-    (row.kind === DUE_DATE_KIND.SERVICE ||
-      (row.kind === DUE_DATE_KIND.HU_AU &&
-        notice.type === VehicleNoticeType.HU_AU_DUE))
-  ) {
+  } else if (notice && findsNotice(row, notice)) {
     resolveStoredService(prepared, row, notice, ctx.options);
   } else {
     prepared.issues.push(

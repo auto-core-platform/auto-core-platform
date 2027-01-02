@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
@@ -9,6 +8,7 @@ import {
   usePrivacyMutation,
   type PrivacyVersion,
 } from '@/api/privacy-declaration-templates'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogFooter } from '@/components/ui/dialog'
@@ -25,7 +25,7 @@ import { buildManifestRows, manifestBlockedReason, rowsToManifest, type Manifest
 type Props = { version: PrivacyVersion | null; onClose: () => void }
 
 function RowEditor({ row, onChange }: { row: ManifestRow; onChange: (patch: Partial<ManifestRow>) => void }) {
-  const { t } = useTranslation('settings')
+  const { t } = useInspectionTranslation('settings')
   const id = `privacy-row-${row.pdfField}`
   return (
     <li className='space-y-3 rounded-md border p-3' data-testid='privacy-manifest-row'>
@@ -83,7 +83,7 @@ function RowEditor({ row, onChange }: { row: ManifestRow; onChange: (patch: Part
 
 /** Manifest editor of a draft: what each PDF field means, the exact consent texts and the text versions. */
 export function PrivacyManifestDialog({ version, onClose }: Props) {
-  const { t } = useTranslation('settings')
+  const { t } = useInspectionTranslation('settings')
   const update = usePrivacyMutation(t('autosign.privacy.toast.failed'))
   const [rows, setRows] = React.useState<ManifestRow[]>([])
   const [notice, setNotice] = React.useState('')

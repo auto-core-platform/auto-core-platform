@@ -4127,6 +4127,7 @@
   "orderIntake": {
     "pickerlDue": {
       "due": "Pickerl fällig {{month}}",
+      "due_huAu": "HU/AU fällig {{month}}",
       "addTask": "Gleich mitmachen",
       "alreadyOpen": "§57a ist schon in einem offenen Auftrag"
     },
@@ -5394,6 +5395,7 @@
     "cards": {
       "bookingRequests": "Online-Anfragen",
       "pickerl": "Pickerl",
+      "pickerl_huAu": "HU/AU",
       "gewaehrleistung": "Gewährleistung",
       "agedStock": "Standzeit",
       "leaveRequests": "Urlaubsanträge",

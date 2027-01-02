@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { useAccess } from '@/access/use-access'
 import { canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
 import { buildPickerlPlanHref, type PickerlPlanReturnState } from '@/features/workshop/planner/planner-pickerl-plan'
@@ -16,7 +16,7 @@ function needsAppointment(order: OpenOrder) {
 
 /** AUT-3662: "Termin planen" of the Pickerl due list and what follows the contact result "Termin vereinbart". */
 export function usePickerlPlanning(showOrder: (order: OpenOrder) => void) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const access = useAccess()
@@ -28,7 +28,7 @@ export function usePickerlPlanning(showOrder: (order: OpenOrder) => void) {
       const open = row.openPickerlOrder
       if (!canPlan || row.hidden || (open && !needsAppointment(open))) return null
       const returnTo = `${pathname}${search}`
-      return buildPickerlPlanHref({ vehicleId: row.id, reason: t('pickerlDue.planReason'), returnTo, orderId: open?.id })
+      return buildPickerlPlanHref({ vehicleId: row.id, reason: t('pickerlDue.planReason'), returnTo, orderId: open?.id, plain: row.huAu })
     },
     [canPlan, pathname, search, t],
   )

@@ -277,6 +277,7 @@
       "vehicles": "Vehicles",
       "gewaehrleistung-due": "Warranty ending",
       "pickerl-due": "Pickerl due",
+      "pickerl-due_huAu": "HU/AU due",
       "parts-shortages": "Missing parts",
       "workshop-pick-list": "Picking"
     },
@@ -715,9 +716,13 @@
       "updateFailed": "Failed to update vehicle",
       "recordPickerlFailed": "Failed to record Pickerl",
       "recordPickerlContactFailed": "Failed to record Pickerl contact",
+      "recordPickerlContactFailed_huAu": "Failed to record HU/AU contact",
       "hidePickerlFailed": "Failed to hide the Pickerl reminder",
+      "hidePickerlFailed_huAu": "Failed to hide the HU/AU reminder",
       "unhidePickerlFailed": "Failed to show the Pickerl reminder again",
-      "loadPickerlContactsFailed": "Failed to load Pickerl contacts"
+      "unhidePickerlFailed_huAu": "Failed to show the HU/AU reminder again",
+      "loadPickerlContactsFailed": "Failed to load Pickerl contacts",
+      "loadPickerlContactsFailed_huAu": "Failed to load HU/AU contacts"
     },
     "vendors": {
       "articlesLoadFailed": "Failed to load vendor articles",

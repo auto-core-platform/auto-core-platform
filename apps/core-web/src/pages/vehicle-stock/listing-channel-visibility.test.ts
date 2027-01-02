@@ -4,7 +4,7 @@ import type { EffectiveCapabilities } from '@/api/auth-session'
 import { visibleListingChannels } from './listing-channel-visibility'
 
 const channels = [{ platform: 'MOBILE_DE' }, { platform: 'WILLHABEN' }, { platform: 'AS24' }]
-const withWillhaben: EffectiveCapabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
+const withWillhaben: EffectiveCapabilities = { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true }
 
 describe('visibleListingChannels (AUT-686)', () => {
   it('keeps the willhaben channel when willhabenExport is on', () => {

@@ -38,6 +38,17 @@ function countEnumBuckets(
   return buckets;
 }
 
+/** A count that may be left out is declared as 0. */
+function withOptionalCounts(
+  declared: object,
+  optionalKeys: readonly string[] = [],
+): Record<string, number> {
+  return {
+    ...Object.fromEntries(optionalKeys.map((key) => [key, 0])),
+    ...(declared as Record<string, number>),
+  };
+}
+
 export function validateMigrationDomainCounts(
   manifest: MigrationManifest,
   files: Record<string, Buffer>,
@@ -108,9 +119,9 @@ export function validateMigrationDomainCounts(
       continue;
     }
 
-    const declaredMap = declared as Record<string, number>;
+    const declaredMap = withOptionalCounts(declared, spec.optionalKeys);
     for (const key of spec.enumKeys) {
-      if (!(key in declaredMap) && !spec.optionalKeys?.includes(key)) {
+      if (!(key in declaredMap)) {
         pushMigrationIssue(issues, {
           code: MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_CONTROL_TOTAL_MISMATCH,
           message: `domain_counts.${spec.domainKey} is missing key "${key}"`,
@@ -134,8 +145,7 @@ export function validateMigrationDomainCounts(
     let sum = 0;
     for (const key of spec.enumKeys) {
       const expected = recomputed[key] ?? 0;
-      const got =
-        declaredMap[key] ?? (spec.optionalKeys?.includes(key) ? 0 : undefined);
+      const got = declaredMap[key];
       if (got !== expected) {
         pushMigrationIssue(issues, {
           code: MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_CONTROL_TOTAL_MISMATCH,

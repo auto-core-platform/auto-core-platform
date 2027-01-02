@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { useCreateVehicleCost, type VehicleCostCategory } from '@/api/vehicle-stock'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import { VEHICLE_COST_CATEGORIES, toCostInput, type VehicleCostFormValues } from
 
 /** Literal keys (no dynamic key prefix), so the i18n check sees every label as used. */
 export function useCostCategoryLabel(): (category: VehicleCostCategory | 'DEPRECIATION' | 'BONUS') => string {
-  const { t } = useTranslation('vehicleStock')
+  const { t } = useInspectionTranslation('vehicleStock')
   const labels: Record<VehicleCostCategory | 'DEPRECIATION' | 'BONUS', string> = {
     PAINT: t('stockDetail.cost.categories.PAINT'),
     TRANSPORT: t('stockDetail.cost.categories.TRANSPORT'),
@@ -52,7 +52,7 @@ export function VehicleCostDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { t } = useTranslation('vehicleStock')
+  const { t } = useInspectionTranslation('vehicleStock')
   const categoryLabel = useCostCategoryLabel()
   const create = useCreateVehicleCost(vehicleId)
   const [values, setValues] = useState<VehicleCostFormValues>(EMPTY)

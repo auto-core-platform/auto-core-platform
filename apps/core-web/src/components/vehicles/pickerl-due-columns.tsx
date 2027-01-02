@@ -1,3 +1,4 @@
+import { isHuAuDue } from '@/hooks/useInspectionWording'
 import type { components } from '@/api/generated/openapi'
 import type { PhoneContact } from '@/components/customers/phone-contact-badge'
 import type { PickerlHideReason } from '@/api/vehicles'
@@ -57,6 +58,8 @@ export type PickerlDueRow = {
     scheduled_start_at?: string | null
   } | null
   hidden: PickerlHiddenInfo | null
+  /** German HU/AU date: no §57a sticker, tolerance or order (AUT-4309). */
+  huAu?: boolean
 }
 
 export type PickerlUnknownReason = 'FIRST_REGISTRATION_MISSING' | 'NO_INSPECTION_RECORDS'
@@ -202,6 +205,7 @@ export function mapPickerlDueRow(
   const daysRemaining = pickerlDue.days_remaining as number | null | undefined
 
   const status = (pickerlDue.status as string) || 'UNKNOWN'
+  const huAu = isHuAuDue(pickerlDue)
 
   return {
     id: vehicle.id,
@@ -212,7 +216,9 @@ export function mapPickerlDueRow(
     contactPerson: companyContactPerson(vehicle.customer),
     dueMonth: dueMonthRaw ? formatIsoMonth(String(dueMonthRaw)) : emDash,
     status,
-    unknownReason: mapUnknownReason(status, pickerlDue.warnings),
+    huAu,
+    // A HU/AU date is unknown only because none was entered.
+    unknownReason: huAu ? null : mapUnknownReason(status, pickerlDue.warnings),
     latestValidUntil: latestValidUntil ?? null,
     daysRemaining: daysRemaining ?? null,
     lastInspection: lastInspectedOn ? formatIsoDateOnlyLocalized(lastInspectedOn, language) : null,
@@ -222,7 +228,7 @@ export function mapPickerlDueRow(
     phone: vehicle.customer?.phone || '',
     furtherPhones: vehicle.customer?.further_phones,
     email: vehicle.customer?.email || '',
-    openPickerlOrder: vehicle.open_pickerl_order ?? null,
+    openPickerlOrder: huAu ? null : (vehicle.open_pickerl_order ?? null),
     hidden: mapHiddenInfo(vehicle.pickerl_hidden),
   }
 }
@@ -261,7 +267,54 @@ function PickerlPlanButton({ href, label }: { href: string | null; label: string
   )
 }
 
+/** New sticker and §57a order of a row. */
+function PickerlInspectionButtons({
+  row,
+  t,
+  onRecordPickerl,
+  onOpenOrder,
+  onCreateOrder,
+}: {
+  row: PickerlDueRow
+  t: TFunction<'vehicles'>
+  onRecordPickerl: (row: PickerlDueRow) => void
+  onOpenOrder: (order: NonNullable<PickerlDueRow['openPickerlOrder']>) => void
+  onCreateOrder: (vehicleId: string) => void
+}) {
+  const order = row.openPickerlOrder
+  return (
+    <>
+      <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => onRecordPickerl(row)}>
+        {t('pickerlDue.recordPickerl')}
+      </Button>
+      {order ? (
+        <>
+          <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => onOpenOrder(order)}>
+            {t('pickerlDue.openOrder')}
+          </Button>
+          {order.is_active_site === false && order.site_name ? (
+            <span
+              className="w-full whitespace-nowrap text-right text-xs text-muted-foreground max-sm:text-left"
+              data-testid="pickerl-open-order-site"
+            >
+              {t('pickerlDue.openOrderSite', { orderNumber: order.order_number, site: order.site_name })}
+            </span>
+          ) : null}
+        </>
+      ) : (
+        <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => onCreateOrder(row.id)}>
+          {t('pickerlDue.createOrder')}
+        </Button>
+      )}
+    </>
+  )
+}
+
+/** §57a columns a HU/AU list has no values for: the tolerance end and the last inspection. */
+const PICKERL_57A_COLUMNS: readonly string[] = ['latestValidUntil', 'lastInspection']
+
 export function buildPickerlDueColumns({
+  huAu = false,
   t,
   emDash,
   canManagePickerl,
@@ -273,6 +326,7 @@ export function buildPickerlDueColumns({
   onUnhide,
   getPlanHref,
 }: {
+  huAu?: boolean
   t: TFunction<'vehicles'>
   emDash: string
   canManagePickerl: boolean
@@ -284,7 +338,7 @@ export function buildPickerlDueColumns({
   onUnhide: (vehicleId: string) => void
   getPlanHref: (row: PickerlDueRow) => string | null
 }): ColumnDef<PickerlDueRow>[] {
-  return [
+  const columns: ColumnDef<PickerlDueRow>[] = [
     {
       accessorKey: 'plate',
       enableSorting: false,
@@ -453,45 +507,8 @@ export function buildPickerlDueColumns({
                 {t('pickerlDue.recordContact')}
               </Button>
               <PickerlPlanButton href={getPlanHref(row.original)} label={t('dueRowActions.plan')} />
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-sm:min-h-11"
-                onClick={() => onRecordPickerl(row.original)}
-              >
-                {t('pickerlDue.recordPickerl')}
-              </Button>
-              {row.original.openPickerlOrder ? (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-sm:min-h-11"
-                    onClick={() => onOpenOrder(row.original.openPickerlOrder!)}
-                  >
-                    {t('pickerlDue.openOrder')}
-                  </Button>
-                  {row.original.openPickerlOrder.is_active_site === false && row.original.openPickerlOrder.site_name ? (
-                    <span
-                      className="w-full whitespace-nowrap text-right text-xs text-muted-foreground max-sm:text-left"
-                      data-testid="pickerl-open-order-site"
-                    >
-                      {t('pickerlDue.openOrderSite', {
-                        orderNumber: row.original.openPickerlOrder.order_number,
-                        site: row.original.openPickerlOrder.site_name,
-                      })}
-                    </span>
-                  ) : null}
-                </>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-sm:min-h-11"
-                  onClick={() => onCreateOrder(row.original.id)}
-                >
-                  {t('pickerlDue.createOrder')}
-                </Button>
+              {row.original.huAu ? null : (
+                <PickerlInspectionButtons row={row.original} t={t} onRecordPickerl={onRecordPickerl} onOpenOrder={onOpenOrder} onCreateOrder={onCreateOrder} />
               )}
               <Button
                 variant="outline"
@@ -508,4 +525,7 @@ export function buildPickerlDueColumns({
       ),
     },
   ]
+  return huAu
+    ? columns.filter((column) => !PICKERL_57A_COLUMNS.includes(String((column as { accessorKey?: string }).accessorKey)))
+    : columns
 }

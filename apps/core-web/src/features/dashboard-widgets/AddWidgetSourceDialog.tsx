@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { buttonVariants } from '@/components/ui/button'
@@ -24,7 +25,7 @@ type AddWidgetSourceDialogProps = {
  * focuses it and offers to edit it. It stays mounted while closed, so the toast and the edit dialog outlive the picker.
  */
 export function AddWidgetSourceDialog({ open, onOpenChange }: AddWidgetSourceDialogProps) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const { t: tw } = useTranslation('workshop')
   const access = useAccess()
   const { widgets, addWidget, updateWidget } = useDashboardWidgets()

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { useFixedDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,7 +15,7 @@ import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 /** Hide fixed dashboard cards and bring them back, saved per user (AUT-2851). */
 export function DashboardCardsMenu() {
-  const { t } = useTranslation('workshop')
+  const { t } = useInspectionTranslation('workshop')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { available, ready, canHide, hidden, setHidden } = useFixedDashboardCards()
   const [open, setOpen] = useState(false)

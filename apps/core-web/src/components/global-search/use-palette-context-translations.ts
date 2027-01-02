@@ -1,3 +1,4 @@
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +19,7 @@ export function usePaletteContextTranslations(): PaletteContextTranslations {
   const { t: nav } = useTranslation('nav')
   const { t: workshop } = useTranslation('workshop')
   const { t: customers } = useTranslation('customers')
-  const { t: vehicles } = useTranslation('vehicles')
+  const { t: vehicles } = useInspectionTranslation('vehicles')
   const { t: finance } = useTranslation('finance')
   const { t: sales } = useTranslation('sales')
   const { t: hr } = useTranslation('hr')

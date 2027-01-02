@@ -645,6 +645,7 @@
     "ORDER_COMMUNICATION": "Auftragskommunikation",
     "INVOICE_DELIVERY": "Rechnungsversand",
     "PICKERL_REMINDER": "Pickerl-Erinnerung",
+    "PICKERL_REMINDER_huAu": "HU/AU-Erinnerung",
     "SERVICE_REMINDER": "Service-Erinnerung",
     "REVIEW_REQUEST": "Bewertungsanfrage",
     "SEASONAL_OFFERS": "Saisonale Angebote",
@@ -688,7 +689,8 @@
     "RECALL": "Rückruf",
     "REMARK": "Hinweis",
     "WARNING": "Warnung",
-    "SERVICE_DUE": "Service fällig"
+    "SERVICE_DUE": "Service fällig",
+    "HU_AU_DUE": "HU/AU fällig"
   },
   "vehicleNoticeResolutionReason": {
     "OTHER_DEALER": "Bei anderem Händler erledigt",

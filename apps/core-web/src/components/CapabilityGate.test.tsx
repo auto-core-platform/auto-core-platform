@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe('CapabilityGate (AUT-686)', () => {
   it('renders children when the capability is on', () => {
-    mocks.session = { data: { effectiveCapabilities: { nova: true, pickerl57a: false, kaufvertragAt: false, willhabenExport: false } } }
+    mocks.session = { data: { effectiveCapabilities: { nova: true, pickerl57a: false, huAu: false, kaufvertragAt: false, willhabenExport: false } } }
 
     render(<CapabilityGate capability="nova"><p>NoVA content</p></CapabilityGate>)
 
@@ -29,7 +29,7 @@ describe('CapabilityGate (AUT-686)', () => {
 
   // Regression guard: a loading or null session must hide gated content, not show it.
   it.each([
-    ['capability is off', { data: { effectiveCapabilities: { nova: false, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } } }],
+    ['capability is off', { data: { effectiveCapabilities: { nova: false, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true } } }],
     ['capabilities are null', { data: { effectiveCapabilities: null } }],
     ['the session is still loading', { data: undefined }],
   ])('renders the fallback and no children when %s', (_case, session) => {

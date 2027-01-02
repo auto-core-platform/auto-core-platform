@@ -1,3 +1,4 @@
+import { getSessionInspectionContext } from '@/lib/i18n/inspection-wording'
 import { loanerKeys } from './loaner-keys'
 import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-timeout'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -380,7 +381,7 @@ export function useHidePickerlVehicle() {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
-        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.hidePickerlFailed'))
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.hidePickerlFailed', { context: getSessionInspectionContext() }))
       }
       return (await response.json()) as components['schemas']['PickerlHiddenDto']
     },
@@ -395,7 +396,7 @@ export function useUnhidePickerlVehicle() {
     mutationFn: async (vehicleId: string) => {
       const response = await fetchWithAuth(`/api/vehicles/${vehicleId}/pickerl-hide`, { method: 'DELETE' })
       if (!response.ok) {
-        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.unhidePickerlFailed'))
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.unhidePickerlFailed', { context: getSessionInspectionContext() }))
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() }),
@@ -425,7 +426,7 @@ export function usePickerlContacts(vehicleId: string) {
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/vehicles/${vehicleId}/pickerl-contacts`)
       if (!response.ok) {
-        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.loadPickerlContactsFailed'))
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.loadPickerlContactsFailed', { context: getSessionInspectionContext() }))
       }
       return (await response.json()) as components['schemas']['PickerlContactHistoryResponseDto']
     },
@@ -443,7 +444,7 @@ export function useRecordPickerlContact() {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
-        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.recordPickerlContactFailed'))
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.recordPickerlContactFailed', { context: getSessionInspectionContext() }))
       }
       return (await response.json()) as components['schemas']['PickerlContactLogResponseDto']
     },

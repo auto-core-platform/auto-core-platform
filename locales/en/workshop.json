@@ -4127,6 +4127,7 @@
   "orderIntake": {
     "pickerlDue": {
       "due": "Pickerl due {{month}}",
+      "due_huAu": "HU/AU due {{month}}",
       "addTask": "Do it now",
       "alreadyOpen": "§57a is already in an open order"
     },
@@ -5394,6 +5395,7 @@
     "cards": {
       "bookingRequests": "Online requests",
       "pickerl": "Pickerl",
+      "pickerl_huAu": "HU/AU",
       "gewaehrleistung": "Warranty",
       "agedStock": "Aged stock",
       "leaveRequests": "Leave requests",

@@ -6,6 +6,7 @@ import { useHiddenDashboardCards, type DashboardFixedCard } from '@/api/dashboar
 import { useMySites } from '@/api/sites'
 import { useTyrePrepareEnabled } from '@/api/tyre-prepare'
 import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
+import { hasInspectionDueList } from '@/hooks/useInspectionWording'
 import { canReadReceivables } from '@/lib/receivables-access'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 
@@ -23,7 +24,7 @@ function useAvailableCards(): DashboardFixedCard[] {
     ['revenue', can(access, 'report.revenue.read')],
     ['receivables', canReadReceivables(access)],
     ['workshopSites', readsWorkshopKpi && siteCount >= 2],
-    ['pickerl', can(access, 'vehicle.pickerl.read') && selectEffectiveCapabilities(session)?.pickerl57a === true],
+    ['pickerl', can(access, 'vehicle.pickerl.read') && hasInspectionDueList(selectEffectiveCapabilities(session))],
     ['gewaehrleistung', can(access, 'vehicle_stock.gewaehrleistung.read')],
     ['agedStock', can(access, 'vehicle_stock.report.read')],
     ['agentSupervision', isAgentSupervisionEnabled() && can(access, 'agent.supervision.read') && session?.activeSiteId !== null],

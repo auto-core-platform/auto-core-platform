@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useInspectionTranslation } from "@/hooks/useInspectionWording";
 import { Link } from "react-router-dom";
 import type { AuditLog } from "@/api/audit";
 import {
@@ -14,7 +14,7 @@ const FIXED_LABEL_TYPES: ReadonlySet<string> = new Set(["FinanceSettings"]);
 
 /** Audit row object: readable name linked to the record; deleted records show the name without a link. */
 export function AuditEntityCell({ log }: { log: AuditLog }) {
-  const { t } = useTranslation("settings");
+  const { t } = useInspectionTranslation("settings");
   const label = auditEntityLabel(log);
   const href = auditEntityHref(log);
   // A DELETE row already carries the status badge; only the other rows of a deleted record need the marker.

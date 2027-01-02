@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { useAgentActionTraceDetail } from '@/api/agent-actions'
 import {
   Dialog,
@@ -33,7 +34,7 @@ export function TraceAuditDetailDialog({
 }: TraceAuditDetailDialogProps) {
   const { data, isLoading, error } = useAgentActionTraceDetail(traceId ?? '')
   const { t } = useTranslation('agent')
-  const { t: tSettings } = useTranslation('settings')
+  const { t: tSettings } = useInspectionTranslation('settings')
 
   useEffect(() => {
     void ensureNamespaceLoaded('agent')

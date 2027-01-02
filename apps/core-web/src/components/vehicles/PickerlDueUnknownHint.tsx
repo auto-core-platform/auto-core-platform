@@ -1,5 +1,5 @@
 import type { ColumnFiltersState } from '@tanstack/react-table'
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { Button } from '@/components/ui/button'
 
 type PickerlDueUnknownHintProps = {
@@ -10,7 +10,7 @@ type PickerlDueUnknownHintProps = {
 
 /** Vehicles without Pickerl data are a data-maintenance task, not a call list: linked via the status filter. */
 export function PickerlDueUnknownHint({ count, setColumnFilters, resetPage }: PickerlDueUnknownHintProps) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   if (count <= 0) return null
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground" data-testid="pickerl-unknown-hint">

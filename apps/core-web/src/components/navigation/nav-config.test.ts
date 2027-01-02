@@ -252,11 +252,27 @@ describe('nav config: finance settings links (AUT-2599)', () => {
 })
 
 describe('nav config: visibility per role (ticket table)', () => {
+  it.each([
+    ['German', { pickerl57a: false, huAu: true }, 'modules.pickerlDue_huAu'],
+    ['Austrian', { pickerl57a: true, huAu: false }, 'modules.pickerlDue'],
+    ['other', { pickerl57a: false, huAu: false }, undefined],
+  ])('names the due list for a %s site (AUT-4309)', (_site, flags, labelKey) => {
+    const context: NavAccessContext = {
+      access: accessForRole('OWNER'),
+      platformRole: null,
+      capabilities: { nova: true, kaufvertragAt: true, willhabenExport: true, ...flags },
+    }
+
+    const entry = getVisibleNavGroups(context).flatMap((group) => group.items).find((item) => item.id === 'pickerl-due')
+
+    expect(entry?.labelKey).toBe(labelKey)
+  })
+
   it.each([false, true])('lists Mahnwesen only while dunningEnabled (%s)', (enabled) => {
     const context: NavAccessContext = {
       access: accessForRole('OWNER'),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
       dunningEnabled: enabled,
     }
 
@@ -277,7 +293,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const context: NavAccessContext = {
       access: accessForRole('OWNER'),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
       bankReconciliationEnabled: enabled,
     }
 
@@ -288,7 +304,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const context: NavAccessContext = {
       access: accessForRole(role),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
       bankReconciliationEnabled: true,
     }
 
@@ -299,7 +315,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const context: NavAccessContext = {
       access: accessForRole(role),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
       bankReconciliationEnabled: true,
     }
 
@@ -310,7 +326,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const context = {
       access: accessForRole('OWNER'),
       platformRole: null,
-      capabilities: enabled === null ? null : { nova: true, pickerl57a: enabled, kaufvertragAt: true, willhabenExport: true },
+      capabilities: enabled === null ? null : { nova: true, pickerl57a: enabled, huAu: false, kaufvertragAt: true, willhabenExport: true },
     }
 
     expect(visibleRoutes(context)).not.toContain('/vehicles/pickerl-due')
@@ -322,7 +338,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const visible = visibleRoutes({
       access: accessForRole(roleCase.role),
       platformRole: roleCase.platformRole,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
     })
 
     const loaner = LOANER_ROLES.includes(roleCase.role) ? [LOANER_ROUTE] : []
@@ -353,7 +369,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const visible = visibleRoutes({
       access: accessForRole(role),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
     })
 
     for (const route of STOCK_ROUTES) expect(visible).not.toContain(route)
@@ -363,7 +379,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const visible = visibleRoutes({
       access: accessForRole('ACCOUNTING'),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
     })
 
     expect(visible).not.toContain('/vehicles')
@@ -373,7 +389,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const visible = visibleRoutes({
       access: accessForRole('ACCOUNTING'),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
     })
 
     expect(visible).not.toContain('/workshop/board')
@@ -384,7 +400,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const visible = visibleRoutes({
       access: accessForRole(role),
       platformRole: null,
-      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+      capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
     })
 
     expect(visible).not.toContain('/vehicles/pickerl-due')
@@ -492,7 +508,7 @@ describe('nav config: booking requests (AUT-1153)', () => {
   const context = (role: 'OWNER' | 'SALES' | 'TECH', onlineBookingEnabled?: boolean): NavAccessContext => ({
     access: accessForRole(role),
     platformRole: null,
-    capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    capabilities: { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true },
     onlineBookingEnabled,
   })
 

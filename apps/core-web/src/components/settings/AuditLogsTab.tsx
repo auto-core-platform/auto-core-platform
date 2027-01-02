@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Eye, ShieldAlert, User, Server, Terminal } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import type { AuditLog } from '@/api/audit'
 import { useAuditEntityTypes, useAuditLogs } from '@/api/audit'
 import { useWorkshopSettings } from '@/api/workshop'
@@ -37,7 +37,7 @@ import { getSourceCategoryLabel } from './source-category-label'
 const DEFAULT_TIMEZONE = 'Europe/Vienna'
 
 function DiffTable({ rows, entityType, timezone }: { rows: AuditDiffRow[]; entityType: string; timezone: string }) {
-  const { t } = useTranslation('settings')
+  const { t } = useInspectionTranslation('settings')
   const labels = useAuditLabels()
   return (
     <div className="overflow-x-auto rounded-md border border-border">
@@ -64,7 +64,7 @@ function DiffTable({ rows, entityType, timezone }: { rows: AuditDiffRow[]; entit
 }
 
 function JsonViewer({ data }: { data: unknown }) {
-  const { t } = useTranslation('settings')
+  const { t } = useInspectionTranslation('settings')
   if (data === null || data === undefined) {
     return <span className="text-xs text-muted-foreground italic">{t('auditLogs.jsonNone')}</span>
   }
@@ -79,7 +79,7 @@ function JsonViewer({ data }: { data: unknown }) {
 }
 
 function SelectedLogChanges({ log, timezone }: { log: AuditLog; timezone: string }) {
-  const { t, i18n } = useTranslation('settings')
+  const { t, i18n } = useInspectionTranslation('settings')
   const { rows, technical } = buildAuditDiffRows(log, i18n.language, (category) => getSourceCategoryLabel(category, t))
   return (
     <div className="space-y-3">
@@ -123,7 +123,7 @@ function SelectedLogChanges({ log, timezone }: { log: AuditLog; timezone: string
 }
 
 export function AuditLogsTab() {
-  const { t } = useTranslation('settings')
+  const { t } = useInspectionTranslation('settings')
   const labels = useAuditLabels()
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 20 })
   const [selectedLog, setSelectedLog] = React.useState<AuditLog | null>(null)

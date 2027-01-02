@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { FollowUpOutcomeField } from '@/components/follow-up/FollowUpOutcomeField'
 import { useRequiredFields } from '@/components/follow-up/required-fields'
 import { NoConsentReasonField } from './NoConsentReasonField'
@@ -101,7 +102,7 @@ export function RecordPickerlContactDialog({
   open,
   onOpenChange,
 }: RecordPickerlContactDialogProps) {
-  const { t, i18n } = useTranslation(['vehicles', 'common'])
+  const { t, i18n } = useInspectionTranslation(['vehicles', 'common'])
   const [channel, setChannel] = useState<Channel>('PHONE')
   const [outcome, setOutcome] = useState<Outcome | ''>('')
   const [noConsentReason, setNoConsentReason] = useState<NoConsentReason | ''>('')

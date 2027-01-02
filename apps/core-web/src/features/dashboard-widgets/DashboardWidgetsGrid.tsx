@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState, useEffect, type ReactNode } from 'react'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
+import { hasInspectionDueList } from '@/hooks/useInspectionWording'
 import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -165,7 +166,7 @@ function WidgetCardBody({
   source: DashboardWidgetTableSource
   state: WidgetCardState
 }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const { data, isLoading, error, refetch } = state
   if (isLoading) return <p className="text-sm text-muted-foreground">{t('dashboard.loadingWidget')}</p>
   if (error) {
@@ -209,7 +210,7 @@ function WidgetMenu({
   displayName: string
   neighbours: WidgetNeighbours
 }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const { updateWidget, swapWidgets } = useDashboardWidgets()
   const [editOpen, setEditOpen] = useState(false)
   const itemClass = 'min-h-11 gap-2'
@@ -282,7 +283,7 @@ function WidgetCardFrame({
   removal: WidgetRemoval
   children: ReactNode
 }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const navigate = useNavigate()
 
   return (
@@ -326,7 +327,7 @@ function DashboardWidgetCard({
   neighbours: WidgetNeighbours
   removal: WidgetRemoval
 }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const { data, isLoading, error, refetch } = useWidgetRows(widget)
   const displayName = resolveDashboardWidgetDisplayName(widget, source, t)
 
@@ -348,7 +349,7 @@ function FinanceWidgetCard({
   neighbours: WidgetNeighbours
   removal: WidgetRemoval
 }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const displayName = resolveDashboardWidgetDisplayName(widget, undefined, t)
   return (
     <WidgetCardFrame widget={widget} displayName={displayName} href={card.href} neighbours={neighbours} removal={removal}>
@@ -358,14 +359,14 @@ function FinanceWidgetCard({
 }
 
 /**
- * Pickerl widgets need the `pickerl57a` capability; hidden is only stated once the capabilities are known. Finance
+ * Pickerl widgets need `pickerl57a` or `huAu`; hidden is only stated once the capabilities are known. Finance
  * cards the member may not read are left out without a note.
  */
 function useVisibleWidgets(widgets: DashboardWidget[], access: Access) {
   const sessionQuery = useAuthSession()
   const session = sessionQuery.data
   const capabilities = selectEffectiveCapabilities(session)
-  const shown = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
+  const shown = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || hasInspectionDueList(capabilities))
   const hiddenCount = capabilities ? widgets.length - shown.length : 0
   const cards = new Map(shown.map((widget) => [widget.id, resolveFinanceCard(widget, access, session)]))
   const visibleWidgets = shown.filter((widget) => cards.get(widget.id) !== 'hidden')
@@ -386,7 +387,7 @@ function withDayCard(widgets: DashboardWidget[], dayCard: ReactNode, cards: Reac
 }
 
 function HiddenWidgetsNote({ count }: { count: number }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   if (count <= 0) return null
   return (
     <p className="mt-3 text-sm text-muted-foreground" data-testid="widgets-hidden-note">
@@ -396,7 +397,7 @@ function HiddenWidgetsNote({ count }: { count: number }) {
 }
 
 function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   return (
     <Card>
       <CardContent className="pt-6">
@@ -413,7 +414,7 @@ function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
 }
 
 export function DashboardWidgetsGrid({ sourcesByKey, dayCard }: DashboardWidgetsGridProps) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults, employeeRole } = useDashboardWidgets()
   const access = useAccess()

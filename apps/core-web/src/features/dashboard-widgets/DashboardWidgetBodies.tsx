@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { WidgetDonutBody } from '@/features/dashboard-widgets/DashboardWidgetDonut'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
@@ -50,7 +51,7 @@ function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, 
 }
 
 function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   useTranslation('enums') // re-render on language change: enum labels are read from the active language
   const shownRows = data.rows.slice(0, 5)
   const fieldKeys = visiblePreviewFields(shownRows, source)
@@ -103,7 +104,7 @@ function formatMetric(widget: DashboardWidget, value: number, fieldType: string 
 }
 
 function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const navigate = useNavigate()
   const isSum = widget.metricCalculation === 'sum' && Boolean(widget.metricField)
   const count = widgetCount(data)
@@ -133,7 +134,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
 
 /** What a widget shows without rows: no data, or, after a truncated fetch, that only the fetched part had no match. */
 export function WidgetEmptyMessage({ data }: { data: WidgetData | undefined }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const isPartial = data ? isTruncated(data) : false
   return (
     <p className="text-sm text-muted-foreground" data-testid={isPartial ? 'widget-partial-empty' : undefined}>
@@ -146,7 +147,7 @@ export function WidgetEmptyMessage({ data }: { data: WidgetData | undefined }) {
 
 /** Instead of a partial sum or diagram: how much was loaded, and the list that has everything. */
 export function WidgetWithheldMessage({ widget, data }: { widget: DashboardWidget; data: WidgetData }) {
-  const { t } = useTranslation('common')
+  const { t } = useInspectionTranslation('common')
   const key = widget.displayType === 'donut' ? 'dashboard.partialChartWithheld' : 'dashboard.partialSumWithheld'
   return (
     <>

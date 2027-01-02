@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import type { TenantMember } from '@/api/tenant-members'
 import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,7 @@ type Props = {
 }
 
 export function AuditLogFilters({ filters, members, entityTypes = [], onChange, onPreset }: Props) {
-  const { t } = useTranslation('settings')
+  const { t } = useInspectionTranslation('settings')
   const entityTypeLabel = (type: string) => t(`auditLogs.entityTypes.${type}`, { defaultValue: type })
   const entityTypeOptions = auditEntityTypeOptions(entityTypes, filters.entityType)
     .map((type) => ({ type, label: entityTypeLabel(type) }))

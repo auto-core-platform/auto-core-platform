@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { formatCustomerValue } from '@/components/customers/customer-values'
 import {
   AlertTriangle,
@@ -138,7 +139,7 @@ function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
 }
 
 function GenericSummaryText({ item }: { item: CustomerActivityItem }) {
-  const { t, i18n } = useTranslation('customers')
+  const { t, i18n } = useInspectionTranslation('customers')
   useTranslation('enums')
   const dunningParts =
     item.type === 'dunning_notice'
@@ -203,7 +204,7 @@ function formatActivityTitle(item: CustomerActivityItem, emailFallback: string):
 }
 
 function ActivityTimelineRow({ item }: { item: CustomerActivityItem }) {
-  const { t } = useTranslation('customers')
+  const { t } = useInspectionTranslation('customers')
   useTranslation('enums')
   const Icon = TYPE_ICONS[item.type]
   const displayTitle = formatActivityTitle(item, t('activity.types.email'))
@@ -270,7 +271,7 @@ function ActivityTimelineBody({
   onFetchNextPage: () => void
   sentinelRef: React.RefObject<HTMLDivElement | null>
 }) {
-  const { t } = useTranslation('customers')
+  const { t } = useInspectionTranslation('customers')
 
   if (isLoading) {
     return (
@@ -376,7 +377,7 @@ function useAutoLoadMore({
 }
 
 export function CustomerActivityTimeline({ customerId }: { customerId: string }) {
-  const { t } = useTranslation('customers')
+  const { t } = useInspectionTranslation('customers')
   const access = useAccess()
   const showNotesChip = canReadCustomerNotes(access)
   const dunningEnabled = useAuthSession().data?.dunningEnabled === true

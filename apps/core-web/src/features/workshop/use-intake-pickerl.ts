@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { isHuAuDue } from '@/hooks/useInspectionWording'
 import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useVehicle } from '@/api/vehicles'
@@ -32,7 +33,8 @@ export function useIntakePickerl(context: IntakePickerlContext) {
   const vehicle = useVehicle<Vehicle>(available ? vehicleId : '').data
   const [tickedFor, setTickedFor] = useState('')
 
-  const month = available && vehicle?.id === vehicleId ? intakePickerlMonth(vehicle.pickerl_due) : null
+  // HU/AU is only named on the hit card: there is no §57a task to add (AUT-4309).
+  const month = available && vehicle?.id === vehicleId && !isHuAuDue(vehicle.pickerl_due) ? intakePickerlMonth(vehicle.pickerl_due) : null
   const checked = month !== null && canAdd && tickedFor === vehicleId
 
   return {

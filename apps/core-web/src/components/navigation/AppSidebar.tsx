@@ -23,6 +23,7 @@ import { AppSidebarHeader } from './AppSidebarHeader'
 import { NavGroupMenu } from './NavGroupMenu'
 import { NavUser } from './NavUser'
 import { TeamSwitcher } from './TeamSwitcher'
+import { hasInspectionDueList } from '@/hooks/useInspectionWording'
 import { getVisibleNavGroups, type NavAccessContext } from './nav-config'
 import { useIdleMainListPrefetch } from '@/app/route-chunk-prefetch'
 
@@ -153,7 +154,7 @@ export function AppSidebar({
         <AppSidebarNav
           groups={groups}
           accessContext={accessContext}
-          showPickerl={Boolean(capabilities?.pickerl57a)}
+          showPickerl={hasInspectionDueList(capabilities)}
           activeSiteId={activeSiteId}
           siteCount={sites.length}
         />

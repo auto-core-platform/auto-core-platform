@@ -80,6 +80,7 @@
     "customers": "Customers",
     "vehicles": "Vehicles",
     "pickerlDue": "Pickerl due",
+    "pickerlDue_huAu": "HU/AU due",
     "gewaehrleistungDue": "Statutory warranty due",
     "vehicleStock": "Vehicle Stock",
     "vehicleStockReports": "Vehicle reports",

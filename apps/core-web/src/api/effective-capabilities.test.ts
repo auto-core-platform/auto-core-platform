@@ -4,7 +4,7 @@ import type { AuthSession } from './auth-session'
 vi.mock('@/lib/firebase', () => ({ firebaseAuth: null }))
 import { selectEffectiveCapabilities } from './auth-session'
 
-const capabilities = { nova: true, pickerl57a: false, kaufvertragAt: true, willhabenExport: false }
+const capabilities = { nova: true, pickerl57a: false, huAu: false, kaufvertragAt: true, willhabenExport: false }
 const session: AuthSession = {
   userId: 'synthetic-user', email: 'user@example.com',
   activeTenant: { id: 'synthetic-tenant', name: 'Synthetic tenant', slug: 'synthetic' },

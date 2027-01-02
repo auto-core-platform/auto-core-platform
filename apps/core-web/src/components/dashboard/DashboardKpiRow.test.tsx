@@ -28,7 +28,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
 
-const AT_CAPABILITIES: EffectiveCapabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
+const AT_CAPABILITIES: EffectiveCapabilities = { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true }
 const PICKERL_TITLE = /Pickerl fällig in \d+ Tagen/
 
 function LocationProbe() {
@@ -90,7 +90,7 @@ describe('dashboard KPI row Pickerl cards (AUT-686)', () => {
   })
 
   it.each([false, null])('hides the Pickerl due cards and sends no Pickerl request when pickerl57a is %s', async (enabled) => {
-    mocks.capabilities = enabled === null ? null : { ...AT_CAPABILITIES, pickerl57a: enabled }
+    mocks.capabilities = enabled === null ? null : { ...AT_CAPABILITIES, pickerl57a: enabled, huAu: false }
     mocks.access = accessForRole('SALES')
 
     renderRow()
@@ -228,7 +228,7 @@ describe('dashboard KPI row tyre-prepare and keyboard retry (AUT-1253)', () => {
   })
 
   it('does not navigate away when Enter or Space is pressed on the stock-age retry button', async () => {
-    mocks.capabilities = { ...AT_CAPABILITIES, pickerl57a: false }
+    mocks.capabilities = { ...AT_CAPABILITIES, pickerl57a: false, huAu: false }
     mocks.access = accessForRole('SALES')
     mocks.fetchWithAuth.mockImplementation(async () => new Response('{}', { status: 500 }))
 

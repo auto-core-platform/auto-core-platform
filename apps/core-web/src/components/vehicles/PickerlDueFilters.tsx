@@ -1,5 +1,5 @@
 import type { ColumnFiltersState } from '@tanstack/react-table'
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -51,7 +51,7 @@ export function PickerlDueFilters({
   setColumnFilters,
   resetPage,
 }: PickerlDueFiltersProps) {
-  const { t } = useTranslation('vehicles')
+  const { t, context } = useInspectionTranslation('vehicles')
 
   return (
     <div className="flex flex-wrap gap-3" data-list-filter>
@@ -91,7 +91,8 @@ export function PickerlDueFilters({
           <SelectItem value={STATUS_ALL}>{t('pickerlDue.statusAll')}</SelectItem>
           <SelectItem value="OK">{t('pickerlDue.statusOk')}</SelectItem>
           <SelectItem value="DUE_SOON">{t('pickerlDue.statusDueSoon')}</SelectItem>
-          <SelectItem value="IN_GRACE">{t('pickerlDue.statusInGrace')}</SelectItem>
+          {/* HU/AU has no grace period (AUT-4309). */}
+          {context === 'huAu' ? null : <SelectItem value="IN_GRACE">{t('pickerlDue.statusInGrace')}</SelectItem>}
           <SelectItem value="OVERDUE">{t('pickerlDue.statusOverdue')}</SelectItem>
           <SelectItem value="UNKNOWN">{t('pickerlDue.statusUnknown')}</SelectItem>
         </SelectContent>

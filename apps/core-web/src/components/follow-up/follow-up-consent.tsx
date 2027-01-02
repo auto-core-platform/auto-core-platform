@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { GrantConsentField, RevokeConsentField, grantConsentFields } from '@/components/customers/phone-consent-fields'
+import { useInspectionTranslation } from '@/hooks/useInspectionWording'
 
 /**
  * The consent line of the "Nachfassen" dialog, the same as in the Pickerl contact dialog: give it while there is
@@ -8,7 +8,7 @@ import { GrantConsentField, RevokeConsentField, grantConsentFields } from '@/com
  * (`banned`) giving is not offered, as in the Pickerl dialog: the API refuses it and would drop the whole result.
  */
 export function useFollowUpConsent(allowed: boolean | undefined, banned = false) {
-  const { t, i18n } = useTranslation('vehicles')
+  const { t, i18n } = useInspectionTranslation('vehicles')
   const [grant, setGrant] = useState(false)
   const [revoke, setRevoke] = useState(false)
   return {

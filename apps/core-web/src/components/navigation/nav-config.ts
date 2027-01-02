@@ -58,6 +58,7 @@ import {
 } from 'lucide-react'
 import { can, canAny, type Access, type PermissionId } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
+import { hasInspectionDueList } from '@/hooks/useInspectionWording'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canOpenHr, getHrLandingPath } from '@/lib/hr-tabs'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
@@ -297,7 +298,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: APP_ROUTE_PATHS.vehiclePickerlDue,
         icon: BadgeCheck,
         isVisible: (context) =>
-          context.capabilities?.pickerl57a === true && hasPermission(context, 'vehicle.pickerl.read'),
+          hasInspectionDueList(context.capabilities) && hasPermission(context, 'vehicle.pickerl.read'),
         isActive: prefixMatch('/vehicles/pickerl-due'),
       },
       {
@@ -633,6 +634,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
 ]
 
+/** German users read "HU/AU fällig" on the due list entry (AUT-4309). */
+function withInspectionLabel(item: NavItem, context: NavAccessContext): NavItem {
+  return item.id === 'pickerl-due' && context.capabilities?.huAu === true
+    ? { ...item, labelKey: 'modules.pickerlDue_huAu' }
+    : item
+}
+
 /** The groups with at least one entry the user may see, in display order. Empty groups are dropped. */
 export function getVisibleNavGroups(context: NavAccessContext, groups: readonly NavGroup[] = NAV_GROUPS): NavGroup[] {
   return groups
@@ -640,7 +648,8 @@ export function getVisibleNavGroups(context: NavAccessContext, groups: readonly 
       ...group,
       items: group.items
         .filter((item) => item.isVisible(context))
-        .map((item) => (item.resolveTo ? { ...item, to: item.resolveTo(context) } : item)),
+        .map((item) => (item.resolveTo ? { ...item, to: item.resolveTo(context) } : item))
+        .map((item) => withInspectionLabel(item, context)),
     }))
     .filter((group) => group.items.length > 0)
 }
