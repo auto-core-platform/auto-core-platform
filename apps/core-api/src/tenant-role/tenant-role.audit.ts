@@ -6,7 +6,10 @@ import {
 } from '../prisma/prisma-audit.extension.js';
 import { membershipAuditActor } from '../tenant-member/tenant-member.audit.js';
 
-type AuditTx = Pick<Prisma.TransactionClient, 'auditLog'>;
+/** Only `create`: the system transaction client exposes no other write of the log. */
+type AuditTx = {
+  auditLog: Pick<Prisma.TransactionClient['auditLog'], 'create'>;
+};
 
 /** Immutable audit row of an authorization change, written in the transaction of the change (ADR-0034 §4). */
 export async function recordRoleAudit(

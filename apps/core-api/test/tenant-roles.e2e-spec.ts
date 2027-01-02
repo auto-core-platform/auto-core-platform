@@ -129,18 +129,14 @@ describe('tenant roles (AUT-870 e2e)', () => {
     salesRoleId = roles.get('SALES')!;
     techRoleId = roles.get('TECH')!;
     // No Firebase in tests: claim sync and token revocation of the member writers.
-    jest
-      .spyOn(
-        app.get(TenantMemberService) as unknown as {
-          getFirebaseAuth: () => unknown;
-        },
-        'getFirebaseAuth',
-      )
-      .mockReturnValue({
-        getUser: () => Promise.resolve({ customClaims: {} }),
-        setCustomUserClaims: () => Promise.resolve(),
-        revokeRefreshTokens: () => Promise.resolve(),
-      });
+    const members: { getFirebaseAuth: () => unknown } = app.get<{
+      getFirebaseAuth: () => unknown;
+    }>(TenantMemberService);
+    jest.spyOn(members, 'getFirebaseAuth').mockReturnValue({
+      getUser: () => Promise.resolve({ customClaims: {} }),
+      setCustomUserClaims: () => Promise.resolve(),
+      revokeRefreshTokens: () => Promise.resolve(),
+    });
     claimsEvents = jest.spyOn(
       app.get(DashboardRealtimeService),
       'emitClaimsUpdated',
@@ -658,6 +654,13 @@ describe('tenant roles (AUT-870 e2e)', () => {
     ]);
     expect((await assign(person, [{ roleId: role.id }])).status).toBe(200);
 
+    // The order list is scoped to the active site of the session.
+    await prisma.siteMembership.create({
+      data: { tenant_id: tenantId, user_id: person.userId, site_id: siteId },
+    });
+    await as(person.bearer, api().patch('/api/me/active-site'))
+      .send({ siteId })
+      .expect(200);
     await as(person.bearer, api().get('/api/purchase-orders')).expect(200);
 
     await as(person.bearer, api().post('/api/purchase-orders'))

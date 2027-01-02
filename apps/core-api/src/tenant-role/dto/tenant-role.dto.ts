@@ -16,6 +16,9 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+/** The columns are 32-bit integers. */
+const MAX_VERSION = 2_147_483_647;
+
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
@@ -37,6 +40,7 @@ export class ListTenantRolesQueryDto {
   @Transform(toNumber)
   @IsInt()
   @Min(1)
+  @Max(1_000_000)
   page?: number;
 
   @ApiPropertyOptional({ minimum: 1, maximum: 100 })
@@ -69,6 +73,7 @@ export class UpdateTenantRoleDto {
   @ApiProperty({ minimum: 1 })
   @IsInt()
   @Min(1)
+  @Max(MAX_VERSION)
   expectedVersion!: number;
 
   @ApiPropertyOptional({ maxLength: 100 })
@@ -93,6 +98,7 @@ export class ArchiveTenantRoleDto {
   @ApiProperty({ minimum: 1 })
   @IsInt()
   @Min(1)
+  @Max(MAX_VERSION)
   expectedVersion!: number;
 }
 
@@ -153,6 +159,7 @@ export class MemberRoleAssignmentDto {
   @ApiProperty({ minimum: 1 })
   @IsInt()
   @Min(1)
+  @Max(MAX_VERSION)
   expectedRoleVersion!: number;
 
   @ApiPropertyOptional({
@@ -169,6 +176,7 @@ export class ReplaceMemberRolesDto {
   @ApiProperty({ minimum: 0 })
   @IsInt()
   @Min(0)
+  @Max(MAX_VERSION)
   expectedMemberVersion!: number;
 
   @ApiProperty({ type: [MemberRoleAssignmentDto] })

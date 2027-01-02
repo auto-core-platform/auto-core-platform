@@ -59,7 +59,7 @@ const heldKeys = (roles: MemberRolesResponseDto) =>
 
 /** One history row with the role set before and after, only when the set changed. */
 export async function recordMemberRolesAudit(
-  tx: Pick<Prisma.TransactionClient, 'auditLog'>,
+  tx: Parameters<typeof recordRoleAudit>[0],
   user: AuthenticatedUser | undefined,
   before: MemberRolesResponseDto,
   after: MemberRolesResponseDto,
