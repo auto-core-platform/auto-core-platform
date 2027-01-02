@@ -37,6 +37,12 @@ describe('Pickerl on stock and sale (AUT-3604)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('WHEN the date is a German HU/AU THEN no §57a figure or hint shows it (AUT-4309)', () => {
+    const due = { due_month: '2025-02', status: 'OVERDUE', rule_id: 'de-hu-au' }
+    const { container } = render(<><PickerlFigure due={due} /><VehicleSalePickerlNotice due={due} /></>)
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('WHEN nothing is known THEN it says so', () => {
     show(null, 'UNKNOWN')
     expect(screen.getByTestId('stock-figure-pickerl')).toHaveTextContent('Unbekannt')

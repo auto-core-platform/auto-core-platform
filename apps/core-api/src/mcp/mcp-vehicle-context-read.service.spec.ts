@@ -231,7 +231,7 @@ describe('McpVehicleContextReadService', () => {
         where: expect.objectContaining({
           tenant_id: TENANT_ID,
           vehicle_id: VEHICLE_ID,
-          type: 'SERVICE_DUE',
+          type: { in: ['SERVICE_DUE', 'HU_AU_DUE'] },
           status: 'OPEN',
         }),
       }),

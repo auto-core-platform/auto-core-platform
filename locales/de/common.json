@@ -277,6 +277,7 @@
       "vehicles": "Fahrzeuge",
       "gewaehrleistung-due": "Gewährleistung endet",
       "pickerl-due": "Pickerl fällig",
+      "pickerl-due_huAu": "HU/AU fällig",
       "parts-shortages": "Fehlteile",
       "workshop-pick-list": "Kommissionierung"
     },
@@ -715,9 +716,13 @@
       "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
       "recordPickerlFailed": "Pickerl-Eintrag konnte nicht gespeichert werden",
       "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden",
+      "recordPickerlContactFailed_huAu": "HU/AU-Kontakt konnte nicht gespeichert werden",
       "hidePickerlFailed": "Pickerl-Erinnerung konnte nicht ausgeblendet werden",
+      "hidePickerlFailed_huAu": "HU/AU-Erinnerung konnte nicht ausgeblendet werden",
       "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden",
-      "loadPickerlContactsFailed": "Pickerl-Kontakte konnten nicht geladen werden"
+      "unhidePickerlFailed_huAu": "HU/AU-Erinnerung konnte nicht eingeblendet werden",
+      "loadPickerlContactsFailed": "Pickerl-Kontakte konnten nicht geladen werden",
+      "loadPickerlContactsFailed_huAu": "HU/AU-Kontakte konnten nicht geladen werden"
     },
     "vendors": {
       "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",

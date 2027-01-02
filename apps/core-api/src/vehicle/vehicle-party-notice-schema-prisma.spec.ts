@@ -40,6 +40,7 @@ describe('vehicle party and notice schema M3', () => {
       'REMARK',
       'WARNING',
       'SERVICE_DUE',
+      'HU_AU_DUE',
     ]);
     expect(enumValues('VehicleNoticeStatus')).toEqual([
       'OPEN',

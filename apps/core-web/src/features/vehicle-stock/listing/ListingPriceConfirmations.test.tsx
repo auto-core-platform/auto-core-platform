@@ -27,7 +27,7 @@ const feesLabel = deVehicleStock.listing.fields.mandatoryFeesIncluded
 describe('ListingPriceConfirmations', () => {
   // Positive control: the NoVA box renders when the capability is on, so the absent case proves the gate.
   it.each([true, false])('shows the NoVA confirmation only when nova is %s', (nova) => {
-    mocks.capabilities = { nova, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
+    mocks.capabilities = { nova, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true }
 
     render(<ListingPriceConfirmations values={values} issues={[]} onChange={vi.fn()} />)
 
@@ -40,7 +40,7 @@ describe('ListingPriceConfirmations', () => {
   })
 
   it('reports the changed confirmation as a patch', () => {
-    mocks.capabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
+    mocks.capabilities = { nova: true, pickerl57a: true, huAu: false, kaufvertragAt: true, willhabenExport: true }
     const onChange = vi.fn()
     render(<ListingPriceConfirmations values={values} issues={[]} onChange={onChange} />)
 

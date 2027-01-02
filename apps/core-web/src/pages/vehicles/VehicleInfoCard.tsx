@@ -1,3 +1,5 @@
+import { isHuAuDue } from '@/lib/i18n/inspection-wording'
+import { VehicleHuAuStatus } from '@/components/vehicles/VehicleHuAuStatus'
 import { getErrorMessage } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
@@ -230,13 +232,17 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
 
         <VehicleTechnicalSection vehicle={vehicle} onSave={saveRegulatoryField} />
 
-        <CapabilityGate capability="pickerl57a">
-          <PickerlAnnualField
-            checked={vehicle.pickerl_annual === true}
-            onChange={(pickerl_annual) => saveRegulatory({ pickerl_annual })}
-          />
-          <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />
-        </CapabilityGate>
+        {isHuAuDue(vehicle.pickerl_due) ? (
+          <VehicleHuAuStatus due={vehicle.pickerl_due} />
+        ) : (
+          <CapabilityGate capability="pickerl57a">
+            <PickerlAnnualField
+              checked={vehicle.pickerl_annual === true}
+              onChange={(pickerl_annual) => saveRegulatory({ pickerl_annual })}
+            />
+            <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />
+          </CapabilityGate>
+        )}
 
         <VehicleGewaehrleistungSection sales={vehicle.sales ?? []} />
 

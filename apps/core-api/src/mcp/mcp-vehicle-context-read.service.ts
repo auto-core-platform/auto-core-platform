@@ -103,6 +103,8 @@ export class McpVehicleContextReadService {
         vin: true,
         first_registration_date: true,
         pickerl_annual: true,
+        hu_au_applies: true,
+        hu_au_due_date: true,
       },
     });
     if (!vehicle) {

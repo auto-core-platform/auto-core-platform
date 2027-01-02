@@ -2,6 +2,7 @@ import {
   AUSTAUSCHPLAKETTE_WARNING_CODE,
   computePickerlDue,
 } from './compute-pickerl-due.js';
+import { computeHuAuDue } from './compute-hu-au-due.js';
 import { computePickerlNextSuggestion } from './compute-pickerl-next-suggestion.js';
 import {
   selectPickerlComputationRecords,
@@ -10,6 +11,10 @@ import {
 } from './apply-pickerl-record-selection.js';
 
 type VehicleWithPickerlFields = {
+  /** Required, so that a query that omits it does not compile (AUT-4309). */
+  hu_au_applies: boolean;
+  hu_au_due_date: Date | string | null;
+  hu_au_due_idx?: number | null;
   first_registration_date?: Date | string | null;
   pickerl_annual?: boolean;
   inspection_records?: PickerlRecordSourceRow[];
@@ -27,7 +32,27 @@ export function attachPickerlDue<T extends VehicleWithPickerlFields>(
   vehicle: T,
   onDate: Date,
 ) {
-  const { inspection_records = [], pickerl_barriers, ...rest } = vehicle;
+  const {
+    inspection_records = [],
+    pickerl_barriers,
+    // Internal HU/AU state (AUT-4309): the response carries it as `pickerl_due`.
+    hu_au_applies,
+    hu_au_due_date,
+    hu_au_due_idx,
+    ...rest
+  } = vehicle;
+  void hu_au_due_idx;
+  // §57a rules are never applied to a German vehicle.
+  if (hu_au_applies) {
+    return {
+      ...rest,
+      pickerl_due: {
+        ...computeHuAuDue(hu_au_due_date, onDate),
+        last_inspected_on: null,
+        next_suggestion: null,
+      },
+    };
+  }
   const selection = selectPickerlComputationRecords(
     inspection_records,
     pickerl_barriers,

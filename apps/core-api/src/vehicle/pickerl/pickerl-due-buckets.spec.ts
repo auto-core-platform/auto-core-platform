@@ -261,11 +261,11 @@ describe('pickerl due buckets (AUT-1820)', () => {
       windowEndDate: null,
     });
 
-    expect(pickerlDueOrderBy(buckets[0], today)).toEqual([
+    expect(pickerlDueOrderBy(buckets[0])).toEqual([
       { pickerl_due_idx_legacy: 'asc' },
       { id: 'asc' },
     ]);
-    expect(pickerlDueOrderBy(buckets[5], today)).toEqual([{ id: 'asc' }]);
+    expect(pickerlDueOrderBy(buckets[5])).toEqual([{ id: 'asc' }]);
   });
 
   it('excludes former keepers inside each due month clause, without id lists (AUT-3671)', () => {

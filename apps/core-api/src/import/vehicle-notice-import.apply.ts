@@ -5,7 +5,7 @@ import {
   Prisma,
   VehicleNoticeStatus,
   VehicleRecordSource,
-  type VehicleNoticeType,
+  VehicleNoticeType,
 } from '@prisma/client';
 import { dateToDay, dayToDate } from '../vehicle/vehicle-party-date.util.js';
 import {
@@ -177,10 +177,12 @@ async function updateNotice(
   const previous = stateOf(before);
   // A planned notice keeps its title: the campaign task on the order is matched by it.
   const planned = before.resolved_workshop_order_id !== null;
+  // So does a date converted to HU/AU (AUT-4309).
+  const keepsTitle = planned || before.type === VehicleNoticeType.HU_AU_DUE;
   const changes = assignImportUpdateFields(
     { ...previous },
     [
-      ...(planned ? [] : ([['title', payload.title]] as const)),
+      ...(keepsTitle ? [] : ([['title', payload.title]] as const)),
       ['body', payload.body],
       ['due_date', payload.due_date],
       ['due_mileage', payload.due_mileage],

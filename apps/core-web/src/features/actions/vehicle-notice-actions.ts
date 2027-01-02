@@ -45,7 +45,7 @@ export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
     kind: 'run',
     label: t('notices.markDone'),
     isAllowed: canManageVehicleParties,
-    isEnabled: (notice) => notice.status === 'OPEN' && (notice.type === 'CAMPAIGN' || notice.type === 'RECALL'),
+    isEnabled: (notice) => notice.status === 'OPEN' && (notice.type === 'CAMPAIGN' || notice.type === 'RECALL' || notice.type === 'HU_AU_DUE'),
     run: (notice, { onResolve }) => onResolve(notice, 'DONE'),
   } satisfies NoticeAction
   const dismiss = {

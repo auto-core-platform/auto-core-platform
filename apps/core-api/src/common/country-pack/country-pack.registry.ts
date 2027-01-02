@@ -3,6 +3,8 @@ export type CountryIso = 'AT' | 'DE';
 export type CountryCapabilities = Readonly<{
   nova: boolean;
   pickerl57a: boolean;
+  /** German main and emissions inspection due dates (AUT-4309). */
+  huAu: boolean;
   kaufvertragAt: boolean;
   willhabenExport: boolean;
 }>;
@@ -32,6 +34,7 @@ const countryPacks = {
     capabilities: Object.freeze({
       nova: true,
       pickerl57a: true,
+      huAu: false,
       kaufvertragAt: true,
       willhabenExport: true,
     }),
@@ -52,6 +55,7 @@ const countryPacks = {
     capabilities: Object.freeze({
       nova: false,
       pickerl57a: false,
+      huAu: true,
       // AUT-3587: the contract text covers German sellers too; the name predates that.
       kaufvertragAt: true,
       willhabenExport: false,

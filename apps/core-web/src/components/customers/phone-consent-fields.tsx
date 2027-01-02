@@ -1,18 +1,22 @@
-import { useTranslation } from 'react-i18next'
+import { useInspectionTranslation } from '@/lib/i18n/inspection-wording'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
+import { getSessionInspectionContext } from '@/lib/i18n/inspection-wording'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 
-const PHONE_CONSENT_TEXT_VERSION = 'pickerl-phone-v1'
+/** One version per wording: a German session shows and records the HU/AU text (AUT-4309). */
+function consentTextVersion() {
+  return getSessionInspectionContext() === 'huAu' ? 'huau-phone-v1' : 'pickerl-phone-v1'
+}
 
 /** Request fields of a consent the customer gives, with the wording exactly as shown. */
 export function grantConsentFields(grant: boolean, wording: string, language: string) {
   if (!grant) return {}
   return {
     grant_phone_consent: true,
-    phone_consent_text_version: PHONE_CONSENT_TEXT_VERSION,
+    phone_consent_text_version: consentTextVersion(),
     phone_consent_text_snapshot: wording,
     phone_consent_text_language: language.slice(0, 2),
   }
@@ -26,7 +30,7 @@ type ConsentFieldProps = {
 
 /** "Customer agrees to phone reminders"; only for users who may record consent. */
 export function GrantConsentField({ visible, checked, onCheckedChange }: ConsentFieldProps) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   const canRecordConsent = can(useAccess(), 'customer.consent.record')
   if (!visible || !canRecordConsent) return null
   return (
@@ -50,7 +54,7 @@ export function GrantConsentField({ visible, checked, onCheckedChange }: Consent
 
 /** "Customer withdraws the phone consent". */
 export function RevokeConsentField({ visible, checked, onCheckedChange }: ConsentFieldProps) {
-  const { t } = useTranslation('vehicles')
+  const { t } = useInspectionTranslation('vehicles')
   if (!visible) {
     return null
   }

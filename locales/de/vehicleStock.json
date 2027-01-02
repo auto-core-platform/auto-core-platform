@@ -170,6 +170,7 @@
         "PAINT": "Lackierer",
         "TRANSPORT": "Transport",
         "INSPECTION": "Pickerl extern",
+        "INSPECTION_huAu": "HU/AU extern",
         "REPAIR": "Reparatur extern",
         "OTHER": "Sonstiges",
         "DEPRECIATION": "Abschreibung",

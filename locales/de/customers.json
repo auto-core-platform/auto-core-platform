@@ -484,6 +484,7 @@
       "dunning_notice": "Mahnung",
       "audit": "Änderungsverlauf",
       "pickerl_contact": "Pickerl-Kontakt",
+      "pickerl_contact_huAu": "HU/AU-Kontakt",
       "warranty_follow_up": "Gewährleistung"
     },
     "valueChange": "{{field}}: {{from}} → {{to}}"

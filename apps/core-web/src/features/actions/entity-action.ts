@@ -88,6 +88,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleOpenInspectionOrder: 'vehicle.openInspectionOrder',
   vehicleCreateInspectionOrder: 'vehicle.createInspectionOrder',
   vehiclePickerlExport: 'vehicle.pickerl.export',
+  vehicleHuAuConvert: 'vehicle.huAu.convert',
   customerEditBillTo: 'customer.editBillTo',
   customerOpen: 'customer.open',
   customerAuditHistory: 'customer.auditHistory',

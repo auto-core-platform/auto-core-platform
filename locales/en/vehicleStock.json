@@ -170,6 +170,7 @@
         "PAINT": "Paint shop",
         "TRANSPORT": "Transport",
         "INSPECTION": "External inspection",
+        "INSPECTION_huAu": "External HU/AU",
         "REPAIR": "External repair",
         "OTHER": "Other",
         "DEPRECIATION": "Depreciation",

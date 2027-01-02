@@ -6,6 +6,7 @@ import {
   MECHANIC_ROUTE_PATHS,
 } from '@/lib/app-route-paths'
 import { i18n } from '@/lib/i18n'
+import type { InspectionContext } from '@/lib/i18n/inspection-wording'
 import type nav from '../../../../locales/de/nav.json'
 
 export const APP_DOCUMENT_TITLE = 'Auto Core'
@@ -149,7 +150,7 @@ export function matchRoutePattern(pathname: string): RoutePattern | null {
 }
 
 /** Section title for `pathname`. Unknown paths get the not-found title. */
-export function getRouteSectionTitle(pathname: string): string {
+export function getRouteSectionTitle(pathname: string, context?: InspectionContext): string {
   const pattern = matchRoutePattern(pathname)
   if (!pattern) {
     return i18n.t('routeTitles.notFound', { ns: 'nav' })
@@ -157,7 +158,7 @@ export function getRouteSectionTitle(pathname: string): string {
   if (pattern === APP_ROUTE_PATHS.workshopOrderCheckIn) {
     return i18n.t('checkIn.pageTitleFallback', { ns: 'workshop' })
   }
-  return i18n.t(ROUTE_SECTION_TITLES[pattern], { ns: 'nav' })
+  return i18n.t(ROUTE_SECTION_TITLES[pattern], { ns: 'nav', context })
 }
 
 /** Joins the non-blank parts with the app name, e.g. `['WO-1', 'Workshop Orders']` → `WO-1 - Workshop Orders - Auto Core`. */
@@ -167,6 +168,6 @@ export function formatDocumentTitle(parts: ReadonlyArray<string | null | undefin
 }
 
 /** Default document title for `pathname`: the section title plus the app name. */
-export function getRouteDocumentTitle(pathname: string): string {
-  return formatDocumentTitle([getRouteSectionTitle(pathname)])
+export function getRouteDocumentTitle(pathname: string, context?: InspectionContext): string {
+  return formatDocumentTitle([getRouteSectionTitle(pathname, context)])
 }

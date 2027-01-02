@@ -4751,6 +4751,12 @@ model Vehicle {
   pickerl_due_idx_legacy          Int?                            @map("pickerl_due_idx_legacy")
   /// AUT-1820: due month index under the KFG 42 rule set (4-2-2-2-1): latest record, else first registration + 4 years. Kept by DB triggers.
   pickerl_due_idx_kfg42           Int?                            @map("pickerl_due_idx_kfg42")
+  /// AUT-4309: the German HU/AU applies instead of the Austrian §57a (German site, or no site in a German tenant). Kept by DB triggers.
+  hu_au_applies                   Boolean                         @default(false)
+  /// AUT-4309: latest due date of the open HU_AU_DUE notices. Kept by DB triggers.
+  hu_au_due_date                  DateTime?                       @db.Date
+  /// AUT-4309: month index (year*12+month-1) of hu_au_due_date; backs the due list. Kept by DB triggers.
+  hu_au_due_idx                   Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4784,6 +4790,7 @@ model Vehicle {
   @@index([tenant_id, site_id, stock_status, id])
   @@index([tenant_id, pickerl_due_idx_legacy, id], map: "idx_vehicles_tenant_pickerl_due_legacy")
   @@index([tenant_id, pickerl_due_idx_kfg42, id], map: "idx_vehicles_tenant_pickerl_due_kfg42")
+  @@index([tenant_id, hu_au_applies, hu_au_due_idx, id], map: "idx_vehicles_tenant_hu_au_due")
   @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_search_key_trgm_idx")
   @@index([plate_search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_search_key_trgm_idx")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
@@ -5941,6 +5948,7 @@ enum VehicleNoticeType {
   REMARK
   WARNING
   SERVICE_DUE
+  HU_AU_DUE
 }
 
 enum VehicleNoticeStatus {

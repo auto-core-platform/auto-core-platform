@@ -81,6 +81,7 @@ function context(
     serviceNotices: [],
     options: { cutover_date: '2026-11-01' },
     today: '2026-11-01',
+    huAuVehicleIds: new Set(['veh-1']),
     ...overrides,
   };
 }
@@ -105,6 +106,7 @@ const storedNotice = (
   vehicle_id: 'veh-1',
   external_ref: 'SERVICE-001',
   status: 'OPEN',
+  type: 'SERVICE_DUE',
   body: null,
   due_date: '2027-01-15',
   due_mileage: 60000,
@@ -455,6 +457,85 @@ describe('planVehicleDueDateRows', () => {
         }),
       );
       expect(result.action).toBe(ImportRowAction.ERROR);
+      expect(codes(result)).toContain(
+        CANONICAL_ROW_ISSUE_CODES.IDENTITY_CHANGED,
+      );
+    });
+  });
+
+  describe('HU_AU rules (AUT-4309)', () => {
+    const huAuRow = (fields: Partial<Record<string, string>> = {}) =>
+      serviceRow(1, { kind: 'HU_AU', due_mileage: '', ...fields });
+    const mapped = new Map([['DUE-1', 'notice-1']]);
+
+    it('plans a HU/AU create with the entered date', () => {
+      const [result] = planVehicleDueDateRows([huAuRow()], MAPPING, context());
+
+      expect(result.action).toBe(ImportRowAction.CREATE);
+      expect(result.normalized).toMatchObject({
+        kind: 'HU_AU',
+        vehicle_id: 'veh-1',
+        due_date: '2027-01-15',
+        due_mileage: null,
+      });
+    });
+
+    it.each([
+      ['a missing due date', { due_date: '' }],
+      ['a mileage', { due_mileage: '60000' }],
+      ['inspection evidence', { inspected_on: '2026-06-15' }],
+      ['a missing reference', { external_ref: '' }],
+    ])('refuses %s', (_name, fields) => {
+      const [result] = planVehicleDueDateRows(
+        [huAuRow(fields)],
+        MAPPING,
+        context(),
+      );
+
+      expect(result.action).toBe(ImportRowAction.ERROR);
+    });
+
+    it('refuses HU_AU for a vehicle that is not German', () => {
+      const [result] = planVehicleDueDateRows(
+        [huAuRow()],
+        MAPPING,
+        context({ huAuVehicleIds: new Set() }),
+      );
+
+      expect(result.action).toBe(ImportRowAction.ERROR);
+      expect(result.errors[0]?.message).toBe(
+        'HU_AU is only available for German vehicles',
+      );
+    });
+
+    it.each(['SERVICE', 'HU_AU'])(
+      'replays a %s row against its converted HU/AU date without a change',
+      (kind) => {
+        const [result] = planVehicleDueDateRows(
+          [huAuRow({ kind })],
+          MAPPING,
+          context({
+            dueIdByExternalId: mapped,
+            serviceNotices: [
+              storedNotice({ type: 'HU_AU_DUE', due_mileage: null }),
+            ],
+          }),
+        );
+
+        expect(result.action).toBe(ImportRowAction.SKIP);
+      },
+    );
+
+    it('refuses to turn a mapped SERVICE date into HU_AU by import', () => {
+      const [result] = planVehicleDueDateRows(
+        [huAuRow()],
+        MAPPING,
+        context({
+          dueIdByExternalId: mapped,
+          serviceNotices: [storedNotice({ due_mileage: null })],
+        }),
+      );
+
       expect(codes(result)).toContain(
         CANONICAL_ROW_ISSUE_CODES.IDENTITY_CHANGED,
       );

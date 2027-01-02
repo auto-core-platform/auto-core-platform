@@ -29,10 +29,11 @@ export function usePlannerPickerlBooking(prefill: PlannerCreatePrefill | null, o
   const navigate = useNavigate()
   const { t } = useTranslation('workshop')
   const plan = prefill?.pickerlPlan
+  const pickerl = plan && !plan.plain
 
   /** The API answers a repeated §57a request with the existing order (200): only the requested slot is a booking. */
   function assertBooked(order: CreatedOrder, startAt: string) {
-    if (!plan) return
+    if (!pickerl) return
     const start = order.scheduledStartAt ?? order.scheduled_start_at
     if (order.status === 'SCHEDULED' && start && Date.parse(start) === Date.parse(startAt)) return
     throw new PickerlOrderExistsError(t('planner.createSheet.pickerlOrderExists', { orderNumber: order.order_number }))
@@ -48,7 +49,7 @@ export function usePlannerPickerlBooking(prefill: PlannerCreatePrefill | null, o
   }
 
   // The §57a type is fixed, so the sheet offers no appointment types.
-  const typesOpen = open && !plan
+  const typesOpen = open && !pickerl
 
-  return { active: Boolean(plan), typesOpen, payload: plan ? { createPickerlTask: true } : {}, assertBooked, leave }
+  return { active: Boolean(pickerl), typesOpen, payload: pickerl ? { createPickerlTask: true } : {}, assertBooked, leave }
 }

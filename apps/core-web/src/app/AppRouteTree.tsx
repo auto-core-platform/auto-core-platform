@@ -114,7 +114,7 @@ export function AppRoutes() {
                   path={APP_ROUTE_PATHS.vehiclePickerlDue}
                   element={
                     <CapabilityGate
-                      capability="pickerl57a"
+                      capability={['pickerl57a', 'huAu']}
                       fallback={<Lazy.NotFoundPage />}
                       loadingFallback={<PageLoader />}
                     >

@@ -40,14 +40,15 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 
 /**
- * Pickerl (periodic inspection) due list and open order lookup. Tag and operation ids keep the
+ * Pickerl (periodic inspection) due list and open order lookup; for a German active site the same
+ * routes list the HU/AU dates (AUT-4309). Tag and operation ids keep the
  * `Vehicle` names the OpenAPI contract and generated client already use. `summary: undefined`
  * stops ApiOperation from adding an empty summary these routes never had.
  */
 @ApiTags('Vehicle')
 @Controller('vehicles')
 @UseGuards(PermissionGuard)
-@RequireCapability('pickerl57a')
+@RequireCapability(['pickerl57a', 'huAu'])
 export class VehiclePickerlDueController {
   constructor(private readonly vehicleService: VehicleService) {}
 

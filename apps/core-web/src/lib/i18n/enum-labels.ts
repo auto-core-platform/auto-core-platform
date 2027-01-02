@@ -1,3 +1,4 @@
+import { getSessionInspectionContext } from './inspection-wording'
 import { useTranslation } from 'react-i18next'
 import type { TOptions } from 'i18next'
 
@@ -29,6 +30,7 @@ export function translateEnumOptions(parts: string[], options?: TOptions): strin
  */
 export function translateEnumWithGenericFallback(namespace: string, value: string): string {
   return enumsT()(`${namespace}.${value}`, {
+    context: getSessionInspectionContext(),
     defaultValue: translateEnum(namespace, 'generic'),
   })
 }
