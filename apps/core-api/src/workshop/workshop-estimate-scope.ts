@@ -3,6 +3,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 /**
  * Kostenvoranschlag actions and advisor decisions are for back-office roles (ADR-0025 §5). TECH sessions are
@@ -36,7 +37,32 @@ export function assertEstimateRole(
   roles: ReadonlySet<string> = ESTIMATE_ROLES,
 ): void {
   const user = tenantContext.getAuthenticatedUser();
-  if (!user?.role || !roles.has(user.role)) {
+  if (
+    (!user?.role || !roles.has(user.role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
+    throw new ForbiddenException({
+      code: 'ESTIMATE_ROLE_FORBIDDEN',
+      message:
+        'Kostenvoranschlag actions require the owner, admin or sales role.',
+    });
+  }
+}
+
+/**
+ * AUT-4919: a custom role that only reads orders does not open what the estimate roles alone see; it needs the
+ * right to read estimates or to edit orders.
+ */
+export function assertCustomRoleMayHandleOrderDocuments(
+  tenantContext: TenantContextService,
+): void {
+  const role = tenantContext.getAuthenticatedUser()?.role;
+  const custom = TenantContextStorage.getCustomRolePermissions();
+  if (
+    !ESTIMATE_ROLES.has(role ?? '') &&
+    !custom.has('workshop.estimate.read') &&
+    !custom.has('workshop.order.update')
+  ) {
     throw new ForbiddenException({
       code: 'ESTIMATE_ROLE_FORBIDDEN',
       message:
@@ -76,7 +102,10 @@ export function assertBackOfficeRole(
   action: string,
 ): void {
   const user = tenantContext.getAuthenticatedUser();
-  if (!user?.role || !ESTIMATE_ROLES.has(user.role)) {
+  if (
+    (!user?.role || !ESTIMATE_ROLES.has(user.role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException({
       code: 'WORKSHOP_ROLE_FORBIDDEN',
       message: `${action} requires the owner, admin or sales role.`,

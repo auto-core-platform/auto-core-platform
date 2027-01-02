@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { ESTIMATE_ROLES } from './workshop-estimate-scope.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 export const WORKSHOP_ROLE_FORBIDDEN_CODE = 'WORKSHOP_ROLE_FORBIDDEN';
 
@@ -29,7 +30,10 @@ export function assertWorkshopTaskWriteRole(
   action: string,
 ): void {
   const user = tenantContext.getAuthenticatedUser();
-  if (!user?.role || !WORKSHOP_TASK_WRITE_ROLES.has(user.role)) {
+  if (
+    (!user?.role || !WORKSHOP_TASK_WRITE_ROLES.has(user.role)) &&
+    !TenantContextStorage.isGrantedByCustomRole()
+  ) {
     throw new ForbiddenException({
       code: WORKSHOP_ROLE_FORBIDDEN_CODE,
       message: `${action} requires the owner, admin or sales role.`,

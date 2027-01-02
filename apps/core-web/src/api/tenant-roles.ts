@@ -6,6 +6,8 @@ import type { components } from './generated/openapi'
 
 export type TenantRole = components['schemas']['TenantRoleResponseDto']
 export type TenantRoleMember = components['schemas']['TenantRoleMemberDto']
+export type RoleTemplate = components['schemas']['RoleTemplateDto']
+export type RoleTemplateKey = RoleTemplate['key']
 export type MemberRoles = components['schemas']['MemberRolesResponseDto']
 export type MemberRolesPreview = components['schemas']['MemberRolesPreviewResponseDto']
 export type PermissionSet = components['schemas']['MemberPermissionSetDto']
@@ -16,6 +18,7 @@ export const tenantRoleKeys = {
   all: TENANT_ROLES_KEY,
   list: () => [...tenantRoleKeys.all, 'list'] as const,
   members: (id: string) => [...tenantRoleKeys.all, 'members', id] as const,
+  templates: () => [...tenantRoleKeys.all, 'templates'] as const,
 }
 
 const memberRoleKeys = {
@@ -44,6 +47,21 @@ async function fetchAllRoles(): Promise<TenantRole[]> {
 
 export function useTenantRoles(enabled: boolean) {
   return useQuery<TenantRole[]>({ queryKey: tenantRoleKeys.list(), enabled, queryFn: fetchAllRoles })
+}
+
+/** The ready-made roles a new role can be copied from. */
+export function useRoleTemplates(enabled: boolean) {
+  return useQuery<RoleTemplate[]>({
+    queryKey: tenantRoleKeys.templates(),
+    enabled,
+    queryFn: async () => {
+      const response = await fetchJsonWithAuth<components['schemas']['RoleTemplatesResponseDto']>(
+        '/api/tenant-roles/templates',
+        'Failed to load role templates',
+      )
+      return response.data
+    },
+  })
 }
 
 /** Who holds the role right now: read when a save is about to change their rights. */

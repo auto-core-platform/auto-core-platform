@@ -114,7 +114,7 @@ export class HrLeavePlannedOrdersService {
     requestedId: string | undefined,
   ): Promise<string> {
     if (!requestedId) return (await this.identityService.resolveMe()).id;
-    this.identityService.assertOwnerAdmin();
+    this.identityService.assertOtherEmployeeLeave();
     const employee = await this.prisma.employee.findFirst({
       where: { id: requestedId, tenant_id: tenantId },
       select: { id: true },

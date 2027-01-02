@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { accessForRole } from '@/access/test-access'
+import { accessForRole, accessWith } from '@/access/test-access'
 
 import deEnums from '../../../../../locales/de/enums.json'
 import deHr from '../../../../../locales/de/hr.json'
@@ -36,6 +36,7 @@ const apiMocks = vi.hoisted(() => ({
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
   downloadCsv: vi.fn(),
+  activeRole: { current: undefined as string | undefined },
 }))
 
 vi.mock('@/api/hr-attendance-requests', () => ({
@@ -50,7 +51,7 @@ vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/auth-session')>()),
-  useAuthSession: () => ({ data: undefined }),
+  useAuthSession: () => ({ data: apiMocks.activeRole.current === undefined ? undefined : { activeRole: apiMocks.activeRole.current } }),
 }))
 vi.mock('@/api/hr', () => ({
   useHrAttendanceHomeSites: apiMocks.useHrAttendanceHomeSites,
@@ -179,6 +180,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'SALES') 
   const punchEmployeeClock = vi.fn()
 
   apiMocks.useAccess.mockReturnValue(accessForRole(role))
+  apiMocks.activeRole.current = role
   apiMocks.useHrMe.mockReturnValue(
     createQueryResult({
       employee: linkedEmployee,
@@ -1102,6 +1104,29 @@ describe('HrClockPage page states and side effects', () => {
       fireEvent.click(screen.getByRole('button', { name: view }))
       expect(screen.queryAllByText(new RegExp(secondEmployee.name))).toEqual([])
     }
+  })
+
+  it('AUT-4919: read without punch (management template) shows the team, the picker and no write control', () => {
+    apiMocks.useAccess.mockReturnValue(accessWith(['employee.read', 'hr.attendance.read', 'hr.attendance.report.read']))
+    apiMocks.activeRole.current = ''
+    renderPage(`/hr/clock?employee=${linkedEmployee.id}&day=2026-08-23`)
+
+    expect(screen.getByTestId('team-attendance-overview')).toBeInTheDocument()
+    expect(within(screen.getByTestId('hr-clock-manager-actions')).getByRole('combobox')).toBeInTheDocument()
+    for (const name of [punch.clockIn, punch.pause, punch.clockOut, deHr.clock.addShift, deHr.clock.addEntry, deHr.clock.correctEntry, deHr.clock.cancelEntry]) {
+      expect(screen.queryByRole('button', { name }), name).not.toBeInTheDocument()
+    }
+  })
+
+  it('AUT-4919: read with punch (workshop manager template) keeps the writes but has no limits view', () => {
+    apiMocks.useAccess.mockReturnValue(accessWith(['employee.read', 'hr.attendance.read', 'hr.attendance.punch']))
+    apiMocks.activeRole.current = ''
+    renderPage('/hr/clock?view=rules')
+
+    expect(screen.getByRole('button', { name: deHr.clock.addEntry })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.clock.view.day })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: deHr.clock.view.rules })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: deHr.clock.rules.title })).not.toBeInTheDocument()
   })
 
   it('AUT-3010: the manager switches to the limits view and back to the day', () => {

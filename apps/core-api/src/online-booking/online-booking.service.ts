@@ -38,6 +38,7 @@ import {
   PUBLIC_SLUG_PATTERN,
 } from './online-booking.constants.js';
 import { isBookingWindowEmpty } from './online-booking-limits.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
 type AppointmentTypeRow = {
   id: string;
@@ -145,7 +146,10 @@ export class OnlineBookingService {
   /** Defence in depth next to the operation table (ADR-0013 roles). */
   private assertRole(allowed: readonly string[]) {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    if (!role || !allowed.includes(role)) {
+    if (
+      (!role || !allowed.includes(role)) &&
+      !TenantContextStorage.isGrantedByCustomRole()
+    ) {
       throw new ForbiddenException('Missing permission for this operation.');
     }
   }

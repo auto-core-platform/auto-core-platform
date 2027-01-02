@@ -65,6 +65,7 @@ describe('HrLeaveService', () => {
   const mockIdentityService = {
     resolveMe: jest.fn(),
     assertOwnerAdmin: jest.fn(),
+    assertOtherEmployeeLeave: jest.fn(),
   };
   const mockWorkdayService = {
     loadTenantCalendar: jest.fn().mockResolvedValue({
@@ -802,7 +803,7 @@ describe('HrLeaveService', () => {
     };
 
     beforeEach(() => {
-      mockIdentityService.assertOwnerAdmin.mockReset();
+      mockIdentityService.assertOtherEmployeeLeave.mockReset();
       mockPrisma.employee.findFirst.mockResolvedValue({
         id: 'emp-2',
         annual_leave_minutes: 12000,
@@ -821,7 +822,7 @@ describe('HrLeaveService', () => {
     it('returns workdays and remaining before/after for an employee', async () => {
       const result = await service.previewLeave(query);
 
-      expect(mockIdentityService.assertOwnerAdmin).toHaveBeenCalledTimes(1);
+      expect(mockIdentityService.assertOtherEmployeeLeave).toHaveBeenCalledTimes(1);
       expect(mockPrisma.employee.findFirst).toHaveBeenCalledWith({
         where: { id: 'emp-2', tenant_id: 'tenant-1' },
       });
@@ -1046,7 +1047,7 @@ describe('HrLeaveService', () => {
         endOn: query.endOn,
       });
 
-      expect(mockIdentityService.assertOwnerAdmin).not.toHaveBeenCalled();
+      expect(mockIdentityService.assertOtherEmployeeLeave).not.toHaveBeenCalled();
       expect(mockWorkdayService.countChargeable).toHaveBeenCalledWith(
         'tenant-1',
         'emp-1',
@@ -1059,7 +1060,7 @@ describe('HrLeaveService', () => {
     });
 
     it('rejects previewing another employee for non-admins', async () => {
-      mockIdentityService.assertOwnerAdmin.mockImplementation(() => {
+      mockIdentityService.assertOtherEmployeeLeave.mockImplementation(() => {
         throw new ForbiddenException('Tenant admin access is required.');
       });
 

@@ -4,6 +4,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -15,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ROLE_TEMPLATE_KEYS, type RoleTemplateKey } from '../role-templates.js';
 
 /** The columns are 32-bit integers. */
 const MAX_VERSION = 2_147_483_647;
@@ -67,6 +69,14 @@ export class CreateTenantRoleDto {
   @IsString({ each: true })
   @MaxLength(100, { each: true })
   permissionIds!: string[];
+
+  @ApiPropertyOptional({
+    enum: ROLE_TEMPLATE_KEYS,
+    description: 'The ready-made role this one is copied from.',
+  })
+  @IsOptional()
+  @IsIn(ROLE_TEMPLATE_KEYS)
+  templateKey?: RoleTemplateKey;
 }
 
 export class UpdateTenantRoleDto {
@@ -127,6 +137,33 @@ export class TenantRoleResponseDto {
 
   @ApiProperty({ description: 'Members holding the role, at any site.' })
   memberCount!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The ready-made role this one was copied from.',
+  })
+  templateKey!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Rights the template gained since the copy that this role does not hold; never added by themselves.',
+  })
+  newTemplatePermissionIds!: string[];
+}
+
+export class RoleTemplateDto {
+  @ApiProperty({ enum: ROLE_TEMPLATE_KEYS })
+  key!: RoleTemplateKey;
+
+  @ApiProperty({ type: [String] })
+  permissionIds!: string[];
+}
+
+export class RoleTemplatesResponseDto {
+  @ApiProperty({ type: [RoleTemplateDto] })
+  data!: RoleTemplateDto[];
 }
 
 export class TenantRolesListMetaDto {

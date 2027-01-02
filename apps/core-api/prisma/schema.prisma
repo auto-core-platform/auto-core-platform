@@ -677,6 +677,9 @@ model TenantRole {
   name           String
   permission_ids String[]
   system_key     String?
+  /// AUT-4919: the ready-made role this one was copied from, and what that template offered at the time.
+  template_key            String?
+  template_permission_ids String[] @default([])
   ui_profile     String   @default("STANDARD")
   /// Fences definition edits and archive operations.
   version        Int      @default(1)

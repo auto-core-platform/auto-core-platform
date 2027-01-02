@@ -4,9 +4,9 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAuthSession } from '@/api/auth-session'
-import type { SearchGroup, SearchResult } from '@/api/search'
+import type { SearchGroup, SearchResult, SearchResultType } from '@/api/search'
 import type { MeSite } from '@/api/sites'
-import { isMechanicProfile } from '@/access/access'
+import { can, isMechanicProfile, type Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Badge } from '@/components/ui/badge'
 import { CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command'
@@ -22,7 +22,12 @@ import { i18n } from '@/lib/i18n'
 import { primaryLocationLabel } from '@/lib/primary-location-label'
 import { formatStatusLabel, formatTyreSetStatusLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import type { RecentSearchItem } from './global-search-recent'
-import { getSearchPrefixes, SEARCH_TYPE_REGISTRY, searchTypesForRole } from './global-search-types'
+import {
+  getSearchPrefixes,
+  SEARCH_TYPE_REGISTRY,
+  SEARCH_TYPE_PERMISSIONS,
+  searchTypesForRole,
+} from './global-search-types'
 
 const TYRE_SET_STATUSES = new Set(['NEW', 'IN_STORAGE', 'ON_VEHICLE', 'RETURNED', 'DISPOSED'])
 
@@ -254,13 +259,25 @@ export function RecentItemsGroup({
   )
 }
 
+/**
+ * Search types the server returns to a member without a system role. Lives here and not in the types module: that one
+ * is part of the startup bundle, which must not pull in the access module.
+ */
+function searchTypesForPermissions(access: Access): SearchResultType[] {
+  return Object.entries(SEARCH_TYPE_PERMISSIONS).flatMap(([type, permission]) =>
+    can(access, permission) ? [type as SearchResultType] : [],
+  )
+}
+
 export function PrefixHelp() {
   const role = useAuthSession().data?.activeRole
+  const access = useAccess()
+  const types = role ? searchTypesForRole(role) : searchTypesForPermissions(access)
 
   return (
     <div className="px-3 py-2 text-xs text-muted-foreground" data-testid="palette-prefix-help">
       <ul className="flex flex-wrap gap-x-4 gap-y-1">
-        {getSearchPrefixes(searchTypesForRole(role)).map(({ prefix, type }) => (
+        {getSearchPrefixes(types).map(({ prefix, type }) => (
           <li key={prefix}>
             <code className="rounded bg-muted px-1">{prefix}:</code> {i18n.t(SEARCH_TYPE_REGISTRY[type].labelKey)}
           </li>

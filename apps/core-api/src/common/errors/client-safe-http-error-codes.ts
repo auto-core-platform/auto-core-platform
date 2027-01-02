@@ -322,6 +322,17 @@ function sanitizeClientSafeRecordIds(
   return rows.length > 0 ? rows : undefined;
 }
 
+/** Catalogue permission ids such as `stock.adjust` (AUT-4919). */
+const PERMISSION_ID = /^[a-z_]+(\.[a-z_]+)+$/;
+
+function sanitizeClientSafePermissionIds(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const ids = value.filter(
+    (id): id is string => typeof id === 'string' && PERMISSION_ID.test(id),
+  );
+  return ids.length > 0 ? ids : undefined;
+}
+
 const STRUCTURED_DETAIL_SANITIZERS: Record<
   string,
   ((value: unknown) => unknown) | undefined
@@ -336,6 +347,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   unbilledLines: sanitizeClientSafeUnbilledLines,
   printRecords: sanitizeClientSafeRecordIds,
   printTexts: sanitizeClientSafeFieldKeys,
+  missingPermissionIds: sanitizeClientSafePermissionIds,
 };
 
 export function pickClientSafeHttpErrorStructuredDetails(

@@ -16,6 +16,7 @@ import {
   ArchiveTenantRoleDto,
   CreateTenantRoleDto,
   ListTenantRolesQueryDto,
+  RoleTemplatesResponseDto,
   TenantRoleMembersResponseDto,
   TenantRoleResponseDto,
   TenantRolesListResponseDto,
@@ -33,6 +34,12 @@ export class TenantRoleController {
   @ApiOkResponse({ type: TenantRolesListResponseDto })
   findAll(@Query() query: ListTenantRolesQueryDto) {
     return this.roles.findAll(query);
+  }
+
+  @Get('templates')
+  @ApiOkResponse({ type: RoleTemplatesResponseDto })
+  findTemplates() {
+    return this.roles.findTemplates();
   }
 
   @Post()

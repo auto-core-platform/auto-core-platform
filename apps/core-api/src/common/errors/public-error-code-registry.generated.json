@@ -7439,7 +7439,10 @@
     },
     "TENANT_ROLE_PERMISSION_NOT_HELD": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "missingPermissionIds"
+      ]
     },
     "TENANT_ROLE_PROTECTED": {
       "public": true,

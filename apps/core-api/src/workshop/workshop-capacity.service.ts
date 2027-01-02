@@ -7,6 +7,7 @@ import { WorkshopLineItemType } from '@prisma/client';
 import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   WorkshopCapacityQueryDto,
@@ -215,9 +216,14 @@ export class WorkshopCapacityService {
       hoursFor: (date: string) =>
         effectiveHours(date, holidays, settings.openingHours),
     };
-    const mayReadNames = legacyAccessOfRole(
-      this.tenantContext.getAuthenticatedUser()?.role,
-    ).permissions.has('online_booking.request.read');
+    const mayReadNames =
+      legacyAccessOfRole(
+        this.tenantContext.getAuthenticatedUser()?.role,
+      ).permissions.has('online_booking.request.read') ||
+      // AUT-4919: a custom role has no role name.
+      TenantContextStorage.getCustomRolePermissions().has(
+        'online_booking.request.read',
+      );
     const orderRows = [
       ...orders.map((order) => ({
         ...order,

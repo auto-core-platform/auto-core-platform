@@ -17,16 +17,18 @@ import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
 import { ConflictHint } from './ConflictHint'
 import { PermissionPicker } from './PermissionPicker'
 import { AffectedMembersDialog, ArchiveRoleDialog } from './RoleConfirmDialogs'
+import { MissingRights, NewTemplateRights } from './RoleRightsHints'
+import { RoleTemplateChoice } from './RoleTemplateChoice'
 import { roleName } from './role-name'
 import { useRoleEditor } from './use-role-editor'
 
 type Editor = ReturnType<typeof useRoleEditor>
 
 /** Why Save is off, one short line; null when it is on. */
-function saveBlocker(t: TFunction<'settings'>, editor: Editor, held: ReadonlySet<string>): string | null {
+function saveBlocker(t: TFunction<'settings'>, editor: Editor, missing: readonly string[]): string | null {
   if (!editor.draft.name.trim()) return t('team.roles.blocked.name')
   if (editor.conflict) return t('team.roles.blocked.conflict')
-  if ([...editor.draft.permissionIds].some((id) => !held.has(id))) return t('team.roles.blocked.notHeld')
+  if (missing.length > 0) return t('team.roles.blocked.notHeld')
   if (!editor.dirty) return t('team.roles.blocked.unchanged')
   return null
 }
@@ -63,9 +65,9 @@ function ArchiveControl({ editor }: { editor: Editor }) {
   )
 }
 
-function EditorActions({ editor, held, onCancel }: { editor: Editor; held: ReadonlySet<string>; onCancel: () => void }) {
+function EditorActions({ editor, missing, onCancel }: { editor: Editor; missing: string[]; onCancel: () => void }) {
   const { t } = useTranslation(['settings', 'common'])
-  const reason = saveBlocker(t, editor, held)
+  const reason = saveBlocker(t, editor, missing)
   return (
     <div className='flex flex-wrap items-start justify-between gap-3 border-t pt-4'>
       <ArchiveControl editor={editor} />
@@ -105,6 +107,10 @@ function EditorForm({
   const { permissions: held } = useAccess()
   const editor = useRoleEditor(initial, onClose)
   const protectedRole = Boolean(initial?.systemKey)
+  // Rights in the draft that the actor does not hold, or that the server refused to grant.
+  const missing = protectedRole
+    ? []
+    : [...editor.draft.permissionIds].filter((id) => !(held as ReadonlySet<string>).has(id) || editor.refused.includes(id))
   React.useEffect(() => {
     guardRef.current = editor.dirty
     return () => {
@@ -116,6 +122,7 @@ function EditorForm({
     // Off while a request runs: a reload would overwrite what is typed meanwhile.
     <fieldset disabled={editor.busy} className='min-w-0 space-y-4'>
       {editor.conflict ? <ConflictHint onReload={() => void editor.reload()} isReloading={editor.busy} /> : null}
+      {initial ? null : <RoleTemplateChoice selected={editor.templateKey} onChoose={editor.chooseTemplate} />}
       <div className='space-y-2'>
         <Label htmlFor='role-name' className={protectedRole ? undefined : REQUIRED_LABEL_CLASS}>
           {t('team.roles.editor.name')}
@@ -131,13 +138,21 @@ function EditorForm({
         />
         <FieldError id='role-name-error' message={editor.nameError} />
       </div>
+      {editor.role && !protectedRole ? (
+        <NewTemplateRights
+          ids={(editor.role.newTemplatePermissionIds ?? []).filter((id) => !editor.draft.permissionIds.has(id))}
+          held={held}
+          onAdd={editor.addPermissions}
+        />
+      ) : null}
       <PermissionPicker
         selected={editor.draft.permissionIds}
         held={held}
         readOnly={protectedRole}
         onToggle={editor.togglePermission}
       />
-      {protectedRole ? null : <EditorActions editor={editor} held={held} onCancel={onCancel} />}
+      <MissingRights ids={missing} />
+      {protectedRole ? null : <EditorActions editor={editor} missing={missing} onCancel={onCancel} />}
       <AffectedMembersDialog
         members={editor.holders}
         added={editor.changes.added}

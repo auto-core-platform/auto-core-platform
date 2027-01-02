@@ -9,6 +9,7 @@ import { canEditSavedView } from '@/features/actions/saved-view-actions'
 import { savedViewPath, type SavedView } from '@/features/saved-views/SavedViewsProvider'
 import type { PaletteContextActionSection } from './global-search-context-actions'
 import { i18n } from '@/lib/i18n'
+import { canManageAttendanceRules } from '@/access/legacy-roles'
 import { getVisibleNavGroups, type NavAccessContext } from '@/components/navigation/nav-config'
 import { canReadTab, canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, SETTINGS_SECTION_META, type SettingsTab } from '@/pages/settings-page-tabs'
 import { filterQuickActionSections, type QuickAction, type QuickActionSection } from './global-search-quick-actions'
@@ -58,9 +59,9 @@ function navItemDirectLinks(item: { id: string; to: string; icon: QuickAction['i
 /**
  * The time clock has no sidebar entry of its own, so the palette links it directly (AUT-3020). The month
  * evaluation (payroll) only exists for members who may read the month report, the working time limits only for
- * those who may read the team's attendance.
+ * owners and admins who may read the team's attendance.
  */
-function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
+function getTimeClockLinks({ access, tenantRole }: NavAccessContext): QuickAction[] {
   const canReadTeam = can(access, 'hr.attendance.read')
   const links: QuickAction[] = []
   if (canReadTeam || can(access, 'hr.self.clock.read')) {
@@ -81,7 +82,7 @@ function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
       keywords: i18n.t('nav:navKeywords.timeClockMonth'),
     })
   }
-  if (canReadTeam) {
+  if (canReadTeam && canManageAttendanceRules(tenantRole)) {
     links.push({
       href: `${APP_ROUTE_PATHS.hrClock}?view=rules`,
       icon: Settings,
@@ -96,7 +97,7 @@ function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
 /** The sidebar section plus the direct links that only show once the user types. */
 function withTypedLinks(navigation: QuickActionSection, context: NavAccessContext, query: string): QuickActionSection {
   if (!query) return navigation
-  return { ...navigation, items: [...navigation.items, ...getTimeClockLinks(context.access)] }
+  return { ...navigation, items: [...navigation.items, ...getTimeClockLinks(context)] }
 }
 
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */

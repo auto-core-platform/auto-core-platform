@@ -1,3 +1,4 @@
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import {
   AttendanceEventType,
   LeaveDayPart,
@@ -29,7 +30,12 @@ type PresenceEvent = { type: AttendanceEventType; occurred_at: Date };
 
 /** Mirrors the ADMINS gate of hr.attendance.read (operation-table.people.ts). */
 export function canReadBoardAttendance(role: string | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN';
+  // AUT-4919: a custom role has no role name; it reads the clock with the permission itself.
+  return (
+    role === 'OWNER' ||
+    role === 'ADMIN' ||
+    TenantContextStorage.getCustomRolePermissions().has('hr.attendance.read')
+  );
 }
 
 type PresenceEventRow = PresenceEvent & { employee_id: string };

@@ -27,6 +27,8 @@ type TenantRequestContext = {
   user?: AuthenticatedUser;
   /** What the signed-in member of this request may do. Absent in jobs, for API keys and over MCP. */
   memberPermissions?: ReadonlySet<string>;
+  /** Permissions of the member's custom roles, and whether they alone open this operation (AUT-4919). */
+  customGrant?: { permissions: ReadonlySet<string>; operation: boolean };
   /** Set when only role assignments of these sites open the operation (AUT-4917). */
   permittedSiteIds?: ReadonlySet<string>;
   requestMeta?: RequestMeta;
@@ -44,6 +46,7 @@ export class TenantContextStorage {
     if (store) {
       store.user = user;
       store.memberPermissions = undefined;
+      store.customGrant = undefined;
       store.permittedSiteIds = undefined;
     }
   }
@@ -62,6 +65,30 @@ export class TenantContextStorage {
 
   static getMemberPermissions(): ReadonlySet<string> | undefined {
     return tenantContextStorage.getStore()?.memberPermissions;
+  }
+
+  /** Only `PermissionGuard` sets it, after it admitted a member. */
+  static setCustomRoleGrant(grant: TenantRequestContext['customGrant']): void {
+    const store = tenantContextStorage.getStore();
+    if (store) {
+      store.customGrant = grant;
+    }
+  }
+
+  /**
+   * AUT-4919: true when the member's custom roles alone grant the operation of this request. A service that also
+   * checks a role name accepts this, because a custom role has no name it could match. False over MCP, in jobs
+   * and for a site-bound assignment.
+   */
+  static isGrantedByCustomRole(): boolean {
+    return tenantContextStorage.getStore()?.customGrant?.operation ?? false;
+  }
+
+  /** What the member's custom roles add, for a check inside an operation that asks for another permission. */
+  static getCustomRolePermissions(): ReadonlySet<string> {
+    return (
+      tenantContextStorage.getStore()?.customGrant?.permissions ?? new Set()
+    );
   }
 
   /** Only `PermissionGuard` sets them; every site lookup of the request is narrowed to them. */

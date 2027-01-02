@@ -18,6 +18,8 @@ import {
   type SearchResult,
   type SiteScope,
 } from './search.types.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { customRoleMayRead } from './provider-read-roles.js';
 
 const NO_SITES: SiteScope = { activeSiteId: null, siteIds: [] };
 const PROVIDER_TIMEOUT_MS = 2500;
@@ -81,7 +83,11 @@ export class SearchService {
   ): SearchProvider[] {
     return this.providers.filter(
       (provider) =>
-        provider.allowedRoles.includes(role) &&
+        (provider.allowedRoles.includes(role) ||
+          customRoleMayRead(
+            provider.type,
+            TenantContextStorage.getCustomRolePermissions(),
+          )) &&
         (!types || types.includes(provider.type)),
     );
   }
