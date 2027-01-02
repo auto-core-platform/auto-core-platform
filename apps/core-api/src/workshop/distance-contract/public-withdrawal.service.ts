@@ -51,6 +51,9 @@ export type PublicWithdrawalStatus = {
     receipt_email: boolean;
     order_number: string;
     plate: string | null;
+    /** What the customer confirms with the withdrawal (§ 13a Abs. 3 FAGG): name and where the receipt goes. */
+    customer_name: string;
+    receipt_address: string | null;
   } | null;
 };
 
@@ -448,5 +451,23 @@ function statusOf(
       !!contract.withdrawn_at && !contract.withdrawal_receipt_skip_code,
     order_number: snapshot.order.order_number,
     plate: snapshot.vehicle.plate,
+    ...partyOf(contract),
+  };
+}
+
+/** The address is masked: the link may have been forwarded. */
+function partyOf(contract: Contract): {
+  customer_name: string;
+  receipt_address: string | null;
+} {
+  const customer = resolveEstimateRecipient(contract.workshop_order);
+  const recipient = resolveCustomerEmailRecipient(customer);
+  return {
+    customer_name: [customer?.first_name, customer?.last_name]
+      .filter(Boolean)
+      .join(' '),
+    receipt_address: recipient.ok
+      ? recipient.recipientEmail.replace(/^(.)[^@]*/, '$1***')
+      : null,
   };
 }

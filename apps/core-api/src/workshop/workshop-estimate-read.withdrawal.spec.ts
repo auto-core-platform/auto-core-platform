@@ -53,9 +53,15 @@ describe('staff estimate read: online order by link (AUT-4239)', () => {
     },
   );
 
-  it('is false while the production texts are empty', async () => {
-    const estimate = await readFor('AT', new CodeWithdrawalTextSource());
+  it.each([
+    ['AT', true],
+    ['DE', false],
+  ] as const)(
+    'WHEN the production texts are used THEN a site in %s answers %p',
+    async (country, possible) => {
+      const estimate = await readFor(country, new CodeWithdrawalTextSource());
 
-    expect(estimate.remote_link_order_possible).toBe(false);
-  });
+      expect(estimate.remote_link_order_possible).toBe(possible);
+    },
+  );
 });

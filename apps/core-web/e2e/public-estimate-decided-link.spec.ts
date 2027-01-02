@@ -124,6 +124,8 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
       receipt_email: false,
       order_number: 'WO-2026-0805',
       plate: 'W-805-AT',
+      customer_name: 'Max Mustermann',
+      receipt_address: 'm***@example.at',
     }
     let decided = false
     let withdrawnAt: string | null = null

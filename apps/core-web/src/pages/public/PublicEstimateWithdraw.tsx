@@ -53,6 +53,21 @@ function Receipt({ withdrawal, withdrawnAt }: { withdrawal: PublicWithdrawal; wi
   )
 }
 
+/** What the confirmation sends: who withdraws and where the receipt goes. */
+function ConfirmDetails({ withdrawal }: { withdrawal: PublicWithdrawal }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='break-words' data-testid='withdrawal-confirm-details'>
+      <p>{t('publicEstimateApproval.withdrawal.name', { name: withdrawal.customer_name })}</p>
+      <p>
+        {withdrawal.receipt_address
+          ? t('publicEstimateApproval.withdrawal.receiptTo', { address: withdrawal.receipt_address })
+          : t('publicEstimateApproval.withdrawal.receiptOnPage')}
+      </p>
+    </div>
+  )
+}
+
 /** Two steps: "Vertrag widerrufen", then "Widerruf bestätigen". */
 function OpenWithdrawal({ withdrawal, state }: { withdrawal: PublicWithdrawal; state: EstimateWithdrawalState }) {
   const { t, i18n } = useTranslation('workshop')
@@ -67,6 +82,7 @@ function OpenWithdrawal({ withdrawal, state }: { withdrawal: PublicWithdrawal; s
           date: formatDateTimeInLanguage(lastMinute, i18n.language),
         })}
       </p>
+      {confirming && <ConfirmDetails withdrawal={withdrawal} />}
       {confirming ? (
         <div className='flex flex-col gap-2 sm:flex-row'>
           <Button variant='destructive' className='min-h-11' disabled={state.submitting} onClick={state.withdraw}>

@@ -134,6 +134,9 @@ export interface PublicWithdrawal {
   receipt_email: boolean
   order_number: string
   plate: string | null
+  customer_name: string
+  /** Masked; null when no receipt can be mailed. */
+  receipt_address: string | null
 }
 
 export type PublicEstimateDeclineReason = NonNullable<PublicEstimateDecisionRequest['decline_reason']>

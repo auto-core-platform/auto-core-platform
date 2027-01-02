@@ -105,6 +105,8 @@ const OPEN: PublicWithdrawal = {
   receipt_email: false,
   order_number: 'WO-1',
   plate: 'W-12345',
+  customer_name: 'Maria Muster',
+  receipt_address: 'm***@example.at',
 }
 
 const WITHDRAWN: PublicWithdrawal = {
@@ -262,6 +264,16 @@ describe('PublicEstimateApprovalPage: withdrawal (AUT-4239)', () => {
     expect(receipt.textContent).toContain('per E-Mail geschickt')
     expect(screen.queryByText(NEXT_STEP)).toBeNull()
     expect(screen.queryByRole('button', { name: START })).toBeNull()
+  })
+
+  it('shows name and receipt address before the confirmation is sent', async () => {
+    readStatus.mockResolvedValue(OPEN)
+    await open(APPROVED_VIEW)
+    fireEvent.click(await screen.findByRole('button', { name: START }))
+
+    const details = screen.getByTestId('withdrawal-confirm-details')
+    expect(details.textContent).toContain('Maria Muster')
+    expect(details.textContent).toContain('m***@example.at')
   })
 
   it('can go back from the confirmation step without withdrawing', async () => {

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AT_WITHDRAWAL_TEXTS } from './withdrawal-text.at.js';
 
 export type WithdrawalCountry = 'AT' | 'DE';
 
@@ -29,8 +30,10 @@ export abstract class WithdrawalTextSource {
   abstract find(country: WithdrawalCountry): WithdrawalTextBundle | null;
 }
 
-// Empty until the official wording of the FAGG annex (AT) and the EGBGB annex (DE) is pasted in verbatim.
-const BUNDLES: Partial<Record<WithdrawalCountry, WithdrawalTextBundle>> = {};
+// DE is missing until the official wording of the EGBGB annex is pasted in verbatim.
+const BUNDLES: Partial<Record<WithdrawalCountry, WithdrawalTextBundle>> = {
+  AT: AT_WITHDRAWAL_TEXTS,
+};
 
 @Injectable()
 export class CodeWithdrawalTextSource extends WithdrawalTextSource {

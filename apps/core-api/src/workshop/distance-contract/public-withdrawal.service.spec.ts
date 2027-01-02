@@ -152,6 +152,8 @@ describe('PublicWithdrawalService (AUT-4239)', () => {
         receipt_email: false,
         order_number: 'WO-7',
         plate: 'G-123AB',
+        customer_name: 'Erika Beispiel',
+        receipt_address: 'e***@example.at',
       },
     });
     expect(tenantContext.setPublicEstimateApprovalTenant).toHaveBeenCalledWith(
