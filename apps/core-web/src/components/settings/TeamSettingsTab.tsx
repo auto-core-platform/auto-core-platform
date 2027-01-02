@@ -41,6 +41,9 @@ import { InviteSitesField } from '@/components/settings/InviteSitesField'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
+import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog'
+import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
+import { memberRoleLabel } from './member-role-label'
 
 import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from '@/access/team-member-access'
 import { isInvitePending, TeamMemberSheetContent } from './TeamMemberSheetContent'
@@ -92,8 +95,9 @@ function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'s
     member.firstName ?? '',
     member.lastName ?? '',
     getDisplayName(member),
-    member.role,
-    formatTenantMemberRole(member.role),
+    // The stored column says "TECH" for custom-only members: search what the row shows.
+    member.assignedRoles ? '' : member.role,
+    memberRoleLabel(member, t),
     member.isActive ? t('team.search.active') : t('team.search.inactive'),
     isInvitePending(member) ? t('team.status.invited') : '',
   ]
@@ -103,8 +107,9 @@ function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'s
 
 function sortMembers(
   members: TenantMember[],
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'asc',
+  sortField: string | undefined,
+  sortDirection: 'asc' | 'desc',
+  t: TFunction<'settings'>,
 ) {
   if (!sortField) return members
 
@@ -116,7 +121,7 @@ function sortMembers(
     }
 
     if (sortField === 'role') {
-      return direction * formatTenantMemberRole(left.role).localeCompare(formatTenantMemberRole(right.role))
+      return direction * memberRoleLabel(left, t).localeCompare(memberRoleLabel(right, t))
     }
 
     if (sortField === 'isActive') {
@@ -142,9 +147,16 @@ export function TeamSettingsTab() {
   })
   const updateMutation = useUpdateTenantMember()
 
-  const invite = useTeamInviteFlow({ onResent: () => setSheetOpen(false) })
+  const rolesDirty = React.useRef(false)
+  // An unsaved role draft keeps the sheet open.
+  const invite = useTeamInviteFlow({ onResent: () => { if (!rolesDirty.current) setSheetOpen(false) } })
   const [selectedMember, setSelectedMember] = React.useState<TenantMember | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+  // The role draft lives in the sheet; closing it with unsaved roles asks first.
+  const onRolesDirtyChange = React.useCallback((dirty: boolean) => {
+    rolesDirty.current = dirty
+  }, [])
+  const discard = useDiscardConfirm({ isOpen: sheetOpen, extras: () => [rolesDirty.current, false], onOpenChange: setSheetOpen })
 
   const selectedAccess = selectedMember
     ? getTeamMemberAccess(selectedMember, { email: user?.email, role: callerRole })
@@ -158,8 +170,8 @@ export function TeamSettingsTab() {
   }, [members, queryParams.search, t])
 
   const sortedMembers = React.useMemo(
-    () => sortMembers(filteredMembers, queryParams.sortField, queryParams.sortDirection),
-    [filteredMembers, queryParams.sortDirection, queryParams.sortField],
+    () => sortMembers(filteredMembers, queryParams.sortField, queryParams.sortDirection ?? 'asc', t),
+    [filteredMembers, queryParams.sortDirection, queryParams.sortField, t],
   )
 
   const pageSize = queryParams.pageSize
@@ -188,21 +200,28 @@ export function TeamSettingsTab() {
       toast.success(
         updatedMember.isActive ? t('team.toast.reactivated') : t('team.toast.deactivated'),
       )
-      setSelectedMember(updatedMember)
+      // The roles stay; the update answers without them.
+      setSelectedMember({ ...member, ...updatedMember })
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('team.toast.statusFailed')))
     }
   }
 
-  const handleRoleChange = async (member: TenantMember, nextRole: TenantMemberRole) => {
-    if (nextRole === member.role) return
+  const handleRoleChange = async (member: TenantMember, nextRole: TenantMemberRole, replaceRoles?: boolean) => {
+    if (nextRole === member.role && !replaceRoles) return
     try {
-      const updatedMember = await updateMutation.mutateAsync({ id: member.id, data: { role: nextRole } })
+      const updatedMember = await updateMutation.mutateAsync({ id: member.id, data: { role: nextRole, ...(replaceRoles ? { replaceRoles } : {}) } })
       setSelectedMember(updatedMember)
       toast.success(t('team.toast.roleUpdated'))
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('team.toast.roleFailed')))
     }
+  }
+
+  /** The role set changed: the row in the list carries the roles, the display role and the grants. */
+  const handleRolesSaved = async (memberId: string) => {
+    const fresh = (await refetch()).data?.data.find((member) => member.id === memberId)
+    if (fresh) setSelectedMember((current) => (current?.id === memberId ? fresh : current))
   }
 
   const columns = React.useMemo<ColumnDef<TenantMember>[]>(
@@ -217,7 +236,7 @@ export function TeamSettingsTab() {
         accessorKey: 'role',
         meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('team.columns.role')} />,
-        cell: ({ row }) => formatTenantMemberRole(row.original.role),
+        cell: ({ row }) => memberRoleLabel(row.original, t),
       },
       {
         accessorKey: 'isActive',
@@ -354,8 +373,8 @@ export function TeamSettingsTab() {
         </DialogContent>
       </Dialog>
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side='right' className='w-full sm:max-w-xl'>
+      <Sheet open={sheetOpen} onOpenChange={discard.requestOpenChange}>
+        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl' onFocusCapture={discard.onFocusCapture}>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('team.sheet.title')}</SheetTitle>
             <SheetDescription>
@@ -370,17 +389,20 @@ export function TeamSettingsTab() {
               access={selectedAccess}
               callerRole={callerRole}
               isPending={updateMutation.isPending}
-              onRoleChange={(nextRole) => void handleRoleChange(selectedMember, nextRole)}
+              onRoleChange={(nextRole, replaceRoles) => void handleRoleChange(selectedMember, nextRole, replaceRoles)}
               onToggleActive={() => void handleToggleActive(selectedMember)}
               onMemberSaved={(saved) =>
                 // A late answer must not switch the sheet to a member that is no longer open.
-                setSelectedMember((current) => (current?.id === saved.id ? saved : current))
+                setSelectedMember((current) => (current?.id === saved.id ? { ...current, ...saved } : current))
               }
+              onRolesSaved={() => void handleRolesSaved(selectedMember.id)}
+              onRolesDirtyChange={onRolesDirtyChange}
               onResend={() => void invite.resend(selectedMember)}
               isResending={invite.isResending}
             />
           ) : null}
         </SheetContent>
+        <DiscardChangesDialog {...discard.confirmProps} />
       </Sheet>
     </div>
   )

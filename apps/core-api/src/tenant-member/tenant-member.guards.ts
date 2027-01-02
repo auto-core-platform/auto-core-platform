@@ -20,6 +20,8 @@ export interface MembershipTarget {
 export interface MembershipChangeRequest {
   role?: TenantMemberRole;
   isActive?: boolean;
+  /** True when every other role is dropped, also if `role` stays the same. */
+  replacesRoles?: boolean;
   /** True for DELETE: the membership disappears. */
   remove?: boolean;
 }
@@ -76,6 +78,7 @@ function changesStatus(
 ) {
   return (
     change.remove === true ||
+    change.replacesRoles === true ||
     nextRole(target, change) !== target.role ||
     nextActive(target, change) !== target.isActive
   );
