@@ -125485,6 +125485,11 @@
             "type": "string",
             "description": "Identity of the signed-in member (user id)."
           },
+          "siteId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Active site the answer holds for; null without one. Ask again after a site change."
+          },
           "permissions": {
             "description": "Effective permission identifiers, sorted.",
             "type": "array",
@@ -125508,6 +125513,7 @@
         "required": [
           "tenantId",
           "memberId",
+          "siteId",
           "permissions",
           "uiProfile",
           "permissionsVersion"

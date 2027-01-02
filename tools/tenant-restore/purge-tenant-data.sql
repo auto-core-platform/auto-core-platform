@@ -134,7 +134,6 @@ VALUES
   ('supplier_e_invoice_receipts'),
   ('supplier_return_rules'),
   ('supplier_returns'),
-  ('tenant_member_role_assignments'),
   ('vehicle_make_aliases'),
   ('vendor_bank_confirmations'),
   ('vendor_order_settings'),
@@ -185,6 +184,7 @@ VALUES
   ('supplier_e_invoice_validations'),
   ('supplier_return_lines'),
   ('tenant_inspection_catalogue_activations'),
+  ('tenant_member_role_assignments'),
   ('tyre_storage_media'),
   ('vehicle_orders'),
   ('vendor_articles'),
@@ -1152,6 +1152,7 @@ VALUES
   ('tenant_inspection_catalogue_activations', 'inspection_catalogue_versions', 'tenant_id,catalogue_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tenant_inspection_catalogue_activations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tenant_inspection_catalogue_activations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('tenant_member_role_assignments', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('tenant_member_role_assignments', 'tenant_members', 'tenant_id,member_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('tenant_member_role_assignments', 'tenant_roles', 'tenant_id,role_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tenant_member_role_assignments', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -2071,6 +2072,8 @@ DELETE FROM public."vehicle_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_storage_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tenant_member_role_assignments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_inspection_catalogue_activations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."supplier_return_lines"
@@ -2170,8 +2173,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vendor_bank_confirmations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_make_aliases"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."tenant_member_role_assignments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."supplier_returns"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

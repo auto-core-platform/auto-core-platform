@@ -25,9 +25,14 @@ export class MePermissionsController {
     if (!access || !request.user.tenantId) {
       throw new UnauthorizedException('Tenant session required.');
     }
-    return buildMePermissions(access, {
-      tenantId: request.user.tenantId,
-      userId: request.user.userId,
-    });
+    const { user } = request;
+    return buildMePermissions(
+      access,
+      { tenantId: request.user.tenantId, userId: user.userId },
+      {
+        siteId: ('activeSiteId' in user ? user.activeSiteId : null) ?? null,
+        siteAccess: await this.resolver.resolveSiteAccess(user),
+      },
+    );
   }
 }

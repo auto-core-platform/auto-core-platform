@@ -693,6 +693,8 @@ model TenantRole {
 }
 
 /// ADR-0034 §3: member-to-role assignment. Composite FKs include `tenant_id`, so a cross-tenant assignment cannot exist.
+/// `site_id` (ADR-0034 amendment, AUT-4917) binds it to one site; null means every site of the member. It never
+/// creates a site membership. A reader that does not name a site must select `site_id: null` only.
 model TenantMemberRoleAssignment {
   id         String       @id @default(uuid())
   tenant_id  String
@@ -701,10 +703,15 @@ model TenantMemberRoleAssignment {
   member     TenantMember @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: Cascade)
   role_id    String
   role       TenantRole   @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: Restrict)
+  site_id    String?
+  /// Cascade, never SetNull: a site role must not become a role for all sites.
+  site       Site?        @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Cascade)
   created_at DateTime     @default(now())
 
-  @@unique([tenant_id, member_id, role_id])
+  // NULLS NOT DISTINCT in the migration: one assignment without a site per member and role.
+  @@unique([tenant_id, member_id, role_id, site_id])
   @@index([tenant_id, role_id])
+  @@index([tenant_id, site_id])
   @@map("tenant_member_role_assignments")
 }
 
@@ -2297,6 +2304,7 @@ model Site {
   customer_advances CustomerAdvance[]
   testDrives VehicleTestDrive[]
   sales_deliveries SalesDelivery[]
+  roleAssignments                TenantMemberRoleAssignment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])

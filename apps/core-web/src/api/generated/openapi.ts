@@ -39565,6 +39565,8 @@ export interface components {
             tenantId: string;
             /** @description Identity of the signed-in member (user id). */
             memberId: string;
+            /** @description Active site the answer holds for; null without one. Ask again after a site change. */
+            siteId: string | null;
             /** @description Effective permission identifiers, sorted. */
             permissions: string[];
             /** @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role. */
