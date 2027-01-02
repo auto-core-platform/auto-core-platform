@@ -3843,7 +3843,9 @@
         "CUSTOMER_one": "{{count}} Kunde hat „{{value}}“.",
         "CUSTOMER_other": "{{count}} Kunden haben „{{value}}“.",
         "VEHICLE_one": "{{count}} Fahrzeug hat „{{value}}“.",
-        "VEHICLE_other": "{{count}} Fahrzeuge haben „{{value}}“."
+        "VEHICLE_other": "{{count}} Fahrzeuge haben „{{value}}“.",
+        "WORKSHOP_ORDER_one": "{{count}} Auftrag hat „{{value}}“.",
+        "WORKSHOP_ORDER_other": "{{count}} Aufträge haben „{{value}}“."
       },
       "choice": "Vorhandene Werte „{{value}}“",
       "keep": "Behalten, nicht mehr anbieten",
@@ -3857,7 +3859,9 @@
         "CUSTOMER_one": "{{count}} Kunde hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
         "CUSTOMER_other": "{{count}} Kunden haben einen Wert. Er wird ausgeblendet, nicht gelöscht.",
         "VEHICLE_one": "{{count}} Fahrzeug hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
-        "VEHICLE_other": "{{count}} Fahrzeuge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
+        "VEHICLE_other": "{{count}} Fahrzeuge haben einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "WORKSHOP_ORDER_one": "{{count}} Auftrag hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "WORKSHOP_ORDER_other": "{{count}} Aufträge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
       }
     }
   },

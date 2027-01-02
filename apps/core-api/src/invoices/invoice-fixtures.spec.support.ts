@@ -118,6 +118,7 @@ export function vehicleRow(overrides: Partial<Vehicle> = {}): Vehicle {
     reserved_at: null,
     reserved_by_user_id: null,
     custom_fields: {},
+    owner_change_count: 0,
     pickerl_record_month_idx: null,
     pickerl_forced_unknown: false,
     pickerl_annual: false,
