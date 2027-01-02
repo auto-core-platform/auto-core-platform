@@ -67,7 +67,7 @@ One function (AUT-1074, implemented in `finance/receivables/invoice-balance.ts`)
 ## Bad debts (AUT-4237)
 
 - Write-off by hand on the invoice (`invoice.bad_debt.write`: OWNER, ADMIN, ACCOUNTING): reason (insolvency, settlement or judgement, own waiver), date uncollectable and evidence are mandatory; partial amounts; open dunning fees are a loss without VAT; under the margin scheme only the VAT of the margin is corrected.
-- The VAT correction belongs to the month of uncollectability. A date in a closed month is booked today, keeps that tax month and warns to correct that VAT return.
+- The VAT correction belongs to the month of uncollectability. A date in a month that is locked, or in closing for the caller (ADR-0003), is booked today and keeps that tax month; any locked or closing month warns to correct that VAT return.
 - Money received later (manual transfer up to open amount plus bad debt) re-books the VAT in the payment month. A write-off is taken back by counter booking.
 - Payment state `WRITTEN_OFF` when nothing is open and a bad debt stands; written-off amounts are in neither the open total nor aging.
 - Credit insurance: AT the insurer's payment is consideration (record it as a payment first); DE it is damages (not recorded on the invoice).

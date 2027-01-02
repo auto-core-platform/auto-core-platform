@@ -12,15 +12,16 @@ import { keepBankUndoPossible } from '../bank-reconciliation/bank-invoice-revisi
 import { reopenInvoiceWithOpenAmount } from '../credit-notes/credit-note-reversal.reopen.js';
 import {
   assertNotInLockedFiscalPeriod,
+  isInLockedFiscalPeriod,
   lockFinanceSettingsAndLoadFiscalLock,
 } from '../finance/fiscal-lock.helpers.js';
-import { loadLegalEntityPeriodDates } from '../finance/legal-entity-finance-settings.helpers.js';
 import {
   BAD_DEBT_REASONS,
   computeInvoiceBalance,
   invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import { closedThrough } from '../finance/closed-through.js';
 import { resolveReversalDay } from '../finance/reversal-day.js';
 import { computeBadDebtTax } from '../finance/write-off/bad-debt-tax.js';
 import { standingTaxLines } from '../finance/write-off/write-off-tax.js';
@@ -127,23 +128,6 @@ function taxOf(invoice: Invoice, amount: Prisma.Decimal) {
   });
   if (!tax) throw badDebtNotPossible();
   return tax;
-}
-
-/** Last day closed for bookkeeping, whether or not the caller may still post there. */
-async function closedThrough(
-  db: Db,
-  tenantId: string,
-  legalEntityId: string,
-): Promise<string | null> {
-  const { lockDate, closingDate } = await loadLegalEntityPeriodDates(
-    db,
-    tenantId,
-    legalEntityId,
-  );
-  const days = [lockDate, closingDate].flatMap((date) =>
-    date ? [isoDay(date)] : [],
-  );
-  return days.sort().at(-1) ?? null;
 }
 
 /**
@@ -362,13 +346,11 @@ export class BadDebtService {
       throw badDebtFeeInvalid();
     }
     const split = taxOf(invoice, amount);
-    // A closed month takes no booking: the entry is posted today and keeps its tax month.
-    const closed = await closedThrough(tx, tenantId, legalEntityId);
-    const bookedOn = new Date(
-      closed && dto.uncollectibleOn <= closed
-        ? viennaToday()
-        : dto.uncollectibleOn,
-    );
+    // A month closed for the caller takes no booking: the entry is posted today and keeps its tax month.
+    const taxDay = new Date(dto.uncollectibleOn);
+    const bookedOn = isInLockedFiscalPeriod(taxDay, lock)
+      ? new Date(viennaToday())
+      : taxDay;
     assertNotInLockedFiscalPeriod(bookedOn, lock);
     await tx.invoiceWriteOff.create({
       data: {
