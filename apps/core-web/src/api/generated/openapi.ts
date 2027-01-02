@@ -29508,6 +29508,8 @@ export interface components {
             fully_credited_at?: string | null;
             /** @description AUT-4049: finalized credit notes of this invoice. */
             creditNotes?: components["schemas"]["WorkshopInvoiceCreditNoteDto"][];
+            /** @description AUT-4962: the order lines this invoice bills. */
+            line_item_ids?: string[];
         };
         WorkshopOrderLoanerBookingSummaryDto: {
             id: string;

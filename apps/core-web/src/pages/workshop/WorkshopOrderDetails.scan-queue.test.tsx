@@ -312,6 +312,18 @@ describe('scans on the order page (AUT-4056)', () => {
     expect(screen.queryByRole('button', { name: copy.addLine })).toBeNull()
   })
 
+  it('shows the entry field again once the finished task is set back to open (AUT-4962)', async () => {
+    server.tasks[0].status = 'DONE'
+    await openPage()
+    await screen.findByRole('button', { name: copy.addLine })
+    await act(async () => {
+      server.tasks[0].status = 'IN_PROGRESS'
+      await client.invalidateQueries()
+    })
+    await waitFor(() => expect(field()).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: copy.addLine })).toBeNull()
+  })
+
   it('keeps a typed text when the task is set to finished (AUT-4962)', async () => {
     await openPage()
     fireEvent.change(field(), { target: { value: 'Klemme' } })

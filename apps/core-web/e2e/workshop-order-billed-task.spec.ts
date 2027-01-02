@@ -1,9 +1,10 @@
-import { expect, test, type Page } from './fixtures/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockFinanceSettings, createMockWorkshopOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'wo-aut-4962'
@@ -14,16 +15,16 @@ const labor = (id: string, description: string, qty: number, unitPrice: number) 
 })
 
 /** A finished order: the customer has the issued invoice, the one for the manufacturer is still a draft. */
-async function openOrder(page: Page) {
+async function openOrder(page: Page, withCustomerInvoice = false) {
   await mockWorkshopOrderPage(page, ORDER_ID, 'WO-2026-4962')
   const order = {
     ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-4962', status: 'COMPLETED' }),
     notes: 'Kunde holt das Fahrzeug nach 16 Uhr.',
     billing_round: 0,
-    invoice: null,
+    invoice: withCustomerInvoice ? { id: 'inv-customer' } : null,
     invoices: [
-      { id: 'inv-customer', status: 'ISSUED', invoice_number: 'RE-2026-4962', cost_bearer: 'CUSTOMER', billing_round: 0 },
-      { id: 'inv-maker', status: 'DRAFT', draft_number: 'RE-D-4962', cost_bearer: 'WARRANTY', billing_round: 0 },
+      { id: 'inv-customer', status: 'ISSUED', invoice_number: 'RE-2026-4962', cost_bearer: 'CUSTOMER', billing_round: 0, line_item_ids: ['plugs'] },
+      { id: 'inv-maker', status: 'DRAFT', draft_number: 'RE-D-4962', cost_bearer: 'WARRANTY', billing_round: 0, line_item_ids: ['wiper'] },
     ],
     tasks: [
       {
@@ -51,6 +52,14 @@ async function openOrder(page: Page) {
       { cost_bearer: 'WARRANTY', total_net: '110.00', total_tax: '22.00', total_gross: '132.00', payer_missing: false, payer_names: ['Hersteller GmbH'] },
     ],
   })
+  if (withCustomerInvoice) {
+    await mockJson(page, '/api/sales/invoices/inv-customer', {
+      id: 'inv-customer', status: 'ISSUED', invoice_number: 'RE-2026-4962', date: '2026-11-05', items: [],
+      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
+      total_net: '55.00', total_tax: '11.00', total_gross: '66.00', paid_amount: '0.00', outstanding_amount: '66.00', credited_amount: '0.00',
+    })
+    await mockJson(page, '/api/invoices/inv-customer/deliveries', { deliveries: [] })
+  }
   await new AutoCorePage(page, 'WO-2026-4962').navigate(`/workshop/orders/${ORDER_ID}`)
 }
 
@@ -85,3 +94,55 @@ for (const { width, height, scheme } of [
     expect(errors).toEqual([])
   })
 }
+
+const boxOf = async (locator: Locator) => (await locator.boundingBox())!
+
+for (const { width, height, oneRow } of [
+  { width: 768, height: 1024, oneRow: true },
+  { width: 390, height: 844, oneRow: false },
+]) {
+  test(`WHEN the invoice is issued THEN its buttons stand ${oneRow ? 'in one row' : 'below each other'} and clear of the amounts (AUT-4962, ${width})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    await openOrder(page, true)
+    const bar = page.getByTestId('document-totals')
+    const issued = page.getByTestId('issued-invoice-actions')
+    const main = page.getByTestId('workshop-order-main-action').getByRole('button').first()
+    await expect(issued.getByRole('button')).toHaveText([deSales.invoices.detail.print, deSales.invoices.detail.mail])
+    await expect(main).toBeVisible()
+    await expect(async () => {
+      const buttons = [await boxOf(issued.getByRole('button').first()), await boxOf(issued.getByRole('button').last()), await boxOf(main)]
+      const amounts = await boxOf(bar.locator('dl').first())
+      const middles = buttons.map((box) => box.y + box.height / 2)
+      const spread = Math.max(...middles) - Math.min(...middles)
+      if (oneRow) expect(spread).toBeLessThanOrEqual(1)
+      else expect(Math.abs(middles[0]! - middles[2]!)).toBeGreaterThan(20)
+      for (const box of buttons) {
+        const beside = box.x >= amounts.x + amounts.width || box.x + box.width <= amounts.x
+        const apart = box.y >= amounts.y + amounts.height || box.y + box.height <= amounts.y
+        expect(beside || apart).toBe(true)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+      }
+    }).toPass({ timeout: 10_000 })
+    expect(await pageOverflow(page)).toBe(0)
+    await testInfo.attach(`workshop-order-totals-bar-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
+
+test('WHEN the screen is very wide THEN the order takes more of it and the side column grows most in proportion (AUT-4962)', async ({ page }, testInfo) => {
+  const widths = async () => {
+    const [document, main, aside] = await Promise.all(['document-page', 'document-main', 'document-aside'].map((id) => boxOf(page.getByTestId(id))))
+    return { document: document!.width, main: main!.width, aside: aside!.width }
+  }
+  await page.setViewportSize({ width: 2000, height: 1100 })
+  await openOrder(page)
+  const before = await widths()
+  await page.setViewportSize({ width: 2400, height: 1200 })
+  await expect(async () => {
+    const after = await widths()
+    expect(after.document).toBeGreaterThan(before.document)
+    expect(after.main).toBeGreaterThan(before.main)
+    expect(after.aside / before.aside).toBeGreaterThan(after.main / before.main)
+  }).toPass({ timeout: 10_000 })
+  expect(await pageOverflow(page)).toBe(0)
+  await testInfo.attach('workshop-order-wide-de-2400', { body: await page.screenshot(), contentType: 'image/png' })
+})

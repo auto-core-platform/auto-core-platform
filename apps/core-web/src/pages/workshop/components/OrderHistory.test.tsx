@@ -44,6 +44,7 @@ describe('OrderHistory (AUT-4037)', () => {
   afterEach(async () => {
     cleanup()
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
     await act(async () => { await i18n.changeLanguage('de') })
   })
 
@@ -52,6 +53,27 @@ describe('OrderHistory (AUT-4037)', () => {
     render(<OrderHistory orderId="o1" version="v1" />)
     expect(screen.getByRole('button', { name: copy.title })).toHaveAttribute('aria-expanded', 'false')
     expect(historyApi.useWorkshopOrderHistory).toHaveBeenCalledWith('o1', 'v1', false)
+  })
+
+  it('reads its line once it comes on the screen, without being opened (AUT-4962)', () => {
+    let show = (_visible: boolean) => {}
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          show = (isIntersecting) => act(() => callback([{ isIntersecting } as IntersectionObserverEntry], this as never))
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    mockHistory({})
+    render(<OrderHistory orderId="o1" version="v1" />)
+    show(false)
+    expect(historyApi.useWorkshopOrderHistory).not.toHaveBeenCalledWith('o1', 'v1', true)
+    show(true)
+    expect(historyApi.useWorkshopOrderHistory).toHaveBeenLastCalledWith('o1', 'v1', true)
+    expect(screen.getByRole('button', { name: copy.title })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('names the number of entries and the newest one while it is closed', () => {

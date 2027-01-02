@@ -55,16 +55,27 @@ describe('cost bearer view (AUT-4047)', () => {
   describe('invoice that fixes a task (AUT-4962)', () => {
     type Billing = Parameters<typeof invoiceOfBilledTask>[0]
     type Task = Parameters<typeof invoiceOfBilledTask>[1]
-    const invoice = (id: string, cost_bearer: string, more = {}) => ({ id, status: 'ISSUED', cost_bearer, billing_round: 1, ...more })
-    const billed = (invoices: unknown[], task: unknown) =>
-      invoiceOfBilledTask({ billing_round: 1, invoices } as unknown as Billing, task as Task)?.id ?? null
-    const customerTask = { cost_bearer: 'CUSTOMER', lineItems: [{ id: 'l1' }] }
+    const invoice = (id: string, line_item_ids: string[], more = {}) => ({ id, status: 'ISSUED', cost_bearer: 'WARRANTY', billing_round: 1, line_item_ids, ...more })
+    const billed = (invoices: unknown[], lineItems: unknown[]) =>
+      invoiceOfBilledTask({ billing_round: 1, invoices } as unknown as Billing, { cost_bearer: 'WARRANTY', lineItems } as Task)?.id ?? null
 
-    it('is the issued invoice of the payer, while the task of a draft stays open', () => {
-      const invoices = [invoice('i-customer', 'CUSTOMER'), invoice('i-maker', 'WARRANTY', { status: 'DRAFT' })]
-      expect(billed(invoices, customerTask)).toBe('i-customer')
-      expect(billed(invoices, { ...customerTask, cost_bearer: 'WARRANTY' })).toBeNull()
-      expect(billed(invoices, { ...customerTask, cost_bearer: 'INTERNAL' })).toBeNull()
+    it('is the issued invoice with its lines, while the task of a draft stays open', () => {
+      const invoices = [invoice('i-customer', ['l1'], { cost_bearer: 'CUSTOMER' }), invoice('i-maker', ['l2'], { status: 'DRAFT' })]
+      expect(billed(invoices, [{ id: 'l1' }])).toBe('i-customer')
+      expect(billed(invoices, [{ id: 'l2' }])).toBeNull()
+      expect(billed(invoices, [{ id: 'on-no-invoice' }])).toBeNull()
+    })
+
+    it('tells two warranty payers apart: only the task on the issued invoice is fixed', () => {
+      const invoices = [invoice('i-maker', ['l1']), invoice('i-insurer', ['l2'], { status: 'DRAFT' })]
+      expect(billed(invoices, [{ id: 'l1' }])).toBe('i-maker')
+      expect(billed(invoices, [{ id: 'l2' }])).toBeNull()
+    })
+
+    it('names the own invoice of each task when both payers have theirs', () => {
+      const invoices = [invoice('i-maker', ['l1']), invoice('i-insurer', ['l2'])]
+      expect(billed(invoices, [{ id: 'l1' }])).toBe('i-maker')
+      expect(billed(invoices, [{ id: 'l2' }])).toBe('i-insurer')
     })
 
     it.each([
@@ -72,20 +83,21 @@ describe('cost bearer view (AUT-4047)', () => {
       ['an invoice that is credited in full', { fully_credited_at: '2026-11-05T12:00:00.000Z' }],
       ['an invoice of an earlier round', { billing_round: 0 }],
     ])('does not count %s', (_name, more) => {
-      expect(billed([invoice('i', 'CUSTOMER', more)], customerTask)).toBeNull()
+      expect(billed([invoice('i', ['l1'], more)], [{ id: 'l1' }])).toBeNull()
     })
 
     it('stays open while one line can still be billed, and without lines', () => {
-      const mixed = { cost_bearer: 'CUSTOMER', lineItems: [{ id: 'l1' }, { id: 'l2', costBearer: 'WARRANTY' }] }
-      expect(billed([invoice('i', 'CUSTOMER')], mixed)).toBeNull()
-      expect(billed([invoice('i', 'CUSTOMER'), invoice('w', 'WARRANTY')], mixed)).toBe('i')
-      expect(billed([invoice('i', 'CUSTOMER')], { cost_bearer: 'CUSTOMER', lineItems: [] })).toBeNull()
+      const mixed = [{ id: 'l1' }, { id: 'l2', costBearer: 'CUSTOMER' }]
+      expect(billed([invoice('i', ['l1'])], mixed)).toBeNull()
+      expect(billed([invoice('i', ['l1']), invoice('c', ['l2'])], mixed)).toBe('i')
+      expect(billed([invoice('i', ['l1'])], [])).toBeNull()
     })
 
-    it('needs both invoices of a goodwill line that the customer shares', () => {
-      const shared = { cost_bearer: 'GOODWILL', lineItems: [{ id: 'l1', customerSharePct: 30 }] }
-      expect(billed([invoice('i', 'CUSTOMER')], shared)).toBeNull()
-      expect(billed([invoice('i', 'CUSTOMER'), invoice('g', 'GOODWILL')], shared)).toBe('i')
+    it('leaves out cancelled parts with their deposit: no invoice ever has them', () => {
+      const cancelled = { id: 'part', partExecutionStatus: 'CANCELLED' }
+      const deposit = { id: 'deposit', linked_line_id: 'part' }
+      expect(billed([invoice('i', ['l1'])], [cancelled, deposit, { id: 'l1' }])).toBe('i')
+      expect(billed([invoice('i', ['l1'])], [cancelled, deposit])).toBeNull()
     })
   })
 

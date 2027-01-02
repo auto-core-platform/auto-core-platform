@@ -176,6 +176,23 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(screen.queryByText(/\b12\b/)).toBeNull()
   })
 
+  it.each([
+    { name: 'no planned time', standardAw: null, actualHours: null, text: '– / – Std.', marked: false },
+    { name: 'exactly the planned time', standardAw: 12, actualHours: 1.2, text: '1,20 / 1,20 Std.', marked: false },
+    { name: 'more than planned', standardAw: 12, actualHours: 1.3, text: '1,30 / 1,20 Std.', marked: true },
+  ])('reads the hours of a fixed labor line with $name (AUT-4962)', ({ standardAw, actualHours, text, marked }) => {
+    renderWithQueryClient(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[{ id: 'l', type: 'LABOR', itemNo: 'L-1', description: 'Diagnose', qty: 1.2, unitPrice: 90, standardAw, actualHours }]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(text).classList.contains('text-warning')).toBe(marked)
+  })
+
   it('stages a searched part with its stock item and marks lines without one as free text', async () => {
     vi.useFakeTimers()
     await changeUiLanguage('de')

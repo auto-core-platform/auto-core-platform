@@ -286,13 +286,14 @@ function PriceCell({ item, readOnly, lineError, updates }: CellProps) {
   )
 }
 
-/** Worked and planned hours of a labor line; from the planned time on in yellow. */
+/** Worked and planned hours of a labor line; over the planned time in yellow. */
 function LaborState({ item, readOnly, lineError, updates }: CellProps) {
   const { t } = useTranslation('workshop')
   const standard = laborStandardHours(item) ?? 0
-  const over = standard > 0 && (item.actualHours ?? 0) >= standard
+  const over = standard > 0 && (item.actualHours ?? 0) > standard
+  const planned = standard > 0 ? formatNumber(standard, HOURS_FORMAT) : '–'
   if (readOnly) {
-    const hours = { actual: item.actualHours == null ? '–' : formatNumber(item.actualHours, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
+    const hours = { actual: item.actualHours == null ? '–' : formatNumber(item.actualHours, HOURS_FORMAT), standard: planned }
     return <span className={cn(LINE_TEXT, 'tabular-nums', over && 'font-medium text-warning')}>{t('taskLineEditor.actualPair', hours)}</span>
   }
   return (
@@ -310,7 +311,7 @@ function LaborState({ item, readOnly, lineError, updates }: CellProps) {
           onRevert={lineError.dismiss}
         />
       </div>
-      <span className="whitespace-nowrap tabular-nums">{t('taskLineEditor.actualOf', { hours: formatNumber(standard, HOURS_FORMAT) })}</span>
+      <span className="whitespace-nowrap tabular-nums">{t('taskLineEditor.actualOf', { hours: planned })}</span>
     </div>
   )
 }

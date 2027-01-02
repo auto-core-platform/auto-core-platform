@@ -836,12 +836,12 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
 
 /**
  * A finished task rarely takes another line: opened as finished, its entry field waits behind "+ Position hinzufügen",
- * except for a scan. A field that is on the screen stays, so finishing the task loses no text.
+ * except for a scan or once the task is open again. A field that is on the screen stays, so finishing the task loses no text.
  */
 function useLateEntry(task: WorkshopTask, isLocked: boolean) {
   const [opened, setOpened] = useState(task.status !== 'DONE')
   const scanned = useLineEntries().scans.some((scan) => scan.taskId === task.id)
-  if (scanned && !opened) setOpened(true)
+  if (!opened && (scanned || task.status !== 'DONE')) setOpened(true)
   const open = () => {
     setOpened(true)
     revealOpenScan(task.id)

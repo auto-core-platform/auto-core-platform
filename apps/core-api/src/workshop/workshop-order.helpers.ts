@@ -81,9 +81,18 @@ export type WorkshopOrderInvoiceSummary = {
   items?: Array<{ workshop_task_line_item_id: string | null }>;
 };
 
-/** What the API says about an invoice of the order; the line links stay internal. */
+const billedLineIdsOf = (invoice: WorkshopOrderInvoiceSummary): string[] =>
+  (invoice.items ?? []).flatMap(
+    (item) => item.workshop_task_line_item_id ?? [],
+  );
+
+/** What the API says about an invoice of the order. */
 function toInvoiceSummary(invoice: WorkshopOrderInvoiceSummary) {
-  const summary = { ...invoice, creditNotes: invoice.credit_notes ?? [] };
+  const summary = {
+    ...invoice,
+    creditNotes: invoice.credit_notes ?? [],
+    line_item_ids: billedLineIdsOf(invoice),
+  };
   delete summary.items;
   delete summary.credit_notes;
   return summary;
@@ -134,11 +143,7 @@ function invoiceFields(order: {
   return {
     invoice: current ? toInvoiceSummary(current) : null,
     invoices: invoices.map(toInvoiceSummary),
-    billedLineItemIds: earlier.flatMap((invoice) =>
-      (invoice.items ?? []).flatMap(
-        (item) => item.workshop_task_line_item_id ?? [],
-      ),
-    ),
+    billedLineItemIds: earlier.flatMap(billedLineIdsOf),
   };
 }
 
