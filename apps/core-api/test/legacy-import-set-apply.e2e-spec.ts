@@ -1,8 +1,10 @@
 import { jest } from '@jest/globals';
+import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { ImportAuditWriter } from '../src/import/import-audit.writer.js';
 import { IMPORT_SET_APPLY_BATCH_SIZE } from '../src/import/import.constants.js';
 import { settleInlineImportWorkers } from '../src/import/import-dispatch.js';
+import { RowByRowApplyRunner } from '../src/import/import-row-apply.runner.js';
 import type { ImportJobOptionsWithWorker } from '../src/import/import-job.worker-state.js';
 import { ImportWorkerOrchestration } from '../src/import/import-worker-orchestration.js';
 import {
@@ -161,11 +163,17 @@ describe('Legacy history written as sets (AUT-4308, e2e)', () => {
     }),
   ];
 
-  it('WHEN a history file is applied as one set THEN records, mappings, audit entries, hashes and job rows equal the row-by-row path', async () => {
-    const createDocuments = jest.spyOn(
-      ImportAuditWriter.prototype,
-      'writeEntityAudits',
+  /** The runner's set step; its result says whether a span was written as one set. */
+  const setStep = () =>
+    jest.spyOn(
+      RowByRowApplyRunner.prototype as unknown as {
+        applyCreateSpan: () => Promise<boolean>;
+      },
+      'applyCreateSpan',
     );
+
+  it('WHEN a history file is applied as one set THEN records, mappings, audit entries, hashes and job rows equal the row-by-row path', async () => {
+    const step = setStep();
     const documents = documentRecords(3);
     const documentJob = await docs.dryRun(documents);
     await docs.applyWithTotals(documentJob, { create: 3, error: 0 });
@@ -173,22 +181,18 @@ describe('Legacy history written as sets (AUT-4308, e2e)', () => {
       create: 3,
       error: 0,
     });
-    expect(createDocuments).toHaveBeenCalledTimes(1);
+    // Both files were written as sets.
+    expect(await Promise.all(step.mock.results.map((r) => r.value))).toEqual([
+      true,
+      true,
+    ]);
 
-    // One row per job is written by the single-row writer.
-    for (const record of documents) {
-      const job = await docs.dryRun([record], {}, suite.otherToken);
-      await docs.applyJob(job.id, suite.otherToken);
-    }
-    for (const record of lineRecords) {
-      // The lines of a document arrive in one file, so the second line of H0000 cannot be a job of its own.
-      if (record.external_id === 'HL002') continue;
-      const own = lineRecords.filter(
-        (line) => line.document_external_id === record.document_external_id,
-      );
-      const job = await lines.dryRun(own, {}, suite.otherToken);
-      await lines.applyJob(job.id, suite.otherToken);
-    }
+    // The same two files, every row through the single-row writer.
+    step.mockImplementation(() => Promise.resolve(false));
+    const documentsByRow = await docs.dryRun(documents, {}, suite.otherToken);
+    await docs.applyJob(documentsByRow.id, suite.otherToken);
+    const linesByRow = await lines.dryRun(lineRecords, {}, suite.otherToken);
+    await lines.applyJob(linesByRow.id, suite.otherToken);
 
     const sets = await snapshot(suite.tenant.tenantId);
     const single = await snapshot(suite.otherTenant.tenantId);
@@ -224,6 +228,42 @@ describe('Legacy history written as sets (AUT-4308, e2e)', () => {
     ]);
     expect(await docs.audits(job.id)).toHaveLength(2);
     expect(await docs.mappings()).toHaveLength(3);
+  });
+
+  it('WHEN rows that failed are applied again and one still fails THEN the others are created and it keeps its error', async () => {
+    const refused = new Prisma.PrismaClientKnownRequestError('refused', {
+      code: 'P2003',
+      clientVersion: 'test',
+    });
+    jest
+      .spyOn(ImportAuditWriter.prototype, 'writeEntityAudits')
+      .mockImplementation(() => Promise.reject(refused));
+    const single = jest
+      .spyOn(ImportAuditWriter.prototype, 'writeEntityAudit')
+      .mockImplementation(() => Promise.reject(refused));
+    const job = await docs.dryRun(documentRecords(3));
+    const failed = await docs.applyJob(job.id);
+    expect(failed.totals).toMatchObject({ create: 0, error: 3 });
+
+    // The cause is gone for two of the three rows.
+    single.mockRestore();
+    const real = ImportAuditWriter.prototype.writeEntityAudit;
+    jest
+      .spyOn(ImportAuditWriter.prototype, 'writeEntityAudit')
+      .mockImplementation(function (
+        this: ImportAuditWriter,
+        ...args: Parameters<typeof real>
+      ) {
+        const after = args[8] as { doc_no: string };
+        return after.doc_no === numbered('OLD-', 1)
+          ? Promise.reject(refused)
+          : real.apply(this, args);
+      });
+    const applied = await docs.applyJob(job.id);
+
+    expect(applied.totals).toMatchObject({ create: 2, error: 1 });
+    expect(await docs.mappings()).toHaveLength(2);
+    expect(await docs.audits(job.id)).toHaveLength(2);
   });
 
   const total = IMPORT_SET_APPLY_BATCH_SIZE * 2 + 5;

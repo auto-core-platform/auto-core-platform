@@ -99,5 +99,6 @@ describe('Import apply speed benchmark (AUT-4308)', () => {
         }),
       ),
     );
-  }, 3_600_000);
+    // Below the time limit of the nightly benchmark job, which runs every suite.
+  }, 300_000);
 });

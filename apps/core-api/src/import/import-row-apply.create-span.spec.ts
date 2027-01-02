@@ -23,11 +23,13 @@ const prismaError = (code: string) =>
     clientVersion: 'test',
   });
 
-function setup(watermark = 0) {
+/** `written` is how many rows of the span have a record id in the database. */
+function setup(written = 0) {
   const job = {
     id: 'job-1',
     options_json: {
-      worker: { lease_token: LEASE, last_committed_apply_seq: watermark },
+      // Rows that are retried lie below the cursor.
+      worker: { lease_token: LEASE, last_committed_apply_seq: 0 },
     },
     totals_json: { rows: 5, create: 0, update: 0, skip: 0, error: 0 },
   };
@@ -62,7 +64,7 @@ function setup(watermark = 0) {
     $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<void>) =>
       fn(tx),
     ),
-    importJob: { findFirst: jest.fn(async () => job) },
+    importJobRow: { count: jest.fn(async () => written) },
   };
   const createRows = jest.fn(
     async (): Promise<ReadonlyMap<number, string>> =>
@@ -143,6 +145,22 @@ describe('applyCreateRowsTogether', () => {
 
     expect(createRows).toHaveBeenCalledTimes(1);
     expect(tx.importJob.update).not.toHaveBeenCalled();
+    expect(totals.create).toBe(0);
+  });
+
+  it('does not take retried rows below the cursor for written ones', async () => {
+    const { tx, createRows, totals, apply } = setup();
+    tx.importJob.findFirst.mockResolvedValue({
+      id: 'job-1',
+      options_json: {
+        worker: { lease_token: LEASE, last_committed_apply_seq: 5 },
+      },
+      totals_json: { rows: 5, create: 3, update: 0, skip: 0, error: 0 },
+    });
+    createRows.mockRejectedValue(prismaError('P2003'));
+
+    await expect(apply()).resolves.toBe(false);
+
     expect(totals.create).toBe(0);
   });
 

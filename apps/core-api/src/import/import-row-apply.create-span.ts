@@ -16,7 +16,6 @@ import {
   IMPORT_ROW_TX_MAX_ATTEMPTS,
   IMPORT_SERIALIZABLE_TX,
 } from './import.constants.js';
-import type { ImportJobOptionsWithWorker } from './import-job.worker-state.js';
 import { recordImportRowEntityIds } from './import-row-snapshot.util.js';
 import {
   delayMs,
@@ -109,18 +108,23 @@ async function commitCreateSpan(
   }, IMPORT_SERIALIZABLE_TX);
 }
 
-/** A lost connection can leave the caller without the answer to a commit that did happen. */
+/**
+ * A lost connection can leave the caller without the answer to a commit that did happen. The span's job rows get
+ * their record ids in that commit. The cursor does not tell: rows that are retried lie below it already.
+ */
 async function isSpanCommitted(
   prisma: PrismaService,
   span: CreateSpan,
 ): Promise<boolean> {
-  const job = await prisma.importJob.findFirst({
-    where: { tenant_id: span.input.tenantId, id: span.input.job.id },
-    select: { options_json: true },
+  const written = await prisma.importJobRow.count({
+    where: {
+      tenant_id: span.input.tenantId,
+      import_job_id: span.input.job.id,
+      row_no: { in: span.rows.map((row) => row.row_no) },
+      entity_id: { not: null },
+    },
   });
-  const options = job?.options_json as ImportJobOptionsWithWorker | undefined;
-  const watermark = options?.worker?.last_committed_apply_seq ?? 0;
-  return watermark >= Math.max(...span.applySeqs);
+  return written === span.rows.length;
 }
 
 function toCreateSpan(
