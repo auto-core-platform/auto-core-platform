@@ -3,7 +3,8 @@ import type { ThrottlerOptions } from '@nestjs/throttler';
 import type { Request } from 'express';
 
 const PUBLIC_API_RATE_LIMIT_TTL_MS = 60_000;
-const PUBLIC_API_RATE_LIMIT_MAX = 120;
+/** Must stay above the 1..6000 per-key DB budget (ADR 2026-10-09-public-api-keys.md §8). */
+const PUBLIC_API_RATE_LIMIT_MAX = 12_000;
 
 const PUBLIC_API_V1_PATH_PATTERN = /[\\/]public[\\/]v1(?:[\\/]|$)/i;
 const API_KEY_BEARER_PATTERN = /^bearer\s+acp_live_/i;

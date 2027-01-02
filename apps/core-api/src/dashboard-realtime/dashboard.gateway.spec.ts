@@ -721,6 +721,47 @@ describe('DashboardGateway', () => {
         gateway.disconnectEndedUser({ userId: 'uid-1', tenantIds: ['t'] }),
       ).resolves.toBeUndefined();
     });
+
+    it('disconnects sockets across all tenants when allTenants is true (S28)', async () => {
+      const { remote, inRoom } = attachRoomSockets([
+        { tenantId: 'tenant-a' },
+        { tenantId: 'tenant-b' },
+      ]);
+
+      await gateway.disconnectEndedUser({
+        userId: 'uid-1',
+        tenantIds: [],
+        allTenants: true,
+      });
+
+      expect(inRoom).toHaveBeenCalledWith('user_uid-1');
+      expect(remote[0].disconnect).toHaveBeenCalledWith(true);
+      expect(remote[1].disconnect).toHaveBeenCalledWith(true);
+    });
+
+    it('disconnects every socket of a deactivated tenant and ignores lookup failures (S28)', async () => {
+      const { remote, inRoom } = attachRoomSockets([
+        { tenantId: 'tenant-a' },
+        { tenantId: 'tenant-a' },
+      ]);
+
+      await gateway.disconnectTenantSockets({ tenantId: 'tenant-a' });
+
+      expect(inRoom).toHaveBeenCalledWith('tenant_tenant-a');
+      expect(remote[0].disconnect).toHaveBeenCalledWith(true);
+      expect(remote[1].disconnect).toHaveBeenCalledWith(true);
+
+      (gateway as unknown as { server: unknown }).server = {
+        in: () => ({
+          fetchSockets: async () => {
+            throw new Error('redis down');
+          },
+        }),
+      };
+      await expect(
+        gateway.disconnectTenantSockets({ tenantId: 'tenant-a' }),
+      ).resolves.toBeUndefined();
+    });
   });
 
   describe('middleware authentication', () => {
@@ -1420,6 +1461,34 @@ describe('DashboardGateway', () => {
         'tenant_tenant-a',
         'user_user-1',
       ]);
+    });
+
+    it('disconnects the socket when resolveMemberAccess returns null during resync (S28)', async () => {
+      const { sockets } = await connectMembers([
+        {
+          userId: 'user-1',
+          role: 'ADMIN',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+      ]);
+      const client = sockets.get('user-1') as Socket;
+      const emit = jest.fn();
+      gateway.server = asFake<Server>({
+        to: jest.fn().mockReturnValue({ emit }),
+        in: jest.fn().mockReturnValue({
+          fetchSockets: async () => [client],
+        }),
+      } as never);
+
+      findMember.mockResolvedValueOnce(null);
+      gateway.emitClaimsUpdated('user-1', {
+        reason: 'membership-updated',
+        timestamp: new Date().toISOString(),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(client.disconnect).toHaveBeenCalledWith(true);
     });
   });
 

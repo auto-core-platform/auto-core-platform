@@ -3,7 +3,8 @@ import type { ThrottlerOptions } from '@nestjs/throttler';
 import type { Request } from 'express';
 
 const AUTOSCAN_SOAP_RATE_LIMIT_TTL_MS = 60_000;
-const AUTOSCAN_SOAP_RATE_LIMIT_MAX = 240;
+/** Must stay above the 1..6000 per-integration DB budget (request_budget_per_minute). */
+const AUTOSCAN_SOAP_RATE_LIMIT_MAX = 12_000;
 
 const AUTOSCAN_SOAP_PATH_PATTERN =
   /[\\/]integrations[\\/]autoscan[\\/]soap(?:[\\/]|$)/i;

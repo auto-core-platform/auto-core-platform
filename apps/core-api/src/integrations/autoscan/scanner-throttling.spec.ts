@@ -1,4 +1,8 @@
-import { shouldThrottleAutoscanSoapRoute } from './scanner-throttling.js';
+import type { ExecutionContext } from '@nestjs/common';
+import {
+  AUTOSCAN_SOAP_THROTTLER_OPTIONS,
+  shouldThrottleAutoscanSoapRoute,
+} from './scanner-throttling.js';
 
 describe('shouldThrottleAutoscanSoapRoute (S26)', () => {
   it.each([
@@ -20,5 +24,18 @@ describe('shouldThrottleAutoscanSoapRoute (S26)', () => {
     expect(
       shouldThrottleAutoscanSoapRoute({ originalUrl, url: originalUrl }),
     ).toBe(false);
+  });
+
+  it('keeps the IP ceiling above the maximum 6000/min per-integration DB budget', () => {
+    expect(AUTOSCAN_SOAP_THROTTLER_OPTIONS.limit).toBeGreaterThan(6_000);
+    const skipIf = AUTOSCAN_SOAP_THROTTLER_OPTIONS.skipIf!;
+    const contextFor = (originalUrl: string) =>
+      ({
+        switchToHttp: () => ({
+          getRequest: () => ({ originalUrl, url: originalUrl }),
+        }),
+      }) as unknown as ExecutionContext;
+    expect(skipIf(contextFor('/api/integrations/autoscan/soap'))).toBe(false);
+    expect(skipIf(contextFor('/api/health'))).toBe(true);
   });
 });

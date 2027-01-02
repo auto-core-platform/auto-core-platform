@@ -132,7 +132,7 @@ const PICK_LOCK_TABLES: ReadonlySet<string> = new Set([
   'storage_locations',
 ]);
 
-async function lockEntityRows(
+export async function lockEntityRows(
   tx: Prisma.TransactionClient,
   tableName:
     | 'workshop_tasks'

@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from '@jest/globals';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
-import { SESSION_ENDED_EVENT } from '../auth/scope-context/session-ended.event.js';
+import {
+  SESSION_ENDED_EVENT,
+  TENANT_ACCESS_REVOKED_EVENT,
+} from '../auth/scope-context/session-ended.event.js';
 import { createMcpServerWithWave2Reads } from './mcp-server.factory.wave2.js';
 import {
   MCP_SESSION_STACK,
@@ -165,5 +168,37 @@ describe('McpSessionService closes sessions on logout (AUT-2746)', () => {
 
     await expect(stream.text()).resolves.toBe('');
     expect(await pingStatus('u1|tenant-a', sessionId)).toBe(200);
+  });
+
+  it('closes every tenant session for the user when allTenants is true (S28)', async () => {
+    const { events, open, pingStatus } = await setup();
+    const tenantA = await open('u1|tenant-a');
+    const tenantB = await open('u1|tenant-b');
+    const otherUser = await open('u2|tenant-a');
+
+    await events.emitAsync(SESSION_ENDED_EVENT, {
+      userId: 'u1',
+      tenantIds: [],
+      allTenants: true,
+    });
+
+    expect(await pingStatus('u1|tenant-a', tenantA)).toBe(404);
+    expect(await pingStatus('u1|tenant-b', tenantB)).toBe(404);
+    expect(await pingStatus('u2|tenant-a', otherUser)).toBe(200);
+  });
+
+  it('closes every open session of a deactivated tenant (S28)', async () => {
+    const { events, open, pingStatus } = await setup();
+    const first = await open('u1|tenant-a');
+    const second = await open('u2|tenant-a');
+    const otherTenant = await open('u1|tenant-b');
+
+    await events.emitAsync(TENANT_ACCESS_REVOKED_EVENT, {
+      tenantId: 'tenant-a',
+    });
+
+    expect(await pingStatus('u1|tenant-a', first)).toBe(404);
+    expect(await pingStatus('u2|tenant-a', second)).toBe(404);
+    expect(await pingStatus('u1|tenant-b', otherTenant)).toBe(200);
   });
 });

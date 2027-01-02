@@ -16,7 +16,9 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import {
   SESSION_ENDED_EVENT,
+  TENANT_ACCESS_REVOKED_EVENT,
   type SessionEndedEvent,
+  type TenantAccessRevokedEvent,
 } from '../auth/scope-context/session-ended.event.js';
 import { McpAuthorization } from './mcp.authorization.js';
 import { MCP_MAX_OPEN_SESSIONS } from './mcp.constants.js';
@@ -192,6 +194,19 @@ export class McpSessionService
         record.ownerUserId === event.userId &&
         (event.allTenants || event.tenantIds.includes(record.ownerTenantId))
       ) {
+        this.sessions.delete(id);
+        record.transport.close().catch((error) => {
+          this.logger.warn(`Failed to close MCP session ${id}: ${error}`);
+        });
+      }
+    }
+  }
+
+  /** S28: deactivating a tenant closes every open MCP session belonging to that tenant. */
+  @OnEvent(TENANT_ACCESS_REVOKED_EVENT)
+  closeSessionsOfRevokedTenant(event: TenantAccessRevokedEvent): void {
+    for (const [id, record] of this.sessions.entries()) {
+      if (record.ownerTenantId === event.tenantId) {
         this.sessions.delete(id);
         record.transport.close().catch((error) => {
           this.logger.warn(`Failed to close MCP session ${id}: ${error}`);

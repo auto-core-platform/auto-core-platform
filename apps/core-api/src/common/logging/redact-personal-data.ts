@@ -10,7 +10,7 @@ const API_KEY = /\bacp_live_[0-9a-f-]+_[0-9a-f]+\b/gi;
 const JWT =
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
 const SIGNED_URL_PARAM =
-  /\b(X-Goog-Signature|X-Goog-Credential|GoogleAccessId)=[^&\s"'#]+/gi;
+  /((?:\b(?:X-Goog-Signature|X-Goog-Credential|GoogleAccessId))|(?<=[?&])Signature)=[^&\s"'#]+/gi;
 const IBAN_CANDIDATE =
   /\b[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,3})?\b/g;
 /** International numbers only (leading "+"), so ids, amounts and timestamps stay readable. */
@@ -46,7 +46,7 @@ function redactIbanMatch(match: string): string {
     return match;
   }
   const parts = match.split(' ');
-  for (let len = parts.length - 1; len >= 3; len -= 1) {
+  for (let len = parts.length - 1; len >= 1; len -= 1) {
     const prefix = parts.slice(0, len).join(' ');
     if (isPlausibleIban(prefix)) {
       return `:iban ${parts.slice(len).join(' ')}`;

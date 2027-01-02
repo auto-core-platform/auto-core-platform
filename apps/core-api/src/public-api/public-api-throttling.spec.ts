@@ -1,4 +1,8 @@
-import { shouldThrottlePublicApiRoute } from './public-api-throttling.js';
+import type { ExecutionContext } from '@nestjs/common';
+import {
+  PUBLIC_API_THROTTLER_OPTIONS,
+  shouldThrottlePublicApiRoute,
+} from './public-api-throttling.js';
 
 describe('shouldThrottlePublicApiRoute (S26)', () => {
   it.each([
@@ -29,5 +33,18 @@ describe('shouldThrottlePublicApiRoute (S26)', () => {
         headers,
       }),
     ).toBe(false);
+  });
+
+  it('keeps the IP ceiling above the maximum 6000/min per-key DB budget', () => {
+    expect(PUBLIC_API_THROTTLER_OPTIONS.limit).toBeGreaterThan(6_000);
+    const skipIf = PUBLIC_API_THROTTLER_OPTIONS.skipIf!;
+    const contextFor = (originalUrl: string) =>
+      ({
+        switchToHttp: () => ({
+          getRequest: () => ({ originalUrl, url: originalUrl, headers: {} }),
+        }),
+      }) as unknown as ExecutionContext;
+    expect(skipIf(contextFor('/api/public/v1/customers'))).toBe(false);
+    expect(skipIf(contextFor('/api/health'))).toBe(true);
   });
 });

@@ -476,4 +476,41 @@ describe('role assignments and flags as the only source (AUT-869)', () => {
     const [query] = findFirst.mock.calls[0] as [{ select: object }];
     expect(query.select).not.toHaveProperty('role');
   });
+
+  it('requires an active tenant when resolving access and recipients (S28)', async () => {
+    const { resolver, findFirst } = resolverFor(null);
+    await expect(resolver.resolve({}, PRINCIPAL)).resolves.toBeNull();
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          is_active: true,
+          tenant: { is_active: true },
+        }) as object,
+      }),
+    );
+
+    const findMany = jest
+      .fn<(args: object) => Promise<object[]>>()
+      .mockResolvedValue([]);
+    const recipientsResolver = new PermissionResolver({
+      tenantMember: { findMany },
+    } as never);
+    await expect(
+      recipientsResolver.resolveRecipients(
+        'tenant-1',
+        ['firebase-uid-1'],
+        'invoice.read.all_sites',
+      ),
+    ).resolves.toEqual(new Set());
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          is_active: true,
+          tenant: { is_active: true },
+        }) as object,
+      }),
+    );
+  });
 });

@@ -37,6 +37,28 @@ describe('redactPersonalData (S31)', () => {
     expect(redacted).toContain(':email');
   });
 
+  it.each([
+    ['AT611904300234573201', ' not'],
+    ['AT611904300234573201', ' from'],
+    ['AT611904300234573201', ' is invalid'],
+    ['BE68539007547034', ' not'],
+    ['BE68539007547034', ' from'],
+    ['BE68539007547034', ' is invalid'],
+  ])('masks compact IBAN %s followed by "%s"', (iban, suffix) => {
+    expect(redactPersonalData(`${iban}${suffix}`)).toBe(`:iban${suffix}`);
+  });
+
+  it('masks GCS V2 Signature query parameter without masking non-query text', () => {
+    const url =
+      'https://storage.googleapis.com/b/k?GoogleAccessId=sa@p.iam&Expires=123&Signature=abc%2Bdef';
+    const redacted = redactPersonalData(`${url} Signature=John`);
+    expect(redacted).not.toContain('sa@p.iam');
+    expect(redacted).not.toContain('abc%2Bdef');
+    expect(redacted).toContain('GoogleAccessId=:redacted');
+    expect(redacted).toContain('Signature=:redacted');
+    expect(redacted).toContain('Signature=John');
+  });
+
   it('does not mask hex digests that fail ISO-13616 mod-97 IBAN checksum', () => {
     const hash = 'ab1234567890abcdef1234567890abcd';
     expect(redactPersonalData(`hash=${hash}`)).toBe(`hash=${hash}`);
