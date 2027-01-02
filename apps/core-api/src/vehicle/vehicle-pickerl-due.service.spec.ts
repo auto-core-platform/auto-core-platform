@@ -217,6 +217,7 @@ describe('VehiclePickerlDueService', () => {
           search: null,
           contactedDueMonths: [],
           hiddenVehicles: [],
+          huAu: false,
           onlyHidden: false,
         },
         page,

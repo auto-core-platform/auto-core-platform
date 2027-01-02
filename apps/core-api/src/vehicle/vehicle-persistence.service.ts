@@ -555,7 +555,7 @@ export class VehiclePersistenceService {
           this.prisma.vehicle
             .findMany({
               where: bucket.where,
-              orderBy: pickerlDueOrderBy(bucket, filter.today),
+              orderBy: pickerlDueOrderBy(bucket),
               skip: from - bucketStart,
               take: to - from,
               select: { id: true },

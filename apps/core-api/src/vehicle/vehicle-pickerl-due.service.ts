@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AuditLogAction,
@@ -14,6 +15,7 @@ import { projectVehicleListOperationalFields } from '../common/projections/vehic
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
 import { CustomerContactHintService } from '../customer-consent/customer-contact-hint.service.js';
 import { withCanonicalPhones } from '../customer/customer-phones.js';
+import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   PickerlContactHistoryResponseDto,
@@ -76,6 +78,8 @@ export class VehiclePickerlDueService {
     private readonly customerConsent: CustomerConsentService,
     private readonly auditService: AuditService,
     private readonly contactHints: CustomerContactHintService,
+    @Optional()
+    private readonly capabilities?: EffectiveCapabilitiesService,
   ) {}
 
   /**
@@ -137,6 +141,8 @@ export class VehiclePickerlDueService {
         phoneConsent: query.phoneConsent,
         phoneConsentVehicleIds,
         hiddenVehicles,
+        // A German active site lists the HU/AU dates, any other the §57a ones (AUT-4309).
+        huAu: (await this.capabilities?.resolve())?.huAu === true,
         onlyHidden: 'hidden' in query && query.hidden === 'only',
       },
       page,
@@ -313,7 +319,11 @@ export class VehiclePickerlDueService {
         dto.due_month,
         currentDueMonth,
         resolvePreviousPickerlDueMonth(
-          selectPickerlComputationRecords(vehicle.inspection_records).records,
+          // Inspection records are §57a evidence; a HU/AU date has no previous month.
+          vehicle.hu_au_applies
+            ? []
+            : selectPickerlComputationRecords(vehicle.inspection_records)
+                .records,
         ),
       );
     }

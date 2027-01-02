@@ -12,6 +12,7 @@ import type {
 import type { LoanerDriverResponseDto } from './dto/loaner-driver.dto.js';
 import { getLoanerNow } from './loaner-clock.js';
 import {
+  isLoanerPickerlLoaded,
   resolveLoanerPickerl,
   type LoanerPickerl,
   type LoanerPickerlVehicle,
@@ -46,7 +47,7 @@ type LoanerBookingWithRelations = LoanerBooking & {
         Vehicle,
         'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'
       > &
-        LoanerPickerlVehicle;
+        Partial<LoanerPickerlVehicle>;
       site?: { legal_entity: LoanerLegalEntityRow } | null;
     };
   workshop_order?: { id: string; order_number: string } | null;
@@ -312,7 +313,7 @@ function mapBookingLoanerVehicle(
         }
       : {}),
     // Only the detail loads the inspection records.
-    ...(loanerVehicle.vehicle?.inspection_records
+    ...(isLoanerPickerlLoaded(loanerVehicle.vehicle)
       ? {
           pickerl: resolveLoanerPickerl(loanerVehicle.vehicle, getLoanerNow()),
         }

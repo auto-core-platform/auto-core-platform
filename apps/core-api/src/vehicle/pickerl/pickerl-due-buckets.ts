@@ -10,6 +10,7 @@ import {
   resolvePickerlRuleSet,
   type PickerlRuleSetId,
 } from './pickerl-rule-sets.js';
+import { HU_AU_DUE_SOON_MONTHS } from './compute-hu-au-due.js';
 
 /**
  * AUT-1820: the Pickerl due list ranks in the database. A vehicle's final status depends on "today",
@@ -23,8 +24,8 @@ export type PickerlDueBucketId =
 export interface PickerlDueBucket {
   id: PickerlDueBucketId;
   where: Prisma.VehicleWhereInput;
-  /** Rows of the bucket are listed by due month, then id. */
-  orderByDue: boolean;
+  /** Column the rows are listed by, then id; null lists by id only. */
+  orderColumn: DueColumn | null;
 }
 
 export interface PickerlDueBucketFilter {
@@ -53,6 +54,8 @@ export interface PickerlDueBucketFilter {
   phoneConsent?: 'yes' | 'no';
   /** Vehicles whose site may call the keeper; only read with `phoneConsent`. */
   phoneConsentVehicleIds?: readonly string[];
+  /** Lists the German HU/AU dates instead of the §57a due months (AUT-4309). */
+  huAu?: boolean;
   /** Hides of the tenant; hidden vehicles are left out, or the only ones listed with `onlyHidden`. */
   hiddenVehicles?: readonly PickerlHiddenMatch[];
   onlyHidden?: boolean;
@@ -70,10 +73,14 @@ export interface PickerlOutcomeMatch {
   dueMonth: string | null;
 }
 
-type DueColumn = 'pickerl_due_idx_legacy' | 'pickerl_due_idx_kfg42';
+type DueColumn =
+  'pickerl_due_idx_legacy' | 'pickerl_due_idx_kfg42' | 'hu_au_due_idx';
 
 /** One persisted due column per rule set; a new rule set without a column does not compile. */
-const DUE_COLUMN_BY_RULE_SET: Record<PickerlRuleSetId, DueColumn> = {
+const DUE_COLUMN_BY_RULE_SET: Record<
+  PickerlRuleSetId,
+  Exclude<DueColumn, 'hu_au_due_idx'>
+> = {
   'm1-legacy-pre-2027': 'pickerl_due_idx_legacy',
   'm1-kfg42-from-2027-05-19': 'pickerl_due_idx_kfg42',
 };
@@ -87,7 +94,9 @@ interface Interval {
 }
 type RawStatus = 'OVERDUE' | 'IN_GRACE' | 'DUE_SOON' | 'OK';
 
-export function pickerlDueColumn(today: Date): DueColumn {
+export function pickerlDueColumn(
+  today: Date,
+): Exclude<DueColumn, 'hu_au_due_idx'> {
   return DUE_COLUMN_BY_RULE_SET[resolvePickerlRuleSet(today).id];
 }
 
@@ -389,16 +398,23 @@ function hiddenWhere(
   return filter.onlyHidden ? effective : { NOT: effective };
 }
 
-/** Buckets in list order for the filter; empty buckets are dropped. */
-export function buildPickerlDueBuckets(
+interface BucketOptions {
+  windowed: boolean;
+  nullDue: boolean;
+}
+
+type BucketFactory = (
+  id: PickerlDueBucketId,
+  parts: Prisma.VehicleWhereInput[],
+  options: BucketOptions,
+) => PickerlDueBucket;
+
+/** One factory for both rule sets: base, window and list filters around the status clauses. */
+function bucketFactory(
   tenantId: string,
   filter: PickerlDueBucketFilter,
-): PickerlDueBucket[] {
-  const column = pickerlDueColumn(filter.today);
-  const intervals: StatusIntervals = {
-    normal: rawStatusIntervals(filter.today, false),
-    annual: rawStatusIntervals(filter.today, true),
-  };
+  column: DueColumn,
+): BucketFactory {
   const maxIdx = filter.windowEndDate
     ? maxDueIdxInWindow(filter.windowEndDate)
     : null;
@@ -407,19 +423,17 @@ export function buildPickerlDueBuckets(
       tenant_id: tenantId,
       inventory_role: 'CUSTOMER',
       decommissioned_at: null,
+      // §57a and HU/AU never list each other's vehicles (AUT-4309).
+      hu_au_applies: filter.huAu === true,
     },
     ...(filter.search ? [filter.search] : []),
   ];
   const windowed: Prisma.VehicleWhereInput[] =
     maxIdx === null ? [] : [{ [column]: { lte: maxIdx } }];
-  const withDue = (
-    id: PickerlDueBucketId,
-    parts: Prisma.VehicleWhereInput[],
-    options: { windowed: boolean; nullDue: boolean },
-  ): PickerlDueBucket => {
+  return (id, parts, options) => {
     return {
       id,
-      orderByDue: !options.nullDue,
+      orderColumn: options.nullDue ? null : column,
       where: {
         AND: [
           ...base,
@@ -430,16 +444,51 @@ export function buildPickerlDueBuckets(
       },
     };
   };
+}
+
+/** German HU/AU: plain month ranges around today, no tolerance and nothing forced to UNKNOWN. */
+function huAuBuckets(today: Date, withDue: BucketFactory): PickerlDueBucket[] {
+  const column = 'hu_au_due_idx';
+  const current = monthIndex({
+    year: today.getUTCFullYear(),
+    month: today.getUTCMonth() + 1,
+  });
+  const soonUntil = current + HU_AU_DUE_SOON_MONTHS;
+  const dated = { windowed: true, nullDue: false };
+  return [
+    withDue('OVERDUE', [{ [column]: { lt: current } }], {
+      windowed: false,
+      nullDue: false,
+    }),
+    withDue(
+      'DUE_SOON',
+      [{ [column]: { gte: current, lte: soonUntil } }],
+      dated,
+    ),
+    withDue('OK', [{ [column]: { gt: soonUntil } }], dated),
+    withDue('UNKNOWN_NULL', [{ [column]: null }], {
+      windowed: false,
+      nullDue: true,
+    }),
+  ];
+}
+
+/** §57a: status intervals from the real tolerance rules, plus the UNKNOWN cases. */
+function pickerl57aBuckets(
+  today: Date,
+  column: DueColumn,
+  withDue: BucketFactory,
+): PickerlDueBucket[] {
+  const intervals: StatusIntervals = {
+    normal: rawStatusIntervals(today, false),
+    annual: rawStatusIntervals(today, true),
+  };
   const unforced = { pickerl_forced_unknown: false };
   const noRecord = { pickerl_record_month_idx: null };
   const hasRecord = { pickerl_record_month_idx: { not: null } };
-  const recentUnrecorded = annualUnrecordedOverdue(
-    column,
-    intervals,
-    filter.today,
-  );
+  const recentUnrecorded = annualUnrecordedOverdue(column, intervals, today);
 
-  const all: PickerlDueBucket[] = [
+  return [
     // Without a record a vehicle is UNKNOWN (no inspection recorded), not OVERDUE; the one exception
     // are annual vehicles that were due within the last year.
     withDue(
@@ -510,6 +559,20 @@ export function buildPickerlDueBuckets(
       { windowed: false, nullDue: true },
     ),
   ];
+}
+
+/** Buckets in list order for the filter; empty buckets are dropped. */
+export function buildPickerlDueBuckets(
+  tenantId: string,
+  filter: PickerlDueBucketFilter,
+): PickerlDueBucket[] {
+  const column: DueColumn = filter.huAu
+    ? 'hu_au_due_idx'
+    : pickerlDueColumn(filter.today);
+  const withDue = bucketFactory(tenantId, filter, column);
+  const all = filter.huAu
+    ? huAuBuckets(filter.today, withDue)
+    : pickerl57aBuckets(filter.today, column, withDue);
 
   return all
     .filter((bucket) => {
@@ -534,9 +597,8 @@ export function buildPickerlDueBuckets(
 
 export function pickerlDueOrderBy(
   bucket: PickerlDueBucket,
-  today: Date,
 ): Prisma.VehicleOrderByWithRelationInput[] {
-  return bucket.orderByDue
-    ? [{ [pickerlDueColumn(today)]: 'asc' }, { id: 'asc' }]
+  return bucket.orderColumn
+    ? [{ [bucket.orderColumn]: 'asc' }, { id: 'asc' }]
     : [{ id: 'asc' }];
 }

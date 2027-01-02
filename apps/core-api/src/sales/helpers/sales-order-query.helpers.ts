@@ -27,6 +27,9 @@ export type PublicSalesOrder = Omit<
     | 'pickerl_forced_unknown'
     | 'pickerl_due_idx_legacy'
     | 'pickerl_due_idx_kfg42'
+    | 'hu_au_applies'
+    | 'hu_au_due_date'
+    | 'hu_au_due_idx'
   > | null;
 };
 

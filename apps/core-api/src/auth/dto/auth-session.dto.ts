@@ -16,6 +16,9 @@ export class EffectiveCapabilitiesDto implements CountryCapabilities {
   pickerl57a!: boolean;
 
   @ApiProperty({ type: Boolean })
+  huAu!: boolean;
+
+  @ApiProperty({ type: Boolean })
   kaufvertragAt!: boolean;
 
   @ApiProperty({ type: Boolean })

@@ -5,7 +5,9 @@ import {
 } from './loaner-pickerl.js';
 
 // Pure §57a fixtures: the hand-over instant is passed in, nothing reads the clock.
+const austrian = { hu_au_applies: false, hu_au_due_date: null };
 const vehicle = (year: number, month: number) => ({
+  ...austrian,
   inspection_records: [
     {
       inspected_on: new Date(Date.UTC(year - 1, month - 1, 15)),
@@ -24,11 +26,19 @@ describe('loaner Pickerl (AUT-3997)', () => {
 
   it('is unknown without inspection data', () => {
     expect(
-      resolveLoanerPickerl({}, new Date('2026-12-01T10:00:00Z')),
+      resolveLoanerPickerl(austrian, new Date('2026-12-01T10:00:00Z')),
     ).toBeNull();
     expect(() =>
-      assertLoanerPickerlValidAt({}, new Date('2026-12-01T10:00:00Z')),
+      assertLoanerPickerlValidAt(austrian, new Date('2026-12-01T10:00:00Z')),
     ).not.toThrow();
+  });
+
+  it('shows and blocks nothing for a German vehicle, even with an old record (AUT-4309)', () => {
+    const german = { ...vehicle(2024, 1), hu_au_applies: true };
+    const at = new Date('2026-12-01T10:00:00Z');
+
+    expect(resolveLoanerPickerl(german, at)).toBeNull();
+    expect(() => assertLoanerPickerlValidAt(german, at)).not.toThrow();
   });
 
   it('allows the hand-over until the end of the last tolerated day in Vienna', () => {
