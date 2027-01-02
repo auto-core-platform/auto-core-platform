@@ -35,6 +35,7 @@ const base = {
     amount: Prisma.Decimal;
     bank_transaction_id: string | null;
   }[],
+  write_offs: [] as { amount: Prisma.Decimal; reason: string }[],
 };
 
 describe('extractInvoiceNumbers', () => {
@@ -194,6 +195,58 @@ describe('loadReferencedInvoices', () => {
     const { db } = dbReturning([{ ...base, payments: settled('bt2') }]);
     const result = await loadReferencedInvoices(db, scope('RE-2026-0009'));
     expect(result.map(({ reason }) => reason)).toEqual(['PAID']);
+  });
+
+  const writeOff = (amount: string, reason = 'INSOLVENCY') => ({
+    amount: new Prisma.Decimal(amount),
+    reason,
+  });
+
+  it.each([
+    ['fully written off', { status: 'ISSUED' }, '358.80', []],
+    [
+      'paid after a partial write-off',
+      { status: 'PAID' },
+      '100.00',
+      ['258.80'],
+    ],
+  ])(
+    'reports a %s invoice as written off, not paid (AUT-4237)',
+    async (_name, patch, writtenOff, paid) => {
+      const { db, findMany } = dbReturning([
+        {
+          ...base,
+          ...patch,
+          write_offs: [writeOff(writtenOff)],
+          payments: paid.map((amount) => ({
+            status: 'SETTLED',
+            amount: new Prisma.Decimal(amount),
+            bank_transaction_id: 'bt2',
+          })),
+        },
+      ]);
+      const [row] = await loadReferencedInvoices(db, scope('RE-2026-0009'));
+      expect(row.reason).toBe('WRITTEN_OFF');
+      expect(findMany.mock.calls[0][0].select.write_offs.select).toEqual({
+        amount: true,
+        reason: true,
+      });
+    },
+  );
+
+  it('keeps a cash discount write-off as paid', async () => {
+    const { db } = dbReturning([
+      { ...base, write_offs: [writeOff('358.80', 'SKONTO')] },
+    ]);
+    const [row] = await loadReferencedInvoices(db, scope('RE-2026-0009'));
+    expect(row.reason).toBe('PAID');
+  });
+
+  it('omits a partly written-off invoice with an open rest', async () => {
+    const { db } = dbReturning([
+      { ...base, status: 'ISSUED', write_offs: [writeOff('100.00')] },
+    ]);
+    expect(await loadReferencedInvoices(db, scope('RE-2026-0009'))).toEqual([]);
   });
 
   it.each([

@@ -39,6 +39,18 @@ In the **Mark** column, **Mark** sets an item to **Disputed** or **Instalments**
 
 The mark is also a [dunning block](/en/workflows/dunning) of the invoice: the item is not dunned. It changes neither the open amount nor the due date. If the invoice already has a dunning block for another reason, the dialog asks before replacing it.
 
+## Write off an uncollectable receivable
+
+On the invoice, card **Payments**: **Write off** (also via Ctrl+K), for open invoices. **OWNER**, **ADMIN** and **Accounting** may do this. Enter the **Reason** (**Insolvency / inability to pay**, **Settlement or judgement**, **Own waiver**), **Uncollectable since**, the **Amount** (partial amounts work), optionally open dunning fees, and the **Evidence** (PDF, JPEG, PNG). ACP shows the loss and the VAT correction before you confirm; under the margin scheme only the VAT of the margin. Dunning fees are a loss without VAT.
+
+The VAT correction belongs to the month the debt became uncollectable. If that date is in a closed month, **Correct the VAT return of that month** appears; ACP then books today and keeps the tax month.
+
+<Warning>
+Credit insurance: in Austria the insurer's payment is consideration. Record that amount as a payment first and write off the rest. In Germany it is damages: do not record it on the invoice, the VAT correction stays in full.
+</Warning>
+
+The invoice reads **Written off** once nothing is open; the open total and aging no longer hold the amount. Under **Write-offs** you download the evidence or take the entry back with **Counter booking**. If money arrives later, choose **Record transfer**: the VAT is booked again in the month of the payment.
+
 ## One payment for several invoices
 
 When a customer transfers one amount for several invoices, choose **Record payment**: in the customer's row on the **Customers** tab, or above the list when it is filtered to one customer (also via Ctrl+K). Enter **Amount (EUR)**, **Date** and **Reference** once. ACP proposes the split, oldest due date first; you can change the shares. **Record** is available once the shares add up to the amount. All shares are booked or none. The invoices of the active location are offered. Reverse a single share on its invoice if needed.

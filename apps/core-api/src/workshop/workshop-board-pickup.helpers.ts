@@ -1,5 +1,10 @@
 import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
+import {
+  computeInvoiceBalance,
+  derivePaymentState,
+  type InvoiceBalanceInput,
+} from '../finance/receivables/invoice-balance.js';
 import { BoardInvoiceState } from './dto/board-response.dto.js';
 
 /**
@@ -33,31 +38,44 @@ export function boardPickupWhere(): Prisma.WorkshopOrderWhereInput {
   };
 }
 
+type BoardInvoice = InvoiceBalanceInput & {
+  status: InvoiceStatus;
+  fully_credited_at?: Date | null;
+};
+
+function issuedInvoiceState(invoice: BoardInvoice): BoardInvoiceState {
+  if (invoice.status === InvoiceStatus.DRAFT) return BoardInvoiceState.DRAFT;
+  // A write-off keeps the status ISSUED (AUT-4237).
+  if (derivePaymentState(computeInvoiceBalance(invoice)) === 'WRITTEN_OFF') {
+    return BoardInvoiceState.WRITTEN_OFF;
+  }
+  return invoice.status === InvoiceStatus.PAID
+    ? BoardInvoiceState.PAID
+    : BoardInvoiceState.OPEN;
+}
+
+/** Least settled first. */
+const BOARD_INVOICE_STATE_ORDER = [
+  BoardInvoiceState.OPEN,
+  BoardInvoiceState.DRAFT,
+  BoardInvoiceState.WRITTEN_OFF,
+  BoardInvoiceState.PAID,
+];
+
 /**
  * Invoice state shown on the card. With split invoices the least settled issued one wins.
  * A fully credited invoice keeps its status but no longer counts (AUT-4049).
  */
-export function boardInvoiceState(
-  invoices: Array<{
-    status: InvoiceStatus;
-    fully_credited_at?: Date | null;
-  }>,
-): BoardInvoiceState {
-  const live = invoices.filter(
-    (i) => i.status !== InvoiceStatus.CANCELLED && !i.fully_credited_at,
+export function boardInvoiceState(invoices: BoardInvoice[]): BoardInvoiceState {
+  const states = new Set(
+    invoices
+      .filter(
+        (i) => i.status !== InvoiceStatus.CANCELLED && !i.fully_credited_at,
+      )
+      .map(issuedInvoiceState),
   );
-  if (live.length === 0) return BoardInvoiceState.NONE;
-  if (
-    live.some(
-      (i) =>
-        i.status === InvoiceStatus.ISSUED ||
-        i.status === InvoiceStatus.FINALIZED,
-    )
-  ) {
-    return BoardInvoiceState.OPEN;
-  }
-  if (live.some((i) => i.status === InvoiceStatus.DRAFT)) {
-    return BoardInvoiceState.DRAFT;
-  }
-  return BoardInvoiceState.PAID;
+  return (
+    BOARD_INVOICE_STATE_ORDER.find((state) => states.has(state)) ??
+    BoardInvoiceState.NONE
+  );
 }

@@ -107,4 +107,12 @@ describe('mapPaymentHistoryItem write-off (AUT-2915)', () => {
       marginSchemeLegalNote: null,
     });
   });
+
+  it('AUT-4237: does not list money on a written-off receivable as a write-off', () => {
+    const item = mapPaymentHistoryItem(
+      { ...row, write_off: { ...row.write_off, reason: 'RECOVERY' as const } },
+      { tax_mode: InvoiceTaxMode.STANDARD, snapshot: null },
+    );
+    expect(item).not.toHaveProperty('writeOff');
+  });
 });

@@ -12,20 +12,34 @@ import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { isSettleableStatus, settlementState, settlementVisibility } from './invoice-settlement-state'
 import { useRegisterInvoice } from './register-payment/use-register-invoice'
 
-export type PaymentDialog = 'register' | 'transfer' | 'payout' | 'offset'
+export type PaymentDialog = 'register' | 'transfer' | 'payout' | 'offset' | 'writeOff'
 type PaymentAction = ReturnType<typeof createInvoiceSettlementActions>['record']
 type StepContext = Parameters<PaymentAction['run']>[1]
 
 const NO_CONTEXT: StepContext = { run: () => {} }
 
+const isOpen = (invoice: Invoice, settlement: SettlementResponse | undefined, unknown: number) =>
+  isSettleableStatus(invoice.status) && Number(settlement?.outstanding ?? unknown) > 0
+
+/** Money on a written-off receivable is taken although nothing is open (AUT-4237). */
+const recoversBadDebt = (invoice: Invoice, settlement: SettlementResponse | undefined) =>
+  (isSettleableStatus(invoice.status) || invoice.status === 'PAID') && Number(settlement?.badDebtOpen ?? 0) > 0
+
+function writeOffDialogs(invoice: Invoice, access: Access, settlement: SettlementResponse | undefined, isWaiting: boolean): PaymentDialog[] {
+  const possible = Boolean(settlement?.badDebtPossible) && isOpen(invoice, settlement, 0)
+  const offered = !isWaiting && possible && can(access, 'invoice.bad_debt.write')
+  return offered ? ['writeOff'] : []
+}
+
 /** Which payment steps the invoice allows. Without the settlement read the open amount is unknown: the server decides. */
 function offeredDialogs(invoice: Invoice, access: Access, settlement: SettlementResponse | undefined, { atRegister, isWaiting }: { atRegister: boolean; isWaiting: boolean }): PaymentDialog[] {
   const register: PaymentDialog[] = atRegister ? ['register'] : []
-  if (!can(access, 'invoice.transfer.record')) return register
-  const isOpen = isSettleableStatus(invoice.status) && Number(settlement?.outstanding ?? 1) > 0
-  const transfer: PaymentDialog[] = isOpen && !isWaiting ? ['transfer'] : []
+  const writeOff = writeOffDialogs(invoice, access, settlement, isWaiting)
+  if (!can(access, 'invoice.transfer.record')) return [...register, ...writeOff]
+  const takesTransfer = !isWaiting && (isOpen(invoice, settlement, 1) || recoversBadDebt(invoice, settlement))
+  const transfer: PaymentDialog[] = takesTransfer ? ['transfer'] : []
   const credit: PaymentDialog[] = Number(settlement?.invoiceCredit) > 0 ? ['payout', 'offset'] : []
-  return [...register, ...transfer, ...credit]
+  return [...register, ...transfer, ...credit, ...writeOff]
 }
 
 /** The steps that open a dialog. The texts of `finance` load without blanking the page. */
@@ -43,6 +57,7 @@ function usePaymentSteps(invoiceId: string, offered: readonly PaymentDialog[], o
       transfer: settlement.recordTransfer,
       payout: settlement.payoutCredit,
       offset: settlement.offsetCredit,
+      writeOff: settlement.writeOffBadDebt,
     }
     return (offeredKey ? offeredKey.split(',') : []).map((name) => {
       const dialog = name as PaymentDialog

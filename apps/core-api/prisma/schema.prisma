@@ -1249,6 +1249,12 @@ model VehicleDeposit {
 enum InvoiceWriteOffReason {
   SKONTO
   SMALL_AMOUNT
+  /// AUT-4237: bad debts, written off by hand with evidence.
+  INSOLVENCY
+  SETTLEMENT_OR_JUDGEMENT
+  OWN_WAIVER
+  /// AUT-4237: later incoming money on a written-off receivable; `amount`, `net` and `tax` are negative.
+  RECOVERY
 }
 
 /// AUT-2915: a small rest written off as price reduction (Skonto or Kleinbetrag) in the same step as a bank
@@ -1261,8 +1267,9 @@ model InvoiceWriteOff {
   tenant             Tenant                @relation(fields: [tenant_id], references: [id])
   invoice_id         String
   invoice            Invoice               @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
-  payment_id         String
-  payment            Payment               @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
+  /// NULL for a bad-debt write-off (AUT-4237), which has no payment.
+  payment_id         String?
+  payment            Payment?              @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
   site_id            String
   site               Site                  @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
   legal_entity_id    String
@@ -1278,6 +1285,16 @@ model InvoiceWriteOff {
   reversed_on        DateTime?             @db.Date
   exported_at        DateTime?
   createdAt          DateTime              @default(now())
+  /// AUT-4237: day the receivable became uncollectable; its month takes the VAT correction.
+  uncollectible_on    DateTime? @db.Date
+  /// Open dunning fees given up with the receivable: a loss without VAT, never booked in the ledger.
+  fee_amount          Decimal?  @db.Decimal(10, 2)
+  /// Proof of the bad debt (booking voucher, kept for the statutory period).
+  evidence_file_name  String?
+  evidence_mime_type  String?
+  evidence_size_bytes Int?
+  evidence_bucket     String?
+  evidence_key        String?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, payment_id])

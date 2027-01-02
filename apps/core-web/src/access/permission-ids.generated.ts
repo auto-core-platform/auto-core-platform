@@ -148,6 +148,7 @@ export type PermissionId =
   | 'inspector_evidence.create'
   | 'inspector_evidence.read'
   | 'inspector_evidence.review'
+  | 'invoice.bad_debt.write'
   | 'invoice.collective.issue'
   | 'invoice.draft.create'
   | 'invoice.draft.edit'
