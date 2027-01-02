@@ -401,7 +401,7 @@ test.describe("Custom fields (AUT-1043)", () => {
     await page.goto("/settings/custom-fields");
     await page.getByRole("button", { name: "Eigenes Feld" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Bezeichnung").fill("Reifen (Winter)");
+    await dialog.getByLabel("Bezeichnung", { exact: true }).fill("Reifen (Winter)");
     await dialog.getByLabel("Zweckbindung (Pflichtfeld)").fill("Reifenlager");
     await expect(dialog.getByLabel("Schlüssel")).toBeHidden();
     const summary = dialog.getByText("Für Schnittstellen");
