@@ -2100,6 +2100,7 @@
     "WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID": "Promised amount: above 0, at most the claimed amount.",
     "WARRANTY_CLAIM_BEARER_INVALID": "This party cannot bear the difference.",
     "WARRANTY_CLAIM_BEARER_REQUIRED": "Choose who bears the difference first.",
+    "WARRANTY_CLAIM_BILLED": "Already billed. The decision stays.",
     "WARRANTY_CLAIM_CLOSED": "Warranty claim closed.",
     "WARRANTY_CLAIM_DATA_INVALID": "A claim field value is not valid for this brand.",
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": "Warranty claim decision date required.",

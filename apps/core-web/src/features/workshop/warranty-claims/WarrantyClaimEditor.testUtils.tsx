@@ -84,6 +84,7 @@ type EditorOptions = {
   orderTasks?: WorkshopTask[];
   invoices?: WorkshopOrder["invoices"];
   billing?: Pick<WorkshopOrder, "billing_round" | "billedLineItemIds">;
+  claims?: WarrantyClaim[];
 };
 
 /** The editor itself, to rerender it with a newer claim. */
@@ -97,6 +98,7 @@ export function editorElement(claim: WarrantyClaim, options: EditorOptions = {})
       order={{ invoices: options.invoices, ...options.billing }}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
       access={accessForRole("SALES")}
+      claims={options.claims}
     />
   );
 }

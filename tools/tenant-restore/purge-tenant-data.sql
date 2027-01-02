@@ -1371,6 +1371,7 @@ VALUES
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'warranty_approval_requests', 'tenant_id,approval_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('warranty_claims', 'warranty_claims', 'tenant_id,refiled_from_claim_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),
   ('warranty_claims', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('webhook_deliveries', 'domain_events', 'tenant_id,domain_event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('webhook_deliveries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1695,6 +1696,9 @@ SET "linked_line_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."labor_categories"
 SET "parent_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."warranty_claims"
+SET "refiled_from_claim_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."warranty_approval_requests"
 SET "previous_request_id" = NULL

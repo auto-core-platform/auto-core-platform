@@ -714,6 +714,7 @@
     "generic": "Unknown"
   },
   "auditField": {
+    "refiled_from_claim_id": "Filed again from claim",
     "credit_number": "Credit note number",
     "reason": "Reason",
     "reversal_date": "Reversal date",

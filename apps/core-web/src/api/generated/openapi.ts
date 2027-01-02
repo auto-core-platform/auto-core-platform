@@ -10914,6 +10914,38 @@ export interface paths {
         patch: operations["WarrantyClaimController_update"];
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/refile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_refile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/revert-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimController_revertDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/pdf": {
         parameters: {
             query?: never;
@@ -34888,6 +34920,8 @@ export interface components {
             closedAt: string | null;
             /** @description Set when archived PDF generation failed */
             pdfGenerationError: string | null;
+            /** @description AUT-4234: the rejected claim this one files again */
+            refiledFromClaimId: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -34946,6 +34980,10 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+        };
+        RefileWarrantyClaimDto: {
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
         };
         WarrantyClaimDocumentDto: {
             id: string;
@@ -65101,6 +65139,54 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateWarrantyClaimDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimController_refile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefileWarrantyClaimDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimController_revertDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

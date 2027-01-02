@@ -480,6 +480,60 @@ test('parseRunnerJsonReport handles Playwright JSON and evaluateBaseRunResults c
   assert.equal(naParsed.reason, 'doc typo')
 })
 
+/** What Playwright 1.66 writes into its JSON report when the browser of its version is not installed (shortened path). */
+const MISSING_BROWSER = `Error: browserType.launch: Executable doesn't exist at /ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     npx playwright install                                 ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝`
+/** The same for a browser that ends at once, here because a system library is missing (shortened). */
+const CRASHED_BROWSER = `Error: browserType.launch: Target page, context or browser has been closed
+Browser logs:
+
+<launching> /ms-playwright/chrome-headless-shell --headless
+[pid=7][err] error while loading shared libraries: libnss3.so: cannot open shared object file`
+
+function evaluatePlaywrightErrors(messages) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bug-reg-launch-'))
+  try {
+    const reportPath = path.join(dir, 'frontend-e2e.json')
+    const specs = messages.map((message, index) => ({
+      title: `test ${index + 1}`,
+      tests: [{ status: 'unexpected', results: [{ status: 'failed', error: { message }, errors: [{ message }] }] }],
+    }))
+    writeFileSync(reportPath, JSON.stringify({ suites: [{ title: 'a.spec.ts', file: 'a.spec.ts', specs }], errors: [] }))
+    return evaluateBaseRunResults([{ suite: 'frontend-e2e', exitCode: 1, reportPath }])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+test('WHEN the browser cannot be started THEN it is a runner error, not proof of the bug (AUT-4957)', () => {
+  for (const message of [MISSING_BROWSER, CRASHED_BROWSER]) {
+    const evaluation = evaluatePlaywrightErrors([message, message])
+    assert.equal(evaluation.ok, false)
+    assert.equal(evaluation.reason, 'runner-error')
+    assert.deepEqual(evaluation.failedTests, [])
+    assert.deepEqual(evaluation.runnerErrors, [
+      `frontend-e2e: the browser did not start for 2 test(s): ${message.split('\n')[0]}`,
+    ])
+  }
+})
+
+test('WHEN a test fails for its own reason next to a browser that did not start THEN only that test is proof', () => {
+  const evaluation = evaluatePlaywrightErrors([
+    MISSING_BROWSER,
+    'Error: expect(locator).toBeVisible() failed\n\nLocator: getByText(\'browserType.launch: \')',
+  ])
+  assert.equal(evaluation.ok, true)
+  assert.deepEqual(evaluation.failedTests.map((entry) => entry.name), ['a.spec.ts > test 2'])
+  assert.equal(evaluation.runnerErrors.length, 1)
+})
+
 test('title matching triggers on product fix( PRs and excludes fix(ci|docs|deps|chore)', () => {
   assert.equal(isProductFixTitle('fix(workshop): prevent duplicate invoice'), true)
   assert.equal(isProductFixTitle('fix(domain-events): emit event after commit'), true)

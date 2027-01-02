@@ -11422,6 +11422,10 @@ model WarrantyClaim {
   decision_outcome   WarrantyClaimStatus?
   submitted_at       DateTime?
   closed_at          DateTime?
+  /// AUT-4234: the rejected claim this one files again.
+  refiled_from_claim_id String?
+  refiled_from       WarrantyClaim?      @relation("WarrantyClaimRefile", fields: [tenant_id, refiled_from_claim_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: Cascade)
+  refiled_as         WarrantyClaim?      @relation("WarrantyClaimRefile")
   /// AUT-4582: the approval request this claim was copied from.
   approval_request_id String?
   approval_request    WarrantyApprovalRequest? @relation(fields: [tenant_id, approval_request_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
@@ -11456,6 +11460,7 @@ model WarrantyClaim {
   @@index([tenant_id])
   @@index([tenant_id, workshop_order_id, status])
   @@index([tenant_id, approval_request_id])
+  @@unique([tenant_id, refiled_from_claim_id])
   @@map("warranty_claims")
 }
 

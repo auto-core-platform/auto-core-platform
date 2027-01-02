@@ -9091,6 +9091,10 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_BILLED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []

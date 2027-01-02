@@ -42,6 +42,13 @@ function parseStatusFilter(value: unknown): string[] | undefined {
     .filter((part) => part !== '');
 }
 
+/** AUT-4234: the type the new draft is filed as. */
+export class RefileWarrantyClaimDto {
+  @ApiProperty({ enum: WarrantyClaimType })
+  @IsEnum(WarrantyClaimType)
+  type!: WarrantyClaimType;
+}
+
 export class CreateWarrantyClaimDto {
   @ApiProperty({ enum: WarrantyClaimType })
   @IsEnum(WarrantyClaimType)
@@ -326,6 +333,12 @@ export class WarrantyClaimResponseDto {
     description: 'Set when archived PDF generation failed',
   })
   pdfGenerationError!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'AUT-4234: the rejected claim this one files again',
+  })
+  refiledFromClaimId!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ type: [WarrantyClaimLineResponseDto] })

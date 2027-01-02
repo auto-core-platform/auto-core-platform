@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import {
   INestApplication,
@@ -1538,6 +1541,500 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         createTestAuthToken(authService, other),
       ).expect(404);
       expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+  });
+
+  describe('after the decision (AUT-4234)', () => {
+    async function decidedClaim(
+      fixture: OrderFixture,
+      decision: Record<string, unknown> = { status: 'REJECTED' },
+    ): Promise<string> {
+      const claimId = await createClaim(fixture.orderId, {
+        type: 'GARANTIE',
+        ...completeClaimBody(fixture),
+      });
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+        externalReference: 'OEM-1',
+      });
+      await patchClaim(fixture.orderId, claimId, {
+        decisionDate: today(),
+        decisionNote: 'Frist abgelaufen',
+        ...decision,
+      });
+      return claimId;
+    }
+
+    function refile(
+      orderId: string,
+      claimId: string,
+      token = adminToken,
+      type = 'KULANZ',
+    ) {
+      return request(app.getHttpServer())
+        .post(`${claimsPath(orderId, claimId)}/refile`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ type });
+    }
+
+    function revert(orderId: string, claimId: string, token = adminToken) {
+      return request(app.getHttpServer())
+        .post(`${claimsPath(orderId, claimId)}/revert-decision`)
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    async function claimRows(orderId: string) {
+      return prisma.warrantyClaim.findMany({
+        where: { tenant_id: tenant.tenantId, workshop_order_id: orderId },
+        include: { lines: true },
+        orderBy: { createdAt: 'asc' },
+      });
+    }
+
+    async function seedInvoice(
+      fixture: OrderFixture,
+      overrides: {
+        status?: 'DRAFT' | 'FINALIZED';
+        fully_credited_at?: Date;
+      } = {},
+    ): Promise<void> {
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: fixture.orderId, tenant_id: tenant.tenantId },
+        select: { customer_id: true },
+      });
+      const invoice = await prisma.invoice.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          customer_id: order.customer_id as string,
+          site_id: siteId,
+          workshop_order_id: fixture.orderId,
+          invoice_number: `RE-AUT4234-${uniqueSuffix()}`,
+          status: 'FINALIZED',
+          due_date: new Date(),
+          total_net: 250,
+          total_tax: 50,
+          total_gross: 300,
+          ...overrides,
+        },
+      });
+      await prisma.invoiceItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          invoice_id: invoice.id,
+          workshop_task_line_item_id: fixture.laborLineId,
+          description: 'Kupplung entlüften',
+          quantity: 2.5,
+          unit_price: 100,
+          tax_rate: 20,
+        },
+      });
+    }
+
+    it('files a rejected claim again as a linked goodwill draft and closes the old one', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const brandFields = {
+        claim_data: { damageCode: '4711' },
+        causing_part_line_item_id: fixture.partLineId,
+        main_labour_line_item_id: fixture.laborLineId,
+      };
+      await prisma.warrantyClaim.updateMany({
+        where: { id: claimId, tenant_id: tenant.tenantId },
+        data: brandFields,
+      });
+
+      const response = await refile(fixture.orderId, claimId).expect(201);
+
+      expect(
+        await prisma.warrantyClaim.findFirstOrThrow({
+          where: { id: response.body.id, tenant_id: tenant.tenantId },
+        }),
+      ).toMatchObject(brandFields);
+      expect(response.body).toMatchObject({
+        type: 'KULANZ',
+        status: 'DRAFT',
+        refiledFromClaimId: claimId,
+        complaint: 'Kupplung rutscht bei Kaltstart',
+        causeCorrection: 'Geberzylinder getauscht',
+        claimedAmountNet: '1250.00',
+        linesNetAmount: '1250.00',
+        externalReference: null,
+        decisionDate: null,
+        decisionNote: null,
+        decisionOutcome: null,
+        submittedAt: null,
+      });
+      expect(
+        response.body.lines.map(
+          (line: { workshopTaskLineItemId: string }) =>
+            line.workshopTaskLineItemId,
+        ),
+      ).toEqual(
+        expect.arrayContaining([fixture.laborLineId, fixture.partLineId]),
+      );
+      expect(response.body.lines).toHaveLength(2);
+      const [old] = await claimRows(fixture.orderId);
+      expect(old.status).toBe('CLOSED');
+      expect(old.decision_outcome).toBe('REJECTED');
+      expect(old.closed_at).toBeInstanceOf(Date);
+
+      const oldEntries = await auditEntries(claimId);
+      expect(oldEntries.at(-1)?.diff).toMatchObject({
+        status: { from: 'REJECTED', to: 'CLOSED' },
+      });
+      const copyEntries = await auditEntries(response.body.id as string);
+      expect(copyEntries.map((entry) => entry.action)).toEqual(['CREATE']);
+    });
+
+    it('reopens the rejected claim when its re-filed draft is deleted', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+        .id as string;
+
+      await request(app.getHttpServer())
+        .delete(claimsPath(fixture.orderId, copyId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(204);
+
+      const [old] = await claimRows(fixture.orderId);
+      expect(old.status).toBe('REJECTED');
+      expect(old.closed_at).toBeNull();
+      expect((await auditEntries(claimId)).at(-1)?.diff).toMatchObject({
+        status: { from: 'CLOSED', to: 'REJECTED' },
+      });
+      await refile(fixture.orderId, claimId).expect(201);
+    });
+
+    it('keeps the claim closed when its lines moved on before the draft was deleted', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+        .id as string;
+      await patchClaim(fixture.orderId, copyId, { lineItemIds: [] });
+      await createClaim(fixture.orderId, completeClaimBody(fixture));
+
+      await request(app.getHttpServer())
+        .delete(claimsPath(fixture.orderId, copyId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(204);
+
+      const old = await prisma.warrantyClaim.findFirstOrThrow({
+        where: { id: claimId, tenant_id: tenant.tenantId },
+      });
+      expect(old.status).toBe('CLOSED');
+    });
+
+    it('keeps the claim closed when its lines were settled on a later claim', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+        .id as string;
+      await patchClaim(fixture.orderId, copyId, { lineItemIds: [] });
+      const laterId = await decidedClaim(fixture);
+      await patchClaim(fixture.orderId, laterId, { status: 'CLOSED' });
+
+      await request(app.getHttpServer())
+        .delete(claimsPath(fixture.orderId, copyId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(204);
+
+      const old = await prisma.warrantyClaim.findFirstOrThrow({
+        where: { id: claimId, tenant_id: tenant.tenantId },
+      });
+      expect(old.status).toBe('CLOSED');
+    });
+
+    it('files only a rejected claim again', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+
+      const response = await refile(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_INVALID_TRANSITION');
+      expect(await claimRows(fixture.orderId)).toHaveLength(1);
+    });
+
+    it('leaves the rejected claim open when the copy cannot be created', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      // Takes the one place a copy of this claim may have, so the insert of the copy fails.
+      await prisma.warrantyClaim.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: fixture.orderId,
+          type: 'KULANZ',
+          status: 'CLOSED',
+          refiled_from_claim_id: claimId,
+        },
+      });
+      const auditBefore = (await auditEntries(claimId)).length;
+
+      const response = await refile(fixture.orderId, claimId);
+
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      const old = await prisma.warrantyClaim.findFirstOrThrow({
+        where: { id: claimId, tenant_id: tenant.tenantId },
+      });
+      expect(old.status).toBe('REJECTED');
+      expect(old.closed_at).toBeNull();
+      expect(await auditEntries(claimId)).toHaveLength(auditBefore);
+    });
+
+    describe('with files at the claim', () => {
+      const STORAGE_ENV = [
+        'STORAGE_DRIVER',
+        'STORAGE_LOCAL_ROOT',
+        'VEHICLE_MEDIA_BUCKET',
+      ] as const;
+      const previousEnv = STORAGE_ENV.map(
+        (key) => [key, process.env[key]] as const,
+      );
+      const REPORT = Buffer.from('%PDF-1.4 diagnostic report');
+      let storageRoot: string;
+
+      beforeAll(async () => {
+        storageRoot = await mkdtemp(path.join(os.tmpdir(), 'aut-4234-'));
+        process.env.STORAGE_DRIVER = 'local';
+        process.env.STORAGE_LOCAL_ROOT = storageRoot;
+        process.env.VEHICLE_MEDIA_BUCKET = 'e2e-vehicle-media';
+      });
+
+      afterAll(async () => {
+        for (const [key, value] of previousEnv) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+        await rm(storageRoot, { recursive: true, force: true });
+      });
+
+      const documentsPath = (orderId: string, claimId: string) =>
+        `${claimsPath(orderId, claimId)}/documents`;
+
+      async function uploadReport(orderId: string, claimId: string) {
+        await request(app.getHttpServer())
+          .post(documentsPath(orderId, claimId))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .attach('file', REPORT, 'befund.pdf')
+          .expect(201);
+      }
+
+      async function documents(orderId: string, claimId: string) {
+        const response = await request(app.getHttpServer())
+          .get(documentsPath(orderId, claimId))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        return response.body.data as Array<{ id: string; fileName: string }>;
+      }
+
+      const storedFiles = async () =>
+        (
+          await readdir(storageRoot, { recursive: true, withFileTypes: true })
+        ).filter((entry) => entry.isFile() && entry.name.includes('.pdf'))
+          .length;
+
+      it('gives the copy its own files, which outlive deleting the copy', async () => {
+        const fixture = await seedOrder();
+        const claimId = await decidedClaim(fixture);
+        await uploadReport(fixture.orderId, claimId);
+        const [original] = await documents(fixture.orderId, claimId);
+
+        const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+          .id as string;
+
+        const copied = await documents(fixture.orderId, copyId);
+        expect(copied).toEqual([
+          expect.objectContaining({ fileName: 'befund.pdf', removable: true }),
+        ]);
+        expect(copied[0].id).not.toBe(original.id);
+        await request(app.getHttpServer())
+          .delete(claimsPath(fixture.orderId, copyId))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(204);
+        await request(app.getHttpServer())
+          .get(
+            `${documentsPath(fixture.orderId, claimId)}/${original.id}/content`,
+          )
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+      });
+
+      it('removes the copied files again when the copy cannot be created', async () => {
+        const fixture = await seedOrder();
+        const claimId = await decidedClaim(fixture);
+        await uploadReport(fixture.orderId, claimId);
+        await prisma.warrantyClaim.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            workshop_order_id: fixture.orderId,
+            type: 'KULANZ',
+            status: 'CLOSED',
+            refiled_from_claim_id: claimId,
+          },
+        });
+        const before = await storedFiles();
+
+        const response = await refile(fixture.orderId, claimId);
+
+        expect(response.status).toBeGreaterThanOrEqual(400);
+        expect(await storedFiles()).toBe(before);
+      });
+    });
+
+    it('creates one copy when a claim is filed again twice at the same time', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+
+      const responses = await Promise.all([
+        refile(fixture.orderId, claimId),
+        refile(fixture.orderId, claimId),
+      ]);
+
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        201, 409,
+      ]);
+      expect(await claimRows(fixture.orderId)).toHaveLength(2);
+    });
+
+    it('takes an approval back to submitted and records it in the audit log', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture, {
+        status: 'APPROVED',
+        approvedAmountNet: 1000,
+        differenceBearer: 'CUSTOMER',
+      });
+
+      const response = await revert(fixture.orderId, claimId).expect(200);
+
+      expect(response.body).toMatchObject({
+        status: 'SUBMITTED_EXTERNALLY',
+        externalReference: 'OEM-1',
+        decisionDate: null,
+        decisionNote: null,
+        decisionOutcome: null,
+        approvedAmountNet: null,
+        differenceBearer: null,
+      });
+      expect(response.body.submittedAt).toEqual(expect.any(String));
+      const entries = await auditEntries(claimId);
+      expect(entries.at(-1)?.diff).toMatchObject({
+        status: { from: 'APPROVED', to: 'SUBMITTED_EXTERNALLY' },
+        approvedAmountNet: { from: '1000.00', to: null },
+      });
+    });
+
+    it('takes a rejection back while its lines are only on a draft or a fully credited invoice', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      await seedInvoice(fixture, { status: 'DRAFT' });
+      await seedInvoice(fixture, { fully_credited_at: new Date() });
+
+      const response = await revert(fixture.orderId, claimId).expect(200);
+
+      expect(response.body.status).toBe('SUBMITTED_EXTERNALLY');
+    });
+
+    it('keeps the decision once a claimed line is billed, whoever paid', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      await seedInvoice(fixture);
+
+      const response = await revert(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
+      const [claim] = await claimRows(fixture.orderId);
+      expect(claim.status).toBe('REJECTED');
+    });
+
+    it('keeps the decision once an invoice names the claim', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      await seedInvoice(fixture);
+      await prisma.warrantyClaimLine.deleteMany({
+        where: { tenant_id: tenant.tenantId, warranty_claim_id: claimId },
+      });
+      await prisma.invoice.updateMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: fixture.orderId,
+        },
+        data: { warranty_claim_id: claimId },
+      });
+
+      const response = await revert(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
+    });
+
+    it('keeps the decision after an internal close that followed a credited invoice', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      await seedInvoice(fixture, { fully_credited_at: new Date() });
+      await prisma.workshopOrder.updateMany({
+        where: { id: fixture.orderId, tenant_id: tenant.tenantId },
+        data: { status: 'INVOICED' },
+      });
+
+      const response = await revert(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
+    });
+
+    it('keeps the decision once the order was closed without an invoice', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      await prisma.workshopOrder.updateMany({
+        where: { id: fixture.orderId, tenant_id: tenant.tenantId },
+        data: { status: 'INVOICED' },
+      });
+
+      const response = await revert(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
+    });
+
+    it.each(['DRAFT', 'SUBMITTED_EXTERNALLY', 'CLOSED'] as const)(
+      'has no decision to take back on a claim in status %s',
+      async (status) => {
+        const fixture = await seedOrder();
+        const claimId = await createClaim(
+          fixture.orderId,
+          completeClaimBody(fixture),
+        );
+        if (status !== 'DRAFT') {
+          await patchClaim(fixture.orderId, claimId, {
+            status: 'SUBMITTED_EXTERNALLY',
+          });
+        }
+        if (status === 'CLOSED') {
+          await patchClaim(fixture.orderId, claimId, { status });
+        }
+        const before = await claimRows(fixture.orderId);
+
+        const response = await revert(fixture.orderId, claimId).expect(409);
+
+        expect(response.body.code).toBe('WARRANTY_CLAIM_INVALID_TRANSITION');
+        expect(await claimRows(fixture.orderId)).toEqual(before);
+      },
+    );
+
+    it('refuses both steps to a mechanic and to another tenant', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const mechanicToken = await createMemberToken('TECH');
+      const other = await createTestTenant(basePrisma, 'warranty-after-other');
+      extraTenantIds.push(other.tenantId);
+      const otherToken = createTestAuthToken(authService, other);
+
+      await refile(fixture.orderId, claimId, mechanicToken).expect(403);
+      await revert(fixture.orderId, claimId, mechanicToken).expect(403);
+      await refile(fixture.orderId, claimId, otherToken).expect(404);
+      await revert(fixture.orderId, claimId, otherToken).expect(404);
+      const [claim] = await claimRows(fixture.orderId);
+      expect(claim.status).toBe('REJECTED');
     });
   });
 

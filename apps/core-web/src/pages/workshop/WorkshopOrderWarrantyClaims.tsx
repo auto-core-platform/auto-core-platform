@@ -177,6 +177,7 @@ export function WorkshopOrderWarrantyClaims() {
               order={order}
               lineClaimedElsewhere={lineClaimedElsewhere}
               access={access}
+              claims={allClaims}
             />
           ) : activeClaimQuery.isError ? (
             <p role="alert" className="text-sm text-destructive">

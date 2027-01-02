@@ -10,6 +10,7 @@ import type {
   WarrantyClaim,
   WarrantyClaimListResponse,
   WarrantyClaimStatus,
+  WarrantyClaimType,
 } from './types'
 
 const WORKSHOP_API = '/api/workshop'
@@ -175,6 +176,29 @@ export function useWarrantyClaim(orderId: string, claimId: string | null) {
   })
 }
 
+/**
+ * A new draft joins the cached lists it belongs to at once, so the caller can select it without waiting for a
+ * list read. The read still follows, to pick up the server's view.
+ */
+function addToCachedClaimLists(queryClient: QueryClient, orderId: string, claim: WarrantyClaim) {
+  queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claim.id), claim)
+  queryClient.setQueriesData<WarrantyClaimListResponse>(
+    {
+      queryKey: warrantyClaimKeys.lists(orderId),
+      predicate: (query) => {
+        const filter = query.queryKey[query.queryKey.length - 1]
+        return filter === 'all' || filter === claim.status
+      },
+    },
+    (old) => {
+      if (!old || old.data.some((item) => item.id === claim.id)) return old
+      const total = old.meta.total ?? old.data.length
+      // The server lists claims oldest first, so the new draft goes at the end.
+      return { data: [...old.data, claim], meta: { total: total + 1 } }
+    },
+  )
+}
+
 export function useCreateWarrantyClaim() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -188,25 +212,8 @@ export function useCreateWarrantyClaim() {
       idempotencyKey?: string
     }) => createWarrantyClaim(orderId, payload, idempotencyKey),
     onSuccess: (claim, { orderId }) => {
-      queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claim.id), claim)
+      addToCachedClaimLists(queryClient, orderId, claim)
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
-      // The new draft joins the cached lists it belongs to at once, so the caller can select it without waiting
-      // for a list read. The read still follows, to pick up the server's view.
-      queryClient.setQueriesData<WarrantyClaimListResponse>(
-        {
-          queryKey: warrantyClaimKeys.lists(orderId),
-          predicate: (query) => {
-            const filter = query.queryKey[query.queryKey.length - 1]
-            return filter === 'all' || filter === claim.status
-          },
-        },
-        (old) => {
-          if (!old || old.data.some((item) => item.id === claim.id)) return old
-          const total = old.meta.total ?? old.data.length
-          // The server lists claims oldest first, so the new draft goes at the end.
-          return { data: [...old.data, claim], meta: { total: total + 1 } }
-        },
-      )
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },
     // A create that failed on the way back may still have been applied, so the list is read again.
@@ -245,6 +252,66 @@ export function useUpdateWarrantyClaim() {
   })
 }
 
+function postClaimStep(
+  orderId: string,
+  claimId: string,
+  step: 'refile' | 'revert-decision',
+  body?: { type: WarrantyClaimType },
+): Promise<WarrantyClaim> {
+  return withTimeout(
+    WARRANTY_CLAIM_SAVE_TIMEOUT_MS,
+    'The request timed out. It may still have been applied, so reload the claim list to check.',
+    async (signal) => {
+      const response = await fetchWithAuth(`${claimsUrl(orderId)}/${claimId}/${step}`, {
+        method: 'POST',
+        ...(body
+          ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+          : {}),
+        signal,
+      })
+      if (!response.ok) throw await readErrorMessage(response, 'Failed to update warranty claim')
+      return (await response.json()) as WarrantyClaim
+    },
+  )
+}
+
+/** AUT-4234: files a rejected claim again; returns the new draft. */
+export function useRefileWarrantyClaim() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['warranty-claim', 'refile'],
+    mutationFn: ({ orderId, claimId, type }: { orderId: string; claimId: string; type: WarrantyClaimType }) =>
+      postClaimStep(orderId, claimId, 'refile', { type }),
+    onSuccess: (claim, { orderId }) => {
+      addToCachedClaimLists(queryClient, orderId, claim)
+      invalidateAfterClaimStep(queryClient, orderId)
+    },
+    // A lost answer does not say whether the claim was filed again.
+    onError: (_error, { orderId }) => invalidateAfterClaimStep(queryClient, orderId),
+  })
+}
+
+/** AUT-4234: takes a wrongly recorded decision back. */
+export function useRevertWarrantyClaimDecision() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['warranty-claim', 'revert-decision'],
+    mutationFn: ({ orderId, claimId }: { orderId: string; claimId: string }) =>
+      postClaimStep(orderId, claimId, 'revert-decision'),
+    onSuccess: (claim, { orderId, claimId }) => {
+      queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claimId), claim)
+      invalidateAfterClaimStep(queryClient, orderId)
+    },
+    onError: (_error, { orderId }) => invalidateAfterClaimStep(queryClient, orderId),
+  })
+}
+
+function invalidateAfterClaimStep(queryClient: QueryClient, orderId: string) {
+  invalidateOrderWarrantyClaims(queryClient, orderId)
+  void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
+}
+
 export function deleteWarrantyClaim(orderId: string, claimId: string): Promise<void> {
   return withTimeout(
     WARRANTY_CLAIM_SAVE_TIMEOUT_MS,
@@ -273,6 +340,8 @@ export function useDeleteWarrantyClaim() {
         },
       )
       queryClient.removeQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
+      // Deleting a re-filed draft reopens the claim it came from (AUT-4234).
+      void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.details(orderId) })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },

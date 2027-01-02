@@ -63,6 +63,13 @@ If the manufacturer pays less than claimed, enter the **Promised amount (net)** 
 
 The list, the claim and its PDF show **Partially approved** with both amounts. Before invoicing, the order names the difference. The invoice does not split it by itself: set the cost bearer of the affected lines to match. You can close the claim once it is clear who bears the difference.
 
+## Rejected or recorded wrongly
+
+- **File again** on a rejected claim closes it and creates a linked draft with complaint, cause, lines, amount, brand fields and copies of the files. You pick the type; for a warranty claim **Goodwill** is preselected. The manufacturer number and the decision stay on the old claim. If you delete the draft again, the old claim is rejected again. It stays closed if its lines are on another claim by now.
+- **Undo decision** puts an approved or rejected claim back to submitted. This works while none of its lines is billed and the claim is not closed. Payers you set on the tasks stay.
+
+Both are recorded in the audit log.
+
 ## Claim and invoice
 
 The invoice takes over the claim of the billed lines without any extra input. If the manufacturer's number is recorded, the issued invoice prints it. With several claims the invoice is grouped by claim. The claim links to the invoice, and the invoice links to the claim.

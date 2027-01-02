@@ -209,6 +209,8 @@ export const ENTITY_ACTION_IDS = {
   warrantyClaimReject: 'warrantyClaim.reject',
   warrantyClaimClose: 'warrantyClaim.close',
   warrantyClaimDelete: 'warrantyClaim.delete',
+  warrantyClaimRefile: 'warrantyClaim.refile',
+  warrantyClaimRevertDecision: 'warrantyClaim.revertDecision',
   warrantyClaimUseLinesTotal: 'warrantyClaim.useLinesTotal',
   warrantyClaimPayCustomer: 'warrantyClaim.payCustomer',
   warrantyClaimPayWarranty: 'warrantyClaim.payWarranty',
