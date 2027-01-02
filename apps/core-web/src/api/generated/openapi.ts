@@ -29590,6 +29590,10 @@ export interface components {
             confirmedOpenOrderIds?: string[];
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            /** @description AUT-4283: custom field values by key; only sent keys change, null clears. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
             /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
             creditLimitReason?: string;
         };
@@ -29926,6 +29930,10 @@ export interface components {
             /** @description Bay kind the appointment type of the order needs (AUT-4141); order detail only. */
             bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             order_number: string;
+            /** @description AUT-4283: values of the active custom fields; absent while custom fields are off and in lists. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
@@ -30331,6 +30339,14 @@ export interface components {
             expectedPickupPromisedAt?: string | null;
             /** Format: uuid */
             expectedServiceAdvisorId?: string | null;
+            /** @description AUT-4283: custom field values by key; only sent keys change, null clears. Not together with schedule, move or intake changes. */
+            custom_fields?: {
+                [key: string]: unknown;
+            };
+            /** @description AUT-4283: the custom field values the editor saw; a value changed meanwhile answers 409 WORKSHOP_ORDER_FIELD_STALE. */
+            expectedCustomFields?: {
+                [key: string]: unknown;
+            };
             /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
             creditLimitReason?: string;
         };
@@ -37730,6 +37746,9 @@ export interface components {
             pickerl_annual?: boolean;
             /** Format: uuid */
             customer_id?: string | null;
+            custom_fields?: {
+                [key: string]: unknown;
+            };
         };
         UpdateVehicleDto: {
             /**

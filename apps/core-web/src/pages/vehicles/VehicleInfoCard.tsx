@@ -4,6 +4,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { z, type ZodType } from 'zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { InlineDateEdit } from '@/components/inline-edit/InlineDateEdit'
@@ -28,7 +29,7 @@ import {
 } from './vehicle-detail-model'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
-import { useUpdateVehicle } from '@/api/vehicles'
+import { useUpdateVehicle, vehicleKeys } from '@/api/vehicles'
 import { VehicleDataFetch } from './VehicleDataFetch'
 import { VehicleMileageSection } from './VehicleMileageSection'
 import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
@@ -142,6 +143,29 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
 export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
+  const queryClient = useQueryClient()
+  // AUT-4283: the sent value is shown at once, so a second edit does not compare against the old one and conflict with itself.
+  const saveCustomField = (key: string, value: string | number | boolean | null, seen: unknown) => {
+    const queryKey = vehicleKeys.detail(vehicle.id)
+    void queryClient.cancelQueries({ queryKey })
+    const previous = queryClient.getQueryData<VehicleDetailResponse>(queryKey)?.custom_fields?.[key] ?? null
+    const showValue = (shown: unknown) =>
+      queryClient.setQueryData<VehicleDetailResponse>(queryKey, (cached) =>
+        cached && { ...cached, custom_fields: { ...cached.custom_fields, [key]: shown } },
+      )
+    showValue(value)
+    return updateVehicle
+      .mutateAsync({
+        id: vehicle.id,
+        data: { custom_fields: { [key]: value }, expected_values: { custom_fields: { [key]: seen } } },
+      })
+      .catch((error: unknown) => {
+        // A refused save takes the value back at once, so a retry is sent again; a newer edit's value stays.
+        if (queryClient.getQueryData<VehicleDetailResponse>(queryKey)?.custom_fields?.[key] === value) showValue(previous)
+        void queryClient.invalidateQueries({ queryKey })
+        throw error
+      })
+  }
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
   const plateSave = useVehiclePlateInlineSave({
     vehicleId: vehicle.id,
@@ -264,12 +288,7 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
         <CustomFieldsSection
           entity='VEHICLE'
           values={vehicle.custom_fields}
-          onSaveField={(key, value) =>
-            updateVehicle.mutateAsync({
-              id: vehicle.id,
-              data: { custom_fields: { [key]: value } },
-            })
-          }
+          onSaveField={saveCustomField}
         />
       </CardContent>
     </Card>

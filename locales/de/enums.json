@@ -714,6 +714,7 @@
     "COMPANY": "Unternehmen",
     "generic": "Unbekannt"
   },
+  "auditCustomField": "Zusatzfeld: {{key}}",
   "auditField": {
     "refiled_from_claim_id": "Neu eingereicht aus Antrag",
     "credit_number": "Gutschriftsnummer",

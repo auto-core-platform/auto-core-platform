@@ -261,6 +261,7 @@ describe('WorkshopBookingPackageService', () => {
             workshop_order_prefix: 'WO-',
           }),
         },
+        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
         workshopOrder: { findMany: jest.fn().mockResolvedValue([]), create },
       };
       mockPrisma.$transaction.mockImplementationOnce(async (work) => work(tx));
@@ -339,6 +340,7 @@ describe('WorkshopBookingPackageService', () => {
           workshop_order_prefix: 'WO-',
         }),
       },
+      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]), create },
     };
     mockPrisma.$transaction.mockImplementationOnce(async (work) => work(tx));

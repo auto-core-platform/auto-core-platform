@@ -650,6 +650,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
         },
         vehicle: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
         },
         vehicleParty: {
           findMany: jest
