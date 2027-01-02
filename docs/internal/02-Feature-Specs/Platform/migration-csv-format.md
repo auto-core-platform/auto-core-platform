@@ -27,7 +27,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 
 ## Contract scope and file registry
 
-**Version `1.1`.** [Version 1.0](migration-csv-format-v1.0.md) is preserved as accepted in PR #900, apart from the AUT-4338 clarification of rule 8 (column meaning unchanged); validators select the exact version and never reinterpret a 1.0 bundle with these new dictionaries. Existing 1.0 core column meanings are unchanged. The four normative domain specifications below are part of this revision, not unimplemented outlines.
+**Version `1.1`.** [Version 1.0](migration-csv-format-v1.0.md) is preserved as accepted in PR #900, apart from the AUT-4338 clarification of rule 8 (column meaning unchanged) and AUT-4306 (`year` in `vehicles.csv` is optional); validators select the exact version and never reinterpret a 1.0 bundle with these new dictionaries. Existing 1.0 core column meanings are unchanged. The four normative domain specifications below are part of this revision, not unimplemented outlines.
 
  One bundle represents one source company, one extraction snapshot and one cutover date. Multiple companies require separate bundles and namespaces, mapped to separate legal entities in the same tenant. The bundle may contain a subset of files for rehearsal or staged migration. Missing files mean **not supplied**, not empty or deleted; every supplied file must be listed exactly once in the manifest, including header-only files.
 
@@ -136,7 +136,7 @@ Restricted/objection/mail-stop records never gain marketing consent. There are n
 | plate | O text | Existing plate normalization; same plate on several rows warns but never merges vehicles. |
 | make | R text | Plain make name; resolve via existing VehicleMakeAlias/Brand policy, not a source code. |
 | model | R text | Plain model name. |
-| year | R year | Vehicle year. |
+| year | O year | Vehicle year. Empty: a new vehicle is imported with an unknown year (dry-run warning, AUT-4306); an update keeps the stored year. Never derived from first_registration_date. |
 | engine_code | O text | Exact Vehicle.engine_code; required to select an engine-qualified labor standard time. No inferred value from VIN/model. A nonempty value requires vehicle-handler support; otherwise block with unsupported capability, never discard it. |
 | first_registration_date | O date | Actual date; no day/month inference. |
 | mileage | O integer | 0–2147483647 km. |

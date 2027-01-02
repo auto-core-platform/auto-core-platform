@@ -226,6 +226,21 @@ describe('DataImportDryRunStep opening stock of another date (AUT-4482)', () => 
     expect(screen.queryByText(/Gemeinsame E-Mail/)).toBeNull()
   })
 
+  it.each([
+    ['de', 'Baujahr unbekannt: 2'],
+    ['en', 'Year unknown: 2'],
+  ] as const)('WHEN new vehicles have no model year THEN the summary counts them in %s (AUT-4306)', async (locale, text) => {
+    await changeUiLanguage(locale)
+    renderTotals({ unknown_year: 2 })
+    expect(screen.getByText(text)).toBeInTheDocument()
+    await changeUiLanguage('de')
+  })
+
+  it('WHEN every vehicle has a model year THEN the summary has no such badge (AUT-4306)', () => {
+    renderTotals({})
+    expect(screen.queryByText(/Baujahr unbekannt/)).toBeNull()
+  })
+
   it('WHEN no row is refused for an earlier opening THEN the summary has no such line', () => {
     renderTotals({})
     expect(screen.queryByTestId('opening-other-date')).toBeNull()

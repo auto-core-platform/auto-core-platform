@@ -3676,6 +3676,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_YEAR_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_ZERO_COST": {
       "public": true,
       "params": []

@@ -1094,6 +1094,11 @@
     "de": "Das Modelljahr ist ungültig. Bitte geben Sie ein Jahr zwischen 1900 und 2100 ein.",
     "public": true
   },
+  "IMPORT_YEAR_UNKNOWN": {
+    "en": "The model year is empty. The vehicle is imported with an unknown year.",
+    "de": "Das Baujahr fehlt. Das Fahrzeug wird mit unbekanntem Baujahr importiert.",
+    "public": true
+  },
   "IMPORT_ZERO_COST": {
     "en": "The cost price is 0. Check the value in the file.",
     "de": "Der Einkaufspreis ist 0. Bitte prüfen Sie den Wert in der Datei.",

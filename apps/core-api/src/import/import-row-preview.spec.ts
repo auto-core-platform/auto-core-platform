@@ -213,6 +213,16 @@ describe('buildImportRowPreviews', () => {
     ]);
   });
 
+  it('WHEN an unknown vehicle year is filled THEN the old value is empty, not 0 (AUT-4306)', async () => {
+    const result = await preview(
+      ImportEntityType.VEHICLE,
+      row(ImportRowAction.UPDATE, { year: 2015 }),
+      { vehicle: [{ id: 'e1', year: 0 }] },
+      { fill_empty_only: true },
+    );
+    expect(result.changes).toEqual([{ field: 'year', old: null, new: 2015 }]);
+  });
+
   it('WHEN a price list row is previewed THEN the old prices of the row are used', async () => {
     const result = await preview(
       ImportEntityType.SUPPLIER_PRICE_LIST,
