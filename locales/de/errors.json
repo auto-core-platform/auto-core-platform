@@ -2128,6 +2128,7 @@
     "WARRANTY_CLAIM_LOCKED": "Garantieantrag gesperrt.",
     "WARRANTY_CLAIM_NOT_DELETABLE": "Nur nie eingereichte Entwürfe sind löschbar.",
     "WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN": "Auftrag des Garantieantrags ist nicht eingecheckt.",
+    "WARRANTY_CLAIM_STALE": "Inzwischen geändert.",
     "WARRANTY_CLAIM_STATE_CHANGED": "Status des Garantieantrags hat sich geändert.",
     "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": "Einreichung des Garantieantrags unvollständig.",
     "WEBHOOKS_NOT_CONFIGURED": "Webhooks sind für diese Umgebung nicht eingerichtet.",

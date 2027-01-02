@@ -1940,6 +1940,18 @@
         "zero": "Bei 0 € Ablehnung erfassen",
         "above": "Höchstens {{amount}}"
       }
+    },
+    "stale": {
+      "title": "Inzwischen geändert",
+      "kept": "Ihre Eingaben bleiben im Formular.",
+      "reload": "Neu laden",
+      "reloadFailed": "Neu laden fehlgeschlagen",
+      "back": "Zurück",
+      "brandData": "Herstellerangaben",
+      "causingPart": "Schadensteil",
+      "mainLabour": "Hauptarbeit",
+      "locked": "Gesperrt: jetzt kopieren.",
+      "newStatus": "Neuer Status:"
     }
   },
   "orderHeader": {

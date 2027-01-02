@@ -46,6 +46,7 @@ import {
   parseWarrantyClaimDay,
 } from './warranty-claim.rules.js';
 import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
+import { assertWarrantyClaimNotStale } from './warranty-claim.stale.js';
 import { nextClaimFields } from './warranty-claim.update.js';
 
 /** AUT-4582: where a claim that was copied from an approval request comes from. */
@@ -226,6 +227,7 @@ export class WarrantyClaimService {
         claimId,
       );
       const before = toClaimAuditState(current);
+      assertWarrantyClaimNotStale(current, dto);
 
       // Resolve every requested value up front, so the rules run before anything is written.
       const next = {
