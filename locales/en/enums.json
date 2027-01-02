@@ -331,6 +331,7 @@
     "laborOperation": {
       "external_id": "Labor operation number",
       "code": "Labor code",
+      "make": "Make",
       "description": "Description",
       "standard_aw": "Standard time (hours)",
       "hourly_rate": "Hourly rate",

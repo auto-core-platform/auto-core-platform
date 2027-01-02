@@ -3364,7 +3364,10 @@
       "summary": "Status: {{status}}. Neu {{created}}, aktualisiert {{updated}}, übersprungen {{skipped}}, Fehler {{errors}}.",
       "auditLink": "Audit-Log für diesen Import anzeigen",
       "written": "Angelegt: {{created}}, aktualisiert: {{updated}}.",
-      "writtenUndoHint": "Rücknahme im Verlauf."
+      "writtenUndoHint": "Rücknahme im Verlauf.",
+      "reasonsTitle": "Fehlerhafte Zeilen nach Grund",
+      "reasonRows_one": "{{value}} Zeile",
+      "reasonRows_other": "{{value}} Zeilen"
     },
     "confirm": {
       "title": "Import anwenden?",

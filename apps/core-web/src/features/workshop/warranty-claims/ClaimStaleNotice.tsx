@@ -32,6 +32,8 @@ const FIELD_LABELS = {
   mainLabourLineItemId: 'warranty.stale.mainLabour',
   approvedAmount: 'warranty.difference.promisedLabel',
   differenceBearer: 'warranty.difference.bearerLabel',
+  submitByDate: 'warrantyOverview.columns.submitBy',
+  followUpDate: 'warrantyOverview.columns.followUp',
 } as const
 
 /** One field of a draft as the advisor reads it. */
@@ -55,7 +57,9 @@ function useFieldText(rows: readonly ClaimLineRow[]) {
         case 'mainLabourLineItemId':
           return draft[field] ? line(draft[field]) : ''
         case 'decisionDate':
-          return draft.decisionDate ? formatDate(draft.decisionDate) : ''
+        case 'submitByDate':
+        case 'followUpDate':
+          return draft[field] ? formatDate(draft[field]) : ''
         case 'differenceBearer':
           return draft.differenceBearer ? t(`warranty.difference.bearer.${draft.differenceBearer}`) : ''
         default:

@@ -1695,7 +1695,7 @@
       "pdfDownloaded": "Antrags-PDF heruntergeladen",
       "pdfFailed": "Antrags-PDF konnte nicht erstellt werden",
       "closedReadOnly": "Dieser Antrag ist geschlossen und nur lesbar.",
-      "lockedAfterSubmit": "Antragsinhalt ist nach Einreichung gesperrt. Externe Referenz und Entscheidung können noch geändert werden.",
+      "lockedAfterSubmit": "Antragsinhalt ist nach Einreichung gesperrt. Externe Referenz, Entscheidung und Fristen können noch geändert werden.",
       "heading": "{{type}}-Antrag",
       "orderMeta": "Auftrag {{orderNumber}}",
       "submitted": " · Eingereicht {{date}}",
@@ -6410,6 +6410,36 @@
       "noMatch": "Keine Termine für diese Auswahl",
       "mineHint": "Ihr Benutzer muss dafür mit einem Mitarbeiter verknüpft sein.",
       "reset": "Filter zurücksetzen"
+    }
+  },
+  "warrantyOverview": {
+    "title": "Garantieanträge",
+    "filterOpen": "Offen",
+    "overdue": "Überfällig",
+    "empty": "Keine Anträge",
+    "loadError": "Anträge konnten nicht geladen werden",
+    "retry": "Erneut laden",
+    "loadMore": "Mehr laden",
+    "rowAria": "Antrag zu Auftrag {{orderNumber}} öffnen",
+    "ageDays_one": "{{count}} Tag",
+    "ageDays_other": "{{count}} Tage",
+    "columns": {
+      "order": "Auftrag",
+      "vehicle": "Fahrzeug",
+      "status": "Status",
+      "amount": "Betrag netto",
+      "type": "Art",
+      "submitBy": "Einreichen bis",
+      "followUp": "Nachfassen am",
+      "age": "Alter",
+      "site": "Standort"
+    },
+    "switchSite": {
+      "title": "Standort wechseln?",
+      "message": "Auftrag {{orderNumber}} gehört zu {{site}}.",
+      "cancel": "Abbrechen",
+      "confirm": "Wechseln und öffnen",
+      "failed": "Standort konnte nicht gewechselt werden"
     }
   },
   "repairOrder": {

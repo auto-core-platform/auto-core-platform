@@ -910,3 +910,95 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     })
   })
 })
+
+test.describe('Warranty claim overview (AUT-4231)', () => {
+  const overviewRow = (
+    number: number,
+    patch: Partial<{
+      status: MockClaim['status']
+      submitByDate: string | null
+      followUpDate: string | null
+      siteId: string
+      siteName: string
+      isActiveSite: boolean
+    }>,
+  ) => ({
+    id: `claim-overview-${number}`,
+    workshopOrderId: `order-overview-${number}`,
+    orderNumber: `WO-2026-050${number}`,
+    siteId: 'site-1',
+    siteName: 'Wien',
+    isActiveSite: true,
+    vehicleName: 'VW Golf',
+    vehiclePlate: `W-DEMO${number}`,
+    type: 'GARANTIE' as const,
+    status: 'DRAFT' as MockClaim['status'],
+    claimedAmountNet: `${number * 120}.00`,
+    submitByDate: null as string | null,
+    followUpDate: null as string | null,
+    createdAt: '2026-10-10T08:00:00.000Z',
+    ...patch,
+  })
+
+  test('lists claims of three orders by deadline, filters them and asks before a site switch on a phone (DE 375px)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    // The API sorts; far past and far future days keep the overdue marks stable on every run date.
+    const rows = [
+      overviewRow(1, { submitByDate: '2000-01-01' }),
+      overviewRow(2, { status: 'SUBMITTED_EXTERNALLY', followUpDate: '2999-01-01' }),
+      overviewRow(3, { status: 'CLOSED' }),
+      overviewRow(4, { siteId: 'site-2', siteName: 'Graz', isActiveSite: false }),
+    ]
+    await page.route(
+      (url) => url.pathname === '/api/workshop/warranty-claims',
+      async (route) => {
+        const statuses = new URL(route.request().url()).searchParams.get('status')?.split(',')
+        const data = rows.filter((row) => !statuses || statuses.includes(row.status))
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data, meta: { total: data.length, page: 1, pageSize: 50 } }),
+        })
+      },
+    )
+    const copy = deWorkshop.warrantyOverview
+
+    await corePage.navigate('/workshop/warranty-claims')
+    await expect(page.getByRole('heading', { name: copy.title })).toBeVisible()
+    await expect(page.getByText('WO-2026-0501')).toBeVisible()
+    await expect(page.getByText('WO-2026-0502')).toBeVisible()
+    await expect(page.getByText('WO-2026-0503')).toBeHidden()
+    await expect(page.getByText(/^WO-2026-050\d$/)).toHaveText(['WO-2026-0501', 'WO-2026-0502', 'WO-2026-0504'])
+    await expect(page.getByText(copy.overdue)).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await testInfo.attach('aut-4231-warranty-overview-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await expectNoCriticalA11yViolations(page)
+
+    // A claim of another site: the dialog asks before the active site changes.
+    await page.getByText('WO-2026-0504').click()
+    const dialog = page.getByRole('alertdialog', { name: copy.switchSite.title })
+    await expect(dialog).toContainText(
+      copy.switchSite.message.replace('{{orderNumber}}', 'WO-2026-0504').replace('{{site}}', 'Graz'),
+    )
+    await testInfo.attach('aut-4231-warranty-switch-site-dialog-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: copy.switchSite.cancel }).click()
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: deWorkshop.warranty.statusFilter.CLOSED }).click()
+    await expect(page.getByText('WO-2026-0503')).toBeVisible()
+    await expect(page.getByText('WO-2026-0501')).toBeHidden()
+    await testInfo.attach('aut-4231-warranty-overview-closed-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+})

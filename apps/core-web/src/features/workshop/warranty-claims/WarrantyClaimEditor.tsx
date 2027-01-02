@@ -19,6 +19,7 @@ import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIn
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import { WarrantyClaimTypeField } from "./WarrantyClaimTypeField";
+import { WarrantyClaimDeadlineFields } from "./WarrantyClaimDeadlineFields";
 import { DeleteWarrantyClaimDialog } from "./DeleteWarrantyClaimDialog";
 import { useDeleteWarrantyClaimDraft } from "./use-delete-warranty-claim-draft";
 import { DateField } from "@/components/ui/date-field"
@@ -526,6 +527,14 @@ export function WarrantyClaimEditor({
               placeholder={t("warranty.editor.oemReferencePlaceholder")}
             />
           </div>
+
+          <WarrantyClaimDeadlineFields
+            status={claim.status}
+            submitByDate={draft.submitByDate}
+            followUpDate={draft.followUpDate}
+            disabled={metadataLocked}
+            onChange={updateDraft}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">

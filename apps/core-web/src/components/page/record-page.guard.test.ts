@@ -97,6 +97,7 @@ const NOT_A_RECORD_PAGE = [
   'pages/workshop/LoanerWhoHadPage.tsx',
   'pages/workshop/WorkshopBoard.tsx',
   'pages/workshop/WorkshopCapacityPage.tsx',
+  'pages/workshop/WarrantyClaimOverview.tsx',
   'pages/workshop/WorkshopEstimateList.tsx',
   'pages/workshop/WorkshopOrderList.tsx',
   'pages/workshop/WorkshopOrderWarrantyClaims.tsx',

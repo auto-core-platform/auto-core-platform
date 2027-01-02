@@ -1408,6 +1408,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WarrantyClaimOverviewController.list': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+  ),
   'WarrantyClaimDocumentController.list': op(
     'warranty_claim.read',
     BACK_OFFICE,

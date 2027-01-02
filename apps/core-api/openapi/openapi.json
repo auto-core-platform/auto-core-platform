@@ -33851,6 +33851,69 @@
         ]
       }
     },
+    "/api/workshop/warranty-claims": {
+      "get": {
+        "operationId": "WarrantyClaimOverviewController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Only claims in these statuses. Repeat the parameter or pass a comma-separated list.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED_EXTERNALLY",
+                  "APPROVED",
+                  "REJECTED",
+                  "CLOSED"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimOverviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents": {
       "get": {
         "operationId": "WarrantyClaimDocumentController_list",
@@ -110236,6 +110299,16 @@
             "type": "string",
             "nullable": true
           },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-20"
+          },
           "decisionOutcome": {
             "type": "string",
             "nullable": true,
@@ -110304,6 +110377,8 @@
           "externalReference",
           "decisionDate",
           "decisionNote",
+          "submitByDate",
+          "followUpDate",
           "decisionOutcome",
           "submittedAt",
           "closedAt",
@@ -110461,6 +110536,18 @@
             "nullable": true,
             "maxLength": 2000
           },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the claim has to be submitted by, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day to follow up with the manufacturer, as YYYY-MM-DD.",
+            "example": "2026-10-20"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -110557,6 +110644,18 @@
             "nullable": true,
             "maxLength": 2000
           },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the claim has to be submitted by, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day to follow up with the manufacturer, as YYYY-MM-DD.",
+            "example": "2026-10-20"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -110591,6 +110690,128 @@
         },
         "required": [
           "type"
+        ]
+      },
+      "WarrantyClaimOverviewRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "isActiveSite": {
+            "type": "boolean",
+            "description": "False when the order belongs to another of the caller's sites, which has to be switched to before it opens."
+          },
+          "vehicleName": {
+            "type": "string",
+            "description": "Make and model of the order vehicle"
+          },
+          "vehiclePlate": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
+          },
+          "claimedAmountNet": {
+            "type": "string",
+            "nullable": true,
+            "description": "EUR, net"
+          },
+          "submitByDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-10"
+          },
+          "followUpDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-10-20"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workshopOrderId",
+          "orderNumber",
+          "siteId",
+          "siteName",
+          "isActiveSite",
+          "vehicleName",
+          "vehiclePlate",
+          "type",
+          "status",
+          "claimedAmountNet",
+          "submitByDate",
+          "followUpDate",
+          "createdAt"
+        ]
+      },
+      "WarrantyClaimOverviewMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "WarrantyClaimOverviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyClaimOverviewRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/WarrantyClaimOverviewMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "WarrantyClaimDocumentDto": {
@@ -130541,6 +130762,34 @@
           "update"
         ]
       },
+      "ImportFailedReasonDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Row error code."
+          },
+          "field": {
+            "type": "string",
+            "description": "Import field the reason is about."
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the text; “…” where the rows differ."
+          },
+          "count": {
+            "type": "number",
+            "description": "Failed rows with this reason."
+          }
+        },
+        "required": [
+          "code",
+          "count"
+        ]
+      },
       "ImportJobProgressDto": {
         "type": "object",
         "properties": {
@@ -130626,6 +130875,13 @@
           "undoable": {
             "type": "boolean",
             "description": "Only on a failed job: whether its written rows can be undone."
+          },
+          "failed_reasons": {
+            "description": "Only when reading an applied or failed job: its failed rows by reason, the most frequent first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportFailedReasonDto"
+            }
           },
           "progress": {
             "nullable": true,

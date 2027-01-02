@@ -10962,6 +10962,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/warranty-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyClaimOverviewController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents": {
         parameters: {
             query?: never;
@@ -35070,6 +35086,10 @@ export interface components {
             /** @example 2026-10-10 */
             decisionDate: string | null;
             decisionNote: string | null;
+            /** @example 2026-10-10 */
+            submitByDate: string | null;
+            /** @example 2026-10-20 */
+            followUpDate: string | null;
             /**
              * @description The OEM decision; stays set after the claim is closed
              * @enum {string|null}
@@ -35139,6 +35159,16 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+            /**
+             * @description Day the claim has to be submitted by, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            submitByDate?: string | null;
+            /**
+             * @description Day to follow up with the manufacturer, as YYYY-MM-DD.
+             * @example 2026-10-20
+             */
+            followUpDate?: string | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
         };
@@ -35174,6 +35204,16 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+            /**
+             * @description Day the claim has to be submitted by, as YYYY-MM-DD.
+             * @example 2026-10-10
+             */
+            submitByDate?: string | null;
+            /**
+             * @description Day to follow up with the manufacturer, as YYYY-MM-DD.
+             * @example 2026-10-20
+             */
+            followUpDate?: string | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite. */
@@ -35182,6 +35222,39 @@ export interface components {
         RefileWarrantyClaimDto: {
             /** @enum {string} */
             type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+        };
+        WarrantyClaimOverviewRowDto: {
+            id: string;
+            workshopOrderId: string;
+            orderNumber: string;
+            siteId: string;
+            siteName: string;
+            /** @description False when the order belongs to another of the caller's sites, which has to be switched to before it opens. */
+            isActiveSite: boolean;
+            /** @description Make and model of the order vehicle */
+            vehicleName: string;
+            vehiclePlate: string | null;
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            /** @enum {string} */
+            status: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
+            /** @description EUR, net */
+            claimedAmountNet: string | null;
+            /** @example 2026-10-10 */
+            submitByDate: string | null;
+            /** @example 2026-10-20 */
+            followUpDate: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WarrantyClaimOverviewMetaDto: {
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        WarrantyClaimOverviewResponseDto: {
+            data: components["schemas"]["WarrantyClaimOverviewRowDto"][];
+            meta: components["schemas"]["WarrantyClaimOverviewMetaDto"];
         };
         WarrantyClaimDocumentDto: {
             id: string;
@@ -41105,6 +41178,18 @@ export interface components {
             create: number;
             update: number;
         };
+        ImportFailedReasonDto: {
+            /** @description Row error code. */
+            code: string;
+            /** @description Import field the reason is about. */
+            field?: string;
+            /** @description Values of the text; “…” where the rows differ. */
+            params?: {
+                [key: string]: string;
+            };
+            /** @description Failed rows with this reason. */
+            count: number;
+        };
         ImportJobProgressDto: {
             /** @enum {string|null} */
             phase: "dry_run" | "apply" | "undo" | null;
@@ -41130,6 +41215,8 @@ export interface components {
             written?: components["schemas"]["ImportWrittenCountsDto"] | null;
             /** @description Only on a failed job: whether its written rows can be undone. */
             undoable?: boolean;
+            /** @description Only when reading an applied or failed job: its failed rows by reason, the most frequent first. */
+            failed_reasons?: components["schemas"]["ImportFailedReasonDto"][];
             progress?: components["schemas"]["ImportJobProgressDto"] | null;
             stalled: boolean;
             recovery_hint: Record<string, never> | null;
@@ -65544,6 +65631,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPdfGenerationResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimOverviewController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                /** @description Only claims in these statuses. Repeat the parameter or pass a comma-separated list. */
+                status?: ("DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimOverviewResponseDto"];
                 };
             };
         };

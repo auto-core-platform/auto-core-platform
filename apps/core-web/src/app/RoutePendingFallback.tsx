@@ -73,6 +73,7 @@ const LIST_SKELETON_ROUTE_PATHS = new Set<string>([
   APP_ROUTE_PATHS.workshopOrders,
   APP_ROUTE_PATHS.vehicles,
   APP_ROUTE_PATHS.workshopEstimates,
+  APP_ROUTE_PATHS.workshopWarrantyClaims,
   APP_ROUTE_PATHS.tyreStorage,
   APP_ROUTE_PATHS.purchaseOrders,
   APP_ROUTE_PATHS.salesInvoices,
