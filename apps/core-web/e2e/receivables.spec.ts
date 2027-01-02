@@ -879,6 +879,8 @@ test.describe('Receivables page (AUT-1076)', () => {
     await attach(page, testInfo, 'receivables-write-off-dialog-de-375')
 
     await submit.click()
+    // A toast that opens under the resting pointer never closes.
+    await page.mouse.move(0, 0)
     await expect(dialog).toBeHidden()
     expect(sent).toBe(1)
     await expect(page.getByText(deSales.invoices.paymentState.writtenOff, { exact: true }).first()).toBeVisible()
