@@ -96,7 +96,7 @@ export function mergeResults(parts) {
   return { errors: parts.flatMap(errorsOfPart), tests: [...tests.values()] }
 }
 
-/** The requested names that are not UI smoke specs: misspelled, deleted, or visual and perf specs. */
+/** The requested names that are not UI smoke specs: misspelled or deleted. */
 export function unknownSpecs(value, knownSpecs) {
   return words(value).filter((name) => parseChangedSpecs(name, knownSpecs).length === 0)
 }
