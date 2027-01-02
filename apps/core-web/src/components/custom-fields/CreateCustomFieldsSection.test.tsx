@@ -168,3 +168,46 @@ describe('CreateCustomFieldsSection number fields in a form (AUT-3526)', () => {
   })
 })
 
+
+describe('CreateCustomFieldsSection: field archived meanwhile (CF15)', () => {
+  afterEach(() => {
+    cleanup()
+    mockUseAuthSession.mockReset()
+    mockUseCustomFieldDefinitions.mockReset()
+  })
+
+  function Host({ onChange }: { onChange: (value: unknown) => void }) {
+    return <CreateCustomFieldsSection entity="VEHICLE" onChange={onChange} />
+  }
+
+  it.each([
+    ['another field stays', [def({ key: 'b', label: 'Bleibt' })], { b: 'zwei' }],
+    ['no field is left', [], undefined],
+  ])('drops the value of the archived field so the dialog can save (%s)', async (_case, remaining, expected) => {
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({
+      data: [def({ key: 'a', label: 'Weg' }), def({ key: 'b', label: 'Bleibt' })],
+    })
+    const onChange = vi.fn()
+    const client = new QueryClient()
+    const view = (
+      <QueryClientProvider client={client}>
+        <Host onChange={onChange} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(view)
+    fireEvent.change(screen.getByLabelText('Weg'), { target: { value: 'eins' } })
+    fireEvent.change(screen.getByLabelText('Bleibt'), { target: { value: 'zwei' } })
+
+    mockUseCustomFieldDefinitions.mockReturnValue({ data: remaining })
+    rerender(
+      <QueryClientProvider client={client}>
+        <Host onChange={onChange} />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expected))
+    expect(screen.queryByLabelText('Weg')).not.toBeInTheDocument()
+    if (remaining.length > 0) expect(screen.getByLabelText('Bleibt')).toHaveValue('zwei')
+  })
+})
