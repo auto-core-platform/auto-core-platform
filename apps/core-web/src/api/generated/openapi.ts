@@ -74315,7 +74315,7 @@ export interface operations {
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
                     mapping: string;
-                    /** @description JSON import options */
+                    /** @description JSON import options; unknown keys are refused. cutover_date (YYYY-MM-DD) is required for opening stock and must match a migration manifest. */
                     options?: string;
                 };
             };
