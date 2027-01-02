@@ -57,7 +57,8 @@ export async function loadOrderCustomFields(
 export function customFieldsSeparateError(): BadRequestException {
   return new BadRequestException({
     code: WORKSHOP_ORDER_CUSTOM_FIELDS_SEPARATE_CODE,
-    message: 'Save custom fields in a request without schedule or intake changes.',
+    message:
+      'Save custom fields in a request without schedule or intake changes.',
   });
 }
 
@@ -94,7 +95,9 @@ export async function mergeOrderCustomFields(params: {
           message: 'The workshop order field was changed since it was loaded.',
         });
       }
-      changed = Object.keys(incoming).filter((key) => stored[key] !== next[key]);
+      changed = Object.keys(incoming).filter(
+        (key) => stored[key] !== next[key],
+      );
     },
   );
   const order = await tx.workshopOrder.findFirst({

@@ -275,7 +275,7 @@ describe('Custom field values on workshop orders and change of owner (e2e, AUT-4
     const values = {
       auftrag_text: 'Flotte 7',
       auftrag_zahl: 0,
-      auftrag_datum: '2024-02-29',
+      auftrag_datum: new Date().toISOString().slice(0, 10),
       auftrag_ja: false,
       auftrag_wahl: 'Silber',
     };

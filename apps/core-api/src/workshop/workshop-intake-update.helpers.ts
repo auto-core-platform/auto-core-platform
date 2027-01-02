@@ -544,9 +544,7 @@ export async function executeUpdateOrder(
 
   if (
     dto.custom_fields !== undefined &&
-    (isRetargeting ||
-      hasIntakeValueFields(dto) ||
-      hasScheduleUpdateFields(dto))
+    (isRetargeting || hasIntakeValueFields(dto) || hasScheduleUpdateFields(dto))
   ) {
     throw customFieldsSeparateError();
   }

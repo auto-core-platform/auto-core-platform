@@ -45,7 +45,8 @@ export function assertNoVehicleCustomFieldConflict(
     merged: Record<string, unknown>,
   ): void => {
     if (
-      conflictingCustomFieldKeys(stored, merged, incoming, expected).length === 0
+      conflictingCustomFieldKeys(stored, merged, incoming, expected).length ===
+      0
     ) {
       return;
     }
@@ -61,6 +62,8 @@ export function keptCustomFieldKeys(
   incoming: Record<string, unknown> | undefined,
 ): string[] {
   return Object.entries(incoming ?? {})
-    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .filter(
+      ([, value]) => value !== null && value !== undefined && value !== '',
+    )
     .map(([key]) => key);
 }

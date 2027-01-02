@@ -491,8 +491,7 @@ async function partyData(
   const { tenantId, siteId, dto } = params;
   const scope = { tenantId, siteId, order };
   let vehicle:
-    | { mileage: number | null; owner_change_count: number }
-    | undefined;
+    { mileage: number | null; owner_change_count: number } | undefined;
   if (vehicleId !== undefined) {
     vehicle = await assertVehicleChangeable(tx, scope, dto, vehicleId);
     await moveMileage(tx, tenantId, order, vehicleId);
