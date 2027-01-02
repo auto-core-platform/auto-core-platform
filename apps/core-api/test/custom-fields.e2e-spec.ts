@@ -179,7 +179,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${createRes.body.id}`)
       .set(auth(adminToken))
-      .send({ purpose: 'Flottenabrechnung aktualisiert' })
+      .send({ version: 1, purpose: 'Flottenabrechnung aktualisiert' })
       .expect(200);
 
     const updateAudit = await prismaA.auditLog.findFirst({
@@ -207,7 +207,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${createRes.body.id}`)
       .set(auth(adminToken))
-      .send({ purpose: 'Flottenabrechnung' })
+      .send({ version: 2, purpose: 'Flottenabrechnung' })
       .expect(200);
   });
 
@@ -309,7 +309,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${searchable.body.id}`)
       .set(auth(adminToken))
-      .send({ searchable: false })
+      .send({ version: 1, searchable: false })
       .expect(200);
     expect(await listIds('Brett 17')).not.toContain(vehicleId);
     expect(await globalIds('Brett 17')).not.toContain(vehicleId);
@@ -487,7 +487,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${created.body.id}`)
       .set(auth(salesToken))
-      .send({ searchable: true, show_as_column: true })
+      .send({ version: 1, searchable: true, show_as_column: true })
       .expect(403);
     const row = await prismaA.customFieldDefinition.findFirstOrThrow({
       where: { id: created.body.id, tenant_id: tenantAId },
@@ -632,7 +632,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${flottenDef.id}`)
       .set(auth(adminToken))
-      .send({ archived: true })
+      .send({ version: flottenDef.version, archived: true })
       .expect(200);
 
     const custWhileOn = await request(app.getHttpServer())
@@ -1106,12 +1106,12 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${second.body.id}`)
       .set(auth(adminToken))
-      .send({ key: 'anderer_schluessel' })
+      .send({ version: 1, key: 'anderer_schluessel' })
       .expect(400);
     const renamed = await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${second.body.id}`)
       .set(auth(adminToken))
-      .send({ label: 'Ersatzschlüssel' })
+      .send({ version: 1, label: 'Ersatzschlüssel' })
       .expect(200);
     expect(renamed.body.key).toBe('feld_2_schluessel_2');
   });
@@ -1396,7 +1396,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       await request(app.getHttpServer())
         .patch(`/api/custom-fields/definitions/${c}`)
         .set(auth(adminToken))
-        .send({ archived: true })
+        .send({ version: 1, archived: true })
         .expect(200);
       const full = [c, ...current.map((d) => d.id).filter((id) => id !== c)];
 
@@ -1490,7 +1490,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       request(app.getHttpServer())
         .patch(`/api/custom-fields/definitions/${id}`)
         .set(auth(token))
-        .send(body);
+        .send({ version: 1, ...body });
     const usage = (id: string, token = adminToken) =>
       request(app.getHttpServer())
         .get(`/api/custom-fields/definitions/${id}/usage`)
@@ -1632,6 +1632,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       expect(refused.body.code).toBe('CUSTOM_FIELD_VALUE_INVALID');
 
       const restored = await patchDefinition(def.id, {
+        version: patched.body.version,
         options: ['Silber', 'Gold'],
       }).expect(200);
       expect(restored.body.retired_options).toBeNull();

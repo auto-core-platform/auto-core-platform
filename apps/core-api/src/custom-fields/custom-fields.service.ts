@@ -27,6 +27,8 @@ import {
   type OptionReplacement,
 } from './custom-field-options.js';
 import { customFieldTable } from './custom-field-table.js';
+import { optionLabelsEnData } from './custom-field-labels-en.js';
+import { enforcePrintRules } from './custom-field-print.js';
 import { displayUpdateData, searchableFor } from './custom-field-search.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
@@ -36,6 +38,7 @@ import {
   CUSTOM_FIELD_NOT_FOUND_CODE,
   CUSTOM_FIELD_PURPOSE_REQUIRED_CODE,
   CUSTOM_FIELD_REORDER_INVALID_CODE,
+  CUSTOM_FIELD_VERSION_CONFLICT_CODE,
   DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
   MAX_CUSTOM_FIELDS_PER_ENTITY,
   RESERVED_CUSTOM_FIELD_KEYS,
@@ -79,6 +82,18 @@ function assertKeyNotReserved(key: string): void {
       message: `The custom field key "${key}" is reserved.`,
     });
   }
+}
+
+function versionConflict(): ConflictException {
+  return new ConflictException({
+    code: CUSTOM_FIELD_VERSION_CONFLICT_CODE,
+    message: 'The custom field was changed in the meantime.',
+  });
+}
+
+/** An empty English label is no label. */
+function englishLabelData(labelEn: string | null | undefined) {
+  return labelEn === undefined ? {} : { label_en: labelEn || null };
 }
 
 // One batch of converted SELECT values can write row by row (distinct JSON per record).
@@ -132,6 +147,9 @@ export class CustomFieldsService {
       : await this.deriveFreeKey(tenantId, dto.entity, dto.label);
     assertKeyNotReserved(key);
     assertArt9FieldSafety(dto.label, key, dto.confirmNoArt9);
+    if (dto.label_en) {
+      assertArt9FieldSafety(dto.label_en, key, dto.confirmNoArt9);
+    }
     const options = validateSelectOptions(dto.type, dto.options);
 
     const activeCount = await this.prisma.customFieldDefinition.count({
@@ -153,6 +171,14 @@ export class CustomFieldsService {
       _max: { sort_order: true },
     });
 
+    const optionLabelsEn = optionLabelsEnData({
+      type: dto.type,
+      requested: dto.option_labels_en,
+      submitted: options ?? undefined,
+      previous: { options: null, retired_options: null },
+      next: { options, retired_options: null },
+    });
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.customFieldDefinition.create({
@@ -172,8 +198,19 @@ export class CustomFieldsService {
             searchable: searchableFor(dto.type, dto.searchable),
             show_as_column: dto.show_as_column ?? false,
             sort_order: (maxSort._max.sort_order ?? -1) + 1,
+            print_on_invoice: dto.print_on_invoice ?? false,
+            ...englishLabelData(dto.label_en),
+            ...(optionLabelsEn !== undefined
+              ? { option_labels_en: optionLabelsEn }
+              : {}),
           },
         });
+        await enforcePrintRules(
+          tx,
+          { tenantId, entity: dto.entity, key },
+          null,
+          created,
+        );
 
         await this.auditService.recordTenantMutation(
           {
@@ -292,9 +329,13 @@ export class CustomFieldsService {
     const actorUserId =
       this.tenantContext.getAuthenticatedUser()?.userId ?? null;
     const existing = await this.requireDefinition(id, tenantId);
+    if (existing.version !== dto.version) throw versionConflict();
 
     if (dto.label !== undefined) {
       assertArt9FieldSafety(dto.label, existing.key, dto.confirmNoArt9);
+    }
+    if (dto.label_en && dto.label_en !== existing.label_en) {
+      assertArt9FieldSafety(dto.label_en, existing.key, dto.confirmNoArt9);
     }
 
     const nextOptions =
@@ -321,12 +362,27 @@ export class CustomFieldsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // First write: it locks the row, so a second change from the same version gets nothing.
+      const claimed = await tx.customFieldDefinition.updateMany({
+        where: { id: existing.id, tenant_id: tenantId, version: dto.version },
+        data: { version: { increment: 1 } },
+      });
+      if (claimed.count === 0) throw versionConflict();
+
       const retired = await this.retireOptions(
         tx,
         existing,
         nextOptions,
         dto.option_replacements,
       );
+      const optionLabelsEn = optionLabelsEnData({
+        type: existing.type,
+        requested: dto.option_labels_en,
+        submitted: Array.isArray(nextOptions) ? nextOptions : undefined,
+        converted: dto.option_replacements?.map((r) => r.from),
+        previous: existing,
+        next: { ...existing, ...retired.data },
+      });
       const updated = await tx.customFieldDefinition.update({
         where: { id: existing.id },
         data: {
@@ -353,8 +409,26 @@ export class CustomFieldsService {
           ...(dto.sort_order !== undefined
             ? { sort_order: dto.sort_order }
             : {}),
+          ...(dto.print_on_invoice !== undefined
+            ? { print_on_invoice: dto.print_on_invoice }
+            : {}),
+          ...englishLabelData(dto.label_en),
+          ...(optionLabelsEn !== undefined
+            ? { option_labels_en: optionLabelsEn }
+            : {}),
         },
       });
+      const { clearedVehicles } = await enforcePrintRules(
+        tx,
+        {
+          tenantId: existing.tenant_id,
+          entity: existing.entity,
+          key: existing.key,
+        },
+        existing,
+        updated,
+        dto.print_existing_values,
+      );
 
       const normalizedBefore = normalizeAuditValue(existing);
       const normalizedAfter = normalizeAuditValue(updated);
@@ -366,12 +440,16 @@ export class CustomFieldsService {
           action: AuditLogAction.UPDATE,
           actorUserId,
           before: normalizedBefore,
-          after:
+          after: Object.assign(
+            {},
+            normalizedAfter,
             retired.replaced.length > 0
-              ? Object.assign({}, normalizedAfter, {
-                  option_replacements: retired.replaced,
-                })
-              : normalizedAfter,
+              ? { option_replacements: retired.replaced }
+              : {},
+            clearedVehicles > 0
+              ? { cleared_vehicle_values: clearedVehicles }
+              : {},
+          ),
           diff,
         },
         tx,

@@ -8,8 +8,10 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -25,9 +27,46 @@ import {
   MAX_CUSTOM_FIELD_SELECT_OPTIONS,
   MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH,
 } from '../custom-fields.constants.js';
+import {
+  PRINT_EXISTING_VALUES,
+  type PrintExistingValues,
+} from '../custom-field-print.js';
 
 function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
+}
+
+/** Print option and English texts, the same on create and update. */
+class CustomFieldPrintDto {
+  @ApiPropertyOptional({
+    description:
+      'Print the value on invoices and credit notes. At most 5 fields per entity.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  print_on_invoice?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: MAX_CUSTOM_FIELD_LABEL_LENGTH,
+  })
+  @IsOptional()
+  @Transform(({ value }) => trimString(value))
+  @IsString()
+  @MaxLength(MAX_CUSTOM_FIELD_LABEL_LENGTH)
+  label_en?: string | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    nullable: true,
+    description:
+      'English label per SELECT option, keyed by the option text. Replaces the labels of the current options.',
+  })
+  @IsOptional()
+  @IsObject()
+  option_labels_en?: Record<string, string> | null;
 }
 
 export class ListCustomFieldDefinitionsQueryDto {
@@ -46,7 +85,7 @@ export class ListCustomFieldDefinitionsQueryDto {
   includeArchived?: boolean;
 }
 
-export class CreateCustomFieldDefinitionDto {
+export class CreateCustomFieldDefinitionDto extends CustomFieldPrintDto {
   @ApiProperty({ enum: CustomFieldEntity, enumName: 'CustomFieldEntity' })
   @IsEnum(CustomFieldEntity)
   entity!: CustomFieldEntity;
@@ -140,7 +179,25 @@ export class CustomFieldOptionReplacementDto {
   to!: string;
 }
 
-export class UpdateCustomFieldDefinitionDto {
+export class UpdateCustomFieldDefinitionDto extends CustomFieldPrintDto {
+  @ApiProperty({
+    minimum: 1,
+    description:
+      'Version the change is based on. An older version gets 409 and changes nothing.',
+  })
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @ApiPropertyOptional({
+    enum: PRINT_EXISTING_VALUES,
+    description:
+      'Required when a vehicle field with stored values is made printable: keep the values or clear them all.',
+  })
+  @IsOptional()
+  @IsIn(PRINT_EXISTING_VALUES)
+  print_existing_values?: PrintExistingValues;
+
   @ApiPropertyOptional({ maxLength: MAX_CUSTOM_FIELD_LABEL_LENGTH })
   @IsOptional()
   @Transform(({ value }) => trimString(value))
@@ -280,6 +337,22 @@ export class CustomFieldDefinitionResponseDto {
 
   @ApiProperty()
   sort_order!: number;
+
+  @ApiProperty()
+  print_on_invoice!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  label_en!: string | null;
+
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    nullable: true,
+  })
+  option_labels_en!: Record<string, string> | null;
+
+  @ApiProperty({ description: 'Send it back with every change.' })
+  version!: number;
 
   @ApiProperty()
   createdAt!: Date;
